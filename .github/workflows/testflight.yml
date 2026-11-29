@@ -11,6 +11,10 @@ on:
       version:
         description: App version for this build
         default: "1.6.0"
+      setup:
+        description: "Set up signing (certificates and profiles) the first time, or after adding a target like the widget"
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -69,4 +73,27 @@ jobs:
           EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           # Upload the folder as it is now (with the version set above), not the last commit.
           EAS_NO_VCS: "1"
-        run: eas build --platform ios --profile production --non-interactive --auto-submit --no-wait
+          SETUP: ${{ inputs.setup }}
+        run: |
+          if [ "$SETUP" != "true" ]; then
+            eas build --platform ios --profile production --non-interactive --auto-submit --no-wait
+            exit 0
+          fi
+          # First-time signing: EAS only creates certificates and profiles when it can ask questions, so answer them here
+          # (it signs in to Apple with the App Store Connect API key from the env above, no Apple ID needed).
+          sudo apt-get install -y -qq expect > /dev/null
+          cat > answer.exp <<'EXP'
+          set timeout 900
+          spawn eas build --platform ios --profile production --auto-submit --no-wait
+          expect {
+            -re {[Pp]ush [Nn]otifications} { send "n\r"; exp_continue }
+            -re {log in to your Apple account} { send "y\r"; exp_continue }
+            -re {Apple ID:} { puts "\nEAS asked for an Apple ID: the API key wasn't accepted."; exit 2 }
+            -re {\(Y/n\)|\(y/N\)} { send "y\r"; exp_continue }
+            -re {›} { send "\r"; exp_continue }
+            eof
+          }
+          catch wait result
+          exit [lindex $result 3]
+          EXP
+          expect answer.exp
