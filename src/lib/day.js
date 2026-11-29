@@ -333,6 +333,16 @@ export function rewardPreview(day, questId, profile = null) {
 // Completes a quest: coins, XP, stat XP and the all-mains bonus in one transaction.
 // slot: "start" | "main" | "guild" | "trial". log: optional { value, unit } ("reps" or "seconds").
 // opts.quick: finished by quick logs, which already counted the minutes toward the skill and muscles.
+// Which lessons of a school you've read: the set in philoRead, and the count of the unbroken run from the
+// start in philosophy (the next reading the guild quest offers).
+function philoProgress(player, school, n) {
+  const legacy = player.philosophy?.[school] ?? 0;
+  const read = [...new Set([...(player.philoRead?.[school] ?? []), ...Array.from({ length: legacy }, (_, i) => i), n])].sort((a, b) => a - b);
+  let next = 0;
+  while (read.includes(next)) next += 1;
+  return { philosophy: { ...(player.philosophy ?? {}), [school]: next }, philoRead: { ...(player.philoRead ?? {}), [school]: read } };
+}
+
 export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
   const ref = doc(db, "players", uid);
   let q = getQuest(questId);
@@ -369,6 +379,10 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       // Your own side quest: count it in "This week", or tick the to-do.
       if (questId.startsWith("wk:") && player.week?.items) ownSide.week = { ...player.week, items: player.week.items.map((x) => (`wk:${x.id}` === questId ? { ...x, done: (x.done ?? 0) + 1 } : x)) };
       if (questId.startsWith("todo:") && player.todos) ownSide.todos = player.todos.map((x) => (`todo:${x.id}` === questId ? { ...x, done: true, doneOn: day.date, paid: true } : x));
+    } else if (slot === "lesson") {
+      // A philosophy lesson read and checked in the Learn tab (no quest on the board needed). Pays once.
+      if (!q.school) throw new Error("unknown-quest");
+      if ((player.philoRead?.[q.school] ?? []).includes(q.reading) || q.reading < (player.philosophy?.[q.school] ?? 0)) throw new Error("already-done");
     } else if (slot === "did") {
       // Something you did on your own (game/didit.js): kept for today's log and the evening journal.
       if (!q.did) throw new Error("unknown-quest");
@@ -511,7 +525,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       ...(programs ? { programs } : {}),
       ...(skillUp?.xp ? { skillBest: { ...(player.skillBest ?? {}), [q.skill]: skillUp.rank } } : {}),
       ...(trial ? { trials: { [q.skill]: trial.complete ? deleteField() : { rank: trial.rank, started: trial.started, done: trial.done } } } : {}),
-      ...(q.school ? { philosophy: { ...(player.philosophy ?? {}), [q.school]: Math.max(player.philosophy?.[q.school] ?? 0, q.reading + 1) } } : {}),
+      ...(q.school ? philoProgress(player, q.school, q.reading) : {}),
       updatedAt: serverTimestamp(),
     }, { merge: true });
 

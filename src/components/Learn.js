@@ -3,20 +3,21 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { QUOTES, SCHOOL_NAMES } from "../game/quotes";
+import { QUOTES } from "../game/quotes";
 import { GUILD, PHILOSOPHY, skillById } from "../game/guild";
 import { HIRAGANA, KATAKANA, LANGUAGES, languageById } from "../game/learn";
 import { STATS } from "../game/quests";
 import { TERMS, Glossary } from "./Explain";
 import { COURSES, courseById, courseForSkill, courseStats } from "../game/courses";
 import { useCourse } from "../lib/courses";
-import { acceptQuest } from "../lib/day";
 import { toggleFavQuote } from "../lib/player";
 import { webSearchUrl, wikiArticle, wikiSearch } from "../lib/wiki";
 import Course from "./Course";
 import Paths from "./Paths";
 import { PATHS } from "../game/paths";
 import QuoteLibrary from "./QuoteLibrary";
+import Philosophy from "./Philosophy";
+import { SCHOOLS } from "../game/philo";
 import QuotePage from "./QuotePage";
 import { Frame, Glow, Label, SysButton } from "./sys";
 import { useTheme } from "../theme";
@@ -198,39 +199,6 @@ function LanguagePage({ id, user, onClose, onWiki, onOpenSkill, onOpenCourse }) 
   );
 }
 
-function PhilosophyPage({ id, user, player, onClose, onWiki, onGoToQuest }) {
-  const { color, font } = useTheme();
-  const p = PHILOSOPHY.find((x) => x.id === id);
-  const next = player.philosophy?.[p.id] ?? 0;
-  const [msg, setMsg] = useState(null);
-  async function start() {
-    const questId = `g:philo:${p.id}:${next}`;
-    try {
-      await acceptQuest(user.uid, questId);
-      onGoToQuest?.({ id: questId, slot: "guild" });
-    } catch (e) {
-      setMsg(e.message === "already-on-board" ? t.learn.onBoard : e.message === "board-full" ? t.learn.boardFull : t.learn.failed);
-    }
-  }
-  return (
-    <Page title={p.name} sub={p.who} onClose={onClose}>
-      <Frame cut={12} contentStyle={{ paddingHorizontal: 14, paddingVertical: 6 }}>
-        {p.readings.map(([title, source, intro, question], i) => (
-          <View key={title} style={{ paddingVertical: 10, gap: 3, borderTopWidth: i ? 1 : 0, borderTopColor: color.line, opacity: i < next ? 0.6 : 1 }}>
-            <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{i < next ? "✓ " : ""}{title}</Text>
-            <Text style={{ fontFamily: font.body, fontSize: 12, color: color.accent }}>{source}</Text>
-            <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>{intro}</Text>
-            <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{question}</Text>
-          </View>
-        ))}
-      </Frame>
-      {next < p.readings.length ? <SysButton label={fill(t.learn.readNext, { n: next + 1 })} onPress={start} /> : <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.purple }}>{t.learn.allRead}</Text>}
-      {msg ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.accent }}>{msg}</Text> : null}
-      <LinkButton label={fill(t.learn.readMore, { what: p.name })} onPress={() => onWiki(p.name)} />
-    </Page>
-  );
-}
-
 function SkillsPage({ onClose, onOpenSkill }) {
   const { color } = useTheme();
   return (
@@ -275,6 +243,8 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
   const local = needle.length < 2 ? [] : [
     ...LANGUAGES.filter((l) => has(l.name, needle)).map((l) => ({ key: `l${l.id}`, title: l.name, sub: t.learn.kinds.language, go: () => setPage({ kind: "lang", id: l.id }) })),
     ...PHILOSOPHY.filter((p) => has(p.name, needle) || has(p.who, needle)).map((p) => ({ key: `p${p.id}`, title: p.name, sub: t.learn.kinds.philosophy, go: () => setPage({ kind: "philo", id: p.id }) })),
+    ...SCHOOLS.flatMap((s) => s.lessons.map((l, n) => ({ s, l, n }))).filter(({ l }) => has(l.title, needle) || has(l.source, needle) || l.terms.some(([k]) => has(k, needle))).slice(0, 8)
+      .map(({ s, l, n }) => ({ key: `pl${s.id}${n}`, title: l.title, sub: `${t.learn.kinds.philosophy}: ${s.name}`, go: () => setPage({ kind: "philo", id: s.id, n }) })),
     ...Object.values(skillById).filter((s) => has(s.name, needle)).map((s) => ({ key: `s${s.id}`, title: s.name, sub: t.learn.kinds.skill, go: () => openSkill(s.id) })),
     ...TERMS.filter((k) => has(t.explain.terms[k].title, needle)).map((k) => ({ key: `t${k}`, title: t.explain.terms[k].title, sub: t.learn.kinds.word, go: () => setPage({ kind: "words" }) })),
     ...QUOTES.filter((x) => has(x.text, needle) || has(x.who, needle)).slice(0, 6).map((x) => ({ key: `q${x.id}`, title: `“${x.text}”`, sub: x.who ?? t.learn.kinds.quote, go: () => setQuote(x) })),
@@ -352,13 +322,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
       </ScrollView>
 
       {page?.kind === "quotes" ? <QuoteLibrary mine={player.profile?.schools ?? []} favs={favs} onStar={star} onClose={() => setPage(null)} /> : null}
-      {page?.kind === "philoList" ? (
-        <Page title={t.learn.shelves.philosophy.title} sub={t.learn.shelves.philosophy.sub} onClose={() => setPage(null)}>
-          <Frame cut={12} contentStyle={{ paddingHorizontal: 14, paddingVertical: 4 }}>
-            {PHILOSOPHY.map((p, i) => <Row key={p.id} first={i === 0} title={SCHOOL_NAMES[p.id] ?? p.name} sub={fill(t.learn.readings, { who: p.who, n: player.philosophy?.[p.id] ?? 0, of: p.readings.length })} onPress={() => setPage({ kind: "philo", id: p.id, back: "philoList" })} />)}
-          </Frame>
-        </Page>
-      ) : null}
+      {page?.kind === "philoList" ? <Philosophy user={user} player={player} onClose={() => setPage(null)} /> : null}
       {page?.kind === "paths" ? (
         <Page title={t.learn.shelves.paths.title} sub={t.learn.shelves.paths.sub} onClose={() => setPage(null)}>
           <Paths user={user} player={player} />
@@ -380,8 +344,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
       ) : null}
       {page?.kind === "lang" ? <LanguagePage id={page.id} user={user} onClose={() => setPage(page.back ? { kind: page.back } : null)} onWiki={openWiki} onOpenSkill={openSkill}
         onOpenCourse={(cid) => setCourse(cid)} /> : null}
-      {page?.kind === "philo" ? <PhilosophyPage id={page.id} user={user} player={player} onClose={() => setPage(page.back ? { kind: page.back } : null)} onWiki={openWiki}
-        onGoToQuest={(f) => { setPage(null); onGoToQuest?.(f); }} /> : null}
+      {page?.kind === "philo" ? <Philosophy user={user} player={player} start={page.n != null ? { kind: "lesson", id: page.id, n: page.n } : { kind: "school", id: page.id }} onClose={() => setPage(null)} /> : null}
       {page?.kind === "skills" ? <SkillsPage onClose={() => setPage(null)} onOpenSkill={openSkill} /> : null}
       {page?.kind === "words" ? <Page title={t.learn.shelves.words.title} sub={t.learn.shelves.words.sub} onClose={() => setPage(null)}><Glossary /></Page> : null}
       {page?.kind === "wiki" ? <Article title={page.id} onClose={() => setPage(null)} /> : null}

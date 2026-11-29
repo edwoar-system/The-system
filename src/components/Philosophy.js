@@ -1,0 +1,260 @@
+// Philosophy in the Learn tab: schools, lessons you read right here, and "for situations" (for yourself or a
+// friend). A lesson: in short, the text, key words, use it today, a question, and a check. Passing the check
+// marks it read (once, with the reading's reward). Content: game/philo. One window with its own back stack.
+import { useEffect, useMemo, useState } from "react";
+import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SCHOOLS, SITUATIONS, schoolById } from "../game/philo";
+import { completeQuest, currentDay } from "../lib/day";
+import { doneFeel, tapFeel } from "../lib/haptics";
+import { Coins, Frame, Label, SysButton } from "./sys";
+import SwipeBack from "./SwipeBack";
+import { useTheme } from "../theme";
+import { t } from "../i18n";
+
+const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
+const readSet = (player, school) => {
+  const legacy = player?.philosophy?.[school] ?? 0;
+  return new Set([...(player?.philoRead?.[school] ?? []), ...Array.from({ length: legacy }, (_, i) => i)]);
+};
+// The same option order every time for a question (no jumping around between renders).
+function shuffled(q) {
+  const opts = [q.right, ...q.wrong];
+  let h = 0;
+  for (const ch of q.q) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const k = h % opts.length;
+  return [...opts.slice(k), ...opts.slice(0, k)];
+}
+
+function Row({ title, sub, right, onPress, first, done }) {
+  const { color, font } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress}
+      style={({ pressed }) => ({ minHeight: 54, flexDirection: "row", alignItems: "center", gap: 12, borderTopWidth: first ? 0 : 1, borderTopColor: color.line, opacity: pressed ? 0.7 : 1 })}>
+      <View style={{ flex: 1, gap: 2, paddingVertical: 10 }}>
+        <Text style={{ fontFamily: font.bold, fontSize: 15, color: done ? color.muted : "#FFFFFF" }}>{done ? `✓ ${title}` : title}</Text>
+        {sub ? <Text numberOfLines={2} style={{ fontFamily: font.body, fontSize: 12, lineHeight: 16, color: color.muted }}>{sub}</Text> : null}
+      </View>
+      {right ? <Text style={{ fontFamily: font.num, fontSize: 12, color: color.purple }}>{right}</Text> : null}
+      <Text style={{ fontFamily: font.bold, fontSize: 18, color: color.muted }}>›</Text>
+    </Pressable>
+  );
+}
+
+function Section({ label, children }) {
+  const { color } = useTheme();
+  return (
+    <View style={{ gap: 8 }}>
+      <Label tone={color.hi}>{label}</Label>
+      {children}
+    </View>
+  );
+}
+
+function Body({ children, muted, italic }) {
+  const { color, font } = useTheme();
+  return <Text style={{ fontFamily: font.body, fontSize: 16, lineHeight: 25, color: muted ? color.muted : color.text, fontStyle: italic ? "italic" : "normal" }}>{children}</Text>;
+}
+
+function Home({ player, go }) {
+  const { color, font } = useTheme();
+  return (
+    <>
+      <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.muted }}>{t.philo.homeSub}</Text>
+      <Section label={t.philo.situations}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          {SITUATIONS.map((s) => (
+            <Pressable key={s.id} accessibilityRole="button" onPress={() => go({ kind: "situation", id: s.id })}
+              style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.28)", backgroundColor: pressed ? "rgba(159,203,255,0.14)" : "transparent" })}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.text }}>{t.philo.situationNames[s.id]}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Section>
+      <Section label={t.philo.schools}>
+        <Frame cut={12} contentStyle={{ paddingHorizontal: 14, paddingVertical: 4 }}>
+          {SCHOOLS.map((s, i) => {
+            const n = readSet(player, s.id).size;
+            return <Row key={s.id} first={i === 0} title={s.name} sub={`${s.who}. ${s.when}`} right={`${Math.min(n, s.lessons.length)}/${s.lessons.length}`} onPress={() => go({ kind: "school", id: s.id })} />;
+          })}
+        </Frame>
+      </Section>
+    </>
+  );
+}
+
+function School({ player, id, go }) {
+  const { color, font } = useTheme();
+  const s = schoolById[id];
+  const read = readSet(player, id);
+  return (
+    <>
+      <Text style={{ fontFamily: font.body, fontSize: 13, color: color.accent }}>{`${s.who}. ${s.when}`}</Text>
+      <Section label={t.philo.overview}>
+        {s.overview.map((p, i) => <Body key={i}>{p}</Body>)}
+      </Section>
+      <Section label={t.philo.ideas}>
+        <Frame cut={10} contentStyle={{ padding: 14, gap: 8 }}>
+          {s.ideas.map((x, i) => (
+            <View key={i} style={{ flexDirection: "row", gap: 10 }}>
+              <View style={{ width: 6, height: 6, marginTop: 8, backgroundColor: color.frame, transform: [{ rotate: "45deg" }] }} />
+              <Text style={{ flex: 1, fontFamily: font.bodyMedium, fontSize: 15, lineHeight: 22, color: "#FFFFFF" }}>{x}</Text>
+            </View>
+          ))}
+        </Frame>
+      </Section>
+      <Section label={fill(t.philo.lessons, { n: Math.min(read.size, s.lessons.length), of: s.lessons.length })}>
+        <Frame cut={12} contentStyle={{ paddingHorizontal: 14, paddingVertical: 4 }}>
+          {s.lessons.map((l, i) => <Row key={l.title} first={i === 0} done={read.has(i)} title={`${i + 1}. ${l.title}`} sub={l.intro} onPress={() => go({ kind: "lesson", id, n: i })} />)}
+        </Frame>
+      </Section>
+    </>
+  );
+}
+
+function Check({ quiz, onPassed }) {
+  const { color, font } = useTheme();
+  const [picked, setPicked] = useState({});
+  const passed = quiz.every((q, i) => picked[i] === q.right);
+  useEffect(() => { if (passed) onPassed?.(); }, [passed, onPassed]);
+  return (
+    <Section label={t.philo.check}>
+      {quiz.map((q, i) => {
+        const p = picked[i];
+        return (
+          <Frame key={i} cut={10} contentStyle={{ padding: 14, gap: 8 }}>
+            <Text style={{ fontFamily: font.bold, fontSize: 15, lineHeight: 21, color: "#FFFFFF" }}>{q.q}</Text>
+            {shuffled(q).map((o) => {
+              const right = o === q.right;
+              const shown = p === o;
+              const tone = shown ? (right ? color.accent : color.dangerSoft) : "rgba(159,203,255,0.24)";
+              return (
+                <Pressable key={o} accessibilityRole="radio" accessibilityState={{ checked: shown }} disabled={p === q.right}
+                  onPress={() => { tapFeel(); setPicked((x) => ({ ...x, [i]: o })); }}
+                  style={{ minHeight: 44, paddingHorizontal: 12, paddingVertical: 10, justifyContent: "center", borderWidth: 1, borderColor: tone, backgroundColor: shown ? "rgba(159,203,255,0.08)" : "transparent" }}>
+                  <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 20, color: shown ? "#FFFFFF" : color.text }}>{o}</Text>
+                </Pressable>
+              );
+            })}
+            {p ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: p === q.right ? color.accent : color.muted }}>{`${p === q.right ? t.philo.right : t.philo.wrong} ${q.why}`}</Text> : null}
+          </Frame>
+        );
+      })}
+      {passed ? <Text style={{ fontFamily: font.bold, fontSize: 16, color: color.purple, textAlign: "center" }}>{t.philo.wellDone}</Text> : null}
+    </Section>
+  );
+}
+
+function Lesson({ user, player, id, n, go }) {
+  const { color, font } = useTheme();
+  const s = schoolById[id];
+  const l = s.lessons[n];
+  const already = readSet(player, id).has(n);
+  const [passed, setPassed] = useState(false);
+  const [state, setState] = useState(null); // null | saving | { coins, xp } | error
+  async function markRead() {
+    setState("saving");
+    const qid = `g:philo:${id}:${n}`;
+    const onBoard = (currentDay(player, user.uid).guild ?? []).some((g) => g.id === qid && !g.done);
+    try {
+      const r = await completeQuest(user.uid, qid, onBoard ? "guild" : "lesson");
+      doneFeel();
+      setState({ coins: r.coins, xp: r.xp });
+    } catch (e) {
+      setState(e.message === "already-done" ? { coins: 0, xp: 0 } : "error");
+    }
+  }
+  const next = s.lessons[n + 1] ? { kind: "lesson", id, n: n + 1 } : null;
+  return (
+    <>
+      <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.accent }}>{`${s.name}  ·  ${l.source}`}</Text>
+      <Text style={{ fontFamily: font.bodyMedium, fontSize: 16, lineHeight: 23, color: color.gold }}>{l.intro}</Text>
+      <Section label={t.philo.inShort}><Body>{l.summary}</Body></Section>
+      <Section label={t.philo.text}>
+        <Frame cut={12} contentStyle={{ padding: 16, gap: 12 }}>
+          {l.text.map((p, i) => <Body key={i}>{p}</Body>)}
+        </Frame>
+        <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{l.note || t.philo.defaultNote}</Text>
+      </Section>
+      <Section label={t.philo.terms}>
+        {l.terms.map(([k, v]) => (
+          <Text key={k} style={{ fontFamily: font.body, fontSize: 14, lineHeight: 21, color: color.text }}>
+            <Text style={{ fontFamily: font.bodyBold, color: "#FFFFFF" }}>{`${k}: `}</Text>{v}
+          </Text>
+        ))}
+      </Section>
+      <Section label={t.philo.useIt}><Body>{l.practice}</Body></Section>
+      <Section label={t.philo.think}><Body italic>{l.question}</Body></Section>
+      <Check key={`${id}${n}`} quiz={l.quiz} onPassed={setPassed.bind(null, true)} />
+      {already ? <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.purple, textAlign: "center" }}>{t.philo.alreadyRead}</Text> : null}
+      {!already && state && typeof state === "object" ? (
+        <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 12 }}>
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.purple }}>{t.philo.marked}</Text>
+          {state.coins ? <Coins value={state.coins} sign="+" size={14} /> : null}
+          {state.xp ? <Text style={{ fontFamily: font.num, fontSize: 13, color: color.accent }}>{`+${state.xp} EXP`}</Text> : null}
+        </View>
+      ) : null}
+      {!already && !(state && typeof state === "object") ? (
+        <SysButton label={state === "saving" ? t.philo.saving : passed ? t.philo.markRead : t.philo.passFirst} onPress={markRead} disabled={!passed || state === "saving"} />
+      ) : null}
+      {state === "error" ? <Text style={{ fontFamily: font.body, fontSize: 13, color: color.dangerSoft }}>{t.philo.failed}</Text> : null}
+      {next ? (
+        <Pressable accessibilityRole="button" onPress={() => go(next, true)} style={{ minHeight: 48, justifyContent: "center", alignItems: "flex-end" }}>
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{fill(t.philo.next, { title: s.lessons[n + 1].title })}</Text>
+        </Pressable>
+      ) : null}
+    </>
+  );
+}
+
+function Situation({ player, id, go }) {
+  const { color, font } = useTheme();
+  const sit = SITUATIONS.find((s) => s.id === id);
+  return (
+    <>
+      <Body>{t.philo.situationAdvice[id]}</Body>
+      <Frame cut={12} contentStyle={{ paddingHorizontal: 14, paddingVertical: 4 }}>
+        {sit.refs.map(([sid, n], i) => {
+          const l = schoolById[sid].lessons[n];
+          return <Row key={`${sid}${n}`} first={i === 0} done={readSet(player, sid).has(n)} title={l.title} sub={`${schoolById[sid].name}: ${l.intro}`} onPress={() => go({ kind: "lesson", id: sid, n })} />;
+        })}
+      </Frame>
+      <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{t.philo.forFriend}</Text>
+    </>
+  );
+}
+
+export default function Philosophy({ user, player, onClose, start }) {
+  const { color, font } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [stack, setStack] = useState(start ? [{ kind: "home" }, start] : [{ kind: "home" }]);
+  const top = stack[stack.length - 1];
+  const go = (page, replace = false) => setStack((s) => (replace ? [...s.slice(0, -1), page] : [...s, page]));
+  const back = () => (stack.length > 1 ? setStack((s) => s.slice(0, -1)) : onClose());
+  const title = useMemo(() => {
+    if (top.kind === "school") return schoolById[top.id].name;
+    if (top.kind === "lesson") return schoolById[top.id].lessons[top.n].title;
+    if (top.kind === "situation") return t.philo.situationNames[top.id];
+    return t.philo.title;
+  }, [top]);
+  const backLabel = stack.length > 1 ? (stack[stack.length - 2].kind === "home" ? t.philo.title : stack[stack.length - 2].kind === "school" ? schoolById[stack[stack.length - 2].id].name : t.philo.back) : t.learn.title;
+  return (
+    <Modal animationType="slide" visible onRequestClose={back}>
+      <SwipeBack onBack={back}>
+        <View style={{ flex: 1, backgroundColor: color.bg }}>
+          <ScrollView key={`${top.kind}${top.id ?? ""}${top.n ?? ""}`} keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 48, paddingHorizontal: 16, maxWidth: 620, width: "100%", alignSelf: "center", gap: 16 }}>
+            <Pressable accessibilityRole="button" onPress={back} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{`‹ ${backLabel}`}</Text>
+            </Pressable>
+            <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 26, lineHeight: 32, color: "#FFFFFF" }}>{title}</Text>
+            {top.kind === "home" ? <Home player={player} go={go} /> : null}
+            {top.kind === "school" ? <School player={player} id={top.id} go={go} /> : null}
+            {top.kind === "lesson" ? <Lesson key={`${top.id}${top.n}`} user={user} player={player} id={top.id} n={top.n} go={go} /> : null}
+            {top.kind === "situation" ? <Situation player={player} id={top.id} go={go} /> : null}
+          </ScrollView>
+        </View>
+      </SwipeBack>
+    </Modal>
+  );
+}

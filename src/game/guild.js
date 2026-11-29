@@ -1,3 +1,4 @@
+import { SCHOOLS } from "./philo";
 import { GYM_TIER_BANDS, TIERS } from "./tiers";
 
 // The guild: extra quests you request yourself. Stat -> skill -> quest.
@@ -130,59 +131,8 @@ export const GYM_LENGTHS = [45, 60, 90];
 export const GYM_BAND = "4 exercises × 3 sets.";
 export const GYM_COUNTS = "Training time including warm-up, at least 4 exercises, no long phone breaks.";
 
-// Philosophy reading paths: [title, source, intro, question].
-export const PHILOSOPHY = [
-  {
-    id: "stoicism", name: "Stoicism", who: "Marcus Aurelius, Seneca, Epictetus",
-    readings: [
-      ["What is up to us", "Epictetus, Enchiridion 1", "Some things are in our control, most are not.", "What worried you today that was never up to you?"],
-      ["Not things, but judgements", "Epictetus, Enchiridion 5", "We are upset by our opinions about events, not the events.", "Which event today did your opinion make worse?"],
-      ["The morning reminder", "Marcus Aurelius, Meditations 2.1", "Expect difficult people, and don't let them make you one.", "Who will test you today, and how do you want to answer?"],
-      ["Getting out of bed", "Marcus Aurelius, Meditations 5.1", "An emperor arguing with himself to get up in the morning.", "What are you getting up for?"],
-      ["The inner retreat", "Marcus Aurelius, Meditations 4.3", "Calm is a place inside you.", "Where do you go when you need quiet?"],
-      ["On saving time", "Seneca, Letters 1", "Time is the only thing that is truly ours.", "Where did your time leak today?"],
-      ["The shortness of life", "Seneca, On the Shortness of Life 1–3", "Life is long enough if you use it.", "What are you postponing until \"later\"?"],
-      ["Practising hardship", "Seneca, Letters 18", "Live a few days on very little, so you stop fearing it.", "Which comfort could you skip for one day?"],
-    ],
-  },
-  {
-    id: "taoism", name: "Taoism", who: "Tao Te Ching, Zhuangzi",
-    readings: [
-      ["The Way that can't be named", "Tao Te Ching, chapter 1", "The real Way can't be fully put into words.", "What do you understand that you can't explain?"],
-      ["Be like water", "Tao Te Ching, chapter 8", "Water helps everything and fights nothing.", "Where could you be softer and still win?"],
-      ["The use of emptiness", "Tao Te Ching, chapter 11", "A wheel works because of the empty hub.", "What space in your day should stay empty?"],
-      ["Knowing yourself", "Tao Te Ching, chapter 33", "Knowing others is clever; knowing yourself is wise.", "What did you learn about yourself this week?"],
-      ["The soft and the stiff", "Tao Te Ching, chapter 76", "What bends survives; what is rigid breaks.", "Where are you too rigid?"],
-      ["Cook Ding", "Zhuangzi, chapter 3", "A cook whose knife never dulls because he follows the grain.", "What do you do so well it feels effortless?"],
-      ["The butterfly dream", "Zhuangzi, chapter 2", "Am I a man dreaming of a butterfly, or the reverse?", "Which of your certainties might be a dream?"],
-      ["The joy of fish", "Zhuangzi, chapter 17", "How do you know what the fish enjoy?", "How do you know what others feel?"],
-    ],
-  },
-  {
-    id: "absurdism", name: "Absurdism and existentialism", who: "Camus, Kierkegaard, Nietzsche, Sartre",
-    readings: [
-      ["The absurd", "Camus, The Myth of Sisyphus, first essay (your own copy)", "We want meaning; the world stays silent.", "When have you felt that gap?"],
-      ["Sisyphus, happy", "Camus, The Myth of Sisyphus, final chapter (your own copy)", "The rock, the hill, and choosing the struggle.", "Which daily repeat could you choose instead of endure?"],
-      ["A truth that is true for me", "Kierkegaard, Gilleleje journal, 1 August 1835", "A 22-year-old looking for the idea he can live for.", "What would yours be today?"],
-      ["The heaviest weight", "Nietzsche, The Gay Science §341", "What if you had to live this exact life again, forever?", "Would you sign today's day again?"],
-      ["The three metamorphoses", "Nietzsche, Thus Spoke Zarathustra", "Camel, lion, child.", "Which one are you right now?"],
-      ["Existence before essence", "Sartre, Existentialism Is a Humanism (your own copy)", "You are what you do, not what you were born as.", "What did your actions say about you today?"],
-      ["An invincible summer", "Camus, Return to Tipasa (your own copy)", "Finding warmth inside yourself in a hard season.", "What is your invincible summer?"],
-    ],
-  },
-  {
-    id: "buddhism", name: "Buddhism and Zen", who: "Dhammapada, the suttas, The Gateless Gate",
-    readings: [
-      ["Mind comes first", "Dhammapada, chapter 1", "What we think shapes what we become.", "Which thought shaped your day?"],
-      ["The four noble truths", "The first sermon (Dhammacakkappavattana Sutta)", "Suffering, its cause, its end, and the path.", "What are you holding onto too tightly?"],
-      ["Taming the mind", "Dhammapada, chapter 3", "The mind is restless like a fish on dry land.", "When did your mind run off today?"],
-      ["Mindfulness of breathing", "Satipatthana Sutta, the breathing section", "Read it, then sit for 10 minutes.", "What did you notice?"],
-      ["The raft", "Alagaddupama Sutta (MN 22)", "Teachings are a raft: use it to cross, then leave it.", "Which rule of yours has done its job?"],
-      ["Wash your bowl", "The Gateless Gate, case 7", "Enlightenment is finishing breakfast and washing the bowl.", "Which small task could you do fully today?"],
-      ["Mu", "The Gateless Gate, case 1", "A koan you can't answer with logic.", "Sit with it for 10 minutes. What happened?"],
-    ],
-  },
-];
+// Philosophy reading paths: [title, source, intro, question], built from the full lessons in game/philo.
+export const PHILOSOPHY = SCHOOLS.map((sc) => ({ id: sc.id, name: sc.name, who: sc.who, readings: sc.lessons.map((l) => [l.title, l.source, l.intro, l.question]) }));
 const schoolById = Object.fromEntries(PHILOSOPHY.map((p) => [p.id, p]));
 
 // Quest ids: "g:<skill>[:<tier>]", "g:gym:<session>:<minutes>[:<tier>]", "g:philo:<school>:<reading index>". Tier 0–2.
