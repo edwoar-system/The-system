@@ -71,6 +71,8 @@ jobs:
           EXPO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # The Apple developer account is an individual one (without this, setup picked "Enterprise" and Apple refused).
+          EXPO_APPLE_TEAM_TYPE: INDIVIDUAL
           # Upload the folder as it is now (with the version set above), not the last commit.
           EAS_NO_VCS: "1"
           SETUP: ${{ inputs.setup }}
