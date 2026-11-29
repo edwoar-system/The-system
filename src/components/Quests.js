@@ -27,6 +27,7 @@ import Schedule from "./Schedule";
 import { busyBlocks, hhmm, suggestTimes } from "../game/schedule";
 import DidIt from "./DidIt";
 import Evening from "./Evening";
+import BestSelf from "./BestSelf";
 import { JOURNAL_FROM_HOUR, journaledToday, tomorrowNote } from "../game/journal";
 import Hud from "./Hud";
 import { courseForSkill } from "../game/courses";
@@ -503,6 +504,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
 
         <Hud user={user} player={player} />
         <SituationLine user={user} player={player} situation={sit} weather={weather} />
+        {!needsFirst(player) ? <BestSelf user={user} player={player} onLog={() => setDidOpen(true)} style={{ marginTop: 8, marginHorizontal: 18 }} /> : null}
         {/* Last night's "one thing for tomorrow". */}
         {tomorrowNote(player, nowD) ? (
           <Text style={{ marginTop: 10, marginHorizontal: 18, fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 20, color: color.gold }}>{fill(t.evening.yesterday, { text: tomorrowNote(player, nowD) })}</Text>

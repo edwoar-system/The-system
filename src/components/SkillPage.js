@@ -25,6 +25,9 @@ import { courseForSkill } from "../game/courses";
 import { PLAN_TIMES, WEEKDAYS } from "../game/weekplan";
 import { patchProfile, setWeekPlan } from "../lib/player";
 import GearAsk from "./GearAsk";
+import Guide from "./Guide";
+import { guideFor } from "../game/guides";
+import { buildsOn, helpsWith } from "../game/skilltree";
 import { gearOf, hasGear } from "../game/gear";
 import { goalFor } from "../game/goals";
 
@@ -159,7 +162,8 @@ function WeekPlan({ user, player, id }) {
   );
 }
 
-export default function SkillPage({ user, player, id, onBack, onRequest, onOpenCourse, initialPlacement = null }) {
+export default function SkillPage({ user, player, id, onBack, onRequest, onOpenCourse, onOpenSkill, initialPlacement = null }) {
+  const [guideOpen, setGuideOpen] = useState(false);
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const skill = skillById[id];
@@ -280,6 +284,26 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
         </View>
         {/* A skill that needs something asks that first. */}
         {hasGear(player?.profile, id) === undefined && gearOf(id) ? <View style={{ marginTop: 14 }}><GearAsk user={user} player={player} skill={id} boxed /></View> : null}
+        {/* The guide, and how this skill connects to others. */}
+        {guideFor(id) ? <View style={{ marginTop: 14 }}><SysButton label={t.guide.open} onPress={() => setGuideOpen(true)} /></View> : null}
+        {buildsOn(id).length || helpsWith(id).length ? (
+          <View style={{ marginTop: 14, gap: 8 }}>
+            {[[t.guide.buildsOn, buildsOn(id)], [t.guide.helpsWith, helpsWith(id)]].filter(([, list]) => list.length).map(([label, list]) => (
+              <View key={label} style={{ gap: 6 }}>
+                <Label tone={color.hi}>{label}</Label>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                  {list.map((s) => (
+                    <Pressable key={s} accessibilityRole="button" onPress={onOpenSkill ? () => onOpenSkill(s) : undefined} disabled={!onOpenSkill}
+                      style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.28)" }}>
+                      <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.text }}>{skillById[s]?.name ?? s}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {guideOpen ? <Guide user={user} player={player} skill={id} onClose={() => setGuideOpen(false)} onSkill={onOpenSkill ? (s) => { setGuideOpen(false); onOpenSkill(s); } : null} /> : null}
 
         {/* Progress inside the rank */}
         <View style={{ marginTop: 20, paddingHorizontal: 4 }}>

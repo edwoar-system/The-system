@@ -30,6 +30,7 @@ const TASKS = [
   { id: "core", skill: "core", title: "Plank, 3 × 45 s", how: "Straight line, 30 s rest between holds.", minutes: 5, difficulty: "normal" },
   { id: "iso", skill: "iso", title: "Wall sit, 3 × 45 s", how: "Thighs level with the floor, back flat on the wall.", minutes: 5, difficulty: "normal" },
   { id: "dips", skill: "dips", title: "3 sets of dips", how: "Two chairs or a bench. Elbows back, slow down.", minutes: 6, difficulty: "normal" },
+  { id: "skatetrainer", skill: "skate", title: "Board trainer, 10 min", how: "Ollies, nollies or shuvits on your trainer. Count clean landings.", minutes: 10, difficulty: "normal" },
   { id: "planche", skill: "planche", title: "Planche leans, 5 min", how: "Wrists warm, arms straight, lean until your shoulders pass your hands. 5 holds of 10 s.", minutes: 5, difficulty: "normal" },
   { id: "handstand", skill: "handstand", title: "Handstand practice, 10 min", how: "Wall holds or kick-ups. Short tries, full rest.", minutes: 10, difficulty: "normal" },
   { id: "kettlebell", skill: "kettlebell", title: "50 kettlebell swings", how: "Or a heavy backpack. Hips snap, arms just hold on.", minutes: 6, difficulty: "normal" },

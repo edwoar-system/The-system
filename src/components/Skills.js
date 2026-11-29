@@ -80,7 +80,7 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
   if (guildFor) return <SwipeBack onBack={() => setGuildFor(null)}><Guild user={user} player={player} initialSkill={guildFor} onClose={() => setGuildFor(null)} onAccepted={(id) => { const from = guildFor; setGuildFor(null); onGoToQuest?.({ id, slot: "guild" }, from); }} /></SwipeBack>;
   if (open) return <SwipeBack onBack={() => { setOpen(null); setPlaceAt(null); }}><SkillPage key={`${open}-${placeAt?.rank ?? ""}`} user={user} player={player} id={open} onBack={() => { setOpen(null); setPlaceAt(null); }} onRequest={() => setGuildFor(open)}
     initialPlacement={placeAt?.id === open && placeAt.rank > (skillView(open, player.skills?.[open]).rank + 1) ? placeAt.rank : null}
-    onOpenCourse={onOpenCourse ? (cid) => onOpenCourse(cid, open) : null} /></SwipeBack>;
+    onOpenCourse={onOpenCourse ? (cid) => onOpenCourse(cid, open) : null} onOpenSkill={(s) => { setOpen(s); setPlaceAt(null); }} /></SwipeBack>;
 
   const today = dayNum();
   const view = (id) => skillView(id, player.skills?.[id], today);

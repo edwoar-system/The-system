@@ -154,6 +154,10 @@ function GoalsForm({ draft, set }) {
   const put = (list) => set({ goals: list });
   return (
     <View style={{ gap: 10 }}>
+      {/* The best version of you: the person these goals add up to. */}
+      <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.gold }}>{t.bestSelf.tuneLabel}</Text>
+      <TextInput value={draft.bestSelf ?? ""} onChangeText={(bestSelf) => set({ bestSelf })} multiline maxLength={400} placeholder={t.bestSelf.placeholder} placeholderTextColor={color.muted} accessibilityLabel={t.bestSelf.tuneLabel}
+        style={{ minHeight: 70, padding: 12, fontFamily: font.body, fontSize: 15, lineHeight: 21, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)", textAlignVertical: "top" }} />
       {goals.map((g, i) => (
         <GoalRow key={g.id ?? i} goal={g} onChange={(patch) => put(goals.map((x, k) => (k === i ? { ...x, ...patch } : x)))} onRemove={() => put(goals.filter((_, k) => k !== i))} />
       ))}
@@ -293,7 +297,7 @@ function patchFor(part, d) {
     const goals = (d.goals ?? []).map((g) => ({ id: g.id, text: String(g.text ?? "").trim().slice(0, 120), by: g.by ?? "1y", skills: g.skills ?? [] })).filter((g) => g.text || g.skills.length).slice(0, MAX_GOALS);
     // A skill linked to a goal is one you train: it's ticked under "What you're into" too.
     const picked = [...new Set([...(d.picked ?? [...interestSkills(d)]), ...goals.flatMap((g) => g.skills)])];
-    return { goals, picked, interests: pickedGroups(picked) };
+    return { goals, picked, interests: pickedGroups(picked), bestSelf: String(d.bestSelf ?? "").trim().slice(0, 400) || null };
   }
   if (part === "interests") { const picked = d.picked ?? []; return { picked, interests: pickedGroups(picked), levels: d.levels ?? {} }; }
   if (part === "drive") return { drive: d.drive ?? null };

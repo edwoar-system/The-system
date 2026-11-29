@@ -14,7 +14,7 @@ export default function GearAsk({ user, player, skill, boxed = false, showName =
   if (!g) return null;
   const now = hasGear(player?.profile, skill);
   const name = skillById[skill]?.name ?? skill;
-  const options = g.places ? [...g.places.map((p) => [p, t.gear.places[p]]), [false, t.gear.nowhere]] : [[true, t.gear.yes], [false, t.gear.no]];
+  const options = g.places ? [...g.places.map((p) => [p, t.gear.places[p]]), [false, t.gear.none?.[skill] ?? t.gear.nowhere]] : [[true, t.gear.yes], [false, t.gear.no]];
   const question = g.places ? fill(t.gear.where, { skill: name.toLowerCase() }) : fill(t.gear.ask, { need: g.need });
   return (
     <View style={[{ gap: 8 }, boxed ? { padding: 12, borderWidth: 1, borderColor: color.gold } : null]}>

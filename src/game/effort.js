@@ -14,7 +14,7 @@ export const setupMinutes = (q) => (q?.setup != null ? q.setup : SETUP[q?.skill]
 
 // Quests you do outside: bad weather makes them harder (swap them, or go anyway for a bonus).
 export const OUTDOOR = ["running", "cycle", "zone2", "sprints", "walk", "golf", "skate", "windsurf", "snowboard", "ski", "surf", "tennis", "football", "light"];
-export const isOutdoor = (q) => !!q && (OUTDOOR.includes(q.skill) || q.outdoor === true);
+export const isOutdoor = (q) => !!q && q.where !== "home" && (OUTDOOR.includes(q.skill) || q.outdoor === true);
 
 // Where a quest can be done. Situations: home, out, training, travelling, school.
 //   anywhere: phone, book or your head (languages, reading, breathing, meditation, philosophy, people)
