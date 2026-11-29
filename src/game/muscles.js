@@ -83,6 +83,8 @@ const SKILL_MUSCLES = {
   pullups: { lats: 1, rhomboids: 0.7, midTraps: 0.5, lowerTraps: 0.5, biceps: 0.8, brachialis: 0.7, forearmFlexors: 0.5, rearDelt: 0.4, abs: 0.2 },
   dips: { lowerChest: 1, upperChest: 0.4, tricepsLateral: 1, tricepsLong: 0.8, frontDelt: 0.6 },
   handstand: { frontDelt: 1, sideDelt: 0.8, tricepsLateral: 0.6, tricepsLong: 0.5, upperTraps: 0.6, serratus: 0.5, abs: 0.4, forearmFlexors: 0.4 },
+  planche: { frontDelt: 1, serratus: 0.9, lowerChest: 0.5, upperChest: 0.5, tricepsLateral: 0.5, biceps: 0.3, abs: 0.6, forearmFlexors: 0.6, lowerBack: 0.3 },
+  frontlever: { lats: 1, abs: 0.9, rearDelt: 0.6, lowerTraps: 0.6, rhomboids: 0.5, tricepsLong: 0.5, biceps: 0.3, forearmFlexors: 0.6, hipFlexors: 0.4 },
   pistol: { quads: 1, gluteMax: 0.8, gluteMed: 0.6, adductors: 0.4, calves: 0.3, abs: 0.3 },
   toes: { gastrocnemius: 1, soleus: 1, tibialis: 0.3 },
   iso: { abs: 1, quads: 0.6, forearms: 0.6, lats: 0.3, shoulders: 0.3 },

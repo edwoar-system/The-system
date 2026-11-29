@@ -172,7 +172,7 @@ function todayRows(player, day) {
     ...(day.side?.done ? [{ key: "side", title: titleOf(day.side.id), tag: t.log.side }] : []),
     ...(day.guild ?? []).filter((g) => g.done).map((g) => ({ key: g.id, title: titleOf(g.id) })),
     ...(day.programs ?? []).filter((g) => g.done).map((g) => ({ key: g.id, title: titleOf(g.id) })),
-    ...(day.did ?? []).map((x, i) => ({ key: `did${i}`, title: `${skillById[x.skill]?.name ?? x.skill}, ${x.minutes} min`, tag: t.did.levels[x.level] })),
+    ...(day.did ?? []).map((x, i) => ({ key: `did${i}`, title: x.note ? `${skillById[x.skill]?.name ?? x.skill}: ${x.note}` : `${skillById[x.skill]?.name ?? x.skill}, ${x.minutes} min`, tag: t.did.levels[x.level] })),
     ...(day.end?.done ? [{ key: "end", title: t.log.evening }] : []),
     ...(player.todos ?? []).filter((x) => x.done && x.doneOn === today && !(day.side?.id === `todo:${x.id}`)).map((x) => ({ key: `t${x.id}`, title: x.title, tag: t.log.todo })),
     ...(day.journal ? [{ key: "journal", title: t.evening.logged }] : []),

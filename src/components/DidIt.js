@@ -31,6 +31,7 @@ export default function DidIt({ user, player, onClose, onDone }) {
   const [level, setLevel] = useState("play");
   const [minutes, setMinutes] = useState(DID_LEVELS.play.def);
   const [q, setQ] = useState("");
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const mine = didSkills(player);
@@ -47,7 +48,7 @@ export default function DidIt({ user, player, onClose, onDone }) {
     setError(false);
     const id = open ? open.id : didId(skill, level, minutes);
     try {
-      const r = await completeQuest(user.uid, id, open ? open.slot : "did");
+      const r = await completeQuest(user.uid, id, open ? open.slot : "did", null, open ? {} : { note });
       doneFeel();
       onDone?.(r, id);
     } catch {
@@ -99,6 +100,8 @@ export default function DidIt({ user, player, onClose, onDone }) {
               <View style={{ flexDirection: "row", gap: 6 }}>
                 {DID_LEVELS[level].minutes.map((m) => <Chip key={m} wide label={fill(t.did.min, { n: m })} on={minutes === m} onPress={() => setMinutes(m)} />)}
               </View>
+              <TextInput value={note} onChangeText={setNote} maxLength={80} placeholder={t.did.notePlaceholder} placeholderTextColor={color.muted} accessibilityLabel={t.did.note}
+                style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
               {open ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, lineHeight: 18, color: color.gold }}>{fill(t.did.counts, { quest: open.title })}</Text> : null}
               {reward && !open ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>

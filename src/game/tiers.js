@@ -18,6 +18,8 @@ export const TIERS = {
   grip: [["Heavy farmer carries, towel hangs and gripper sets", 15, "hard"], ["Max-weight carries, plate pinches and one-arm hangs", 20, "hard"]],
   dips: [["6 sets at 60% of your max, plus ring support holds", 20, "hard"], ["Weighted dips 5 × 5, then ring dips", 25, "hard"]],
   handstand: [["15 min free-handstand practice, 10 kick-ups to a hold", 15, "hard"], ["20 min: presses, straddle holds and one-arm shifts", 20, "hard"]],
+  planche: [["15 min: tuck planche holds and pseudo planche push-ups", 15, "hard"], ["20 min: advanced tuck and straddle holds, planche push-up negatives", 20, "hard"]],
+  frontlever: [["15 min: advanced tuck holds and tuck front lever raises", 15, "hard"], ["20 min: one-leg and straddle holds, front lever pull-up negatives", 20, "hard"]],
   kettlebell: [["The full Simple & Sinister session, timed", 25, "hard"], ["S&S with your next bell up, plus presses", 30, "hard"]],
   // AGI
   running: [["Intervals: 6 × 800 m at 10K pace, or a 60-min long run", 50, "hard"], ["Tempo run 30 min at threshold, or a 90-min long run", 75, "hard"]],

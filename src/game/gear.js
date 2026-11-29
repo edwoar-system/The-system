@@ -6,6 +6,7 @@ export const GEAR = {
   kettlebell: { need: "a kettlebell (or a heavy backpack)", get: "Get something to swing", how: "A backpack with books or water bottles works. A 12–16 kg kettlebell if you want the real one.", places: ["home", "gym"] },
   cube: { need: "a Rubik's cube", get: "Get a Rubik's cube", how: "A cheap speed cube turns better than the old kind." },
   pullups: { need: "a pull-up bar", get: "Find somewhere to do pull-ups", how: "A doorway bar for home, or find a playground or park bar near you.", places: ["home", "gym", "park"] },
+  frontlever: { need: "a bar to hang from", get: "Find a bar for front lever", how: "A doorway bar works for tuck holds; a park or gym bar is higher and easier.", places: ["home", "gym", "park"] },
   dips: { need: "somewhere to do dips", get: "Find somewhere to do dips", how: "Two sturdy chairs, a dip station at the gym, or parallel bars at a park.", places: ["home", "gym", "park"] },
   music: { need: "an instrument", get: "Get access to an instrument", how: "Borrow one, rent one, or start with a free piano or guitar app." },
   skate: { need: "a skateboard", get: "Get a skateboard", how: "Borrow one first to see if you like it. A helmet is a good idea too." },

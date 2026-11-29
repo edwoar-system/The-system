@@ -16,7 +16,7 @@ export const interestOfSkill = (skill) => INTERESTS.find((i) => i.skills.include
 
 // Interests: groups of skills. Picked interests are preferred in main quests and guild suggestions.
 export const INTERESTS = [
-  { id: "strength", name: "Strength training", skills: ["gym", "pushups", "pullups", "pistol", "iso", "core", "grip", "dips", "kettlebell", "handstand"] },
+  { id: "strength", name: "Strength training", skills: ["gym", "pushups", "pullups", "pistol", "iso", "core", "grip", "dips", "kettlebell", "handstand", "planche", "frontlever"] },
   { id: "climbing", name: "Climbing", skills: ["boulder", "fingers"] },
   { id: "endurance", name: "Running and endurance", skills: ["running", "rope", "sprints", "swim", "cycle", "zone2", "walk"] },
   { id: "sport", name: "Sports and moves", skills: ["skate", "golf", "windsurf", "footwork", "boxing", "breakdance", "snowboard", "ski", "surf", "tennis", "football", "basketball", "juggling"] },

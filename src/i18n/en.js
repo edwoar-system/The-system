@@ -1747,6 +1747,8 @@ export default {
     levelSub: { play: "Just did it, no minimum. Keeps the skill fresh.", train: "A real session. Counts toward your rank.", push: "As hard as you could. Pays the most." },
     howLong: "Minutes, roughly",
     min: "{n}",
+    note: "What exactly (optional)",
+    notePlaceholder: "What exactly? e.g. 30 s tuck planche (optional)",
     counts: "This ticks off your quest: {quest}",
     save: "LOG IT",
     saving: "LOGGING…",

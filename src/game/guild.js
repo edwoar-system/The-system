@@ -18,6 +18,8 @@ const RAW = {
     ["grip", "Grip", "5 farmer carries or dead hangs", "Hold until your grip fails.", 10, "normal", "workout"],
     ["dips", "Dips", "3 sets of 50% of your max", "Shoulders below elbows at the bottom.", 15, "hard", "workout"],
     ["handstand", "Handstand", "10 min wall practice, 5 holds", "Stomach to the wall, body in a straight line.", 10, "normal", "skill"],
+    ["planche", "Planche", "Planche leans and tuck holds: 6 short holds", "Straight arms, shoulders past your hands, back rounded. Warm up your wrists first; stop before your form breaks.", 12, "hard", "skill"],
+    ["frontlever", "Front lever", "Tuck front lever: 6 short holds", "Hang from a bar, arms straight, pull your body flat with knees tucked. Squeeze the bar down to your hips.", 12, "hard", "skill"],
     ["kettlebell", "Kettlebell", "15 min swings and goblet squats", "The hips drive the swing, not the arms. No kettlebell? A backpack filled with books works for both.", 15, "normal", "workout"],
   ],
   AGI: [

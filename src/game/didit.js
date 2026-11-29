@@ -7,7 +7,7 @@ import { interestSkills } from "./profile";
 
 // play: no minimum, keeps the skill fresh (no rank session). train: a real session. push: to your limit.
 export const DID_LEVELS = {
-  play: { difficulty: "easy", minutes: [5, 10, 20], def: 5, session: false },
+  play: { difficulty: "easy", minutes: [1, 5, 10, 20], def: 5, session: false },
   train: { difficulty: "normal", minutes: [15, 30, 45, 60], def: 30, session: true },
   push: { difficulty: "hard", minutes: [10, 20, 30, 60, 90], def: 30, session: true },
 };
