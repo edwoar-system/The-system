@@ -8,7 +8,7 @@ import { useWeather } from "../lib/weather";
 import { fitsSituation, isOutdoor } from "../game/effort";
 import SituationLine from "./SituationLine";
 import { logCheck } from "../lib/habits";
-import { dayEndHour, deadlineOf, extraPrice } from "../game/penalty";
+import { dayEndHour, deadlineOf, extraPrice, penaltyOn, setupDone } from "../game/penalty";
 import { isHard } from "../game/hard";
 import { quickLog } from "../lib/quick";
 import { SIDE_BONUS, todayKey } from "../game/quests";
@@ -682,12 +682,12 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
                   <Label tone={color.danger} style={{ letterSpacing: 4, fontSize: 12 }}>{t.board.warning}</Label>
                   <HelpDot term="penalty" size={18} />
                 </View>
-                {countdown && !day.first ? (
+                {countdown && !day.first && penaltyOn(player, day.date) ? (
                   <Text style={{ fontFamily: font.num, fontSize: 20, color: color.danger, fontVariant: ["tabular-nums"] }}>{countdown}</Text>
                 ) : null}
               </View>
               <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: "#E6B3B9" }}>
-                {day.first ? t.board.firstDay : countdown ? fill(t.board.warningText, { time: deadlineClock }) : t.board.deadlinePassed}
+                {day.first ? t.board.firstDay : !setupDone(player) ? t.board.noSetup : !penaltyOn(player, day.date) ? t.board.penaltyOff : countdown ? fill(t.board.warningText, { time: deadlineClock }) : t.board.deadlinePassed}
               </Text>
             </View>
           )}

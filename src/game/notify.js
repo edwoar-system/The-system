@@ -3,7 +3,7 @@
 import { myLines, pickLine } from "./voice";
 import { questById, todayKey } from "./quests";
 import { URGENT } from "./urgent";
-import { dayEndHour, isInPenalty } from "./penalty";
+import { dayEndHour, isInPenalty, penaltyOn } from "./penalty";
 import { ladderById, RANKS } from "./ladders";
 import { guildQuest, skillById } from "./guild";
 import { dayNum, skillView, trialState, TRIAL_DAYS } from "./skills";
@@ -176,7 +176,7 @@ export function notificationPlan(player, uid, now = new Date()) {
         body: `${mainsOpen > 0 && openTitles.length ? `${fill(t.notify.forgot, { list: listOf(openTitles) })} ` : ""}${t.notify.bedBody}\n${voiceLine(key, 9, player)}`, data: { kind: "quests" } });
       if (hard) add({ id: `bedtime2-${key}`, date: new Date(endAt.getTime() + 30 * 60000), title: t.notify.bedTitle2, body: t.notify.bedBody2, data: { kind: "quests" } });
     }
-    if (s.penalty && mainsOpen > 0 && !(d === 0 && isInPenalty(player))) {
+    if (s.penalty && mainsOpen > 0 && penaltyOn(player, key) && !(d === 0 && (isInPenalty(player) || day?.first))) {
       add({ id: `penalty-${key}`, date: new Date(endAt.getTime() + 60000), title: t.notify.penaltyTitle, body: t.notify.penaltyBody, data: { kind: "status" } });
     }
     if (s.water) {

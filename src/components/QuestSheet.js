@@ -101,6 +101,8 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
   const [typedMin, setTypedMin] = useState("");
   const [wordOpen, setWordOpen] = useState(false); // "how long", typed instead of using the timer
   const [count, setCount] = useState(0);
+  // Reps matter for workouts and climbs (and trials that test reps); for a run or stretching they're one tap away.
+  const [showCount, setShowCount] = useState(() => need?.kind !== "max" && (!!need || ["workout", "climb"].includes(q?.type)));
   const [elapsed, setElapsed] = useState(0); // seconds, while paused
   const [runningSince, setRunningSince] = useState(null);
   const [now, setNow] = useState(() => Date.now());
@@ -266,6 +268,7 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
                   <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.sheet.optional}</Text>
                 </View>
                 {/* Reps and time, both optional: count, run the timer, or just type how long it took. */}
+                {showCount ? (<>
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{t.sheet.count.toUpperCase()}</Text>
                   <View style={{ gap: 10 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
@@ -282,6 +285,11 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
                     </View>
                   </View>
                 <View style={{ height: 1, backgroundColor: color.line }} />
+                </>) : (
+                  <Pressable accessibilityRole="button" onPress={() => setShowCount(true)} hitSlop={8}>
+                    <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.accent }}>{t.sheet.addCount}</Text>
+                  </Pressable>
+                )}
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{t.sheet.timer.toUpperCase()}</Text>
                   <View style={{ alignItems: "center", gap: 10 }}>
                     <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.num, fontSize: 56, lineHeight: 60, color: typed > 0 ? color.muted : "#FFFFFF", fontVariant: ["tabular-nums"] }}>{clock(timerSeconds)}</Text>

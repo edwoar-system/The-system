@@ -71,13 +71,17 @@ export function penaltyDue(day, player, now = Date.now()) {
   if (!day?.date || day.penaltyChecked || day.first || needsFirst(player)) return null;
   if (!Array.isArray(day.mains) || day.mains.every((m) => m.done)) return null;
   if (now < deadlineOf(day.date, player?.profile, day.extraMin ?? 0)) return null;
-  if (severityFor(player, day.date) === "off") return null;
+  if (!penaltyOn(player, day.date)) return null;
   if (now >= penaltyUntil(day.date, severityFor(player, day.date))) return null; // already over (app wasn't opened)
   return (player.shields ?? 0) > 0 ? "shield" : "penalty";
 }
 
 export const isInPenalty = (player, now = Date.now()) =>
   player?.penalty?.status === "active" && now < player.penalty.until;
+
+// Pressure is opt-in: no Penalty Zone until the player has locked in their setup, or when it's set to off.
+export const setupDone = (player) => !!(player?.setupLocked || player?.penaltySeverity);
+export const penaltyOn = (player, dateKey) => setupDone(player) && severityFor(player, dateKey) !== "off";
 
 // A severity change made after setup counts from the next day, so you can't soften tonight's penalty at 20:59.
 export function severityFor(player, dateKey) {

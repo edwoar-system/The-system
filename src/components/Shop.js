@@ -169,7 +169,7 @@ export default function Shop({ user, player, onClose }) {
           {active ? (
             <Frame kind="premium" cut={12} contentStyle={{ padding: 16, gap: 6 }}>
               <Label tone={color.hi}>{t.shop.active}</Label>
-              <Text style={{ fontFamily: font.bold, fontSize: 20, color: "#FFFFFF" }}>{fill(t.shop.activeLine, { kind: active.kind === "mixed" ? t.shop.mixed : t.shop.kinds[active.kind], left: leftText(active.end - now) })}</Text>
+              <Text style={{ fontFamily: font.bold, fontSize: 20, color: "#FFFFFF" }}>{fill(t.shop.activeLine, { kind: active.kind === "mixed" ? t.shop.mixed : t.shop.kinds[active.kind], left: leftText(Math.min(active.end - now, active.end - (active.start ?? now))) })}</Text>
               <Pressable accessibilityRole="button" onPress={end} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{refund.coins ? fill(t.shop.endNow, { n: refund.coins }) : t.shop.endNowNone}</Text>
               </Pressable>
