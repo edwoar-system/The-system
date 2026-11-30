@@ -78,6 +78,7 @@ const RAW = {
     ["writing", "Writing", "300 words", "An essay idea, a story or a letter.", 20, "normal", "create"],
     ["poetry", "Poems & quotes", "one short poem, or 3 quotes of your own", "Start from one thing you saw or felt today. No rhyme needed: cut every word that isn't pulling its weight. A quote is one true sentence you'd put on a wall.", 15, "normal", "create"],
     ["memory", "Memory", "Learn a short list by heart", "Say it back without looking.", 15, "normal", "study"],
+    ["newwords", "New words", "Learn today's word and use it once", "Read the word and how it's used, write two sentences of your own, then use it today: in a conversation, a message or your journal.", 10, "easy", "study"],
     ["morse", "Morse code", "10 min: learn 5 letters", "Decode a message at the end.", 10, "easy", "language"],
     ["music", "Music", "20 min instrument or theory", "Practise, don't just play what you know.", 20, "normal", "create"],
     ["crafts", "Crafts and drawing", "30 min making something", "With your hands, start to finish.", 30, "easy", "create"],

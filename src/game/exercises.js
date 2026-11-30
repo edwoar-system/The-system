@@ -60,7 +60,11 @@ export const MORE_EXERCISES = [
   // Grip and fingers
   x("deadHang", "Dead hang", "grip", "secs", 3, 30, { forearmFlexors: 1, lats: 0.4, rotatorCuff: 0.3 }, "Hang from a bar with straight arms, shoulders slightly engaged. Builds grip and opens the shoulders."),
   x("fingerExt", "Finger extensions (rubber band)", "grip", "reps", 3, 20, { forearmExtensors: 1 }, "A rubber band around your fingertips, open your fingers against it. Balances climbing grip and protects your elbows."),
-  x("fingertipPushup", "Fingertip push-ups", "grip", "reps", 3, 5, { forearmFlexors: 1, lowerChest: 0.5, tricepsLateral: 0.5 }, "Push-ups on your fingertips. Start on your knees; stop if a finger hurts."),
+  x("fingertipPushup", "Fingertip push-ups", "grip", "reps", 3, 5, { forearmFlexors: 1, lowerChest: 0.5, tricepsLateral: 0.5 }, "Push-ups on all five fingertips, fingers slightly bent like claws. Start on your knees; stop if a finger hurts.", { also: ["push"] }),
+  x("knucklePushup", "Knuckle push-ups", "push", "reps", 3, 10, { lowerChest: 1, tricepsLateral: 0.7, frontDelt: 0.5, forearmFlexors: 0.4, forearmExtensors: 0.4 }, "On your fists, wrists straight, weight on the first two knuckles. Easier on the wrists than flat hands; on a soft floor at first.", { also: ["grip"] }),
+  x("fourFingerPushup", "Four-finger push-ups", "grip", "reps", 3, 5, { forearmFlexors: 1, lowerChest: 0.5, tricepsLateral: 0.5 }, "Fingertip push-ups without the little fingers. Only once five-finger ones feel easy.", { also: ["push"] }),
+  x("threeFingerPushup", "Three-finger push-ups", "grip", "reps", 3, 3, { forearmFlexors: 1, lowerChest: 0.5, tricepsLateral: 0.5 }, "Thumb, index and middle finger. Advanced: build up over months, a few reps at a time.", { also: ["push"] }),
+  x("pushupMix", "Push-up mix (flat, knuckle, fingertip)", "grip", "reps", 3, 12, { lowerChest: 1, tricepsLateral: 0.7, forearmFlexors: 0.8, frontDelt: 0.5 }, "One set going through flat hands, then knuckles, then fingertips without resting (for example 6, 4, 2). A good way to test yourself.", { also: ["push"] }),
   x("riceBucket", "Rice bucket", "grip", "secs", 3, 60, { forearmFlexors: 0.8, forearmExtensors: 0.8 }, "Hands in a bucket of rice: grab, open, twist. Gentle finger conditioning for climbers."),
   x("towelHang", "Towel hang", "grip", "secs", 3, 20, { forearmFlexors: 1, lats: 0.3 }, "Hang from two towels over a bar. Much harder grip than the bar itself."),
   // Cardio

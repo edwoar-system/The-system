@@ -21,6 +21,8 @@ import { DIFF_SETS, difficultyOf } from "../game/difficulty";
 import { needsWhy, whyNow } from "../game/why";
 import { gearOf, hasGear } from "../game/gear";
 import GearAsk from "./GearAsk";
+import WordOfDay, { WordCard } from "./WordOfDay";
+import { wordOfDay } from "../game/words";
 import { goalFor } from "../game/goals";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -96,7 +98,8 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
   const insets = useSafeAreaInsets();
   const q = questId ? getQuest(questId) : null;
   const need = q?.trial?.need ?? null;
-  const [typedMin, setTypedMin] = useState(""); // "how long", typed instead of using the timer
+  const [typedMin, setTypedMin] = useState("");
+  const [wordOpen, setWordOpen] = useState(false); // "how long", typed instead of using the timer
   const [count, setCount] = useState(0);
   const [elapsed, setElapsed] = useState(0); // seconds, while paused
   const [runningSince, setRunningSince] = useState(null);
@@ -221,6 +224,13 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
 
             {q.skill && gearOf(q.skill) && hasGear(player?.profile, q.skill) === undefined ? <GearAsk user={user} player={player} skill={q.skill} boxed /> : null}
             {q.skill && goalFor(player?.profile, q.skill) ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, lineHeight: 18, color: color.gold }}>{fill(t.tune.forGoal, { goal: goalFor(player.profile, q.skill).text })}</Text> : null}
+            {q.skill === "newwords" ? (
+              <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
+                <WordCard w={wordOfDay(user.uid, todayKey())} />
+                <SysButton label={t.words.open} onPress={() => setWordOpen(true)} />
+              </Frame>
+            ) : null}
+            {wordOpen ? <WordOfDay user={user} player={player} onClose={() => setWordOpen(false)} /> : null}
             {q.at ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.accent }}>{t.gear.atLine[q.at]}</Text> : null}
             {q.gearFor ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{t.gear.afterThis}</Text> : null}
 

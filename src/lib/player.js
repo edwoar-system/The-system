@@ -142,3 +142,18 @@ export function setNotify(uid, kind, on) {
 export function setReminders(uid, reminders) {
   return updateDoc(doc(db, "players", uid), { reminders, updatedAt: serverTimestamp() });
 }
+
+// Your sentences for a new word (game/words.js), kept per word for the word bank.
+export function saveWordSentences(uid, word, sentences) {
+  return updateDoc(doc(db, "players", uid), { [`words.${word}.s`]: sentences.map((x) => String(x).trim().slice(0, 200)).filter(Boolean), [`words.${word}.at`]: Date.now(), updatedAt: serverTimestamp() });
+}
+
+// Where the weather is for (a city you searched), when location is off or not available.
+export function setWeatherPlace(uid, place) {
+  return updateDoc(doc(db, "players", uid), { weatherPlace: place ?? null, updatedAt: serverTimestamp() });
+}
+
+// Mark today's word as used (the word bank lists used words).
+export function markWordUsed(uid, word, date) {
+  return updateDoc(doc(db, "players", uid), { [`words.${word}.used`]: date, updatedAt: serverTimestamp() });
+}

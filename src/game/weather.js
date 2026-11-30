@@ -20,3 +20,38 @@ export function badWeather(w) {
   if ((w.temp ?? 10) >= 33) return "heat";
   return null;
 }
+
+// What a WMO weather code looks like: the icon to draw and the i18n key for its name.
+export function weatherKind(code) {
+  if (code === 0) return "clear";
+  if (code === 1 || code === 2) return "partly";
+  if (code === 3) return "cloudy";
+  if (code === 45 || code === 48) return "fog";
+  if ([51, 53, 55, 56, 57].includes(code)) return "drizzle";
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return "rain";
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return "snow";
+  if ([95, 96, 99].includes(code)) return "storm";
+  return "cloudy";
+}
+
+// The best hour to be outside in the next daylight hours: the lowest chance of rain, then the warmest.
+export function bestOutdoorHour(hourly) {
+  const light = (hourly ?? []).filter((h) => h.day).slice(0, 14);
+  if (!light.length) return null;
+  return [...light].sort((a, b) => a.rain - b.rain || b.temp - a.temp)[0];
+}
+
+// A short "what to wear" tip from the temperature it feels like, rain and wind. Returns i18n keys.
+export function wearTips(now, today) {
+  const tips = [];
+  const feels = now?.feels ?? now?.temp ?? 12;
+  if (feels <= 0) tips.push("freezing");
+  else if (feels <= 8) tips.push("cold");
+  else if (feels <= 15) tips.push("cool");
+  else if (feels <= 22) tips.push("mild");
+  else tips.push("warm");
+  if ((today?.rain ?? 0) >= 50) tips.push("rain");
+  if ((today?.wind ?? now?.wind ?? 0) >= 35) tips.push("wind");
+  if ((today?.uv ?? 0) >= 6) tips.push("sun");
+  return tips;
+}

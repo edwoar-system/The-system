@@ -507,6 +507,13 @@ export const LADDERS = [
     trials: { D: "Learn 20 names and faces in one go.", C: "Recite a 14-line poem from memory.", B: "Memorise pi to 100 digits." },
     quests: "Learn a short list by heart; a digit drill; build a room of a memory palace.", earn: "One 10-item list.", test: "A digit test inside the app.", proof: "log" },
   {
+    id: "newwords", stat: "INT", stats: "INT (main), CHA", basis: "milestone",
+    note: "The rank comes from how many new words you have actually used in real life, not just read. An adult native speaker knows roughly 20,000 to 35,000 word families; most of growth after school comes from reading and using words on purpose.",
+    col: "Words learned and used",
+    ranks: ["5 words used", "20 words", "50 words", "100 words", "200 words", "365 words: one a day for a year", "500 words", "1,000 words"],
+    trials: { D: "Use 3 new words in one conversation without forcing it.", C: "Write a 300-word text with 10 of your words.", B: "Explain 30 of your words from memory, each in a sentence." },
+    quests: "Today's word: read it, write two sentences, use it once.", earn: "One word used.", test: "Your word bank inside the app.", proof: "log" },
+  {
     id: "morse", stat: "INT", stats: "INT (main), WIL", basis: "test",
     note: "The rank comes from copying speed in words per minute. 5 wpm was the old amateur-radio Novice requirement; CW Academy takes beginners from about 6 to 10–13 wpm; experienced operators copy 20–30 wpm.",
     col: "Copy speed (wpm)",

@@ -52,6 +52,7 @@ export const QUOTES = [
   { id: "knowenemy", school: "warrior", text: "Know the enemy and know yourself, and a hundred battles hold no danger.", who: "Sun Tzu", work: "The Art of War" },
   { id: "wonbefore", school: "warrior", text: "The one who wins has already won before the fight begins.", who: "Sun Tzu", work: "The Art of War" },
   { id: "seven", school: "warrior", text: "Fall seven times, stand up eight.", who: "Japanese proverb", work: "Japanese proverb" },
+  { id: "overnight", school: "warrior", text: "It won't happen overnight. But if you quit now, it won't happen. And if you don't start now, it won't happen.", who: "Unknown", work: "Unknown" },
   // Confucianism
   { id: "knowledge", school: "confucian", text: "Knowing what you know, and knowing what you don't: that is knowledge.", who: "Confucius", work: "Analects" },
   { id: "better", school: "confucian", text: "When you meet someone better than you, think about becoming like them.", who: "Confucius", work: "Analects" },

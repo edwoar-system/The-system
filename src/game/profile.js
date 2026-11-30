@@ -22,7 +22,7 @@ export const INTERESTS = [
   { id: "sport", name: "Sports and moves", skills: ["skate", "golf", "windsurf", "footwork", "boxing", "breakdance", "snowboard", "ski", "surf", "tennis", "football", "basketball", "juggling"] },
   { id: "mobility", name: "Mobility and balance", skills: ["toes", "stretch", "balance", "posture", "yoga"] },
   { id: "health", name: "Health and sleep", skills: ["sleep", "winddown", "water", "cook", "light", "coldshower", "cold", "tidy"] },
-  { id: "study", name: "Study and maths", skills: ["study", "maths", "memory", "docu", "typing"] },
+  { id: "study", name: "Study and maths", skills: ["study", "maths", "memory", "newwords", "docu", "typing"] },
   { id: "languages", name: "Languages", skills: ["japanese", "latin", "spanish", "french", "german", "italian", "portuguese", "korean", "mandarin", "morse"] },
   { id: "create", name: "Making things", skills: ["coding", "writing", "poetry", "music", "crafts"] },
   { id: "games", name: "Chess and reading", skills: ["chess", "reading", "cube"] },

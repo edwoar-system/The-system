@@ -31,6 +31,8 @@ export const ROUTINES = [
     why: "Back, biceps and grip. Swap pull-ups for negatives if you can't do 6 yet." },
   { id: "legsHome", skill: "pistol", name: "Legs at home", level: "Medium", rounds: 3, rest: 60, items: [["bwSquat", 20], ["bulgarian", 8], ["gluteBridge", 15], ["wallSit", 45], ["calfRaiseBw", 15]],
     why: "Legs without weights. Bulgarian split squats with a chair are harder than they look." },
+  { id: "fingerPushups", skill: "fingers", name: "Finger push-up test", level: "Hard", rounds: 3, rest: 90, items: [["pushup", 10], ["knucklePushup", 8], ["fingertipPushup", 5], ["pushupMix", 12]],
+    why: "Flat, knuckle and fingertip push-ups, then a mix set. Log your best fingertip set each week and try fewer fingers once five feel easy." },
   { id: "climbBalance", skill: "boulder", name: "Climber's balance", level: "Easy", rounds: 2, rest: 30, items: [["pushup", 12], ["fingerExt", 20], ["pikePushup", 8], ["shoulderDislocate", 10], ["sidePlank", 20]],
     why: "Climbing is all pulling. This trains the opposite muscles so your shoulders and elbows stay healthy." },
   { id: "breakingBase", skill: "breakdance", name: "Breaking conditioning", level: "Medium", rounds: 2, rest: 45, items: [["wristPrep", 60], ["frogStand", 20], ["mountainClimber", 30], ["lSit", 10], ["hollowHold", 20], ["frogStretch", 45]],
@@ -79,5 +81,15 @@ const SKILL_CATS = {
 export function exercisesFor(skill, all) {
   const cats = SKILL_CATS[skill];
   if (!cats) return [];
-  return all.filter((e) => cats.includes(e.cat) && (skill === "gym" || e.place === "home"));
+  return all.filter((e) => (cats.includes(e.cat) || (e.also ?? []).some((c) => cats.includes(c))) && (skill === "gym" || e.place === "home"));
+}
+
+// Rough minutes from logged sets: about 3 s a rep (or the hold's seconds) plus a minute of rest per set.
+export function setsMinutes(ex) {
+  const s = Object.entries(ex).reduce((n, [id, v]) => {
+    const e = exerciseById[id];
+    const per = e?.unit === "secs" ? (v.reps || e?.reps || 20) : (v.reps || e?.reps || 10) * 3;
+    return n + (v.sets ?? 0) * (per + 60);
+  }, 0);
+  return Math.max(1, Math.round(s / 60));
 }

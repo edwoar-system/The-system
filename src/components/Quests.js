@@ -26,6 +26,7 @@ import GymSession from "./GymSession";
 import Schedule from "./Schedule";
 import { busyBlocks, hhmm, suggestTimes } from "../game/schedule";
 import DidIt from "./DidIt";
+import Weather, { WeatherIcon } from "./Weather";
 import { exerciseById } from "../game/gym";
 import { routineById } from "../game/routines";
 import Evening from "./Evening";
@@ -164,6 +165,14 @@ function NowCard({ questId, time, nowHour, reward, quickItem, quick, notice, bus
 // Morning, afternoon, evening: where a suggested time falls.
 const partOfDay = (h) => (h == null ? "any" : h < 12 ? "morning" : h < 17 ? "afternoon" : "evening");
 
+// One logged exercise: "Push-ups 3×10", "Plank 2×45 s", or "Crunches ×3" (sets only).
+function exLine(id, n) {
+  const e = exerciseById[id];
+  const name = e?.name ?? id;
+  if (typeof n === "number") return `${name} ×${n}`;
+  return n?.r ? `${name} ${n.s}×${n.r}${e?.unit === "secs" ? " s" : ""}` : `${name} ×${n?.s ?? 1}`;
+}
+
 // What you cleared today, as rows (DONE TODAY and the evening journal): quests, things you did, to-dos.
 function todayRows(player, day) {
   const today = day.date;
@@ -175,7 +184,7 @@ function todayRows(player, day) {
     ...(day.side?.done ? [{ key: "side", title: titleOf(day.side.id), tag: t.log.side }] : []),
     ...(day.guild ?? []).filter((g) => g.done).map((g) => ({ key: g.id, title: titleOf(g.id) })),
     ...(day.programs ?? []).filter((g) => g.done).map((g) => ({ key: g.id, title: titleOf(g.id) })),
-    ...(day.did ?? []).map((x, i) => ({ key: `did${i}`, title: `${skillById[x.skill]?.name ?? x.skill}${x.routine ? ` (${routineById[x.routine]?.name ?? ""})` : ""}: ${[x.note, Object.entries(x.ex ?? {}).map(([id, n]) => `${exerciseById[id]?.name ?? id} ×${n}`).join(", ")].filter(Boolean).join("; ") || `${x.minutes} min`}`, tag: t.did.levels[x.level] })),
+    ...(day.did ?? []).map((x, i) => ({ key: `did${i}`, title: `${skillById[x.skill]?.name ?? x.skill}${x.routine ? ` (${routineById[x.routine]?.name ?? ""})` : ""}: ${[x.note, Object.entries(x.ex ?? {}).map(([id, n]) => exLine(id, n)).join(", ")].filter(Boolean).join("; ") || `${x.minutes} min`}`, tag: t.did.levels[x.level] })),
     ...(day.end?.done ? [{ key: "end", title: t.log.evening }] : []),
     ...(player.todos ?? []).filter((x) => x.done && x.doneOn === today && !(day.side?.id === `todo:${x.id}`)).map((x) => ({ key: `t${x.id}`, title: x.title, tag: t.log.todo })),
     ...(day.journal ? [{ key: "journal", title: t.evening.logged }] : []),
@@ -222,6 +231,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   const [trollOpen, setTrollOpen] = useState(null);
   const [fab, setFab] = useState(false);
   const [didOpen, setDidOpen] = useState(false);
+  const [weatherOpen, setWeatherOpen] = useState(false);
   const sit = useSituation(player)?.id ?? null;
   const weather = useWeather(player);
   const freeFits = FREE_FIT_SWAPS - (day.fitSwaps ?? 0);
@@ -506,6 +516,11 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
 
         <Hud user={user} player={player} />
         <SituationLine user={user} player={player} situation={sit} weather={weather} />
+        <Pressable accessibilityRole="button" accessibilityLabel={t.weatherPage.open} onPress={() => setWeatherOpen(true)} hitSlop={6}
+          style={{ alignSelf: "center", minHeight: 36, flexDirection: "row", alignItems: "center", gap: 6 }}>
+          {weather ? <WeatherIcon code={weather.code} size={18} /> : null}
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.accent }}>{weather ? fill(t.weatherPage.chip, { temp: Math.round(weather.temp) }) : t.weatherPage.open}</Text>
+        </Pressable>
         {!needsFirst(player) ? <BestSelf user={user} player={player} onLog={() => setDidOpen(true)} style={{ marginTop: 8, marginHorizontal: 18 }} /> : null}
         {/* Last night's "one thing for tomorrow". */}
         {tomorrowNote(player, nowD) ? (
@@ -876,6 +891,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
       {trollOpen ? <TrollDo user={user} player={player} troll={trollOpen} onClose={() => setTrollOpen(null)}
         onDone={(r) => { if (r) { showToast({ coins: 0, bonus: 0, xp: r.xp }); if (r.levelUp) setLevelUp({ level: r.levelUp, xp: (player.xp ?? 0) + r.xp, coins: 0 }); } }} /> : null}
       {schedOpen ? <Schedule user={user} player={player} onClose={() => setSchedOpen(false)} /> : null}
+      {weatherOpen ? <Weather user={user} player={player} onClose={() => setWeatherOpen(false)} /> : null}
       {didOpen ? <DidIt user={user} player={player} onClose={() => setDidOpen(false)} onDone={(r, id) => { setDidOpen(false); onResult(r, id); }} /> : null}
       {sidePick ? <SidePicker user={user} player={player} onClose={() => setSidePick(false)} /> : null}
       {sheet && sheet.id.startsWith("gs:") && !sheet.done ? (

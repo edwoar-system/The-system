@@ -4,8 +4,8 @@ import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-nativ
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DID_LEVELS, DID_ORDER, didId, didQuest, didSkills, openQuestFor } from "../game/didit";
 import { searchSkills } from "../game/goals";
-import { EXERCISES } from "../game/gym";
-import { exercisesFor, setsMuscles } from "../game/routines";
+import { EXERCISES, exerciseById } from "../game/gym";
+import { exercisesFor, setsMinutes, setsMuscles } from "../game/routines";
 import { skillById } from "../game/guild";
 import { questCoins, questXp } from "../game/economy";
 import { completeQuest, currentDay, getQuest } from "../lib/day";
@@ -30,13 +30,16 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const [skill, setSkill] = useState(initialSkill);
-  const [ex, setEx] = useState({}); // exercise id → sets
+  const [ex, setEx] = useState({}); // exercise id → { sets, reps } (reps = seconds for holds)
   const [allEx, setAllEx] = useState(false);
   const [level, setLevel] = useState("play");
-  const [chipMin, setChipMin] = useState(DID_LEVELS.play.def);
+  const [chipMin, setChipMin] = useState(null); // null = not chosen: estimated from the sets, or the level's default
   const [typedMin, setTypedMin] = useState("");
-  const minutes = Math.min(240, Math.round(Number(typedMin)) || chipMin);
+  const picked = Object.entries(ex).filter(([, v]) => v.sets > 0);
+  const minutes = Math.min(240, Math.round(Number(typedMin)) || chipMin || (picked.length ? setsMinutes(ex) : DID_LEVELS[level].def));
   const setMinutes = (m) => { setChipMin(m); setTypedMin(""); };
+  const addSet = (e) => setEx((x) => ({ ...x, [e.id]: { sets: (x[e.id]?.sets ?? 0) + 1, reps: x[e.id]?.reps ?? e.reps } }));
+  const clearEx = (id) => setEx((x) => { const { [id]: _gone, ...rest } = x; return rest; });
   const [q, setQ] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -48,16 +51,17 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
   const preview = skill ? didQuest(didId(skill, level, minutes)) : null;
   const reward = preview ? { coins: questCoins(preview), xp: questXp(preview) } : null;
 
-  function pickLevel(l) { setLevel(l); if (!typedMin) setChipMin(DID_LEVELS[l].def); }
+  function pickLevel(l) { setLevel(l); setChipMin(null); }
   async function save() {
     if (!skill || busy) return;
     setBusy(true);
     setError(false);
     const id = open ? open.id : didId(skill, level, minutes);
-    const sets = Object.fromEntries(Object.entries(ex).filter(([, n]) => n > 0));
-    const gym = Object.keys(sets).length ? { gym: { muscles: setsMuscles(sets), minutes } } : {};
+    const sets = Object.fromEntries(picked.map(([id, v]) => [id, v.sets]));
+    const logged = Object.fromEntries(picked.map(([id, v]) => [id, { s: v.sets, r: v.reps || null }]));
+    const gym = picked.length ? { gym: { muscles: setsMuscles(sets), minutes } } : {};
     try {
-      const r = await completeQuest(user.uid, id, open ? open.slot : "did", null, open ? gym : { note, ex: sets, ...gym });
+      const r = await completeQuest(user.uid, id, open ? open.slot : "did", null, open ? gym : { note, ex: logged, ...gym });
       doneFeel();
       onDone?.(r, id);
     } catch {
@@ -105,26 +109,17 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
                   </Pressable>
                 );
               })}
-              <Label tone={color.hi}>{t.did.howLong}</Label>
-              <View style={{ flexDirection: "row", gap: 6 }}>
-                {DID_LEVELS[level].minutes.map((m) => <Chip key={m} wide label={fill(t.did.min, { n: m })} on={!typedMin && minutes === m} onPress={() => setMinutes(m)} />)}
-              </View>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                <Text style={{ fontFamily: font.body, fontSize: 13, color: color.text }}>{t.did.typeMin}</Text>
-                <TextInput value={typedMin} onChangeText={(v) => setTypedMin(v.replace(/[^0-9]/g, "").slice(0, 3))} keyboardType="number-pad" placeholder="–" placeholderTextColor={color.muted} accessibilityLabel={t.did.typeMin}
-                  style={{ width: 70, minHeight: 44, textAlign: "center", fontFamily: font.num, fontSize: 18, color: "#FFFFFF", borderWidth: 1, borderColor: typedMin ? color.frame : "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
-                <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.sheet.minutesShort}</Text>
-              </View>
+              {/* What you did: tap an exercise for a set, then set the reps (or seconds) per set. */}
               {exercisesFor(skill, EXERCISES).length ? (
                 <>
                   <Label tone={color.hi}>{t.did.exercises}</Label>
                   <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.did.exercisesSub}</Text>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                     {exercisesFor(skill, EXERCISES).slice(0, allEx ? 99 : 12).map((e) => {
-                      const n = ex[e.id] ?? 0;
+                      const n = ex[e.id]?.sets ?? 0;
                       return (
                         <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={fill(t.did.exSets, { name: e.name, n })} accessibilityHint={t.did.exHint}
-                          onPress={() => { tapFeel(); setEx((x) => ({ ...x, [e.id]: n + 1 })); }} onLongPress={() => setEx((x) => ({ ...x, [e.id]: 0 }))}
+                          onPress={() => { tapFeel(); addSet(e); }} onLongPress={() => clearEx(e.id)}
                           style={{ minHeight: 40, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderColor: n ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: n ? "rgba(159,203,255,0.16)" : "transparent" }}>
                           <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: n ? "#FFFFFF" : color.text }}>{e.name}</Text>
                           {n ? <Text style={{ fontFamily: font.num, fontSize: 13, color: color.purple }}>{`×${n}`}</Text> : null}
@@ -137,8 +132,38 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
                       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{fill(t.did.moreEx, { n: exercisesFor(skill, EXERCISES).length - 12 })}</Text>
                     </Pressable>
                   ) : null}
+                  {picked.map(([id, v]) => {
+                    const e = exerciseById[id];
+                    const secs = e?.unit === "secs";
+                    return (
+                      <View key={id} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4, borderTopWidth: 1, borderTopColor: color.line }}>
+                        <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{e?.name ?? id}</Text>
+                        <Pressable accessibilityRole="button" accessibilityLabel={t.did.lessSets} onPress={() => setEx((x) => ({ ...x, [id]: { ...v, sets: Math.max(0, v.sets - 1) } }))} style={{ width: 36, height: 40, alignItems: "center", justifyContent: "center" }}>
+                          <Text style={{ fontFamily: font.bold, fontSize: 18, color: color.muted }}>−</Text>
+                        </Pressable>
+                        <Text style={{ fontFamily: font.num, fontSize: 15, color: color.purple }}>{fill(v.sets === 1 ? t.did.setsOne : t.did.setsN, { n: v.sets })}</Text>
+                        <Pressable accessibilityRole="button" accessibilityLabel={t.did.moreSets} onPress={() => setEx((x) => ({ ...x, [id]: { ...v, sets: v.sets + 1 } }))} style={{ width: 36, height: 40, alignItems: "center", justifyContent: "center" }}>
+                          <Text style={{ fontFamily: font.bold, fontSize: 18, color: color.muted }}>+</Text>
+                        </Pressable>
+                        <TextInput value={String(v.reps ?? "")} onChangeText={(r) => setEx((x) => ({ ...x, [id]: { ...v, reps: Number(r.replace(/[^0-9]/g, "").slice(0, 4)) || 0 } }))} keyboardType="number-pad" accessibilityLabel={secs ? t.did.secsPerSet : t.did.repsPerSet}
+                          style={{ width: 56, minHeight: 40, textAlign: "center", fontFamily: font.num, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                        <Text style={{ width: 34, fontFamily: font.body, fontSize: 12, color: color.muted }}>{secs ? t.did.secs : t.did.reps}</Text>
+                      </View>
+                    );
+                  })}
                 </>
               ) : null}
+              <Label tone={color.hi}>{picked.length ? t.did.howLongOpt : t.did.howLong}</Label>
+              <View style={{ flexDirection: "row", gap: 6 }}>
+                {DID_LEVELS[level].minutes.map((m) => <Chip key={m} wide label={fill(t.did.min, { n: m })} on={!typedMin && chipMin === m} onPress={() => setMinutes(chipMin === m ? null : m)} />)}
+              </View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <Text style={{ fontFamily: font.body, fontSize: 13, color: color.text }}>{t.did.typeMin}</Text>
+                <TextInput value={typedMin} onChangeText={(v) => setTypedMin(v.replace(/[^0-9]/g, "").slice(0, 3))} keyboardType="number-pad" placeholder="–" placeholderTextColor={color.muted} accessibilityLabel={t.did.typeMin}
+                  style={{ width: 70, minHeight: 44, textAlign: "center", fontFamily: font.num, fontSize: 18, color: "#FFFFFF", borderWidth: 1, borderColor: typedMin ? color.frame : "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.sheet.minutesShort}</Text>
+              </View>
+              {!typedMin && chipMin == null ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(picked.length ? t.did.estimate : t.did.defaultMin, { n: minutes })}</Text> : null}
               <TextInput value={note} onChangeText={setNote} maxLength={80} placeholder={t.did.notePlaceholder} placeholderTextColor={color.muted} accessibilityLabel={t.did.note}
                 style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
               {open ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, lineHeight: 18, color: color.gold }}>{fill(t.did.counts, { quest: open.title })}</Text> : null}

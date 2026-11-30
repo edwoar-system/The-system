@@ -10,7 +10,7 @@ export const weatherNow = () => (now && Date.now() - now.at < 2 * 3600000 ? now 
 
 export async function refreshWeather(player) {
   if (now && Date.now() - now.at < 30 * 60000) return now;
-  const pos = (player?.locationOn ? await here({ maxAgeMs: 10 * 60000 }) : null) ?? player?.places?.home ?? null;
+  const pos = (player?.locationOn ? await here({ maxAgeMs: 10 * 60000 }) : null) ?? player?.weatherPlace ?? player?.places?.home ?? null;
   if (!pos) return null;
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${pos.lat.toFixed(3)}&longitude=${pos.lon.toFixed(3)}&current=temperature_2m,precipitation,weather_code,wind_speed_10m`;
   try {
@@ -28,7 +28,7 @@ export async function refreshWeather(player) {
 
 export function useWeather(player) {
   const [w, setW] = useState(weatherNow());
-  const on = !!player?.locationOn || !!player?.places?.home;
+  const on = !!player?.locationOn || !!player?.places?.home || !!player?.weatherPlace;
   useEffect(() => {
     listeners.add(setW);
     return () => listeners.delete(setW);
@@ -44,4 +44,50 @@ export function useWeather(player) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on]);
   return on ? w : null;
+}
+
+// The full forecast for the weather page: now, the next 24 hours and 7 days, plus sunrise, sunset and UV.
+// Uses your location when it's on, else the city you picked (weatherPlace), else your saved home.
+let forecast = null; // { at, key, data }
+export async function fetchForecast(player, { force = false } = {}) {
+  const live = player?.locationOn ? await here({ maxAgeMs: 10 * 60000 }).catch(() => null) : null;
+  const pos = live ?? player?.weatherPlace ?? player?.places?.home ?? null;
+  if (!pos) return null;
+  const key = `${pos.lat.toFixed(2)},${pos.lon.toFixed(2)}`;
+  if (!force && forecast && forecast.key === key && Date.now() - forecast.at < 20 * 60000) return forecast.data;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${pos.lat.toFixed(3)}&longitude=${pos.lon.toFixed(3)}`
+    + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,is_day"
+    + "&hourly=temperature_2m,precipitation_probability,weather_code,is_day"
+    + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max,wind_speed_10m_max"
+    + "&timezone=auto&forecast_days=7";
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("weather-failed");
+  const j = await res.json();
+  const c = j.current ?? {};
+  const nowIso = c.time ?? new Date().toISOString().slice(0, 16);
+  const start = Math.max(0, (j.hourly?.time ?? []).findIndex((tm) => tm >= nowIso.slice(0, 13)));
+  const hourly = (j.hourly?.time ?? []).slice(start, start + 24).map((tm, i) => ({
+    time: tm, temp: j.hourly.temperature_2m[start + i], rain: j.hourly.precipitation_probability?.[start + i] ?? 0, code: j.hourly.weather_code[start + i], day: j.hourly.is_day?.[start + i] === 1,
+  }));
+  const daily = (j.daily?.time ?? []).map((d, i) => ({
+    date: d, code: j.daily.weather_code[i], max: j.daily.temperature_2m_max[i], min: j.daily.temperature_2m_min[i], rain: j.daily.precipitation_probability_max?.[i] ?? 0,
+    mm: j.daily.precipitation_sum?.[i] ?? 0, sunrise: j.daily.sunrise?.[i], sunset: j.daily.sunset?.[i], uv: j.daily.uv_index_max?.[i], wind: j.daily.wind_speed_10m_max?.[i],
+  }));
+  const data = {
+    place: live ? null : pos.name ?? null, live: !!live,
+    now: { temp: c.temperature_2m, feels: c.apparent_temperature, humidity: c.relative_humidity_2m, rain: c.precipitation, code: c.weather_code, wind: c.wind_speed_10m, day: c.is_day === 1 },
+    hourly, daily,
+  };
+  forecast = { at: Date.now(), key, data };
+  return data;
+}
+
+// Find a city by name (Open-Meteo geocoding): [{ name, country, lat, lon }].
+export async function searchCity(name) {
+  const q = String(name ?? "").trim();
+  if (q.length < 2) return [];
+  const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=en&format=json`);
+  if (!res.ok) return [];
+  const j = await res.json();
+  return (j.results ?? []).map((r) => ({ name: r.name, country: r.country ?? "", region: r.admin1 ?? "", lat: r.latitude, lon: r.longitude }));
 }

@@ -18,6 +18,8 @@ import { PATHS } from "../game/paths";
 import QuoteLibrary from "./QuoteLibrary";
 import Philosophy from "./Philosophy";
 import Routine from "./Routine";
+import WordOfDay from "./WordOfDay";
+import { WORDS } from "../game/words";
 import { ROUTINES, routineMinutes } from "../game/routines";
 import { EXERCISES } from "../game/gym";
 
@@ -268,6 +270,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
     { id: "courses", go: () => setPage({ kind: "courseList" }), n: COURSES.length },
     { id: "quotes", go: () => setPage({ kind: "quotes" }), n: QUOTES.length },
     { id: "philosophy", go: () => setPage({ kind: "philoList" }), n: PHILOSOPHY.length },
+    { id: "word", go: () => setPage({ kind: "word" }), n: WORDS.length },
     { id: "workouts", go: () => setPage({ kind: "workouts" }), n: ROUTINES.length },
     { id: "exercises", go: () => setPage({ kind: "exercises" }), n: EXERCISES.length },
     { id: "languages", go: () => setPage({ kind: "langList" }), n: LANGUAGES.length },
@@ -378,6 +381,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
           ))}
         </Page>
       ) : null}
+      {page?.kind === "word" ? <WordOfDay user={user} player={player} onClose={() => setPage(null)} /> : null}
       {routine ? <Routine user={user} player={player} routine={routine} onClose={() => setRoutine(null)} /> : null}
       {page?.kind === "words" ? <Page title={t.learn.shelves.words.title} sub={t.learn.shelves.words.sub} onClose={() => setPage(null)}><Glossary /></Page> : null}
       {page?.kind === "wiki" ? <Article title={page.id} onClose={() => setPage(null)} /> : null}

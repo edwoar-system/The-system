@@ -34,6 +34,7 @@ const HINTS = [
   [/mindful|meditat|calm|present/i, ["meditation", "breath", "journal", "silent"]],
   [/screen|phone|social media|instagram|tiktok/i, ["nophone", "silent", "craving"]],
   [/read|book/i, ["reading"]],
+  [/word|vocab|eloquen|speak better/i, ["newwords", "speaking"]],
   [/code|program|app/i, ["coding"]],
   [/write|writing|poem|poet/i, ["writing", "poetry"]],
   [/chess/i, ["chess"]],
