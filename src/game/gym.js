@@ -2,9 +2,11 @@
 // You pick a template once, edit its exercises and choose your gym days. On a gym day your STR main quest
 // is that day of the split; in the gym you only log weight and reps.
 
+import { GYM_HOW, MORE_EXERCISES } from "./exercises";
+
 // Muscles per exercise: real muscle ids (see muscles.js), 1 = main muscle.
 // bw: bodyweight exercise (weight is extra weight, may be 0).
-export const EXERCISES = [
+const GYM_EXERCISES = [
   // Chest
   { id: "bench", name: "Bench press", sets: 4, reps: 8, muscles: { lowerChest: 1, upperChest: 0.7, tricepsLateral: 0.7, tricepsLong: 0.4, frontDelt: 0.6 } },
   { id: "inclineDb", name: "Incline dumbbell press", sets: 3, reps: 10, muscles: { upperChest: 1, lowerChest: 0.5, frontDelt: 0.7, tricepsLateral: 0.5 } },
@@ -56,6 +58,19 @@ export const EXERCISES = [
   { id: "abWheel", name: "Ab wheel rollout", sets: 3, reps: 10, bw: true, muscles: { upperAbs: 1, lowerAbs: 0.8, lats: 0.4, serratus: 0.4 } },
   { id: "neckCurl", name: "Neck curls and extensions", sets: 2, reps: 15, muscles: { neck: 1, upperTraps: 0.4 } },
 ];
+// Category per gym exercise (for the "what did you do" lists and routines).
+const GYM_CAT = {
+  bench: "push", inclineDb: "push", dbBench: "push", chestFly: "push", dips: "push", pushup: "push", ohp: "push", dbShoulder: "push", lateral: "push", pushdown: "push", overheadExt: "push", skull: "push",
+  facePull: "pull", rearFly: "pull", shrug: "pull", pullup: "pull", chinup: "pull", latPull: "pull", row: "pull", cableRow: "pull", dbRow: "pull", curl: "pull", hammer: "pull",
+  deadlift: "legs", backExt: "legs", squat: "legs", frontSquat: "legs", legPress: "legs", rdl: "legs", lunge: "legs", bulgarian: "legs", legCurl: "legs", legExt: "legs", hipThrust: "legs", adductor: "legs", abductor: "legs", calfRaise: "legs", seatedCalf: "legs",
+  hangingRaise: "core", cableCrunch: "core", woodchop: "core", abWheel: "core", neckCurl: "core", wristCurl: "grip",
+};
+// Bodyweight ones you can do at home (or a park bar).
+const HOME_OK = new Set(["dips", "pushup", "pullup", "chinup", "lunge", "bulgarian", "hangingRaise", "abWheel", "backExt"]);
+export const EXERCISES = [
+  ...GYM_EXERCISES.map((e) => ({ ...e, cat: GYM_CAT[e.id] ?? "push", place: HOME_OK.has(e.id) ? "home" : "gym", unit: "reps", how: GYM_HOW[e.id] ?? "" })),
+  ...MORE_EXERCISES,
+];
 export const exerciseById = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));
 
 // Templates: one entry per day of the split.
@@ -72,6 +87,19 @@ export const TEMPLATES = {
   fullBody: { name: "Full body", sub: "Two full-body days that swap. Good for 2 or 3 gym days a week.", days: [
     { name: "Full body A", ex: ["squat", "bench", "row", "lateral", "curl", "hangingRaise"] },
     { name: "Full body B", ex: ["deadlift", "ohp", "pullup", "lunge", "pushdown", "woodchop"] },
+  ] },
+  homeFull: { name: "Home: full body", sub: "No gym needed. Two days that swap; good for 3 days a week.", days: [
+    { name: "Home A", ex: ["pushup", "bwSquat", "invertedRow", "gluteBridge", "pikePushup", "plank"] },
+    { name: "Home B", ex: ["diamondPushup", "bulgarian", "pullup", "stepUp", "chairDips", "legRaise"] },
+  ] },
+  homePPL: { name: "Home: push, pull, legs", sub: "Bodyweight, with a pull-up bar. 3 days that repeat.", days: [
+    { name: "Push", ex: ["pushup", "pikePushup", "chairDips", "declinePushup", "pseudoPlanche", "hollowHold"] },
+    { name: "Pull", ex: ["pullup", "invertedRow", "chinup", "scapPull", "tuckFrontLever", "hangingRaise"] },
+    { name: "Legs", ex: ["bwSquat", "bulgarian", "pistol", "gluteBridge", "calfRaiseBw", "sidePlank"] },
+  ] },
+  calisthenics: { name: "Calisthenics skills", sub: "Handstand, planche and front lever, plus the strength behind them. 2 days that swap.", days: [
+    { name: "Push skills", ex: ["wristPrep", "wallHandstand", "plancheLean", "tuckPlanche", "pikePushup", "pseudoPlanche", "lSit"] },
+    { name: "Pull skills", ex: ["scapPull", "tuckFrontLever", "tuckFlRaise", "pullup", "deadHang", "hollowHold"] },
   ] },
   bodyPart: { name: "Body-part split", sub: "One muscle group a day, 5 days. For 5 gym days a week.", days: [
     { name: "Chest", ex: ["bench", "inclineDb", "chestFly", "dips"] },

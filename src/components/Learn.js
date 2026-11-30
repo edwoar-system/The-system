@@ -17,12 +17,17 @@ import Paths from "./Paths";
 import { PATHS } from "../game/paths";
 import QuoteLibrary from "./QuoteLibrary";
 import Philosophy from "./Philosophy";
+import Routine from "./Routine";
+import { ROUTINES, routineMinutes } from "../game/routines";
+import { EXERCISES } from "../game/gym";
+
 import { SCHOOLS } from "../game/philo";
 import QuotePage from "./QuotePage";
 import { Frame, Glow, Label, SysButton } from "./sys";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 import SwipeBack from "./SwipeBack";
+const EX_CATS = ["push", "pull", "legs", "core", "skill", "grip", "cardio", "stretch"];
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const has = (text, q) => String(text ?? "").toLowerCase().includes(q);
@@ -219,6 +224,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
   const [q, setQ] = useState("");
   const [wiki, setWiki] = useState(null); // { q, loading, results, error }
   const [page, setPage] = useState(null); // { kind, id }
+  const [routine, setRoutine] = useState(null);
   const [course, setCourse] = useState(null); // course id open on top of everything
 
   // Sent here from a quest or skill page: open that course. The wait lets the
@@ -262,6 +268,8 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
     { id: "courses", go: () => setPage({ kind: "courseList" }), n: COURSES.length },
     { id: "quotes", go: () => setPage({ kind: "quotes" }), n: QUOTES.length },
     { id: "philosophy", go: () => setPage({ kind: "philoList" }), n: PHILOSOPHY.length },
+    { id: "workouts", go: () => setPage({ kind: "workouts" }), n: ROUTINES.length },
+    { id: "exercises", go: () => setPage({ kind: "exercises" }), n: EXERCISES.length },
     { id: "languages", go: () => setPage({ kind: "langList" }), n: LANGUAGES.length },
     { id: "skills", go: () => setPage({ kind: "skills" }), n: Object.keys(skillById).length },
     { id: "words", go: () => setPage({ kind: "words" }), n: TERMS.length },
@@ -346,6 +354,31 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
         onOpenCourse={(cid) => setCourse(cid)} /> : null}
       {page?.kind === "philo" ? <Philosophy user={user} player={player} start={page.n != null ? { kind: "lesson", id: page.id, n: page.n } : { kind: "school", id: page.id }} onClose={() => setPage(null)} /> : null}
       {page?.kind === "skills" ? <SkillsPage onClose={() => setPage(null)} onOpenSkill={openSkill} /> : null}
+      {page?.kind === "workouts" ? (
+        <Page title={t.learn.shelves.workouts.title} sub={t.learn.shelves.workouts.sub} onClose={() => setPage(null)}>
+          <Frame cut={12} contentStyle={{ paddingHorizontal: 14, paddingVertical: 4 }}>
+            {ROUTINES.map((r, i) => <Row key={r.id} first={i === 0} title={r.name} sub={`${skillById[r.skill]?.name ?? r.skill}. ${fill(r.rounds > 1 ? t.routine.metaRounds : t.routine.meta, { level: r.level, min: routineMinutes(r), rounds: r.rounds })}`} onPress={() => setRoutine(r)} />)}
+          </Frame>
+        </Page>
+      ) : null}
+      {page?.kind === "exercises" ? (
+        <Page title={t.learn.shelves.exercises.title} sub={t.learn.shelves.exercises.sub} onClose={() => setPage(null)}>
+          {EX_CATS.map((c) => (
+            <View key={c} style={{ gap: 8 }}>
+              <Label tone={color.hi}>{t.routine.cats[c]}</Label>
+              <Frame cut={12} contentStyle={{ padding: 14, gap: 12 }}>
+                {EXERCISES.filter((e) => e.cat === c).map((e) => (
+                  <View key={e.id} style={{ gap: 2 }}>
+                    <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{`${e.name}${e.place === "gym" ? `  ${t.routine.gymTag}` : ""}`}</Text>
+                    {e.how ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{e.how}</Text> : null}
+                  </View>
+                ))}
+              </Frame>
+            </View>
+          ))}
+        </Page>
+      ) : null}
+      {routine ? <Routine user={user} player={player} routine={routine} onClose={() => setRoutine(null)} /> : null}
       {page?.kind === "words" ? <Page title={t.learn.shelves.words.title} sub={t.learn.shelves.words.sub} onClose={() => setPage(null)}><Glossary /></Page> : null}
       {page?.kind === "wiki" ? <Article title={page.id} onClose={() => setPage(null)} /> : null}
       {quote ? <QuotePage quote={quote} starred={favs.includes(quote.id)} onStar={() => star(quote.id)} onClose={() => setQuote(null)} /> : null}

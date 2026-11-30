@@ -4,6 +4,8 @@ import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-nativ
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DID_LEVELS, DID_ORDER, didId, didQuest, didSkills, openQuestFor } from "../game/didit";
 import { searchSkills } from "../game/goals";
+import { EXERCISES } from "../game/gym";
+import { exercisesFor, setsMuscles } from "../game/routines";
 import { skillById } from "../game/guild";
 import { questCoins, questXp } from "../game/economy";
 import { completeQuest, currentDay, getQuest } from "../lib/day";
@@ -24,10 +26,12 @@ function Chip({ label, on, onPress, wide }) {
   );
 }
 
-export default function DidIt({ user, player, onClose, onDone }) {
+export default function DidIt({ user, player, onClose, onDone, initialSkill = null }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
-  const [skill, setSkill] = useState(null);
+  const [skill, setSkill] = useState(initialSkill);
+  const [ex, setEx] = useState({}); // exercise id → sets
+  const [allEx, setAllEx] = useState(false);
   const [level, setLevel] = useState("play");
   const [minutes, setMinutes] = useState(DID_LEVELS.play.def);
   const [q, setQ] = useState("");
@@ -47,8 +51,10 @@ export default function DidIt({ user, player, onClose, onDone }) {
     setBusy(true);
     setError(false);
     const id = open ? open.id : didId(skill, level, minutes);
+    const sets = Object.fromEntries(Object.entries(ex).filter(([, n]) => n > 0));
+    const gym = Object.keys(sets).length ? { gym: { muscles: setsMuscles(sets), minutes } } : {};
     try {
-      const r = await completeQuest(user.uid, id, open ? open.slot : "did", null, open ? {} : { note });
+      const r = await completeQuest(user.uid, id, open ? open.slot : "did", null, open ? gym : { note, ex: sets, ...gym });
       doneFeel();
       onDone?.(r, id);
     } catch {
@@ -100,6 +106,30 @@ export default function DidIt({ user, player, onClose, onDone }) {
               <View style={{ flexDirection: "row", gap: 6 }}>
                 {DID_LEVELS[level].minutes.map((m) => <Chip key={m} wide label={fill(t.did.min, { n: m })} on={minutes === m} onPress={() => setMinutes(m)} />)}
               </View>
+              {exercisesFor(skill, EXERCISES).length ? (
+                <>
+                  <Label tone={color.hi}>{t.did.exercises}</Label>
+                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.did.exercisesSub}</Text>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {exercisesFor(skill, EXERCISES).slice(0, allEx ? 99 : 12).map((e) => {
+                      const n = ex[e.id] ?? 0;
+                      return (
+                        <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={fill(t.did.exSets, { name: e.name, n })} accessibilityHint={t.did.exHint}
+                          onPress={() => { tapFeel(); setEx((x) => ({ ...x, [e.id]: n + 1 })); }} onLongPress={() => setEx((x) => ({ ...x, [e.id]: 0 }))}
+                          style={{ minHeight: 40, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderColor: n ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: n ? "rgba(159,203,255,0.16)" : "transparent" }}>
+                          <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: n ? "#FFFFFF" : color.text }}>{e.name}</Text>
+                          {n ? <Text style={{ fontFamily: font.num, fontSize: 13, color: color.purple }}>{`×${n}`}</Text> : null}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  {!allEx && exercisesFor(skill, EXERCISES).length > 12 ? (
+                    <Pressable accessibilityRole="button" onPress={() => setAllEx(true)} style={{ minHeight: 40, justifyContent: "center" }}>
+                      <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{fill(t.did.moreEx, { n: exercisesFor(skill, EXERCISES).length - 12 })}</Text>
+                    </Pressable>
+                  ) : null}
+                </>
+              ) : null}
               <TextInput value={note} onChangeText={setNote} maxLength={80} placeholder={t.did.notePlaceholder} placeholderTextColor={color.muted} accessibilityLabel={t.did.note}
                 style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
               {open ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, lineHeight: 18, color: color.gold }}>{fill(t.did.counts, { quest: open.title })}</Text> : null}

@@ -26,6 +26,9 @@ import { PLAN_TIMES, WEEKDAYS } from "../game/weekplan";
 import { patchProfile, setWeekPlan } from "../lib/player";
 import GearAsk from "./GearAsk";
 import Guide from "./Guide";
+import DidIt from "./DidIt";
+import Routine from "./Routine";
+import { routineMinutes, routinesFor } from "../game/routines";
 import { guideFor } from "../game/guides";
 import { buildsOn, helpsWith } from "../game/skilltree";
 import { gearOf, hasGear } from "../game/gear";
@@ -164,6 +167,8 @@ function WeekPlan({ user, player, id }) {
 
 export default function SkillPage({ user, player, id, onBack, onRequest, onOpenCourse, onOpenSkill, initialPlacement = null }) {
   const [guideOpen, setGuideOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+  const [routine, setRoutine] = useState(null);
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const skill = skillById[id];
@@ -285,7 +290,23 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
         {/* A skill that needs something asks that first. */}
         {hasGear(player?.profile, id) === undefined && gearOf(id) ? <View style={{ marginTop: 14 }}><GearAsk user={user} player={player} skill={id} boxed /></View> : null}
         {/* The guide, and how this skill connects to others. */}
+        {/* Log what you did, start a routine, or read the guide. */}
+        <View style={{ marginTop: 14 }}><SysButton label={t.routine.logIt} onPress={() => setLogOpen(true)} /></View>
+        {routinesFor(id).length ? (
+          <View style={{ marginTop: 14, gap: 8 }}>
+            <Label tone={color.hi}>{t.routine.title}</Label>
+            {routinesFor(id).map((r) => (
+              <Pressable key={r.id} accessibilityRole="button" onPress={() => setRoutine(r)}
+                style={({ pressed }) => ({ minHeight: 54, paddingHorizontal: 12, paddingVertical: 8, gap: 2, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.24)", opacity: pressed ? 0.7 : 1 })}>
+                <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{r.name}</Text>
+                <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(r.rounds > 1 ? t.routine.metaRounds : t.routine.meta, { level: r.level, min: routineMinutes(r), rounds: r.rounds })}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         {guideFor(id) ? <View style={{ marginTop: 14 }}><SysButton label={t.guide.open} onPress={() => setGuideOpen(true)} /></View> : null}
+        {logOpen ? <DidIt user={user} player={player} initialSkill={id} onClose={() => setLogOpen(false)} onDone={() => setLogOpen(false)} /> : null}
+        {routine ? <Routine user={user} player={player} routine={routine} onClose={() => setRoutine(null)} /> : null}
         {buildsOn(id).length || helpsWith(id).length ? (
           <View style={{ marginTop: 14, gap: 8 }}>
             {[[t.guide.buildsOn, buildsOn(id)], [t.guide.helpsWith, helpsWith(id)]].filter(([, list]) => list.length).map(([label, list]) => (

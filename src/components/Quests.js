@@ -26,6 +26,8 @@ import GymSession from "./GymSession";
 import Schedule from "./Schedule";
 import { busyBlocks, hhmm, suggestTimes } from "../game/schedule";
 import DidIt from "./DidIt";
+import { exerciseById } from "../game/gym";
+import { routineById } from "../game/routines";
 import Evening from "./Evening";
 import BestSelf from "./BestSelf";
 import { JOURNAL_FROM_HOUR, journaledToday, tomorrowNote } from "../game/journal";
@@ -173,7 +175,7 @@ function todayRows(player, day) {
     ...(day.side?.done ? [{ key: "side", title: titleOf(day.side.id), tag: t.log.side }] : []),
     ...(day.guild ?? []).filter((g) => g.done).map((g) => ({ key: g.id, title: titleOf(g.id) })),
     ...(day.programs ?? []).filter((g) => g.done).map((g) => ({ key: g.id, title: titleOf(g.id) })),
-    ...(day.did ?? []).map((x, i) => ({ key: `did${i}`, title: x.note ? `${skillById[x.skill]?.name ?? x.skill}: ${x.note}` : `${skillById[x.skill]?.name ?? x.skill}, ${x.minutes} min`, tag: t.did.levels[x.level] })),
+    ...(day.did ?? []).map((x, i) => ({ key: `did${i}`, title: `${skillById[x.skill]?.name ?? x.skill}${x.routine ? ` (${routineById[x.routine]?.name ?? ""})` : ""}: ${[x.note, Object.entries(x.ex ?? {}).map(([id, n]) => `${exerciseById[id]?.name ?? id} ×${n}`).join(", ")].filter(Boolean).join("; ") || `${x.minutes} min`}`, tag: t.did.levels[x.level] })),
     ...(day.end?.done ? [{ key: "end", title: t.log.evening }] : []),
     ...(player.todos ?? []).filter((x) => x.done && x.doneOn === today && !(day.side?.id === `todo:${x.id}`)).map((x) => ({ key: `t${x.id}`, title: x.title, tag: t.log.todo })),
     ...(day.journal ? [{ key: "journal", title: t.evening.logged }] : []),
