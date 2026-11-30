@@ -540,7 +540,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
   // Quest log (Settings > History, and the check-in answers). Separate write: if it fails, the reward still counts.
   const logRef = doc(collection(db, "players", uid, "log"));
   setDoc(logRef, {
-    questId, slot, title: q.title, type: q.type, stat: q.stat, ...(log?.value != null ? { value: log.value, unit: log.unit ?? null } : {}),
+    questId, slot, title: q.title, type: q.type, stat: q.stat, ...(log?.value != null ? { value: log.value, unit: log.unit ?? null } : {}), ...(log?.reps != null ? { reps: log.reps } : {}), ...(log?.seconds != null ? { seconds: log.seconds } : {}),
     ...(opts.quick ? { quick: true } : {}),
     coins: result.coins, xp: result.xp, bonus: result.bonus, ...(result.loot ? { loot: result.loot.kind } : {}), date: todayKey(), at: serverTimestamp(),
   }).catch(() => {});

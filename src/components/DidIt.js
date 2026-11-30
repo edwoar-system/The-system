@@ -33,7 +33,10 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
   const [ex, setEx] = useState({}); // exercise id → sets
   const [allEx, setAllEx] = useState(false);
   const [level, setLevel] = useState("play");
-  const [minutes, setMinutes] = useState(DID_LEVELS.play.def);
+  const [chipMin, setChipMin] = useState(DID_LEVELS.play.def);
+  const [typedMin, setTypedMin] = useState("");
+  const minutes = Math.min(240, Math.round(Number(typedMin)) || chipMin);
+  const setMinutes = (m) => { setChipMin(m); setTypedMin(""); };
   const [q, setQ] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,7 +48,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
   const preview = skill ? didQuest(didId(skill, level, minutes)) : null;
   const reward = preview ? { coins: questCoins(preview), xp: questXp(preview) } : null;
 
-  function pickLevel(l) { setLevel(l); setMinutes(DID_LEVELS[l].def); }
+  function pickLevel(l) { setLevel(l); if (!typedMin) setChipMin(DID_LEVELS[l].def); }
   async function save() {
     if (!skill || busy) return;
     setBusy(true);
@@ -104,7 +107,13 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
               })}
               <Label tone={color.hi}>{t.did.howLong}</Label>
               <View style={{ flexDirection: "row", gap: 6 }}>
-                {DID_LEVELS[level].minutes.map((m) => <Chip key={m} wide label={fill(t.did.min, { n: m })} on={minutes === m} onPress={() => setMinutes(m)} />)}
+                {DID_LEVELS[level].minutes.map((m) => <Chip key={m} wide label={fill(t.did.min, { n: m })} on={!typedMin && minutes === m} onPress={() => setMinutes(m)} />)}
+              </View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <Text style={{ fontFamily: font.body, fontSize: 13, color: color.text }}>{t.did.typeMin}</Text>
+                <TextInput value={typedMin} onChangeText={(v) => setTypedMin(v.replace(/[^0-9]/g, "").slice(0, 3))} keyboardType="number-pad" placeholder="–" placeholderTextColor={color.muted} accessibilityLabel={t.did.typeMin}
+                  style={{ width: 70, minHeight: 44, textAlign: "center", fontFamily: font.num, fontSize: 18, color: "#FFFFFF", borderWidth: 1, borderColor: typedMin ? color.frame : "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.sheet.minutesShort}</Text>
               </View>
               {exercisesFor(skill, EXERCISES).length ? (
                 <>

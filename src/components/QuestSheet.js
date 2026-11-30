@@ -1,6 +1,6 @@
 // Quest details: what counts, the reward, and an optional log (a rep counter or a timer) before you complete it.
 import { useEffect, useState } from "react";
-import { Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TINY_FACTOR, completeQuest, currentDay, getQuest, rewardPreview, swapMain } from "../lib/day";
 import { skillById } from "../game/guild";
@@ -25,26 +25,8 @@ import { goalFor } from "../game/goals";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const ROMAN = ["I", "II", "III"];
-const COUNT_TYPES = ["workout", "climb"];
 const pad = (n) => String(n).padStart(2, "0");
 export const clock = (sec) => `${Math.floor(sec / 60)}:${pad(Math.floor(sec % 60))}`;
-
-function Seg({ options, value, onChange }) {
-  const { color, font } = useTheme();
-  return (
-    <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: 6 }}>
-      {options.map(([id, label]) => {
-        const on = id === value;
-        return (
-          <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(id)}
-            style={{ flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", backgroundColor: on ? "rgba(159,203,255,0.18)" : "rgba(5,10,24,0.7)", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)" }}>
-            <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : "#B8C7E3" }}>{label}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
 
 function Step({ label, onPress }) {
   const { color, font } = useTheme();
@@ -114,7 +96,7 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
   const insets = useSafeAreaInsets();
   const q = questId ? getQuest(questId) : null;
   const need = q?.trial?.need ?? null;
-  const [mode, setMode] = useState(() => (need?.kind === "max" ? "timer" : need || COUNT_TYPES.includes(q?.type) ? "count" : "timer"));
+  const [typedMin, setTypedMin] = useState(""); // "how long", typed instead of using the timer
   const [count, setCount] = useState(0);
   const [elapsed, setElapsed] = useState(0); // seconds, while paused
   const [runningSince, setRunningSince] = useState(null);
@@ -129,7 +111,9 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
   }, [runningSince]);
 
   if (!q) return null;
-  const seconds = elapsed + (runningSince != null ? Math.max(0, (now - runningSince) / 1000) : 0);
+  const timerSeconds = elapsed + (runningSince != null ? Math.max(0, (now - runningSince) / 1000) : 0);
+  const typed = Number(String(typedMin).replace(",", "."));
+  const seconds = typed > 0 ? Math.round(typed * 60) : timerSeconds;
   const day = currentDay(player, user.uid);
   const reward = rewardPreview(day, questId, player.profile);
   const skill = q.skill ? skillById[q.skill] : null;
@@ -142,7 +126,7 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
     q.tier ? fill(t.sheet.tier, { n: ROMAN[q.tier] }) : null].filter(Boolean).join(" · ");
 
   function toggleTimer() {
-    if (runningSince != null) { setElapsed(seconds); setRunningSince(null); }
+    if (runningSince != null) { setElapsed(timerSeconds); setRunningSince(null); }
     else { setNow(Date.now()); setRunningSince(Date.now()); }
   }
 
@@ -162,7 +146,12 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
   async function complete(tiny = false) {
     setBusy(true);
     setError(null);
-    const log = mode === "count" && count > 0 ? { value: count, unit: "reps" } : mode === "timer" && seconds >= 1 ? { value: Math.round(seconds), unit: "seconds" } : null;
+    // Reps and time can both be logged. A trial's test reads the one it needs (a hold = seconds, else reps).
+    const secs = seconds >= 1 ? Math.round(seconds) : null;
+    const reps = count > 0 ? count : null;
+    const main = need?.kind === "max" ? (secs != null ? { value: secs, unit: "seconds" } : null)
+      : reps != null ? { value: reps, unit: "reps" } : secs != null ? { value: secs, unit: "seconds" } : null;
+    const log = main ? { ...main, ...(reps != null ? { reps } : {}), ...(secs != null ? { seconds: secs } : {}) } : null;
     try {
       // Sets already logged counted their minutes; don't count them twice.
       const r = await completeQuest(user.uid, questId, slot, setItem ? null : log, { ...(setsLogged ? { quick: true } : {}), ...(tiny === true ? { tiny: true } : {}) });
@@ -266,8 +255,8 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
                   <Label tone={color.hi}>{t.sheet.log}</Label>
                   <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.sheet.optional}</Text>
                 </View>
-                <Seg options={[["count", t.sheet.count], ["timer", t.sheet.timer]]} value={mode} onChange={setMode} />
-                {mode === "count" ? (
+                {/* Reps and time, both optional: count, run the timer, or just type how long it took. */}
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{t.sheet.count.toUpperCase()}</Text>
                   <View style={{ gap: 10 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                       <Step label="−" onPress={() => setCount((c) => Math.max(0, c - 1))} />
@@ -282,9 +271,10 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
                       <Step label="0" onPress={() => setCount(0)} />
                     </View>
                   </View>
-                ) : (
+                <View style={{ height: 1, backgroundColor: color.line }} />
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{t.sheet.timer.toUpperCase()}</Text>
                   <View style={{ alignItems: "center", gap: 10 }}>
-                    <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.num, fontSize: 56, lineHeight: 60, color: "#FFFFFF", fontVariant: ["tabular-nums"] }}>{clock(seconds)}</Text>
+                    <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.num, fontSize: 56, lineHeight: 60, color: typed > 0 ? color.muted : "#FFFFFF", fontVariant: ["tabular-nums"] }}>{clock(timerSeconds)}</Text>
                     <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.sheet.goal, { n: q.minutes })}</Text>
                     <View style={{ flexDirection: "row", gap: 8, alignSelf: "stretch" }}>
                       <SysButton label={runningSince != null ? t.sheet.pause : t.sheet.start} onPress={toggleTimer} style={{ flex: 1 }} />
@@ -293,8 +283,13 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
                         <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.muted }}>{t.sheet.reset}</Text>
                       </Pressable>
                     </View>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, alignSelf: "stretch" }}>
+                      <Text style={{ fontFamily: font.body, fontSize: 13, color: color.text }}>{t.sheet.orType}</Text>
+                      <TextInput value={typedMin} onChangeText={(v) => setTypedMin(v.replace(/[^0-9.,]/g, "").slice(0, 5))} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={color.muted} accessibilityLabel={t.sheet.orType}
+                        style={{ width: 70, minHeight: 44, textAlign: "center", fontFamily: font.num, fontSize: 18, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                      <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.sheet.minutesShort}</Text>
+                    </View>
                   </View>
-                )}
                 {need ? (
                   <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>
                     {fill(need.kind === "max" ? t.sheet.needMax : t.sheet.needMin, { n: need.kind === "max" ? clock(need.value) : need.value })}
