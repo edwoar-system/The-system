@@ -36,3 +36,14 @@ jobs:
         env:
           MSG: ${{ github.event.head_commit.message || 'Manual update' }}
         run: eas update --channel preview --platform ios --message "$(echo "$MSG" | head -n1)" --non-interactive
+      # The TestFlight build is 1.6.0 (updates only reach builds of the same version), while app.json stays at the
+      # version installed from before. Publish the same update for 1.6.0 too, so TestFlight testers get it as well.
+      - name: Publish the same update for the TestFlight build (1.6.0)
+        if: steps.token.outputs.ok == 'true'
+        env:
+          MSG: ${{ github.event.head_commit.message || 'Manual update' }}
+          EAS_NO_VCS: 1
+        run: |
+          if grep -q '"version": "1.6.0"' app.json; then echo "app.json is already 1.6.0: the first step covered it."; exit 0; fi
+          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.version="1.6.0";fs.writeFileSync("app.json",JSON.stringify(a,null,2));'
+          eas update --channel preview --platform ios --message "$(echo "$MSG" | head -n1) (1.6.0)" --non-interactive
