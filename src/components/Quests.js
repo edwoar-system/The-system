@@ -21,14 +21,13 @@ import LevelUp from "./LevelUp";
 import RankUp from "./RankUp";
 import QuestSheet from "./QuestSheet";
 import { BodyReport } from "./Body";
+import { todayRows, eveningDone } from "./todayRows";
 import CheckIn from "./CheckIn";
 import GymSession from "./GymSession";
 import Schedule from "./Schedule";
 import { busyBlocks, hhmm, suggestTimes } from "../game/schedule";
 import DidIt from "./DidIt";
 import Weather, { WeatherIcon } from "./Weather";
-import { exerciseById } from "../game/gym";
-import { routineById } from "../game/routines";
 import Evening from "./Evening";
 import BestSelf from "./BestSelf";
 import { JOURNAL_FROM_HOUR, journaledToday, tomorrowNote } from "../game/journal";
@@ -163,32 +162,6 @@ function NowCard({ questId, time, nowHour, reward, quickItem, quick, notice, bus
 // Morning, afternoon, evening: where a suggested time falls.
 const partOfDay = (h) => (h == null ? "any" : h < 12 ? "morning" : h < 17 ? "afternoon" : "evening");
 
-// One logged exercise: "Push-ups 3×10", "Plank 2×45 s", or "Crunches ×3" (sets only).
-function exLine(id, n) {
-  const e = exerciseById[id];
-  const name = e?.name ?? id;
-  if (typeof n === "number") return `${name} ×${n}`;
-  return n?.r ? `${name} ${n.s}×${n.r}${e?.unit === "secs" ? " s" : ""}` : `${name} ×${n?.s ?? 1}`;
-}
-
-// What you cleared today, as rows (DONE TODAY and the evening journal): quests, things you did, to-dos.
-function todayRows(player, day) {
-  const today = day.date;
-  const titleOf = (id) => getQuest(id, player)?.title ?? null;
-  return [
-    ...(day.start?.done ? [{ key: "start", title: t.log.morning }] : []),
-    ...(day.challengeDone ? [{ key: "challenge", title: t.log.challenge }] : []),
-    ...day.mains.filter((m) => m.done).map((m) => ({ key: m.id, title: titleOf(m.id) })),
-    ...(day.side?.done ? [{ key: "side", title: titleOf(day.side.id), tag: t.log.side }] : []),
-    ...(day.guild ?? []).filter((g) => g.done).map((g) => ({ key: g.id, title: titleOf(g.id) })),
-    ...(day.programs ?? []).filter((g) => g.done).map((g) => ({ key: g.id, title: titleOf(g.id) })),
-    ...(day.lessons ?? []).map((id) => ({ key: `ls${id}`, title: titleOf(id) })),
-    ...(day.did ?? []).map((x, i) => ({ key: `did${i}`, title: `${skillById[x.skill]?.name ?? x.skill}${x.routine ? ` (${routineById[x.routine]?.name ?? ""})` : ""}: ${[x.note, Object.entries(x.ex ?? {}).map(([id, n]) => exLine(id, n)).join(", ")].filter(Boolean).join("; ") || `${x.minutes} min`}`, tag: t.did.levels[x.level] })),
-    ...(day.end?.done ? [{ key: "end", title: t.log.evening }] : []),
-    ...(player.todos ?? []).filter((x) => x.done && x.doneOn === today && !(day.side?.id === `todo:${x.id}`)).map((x) => ({ key: `t${x.id}`, title: x.title, tag: t.log.todo })),
-    ...(day.journal ? [{ key: "journal", title: t.evening.logged }] : []),
-  ].filter((r) => r.title);
-}
 function TodayLog({ player, day }) {
   const { color, font } = useTheme();
   const rows = todayRows(player, day);
@@ -565,7 +538,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         {bedtime && !day.end?.done ? checklist("end", END_PARTS, day.endTicks) : null}
         {/* The evening journal: closes the day. */}
         {(bedtime || nowD.getHours() >= JOURNAL_FROM_HOUR) && !journaledToday(day) ? (
-          <Evening user={user} done={todayRows(player, day).filter((r) => r.key !== "journal").map((r) => (r.tag ? `${r.title} (${r.tag.toLowerCase()})` : r.title))} style={{ marginTop: 14, marginHorizontal: 14 }} />
+          <Evening user={user} done={eveningDone(player, day)} style={{ marginTop: 14, marginHorizontal: 14 }} />
         ) : null}
 
         {/* Tomorrow: commit tonight to a phone-free first hour (it starts the moment you wake, so it's chosen the day before). */}

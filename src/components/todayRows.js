@@ -1,0 +1,36 @@
+// What you cleared today, shared by the quest board (DONE TODAY), the evening journal and Wind down.
+import { getQuest } from "../lib/day";
+import { exerciseById } from "../game/gym";
+import { routineById } from "../game/routines";
+import { skillById } from "../game/guild";
+import { t } from "../i18n";
+
+// One logged exercise: "Push-ups 3×10", "Plank 2×45 s", or "Crunches ×3" (sets only).
+export function exLine(id, n) {
+  const e = exerciseById[id];
+  const name = e?.name ?? id;
+  if (typeof n === "number") return `${name} ×${n}`;
+  return n?.r ? `${name} ${n.s}×${n.r}${e?.unit === "secs" ? " s" : ""}` : `${name} ×${n?.s ?? 1}`;
+}
+
+// What you cleared today, as rows (DONE TODAY and the evening journal): quests, things you did, to-dos.
+export function todayRows(player, day) {
+  const today = day.date;
+  const titleOf = (id) => getQuest(id, player)?.title ?? null;
+  return [
+    ...(day.start?.done ? [{ key: "start", title: t.log.morning }] : []),
+    ...(day.challengeDone ? [{ key: "challenge", title: t.log.challenge }] : []),
+    ...day.mains.filter((m) => m.done).map((m) => ({ key: m.id, title: titleOf(m.id) })),
+    ...(day.side?.done ? [{ key: "side", title: titleOf(day.side.id), tag: t.log.side }] : []),
+    ...(day.guild ?? []).filter((g) => g.done).map((g) => ({ key: g.id, title: titleOf(g.id) })),
+    ...(day.programs ?? []).filter((g) => g.done).map((g) => ({ key: g.id, title: titleOf(g.id) })),
+    ...(day.lessons ?? []).map((id) => ({ key: `ls${id}`, title: titleOf(id) })),
+    ...(day.did ?? []).map((x, i) => ({ key: `did${i}`, title: `${skillById[x.skill]?.name ?? x.skill}${x.routine ? ` (${routineById[x.routine]?.name ?? ""})` : ""}: ${[x.note, Object.entries(x.ex ?? {}).map(([id, n]) => exLine(id, n)).join(", ")].filter(Boolean).join("; ") || `${x.minutes} min`}`, tag: t.did.levels[x.level] })),
+    ...(day.end?.done ? [{ key: "end", title: t.log.evening }] : []),
+    ...(player.todos ?? []).filter((x) => x.done && x.doneOn === today && !(day.side?.id === `todo:${x.id}`)).map((x) => ({ key: `t${x.id}`, title: x.title, tag: t.log.todo })),
+    ...(day.journal ? [{ key: "journal", title: t.evening.logged }] : []),
+  ].filter((r) => r.title);
+}
+
+// The list the evening journal starts from: everything but the journal itself.
+export const eveningDone = (player, day) => todayRows(player, day).filter((r) => r.key !== "journal").map((r) => (r.tag ? `${r.title} (${r.tag.toLowerCase()})` : r.title));

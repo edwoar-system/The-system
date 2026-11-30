@@ -6,6 +6,9 @@ import Svg, { ClipPath, Defs, Path, Rect } from "react-native-svg";
 import { statusEffects } from "../game/effects";
 import { quickLog, quickUndo } from "../lib/quick";
 import { tapFeel } from "../lib/haptics";
+import WindDown from "./WindDown";
+import { JOURNAL_FROM_HOUR } from "../game/journal";
+import { saidGoodnight } from "../game/night";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 
@@ -21,6 +24,10 @@ function Glass({ level, c, w }) {
     </Svg>
   );
 }
+// Wind down: a moon setting over a line.
+function Dusk({ c }) {
+  return <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M3 18h18M6 21h12M16 14.5A5 5 0 0 1 9.5 8a5 5 0 1 0 6.5 6.5z" fill="none" stroke={c} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" /></Svg>;
+}
 function Moon({ c }) {
   return <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke={c} strokeWidth={1.6} strokeLinejoin="round" /></Svg>;
 }
@@ -33,7 +40,11 @@ export function waterLevel(player) {
 export default function BodyIcons({ user, player, onSleep, onMore }) {
   const { color, font } = useTheme();
   const [busy, setBusy] = useState(false);
+  const [wind, setWind] = useState(false);
   const { effects, bars } = statusEffects(player);
+  // Wind down lights up in the evening, and shows a tick once you've said goodnight.
+  const evening = new Date().getHours() >= JOURNAL_FROM_HOUR;
+  const asleep = !!saidGoodnight(player);
   const h = bars.hydration;
   async function glass(undo = false) {
     if (busy) return;
@@ -55,12 +66,18 @@ export default function BodyIcons({ user, player, onSleep, onMore }) {
           <Moon c={color.text} />
           <Text style={{ fontFamily: font.num, fontSize: 14, color: bars.sleep ? color.text : color.muted }}>{bars.sleep ? `${bars.sleep.value}h` : t.bodyIcons.log}</Text>
         </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={t.bodyIcons.windDown} onPress={() => setWind(true)}
+          style={({ pressed }) => ({ ...pill, borderColor: evening && !asleep ? color.frame : pill.borderColor, backgroundColor: pressed ? "rgba(159,203,255,0.14)" : "transparent" })}>
+          <Dusk c={evening ? "#FFFFFF" : color.text} />
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: evening ? "#FFFFFF" : color.text }}>{asleep ? "✓" : t.bodyIcons.windShort}</Text>
+        </Pressable>
         <Pressable accessibilityRole="button" onPress={onMore} style={{ flex: 1, minHeight: 40, justifyContent: "center" }}>
           <Text numberOfLines={2} style={{ fontFamily: font.bodyBold, fontSize: 11, lineHeight: 15, color: color.muted, textAlign: "right" }}>
             {effects.filter((e) => e.pct).map((e) => `${e.pct > 0 ? "▲" : "▼"} ${t.effects.names[e.id]} ${e.pct > 0 ? "+" : "−"}${Math.abs(e.pct)}%`).join("  ")}
           </Text>
         </Pressable>
       </View>
+      {wind ? <WindDown user={user} player={player} onClose={() => setWind(false)} /> : null}
     </View>
   );
 }

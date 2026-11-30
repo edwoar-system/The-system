@@ -4,6 +4,7 @@ import { myLines, pickLine } from "./voice";
 import { questById, todayKey } from "./quests";
 import { URGENT } from "./urgent";
 import { dayEndHour, isInPenalty, penaltyOn } from "./penalty";
+import { quietUntil } from "./night";
 import { ladderById, RANKS } from "./ladders";
 import { guildQuest, skillById } from "./guild";
 import { dayNum, skillView, trialState, TRIAL_DAYS } from "./skills";
@@ -103,7 +104,9 @@ export function notificationPlan(player, uid, now = new Date()) {
   if (!player) return [];
   const s = notifySettings(player);
   const out = [];
-  const add = (n) => { if (n.date > now) out.push(n); };
+  // After "I'm going to sleep", nothing until your wake time.
+  const quiet = quietUntil(player, now.getTime());
+  const add = (n) => { if (n.date > now && !(quiet && n.date.getTime() < quiet)) out.push(n); };
   const today = todayKey(now);
   const day = player.day?.date === today ? player.day : null;
   const openMains = day ? day.mains.filter((m) => !m.done).length : 3;

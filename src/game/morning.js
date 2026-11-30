@@ -1,6 +1,7 @@
 // The morning: small wins to start the day (pick your own in Settings), one optional challenge that changes
 // every day, and the morning check-in (how you slept, what today is, whether you have time this morning).
 import { todayKey } from "./quests";
+import { dayTimes } from "./profile";
 
 // What you can put in your morning. water: counts as glasses toward your water quest.
 export const MORNING_ITEMS = [
@@ -78,7 +79,7 @@ export function wantsCheckin(player, day, now = new Date()) {
   if (!day || day.checkin) return false;
   if (player?.morning?.checkin === false) return false;
   const h = now.getHours() + now.getMinutes() / 60;
-  const wake = player?.profile?.wake ?? 7;
+  const wake = dayTimes(player?.profile, now.getTime()).wake;
   return h >= 4 && h < Math.max(12, wake + 5);
 }
 

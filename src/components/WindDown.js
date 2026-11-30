@@ -1,0 +1,84 @@
+// Wind down: the end of the day in one place. Write the evening journal, then say you're going to sleep.
+// Goodnight saves your bed time: the System stays quiet until your wake time, and the morning check-in
+// starts from it. App blocking at night joins here once Apple allows app blocking (see AGENTS.md).
+import { useState } from "react";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Path } from "react-native-svg";
+import Evening from "./Evening";
+import SwipeBack from "./SwipeBack";
+import { Frame, Glow, Label, SysButton } from "./sys";
+import { eveningDone } from "./todayRows";
+import { currentDay } from "../lib/day";
+import { goToSleep, notSleeping } from "../lib/night";
+import { saidGoodnight, clock, quietUntil } from "../game/night";
+import { journaledToday } from "../game/journal";
+import { doneFeel } from "../lib/haptics";
+import { useTheme } from "../theme";
+import { t } from "../i18n";
+
+const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
+
+export default function WindDown({ user, player, onClose }) {
+  const { color, font } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  const day = currentDay(player, user.uid);
+  const bed = saidGoodnight(player);
+  const quiet = quietUntil(player);
+
+  async function run(fn) {
+    setBusy(true); setErr(false);
+    try { await fn(user.uid); doneFeel(); } catch { setErr(true); } finally { setBusy(false); }
+  }
+
+  return (
+    <Modal animationType="slide" visible onRequestClose={onClose}>
+      <SwipeBack onBack={onClose}>
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: color.bg }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 30, paddingHorizontal: 14, gap: 14, maxWidth: 520, width: "100%", alignSelf: "center" }}>
+            <Glow height={360} at={0.2} />
+            <Pressable accessibilityRole="button" onPress={onClose} hitSlop={8} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M15 5l-7 7 7 7" fill="none" stroke={color.muted} strokeWidth={1.8} /></Svg>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.muted }}>{t.windDown.back}</Text>
+            </Pressable>
+            <View style={{ gap: 6 }}>
+              <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 26, color: "#FFFFFF" }}>{t.windDown.title}</Text>
+              <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>{t.windDown.lead}</Text>
+            </View>
+
+            {/* 1. The journal (once a day). */}
+            {journaledToday(day) ? (
+              <Frame cut={12} contentStyle={{ padding: 14, gap: 4 }}>
+                <Label tone={color.hi}>{t.evening.title}</Label>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{t.windDown.journalDone}</Text>
+              </Frame>
+            ) : <Evening user={user} done={eveningDone(player, day)} />}
+
+            {/* 2. Going to sleep. */}
+            <Frame cut={12} contentStyle={{ padding: 16, gap: 10 }}>
+              <Label tone={color.hi}>{t.windDown.sleepTitle}</Label>
+              {bed ? (
+                <>
+                  <Text style={{ fontFamily: font.bold, fontSize: 18, color: "#FFFFFF" }}>{fill(t.windDown.night, { time: clock(bed) })}</Text>
+                  <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{fill(t.windDown.quiet, { time: clock(quiet) })}</Text>
+                  <Pressable accessibilityRole="button" onPress={() => run(notSleeping)} disabled={busy} hitSlop={6} style={{ minHeight: 40, justifyContent: "center" }}>
+                    <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.accent }}>{t.windDown.undo}</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <>
+                  <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{t.windDown.sleepSub}</Text>
+                  <SysButton label={busy ? t.windDown.saving : t.windDown.sleep} onPress={() => run(goToSleep)} disabled={busy} />
+                </>
+              )}
+              <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.windDown.blockSoon}</Text>
+              {err ? <Text style={{ fontFamily: font.body, fontSize: 13, color: color.dangerSoft }}>{t.windDown.failed}</Text> : null}
+            </Frame>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SwipeBack>
+    </Modal>
+  );
+}

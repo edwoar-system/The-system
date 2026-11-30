@@ -6,6 +6,8 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, Tex
 import { saveCheckin } from "../lib/day";
 import { logSleep } from "../lib/habits";
 import { bedFrom, morningItems } from "../game/morning";
+import { dayTimes } from "../game/profile";
+import { saidGoodnight, clock, hoursSince } from "../game/night";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 
@@ -26,10 +28,15 @@ function Pick({ on, text, onPress, wide }) {
 export default function MorningCheckin({ user, player }) {
   const { color, font } = useTheme();
   const now = new Date();
-  const wakeGuess = Math.min(now.getHours() + now.getMinutes() / 60, player.profile?.wake ?? 7);
-  const usual = (() => { const b = player.profile?.bed ?? 23; const w = player.profile?.wake ?? 7; return Math.round(((w - b + 24) % 24) * 2) / 2; })();
+  // Profile times are "07:30" strings: dayTimes turns them into hours (and follows the sleep goal).
+  const times = dayTimes(player.profile, now.getTime());
+  const wakeGuess = Math.min(now.getHours() + now.getMinutes() / 60, times.wake);
+  // Said goodnight in Wind down? Then the hours start from the real bed time.
+  const bed = saidGoodnight(player, now.getTime());
+  const slept = bed ? hoursSince(bed, wakeGuess) : null;
+  const usual = slept ?? Math.round(((times.wake - times.bed + 48) % 24) * 2) / 2;
   const [quality, setQuality] = useState(null);
-  const [hours, setHours] = useState(HOURS.includes(usual) ? usual : 8);
+  const [hours, setHours] = useState(HOURS.includes(usual) ? usual : bed ? HOURS.reduce((a, h) => (Math.abs(h - usual) < Math.abs(a - usual) ? h : a)) : 8);
   const [kind, setKind] = useState(null);
   const [time, setTime] = useState(null);
   const [plan, setPlan] = useState("");
@@ -64,6 +71,7 @@ export default function MorningCheckin({ user, player }) {
               {[1, 2, 3, 4, 5].map((q) => <Pick key={q} on={quality === q} text={t.morning.quality[q]} onPress={() => setQuality(q)} />)}
             </View>
             <H>{t.morning.qHours}</H>
+            {bed ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.morning.bedAt, { time: clock(bed), h: slept })}</Text> : null}
             <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
               {HOURS.map((h) => <Pick key={h} on={hours === h} text={`${h} h`} onPress={() => setHours(h)} />)}
             </View>
