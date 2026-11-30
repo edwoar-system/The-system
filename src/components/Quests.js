@@ -8,7 +8,7 @@ import { useWeather } from "../lib/weather";
 import { fitsSituation, isOutdoor } from "../game/effort";
 import SituationLine from "./SituationLine";
 import { logCheck } from "../lib/habits";
-import { dayEndHour, extraPrice } from "../game/penalty";
+import { dayEndHour, deadlineOf, extraPrice } from "../game/penalty";
 import { isHard } from "../game/hard";
 import { quickLog } from "../lib/quick";
 import { SIDE_BONUS, todayKey } from "../game/quests";
@@ -61,18 +61,16 @@ import SwipeBack from "./SwipeBack";
 import { stopTrial } from "../lib/skills";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
-const DEADLINE_HOUR = 21;
 const pad = (n) => String(n).padStart(2, "0");
 
-function useDeadline() {
-  const [now, setNow] = useState(() => new Date());
+// Time left until the Penalty Zone opens: the player's real day end (an hour before bed, plus bought extra time).
+function useDeadline(endMs) {
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
+    const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
-  const end = new Date(now);
-  end.setHours(DEADLINE_HOUR, 0, 0, 0);
-  const left = Math.floor((end - now) / 1000);
+  const left = Math.floor((endMs - now) / 1000);
   if (left <= 0) return null;
   return `${pad(Math.floor(left / 3600))}:${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}`;
 }
@@ -184,6 +182,7 @@ function todayRows(player, day) {
     ...(day.side?.done ? [{ key: "side", title: titleOf(day.side.id), tag: t.log.side }] : []),
     ...(day.guild ?? []).filter((g) => g.done).map((g) => ({ key: g.id, title: titleOf(g.id) })),
     ...(day.programs ?? []).filter((g) => g.done).map((g) => ({ key: g.id, title: titleOf(g.id) })),
+    ...(day.lessons ?? []).map((id) => ({ key: `ls${id}`, title: titleOf(id) })),
     ...(day.did ?? []).map((x, i) => ({ key: `did${i}`, title: `${skillById[x.skill]?.name ?? x.skill}${x.routine ? ` (${routineById[x.routine]?.name ?? ""})` : ""}: ${[x.note, Object.entries(x.ex ?? {}).map(([id, n]) => exLine(id, n)).join(", ")].filter(Boolean).join("; ") || `${x.minutes} min`}`, tag: t.did.levels[x.level] })),
     ...(day.end?.done ? [{ key: "end", title: t.log.evening }] : []),
     ...(player.todos ?? []).filter((x) => x.done && x.doneOn === today && !(day.side?.id === `todo:${x.id}`)).map((x) => ({ key: `t${x.id}`, title: x.title, tag: t.log.todo })),
@@ -212,7 +211,9 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const day = currentDay(player, user.uid);
-  const countdown = useDeadline();
+  const deadlineMs = deadlineOf(day.date, player.profile, day.extraMin ?? 0);
+  const countdown = useDeadline(deadlineMs);
+  const deadlineClock = (() => { const d = new Date(deadlineMs); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; })();
   const [busy, setBusy] = useState(false);
   const [guild, setGuild] = useState(false);
   // Program sessions: their own list (boards made before this keep them among the mains until tomorrow).
@@ -539,7 +540,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
           </Text>
         ) : null}
         {/* Your morning (Settings → Morning), as much as the check-in said there's time for. */}
-        {!day.start.done && (morningNow.items.length || morningNow.challenge) ? checklist("start", morningNow.items, day.startTicks) : null}
+        {/* The morning routine only in the morning (until 14:00): it makes no sense at night. */}
+        {!day.start.done && nowD.getHours() < 14 && (morningNow.items.length || morningNow.challenge) ? checklist("start", morningNow.items, day.startTicks) : null}
         {day.start.done && morningNow.challenge && !day.challengeDone && nowD.getHours() < 13 ? checklist("start", [], day.startTicks) : null}
 
         {/* Your own reminders for today (Settings), to tick off. */}
@@ -680,12 +682,12 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
                   <Label tone={color.danger} style={{ letterSpacing: 4, fontSize: 12 }}>{t.board.warning}</Label>
                   <HelpDot term="penalty" size={18} />
                 </View>
-                {countdown ? (
+                {countdown && !day.first ? (
                   <Text style={{ fontFamily: font.num, fontSize: 20, color: color.danger, fontVariant: ["tabular-nums"] }}>{countdown}</Text>
                 ) : null}
               </View>
               <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: "#E6B3B9" }}>
-                {countdown ? fill(t.board.warningText, { time: `${DEADLINE_HOUR}:00` }) : t.board.deadlinePassed}
+                {day.first ? t.board.firstDay : countdown ? fill(t.board.warningText, { time: deadlineClock }) : t.board.deadlinePassed}
               </Text>
             </View>
           )}

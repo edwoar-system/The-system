@@ -1,7 +1,7 @@
 // Penalty Zone in Firestore: players/{uid}.penalty, plus shields and the severity setting.
 import { addDoc, collection, doc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase";
-import { currentDay } from "./day";
+import { asReplace, currentDay } from "./day";
 import { todayKey } from "../game/quests";
 import { penaltyDue, penaltyUntil, redemptionById, redemptionReadyAt, severityFor } from "../game/penalty";
 import { saveProof } from "./proof";
@@ -32,7 +32,7 @@ export async function checkPenalty(uid) {
       const due = penaltyDue(day, player, now);
       if (!due) continue;
       const checkedDay = { ...day, penaltyChecked: true };
-      const write = day.date === todayKey() || day === stored ? { day: checkedDay } : {};
+      const write = day.date === todayKey() || day === stored ? { day: asReplace(player.day, checkedDay) } : {};
       if (due === "shield") {
         tx.set(ref(uid), { ...write, shields: (player.shields ?? 0) - 1, notice: { kind: "shield", date: day.date, seen: false } }, { merge: true });
         return "shield";

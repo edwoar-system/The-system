@@ -1,7 +1,7 @@
 // First quests in Firestore: pays 5 coins for each cleared step; when all are cleared, today's real board is built.
 import { doc, runTransaction, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
-import { newDay } from "./day";
+import { asReplace, newDay } from "./day";
 import { FIRST_COINS, firstAllCleared, firstToPay } from "../game/firstQuests";
 
 const ref = (uid) => doc(db, "players", uid);
@@ -17,7 +17,7 @@ export function claimFirst(uid) {
     const coins = ids.length * FIRST_COINS;
     const next = { ...p, firstPaid, coins: (p.coins ?? 0) + coins, firstDone: firstAllCleared(p) };
     // All cleared: today's board is built now, from the answers.
-    tx.set(ref(uid), { firstPaid, coins: next.coins, ...(next.firstDone ? { firstDone: true, day: newDay(next, uid) } : {}), updatedAt: serverTimestamp() }, { merge: true });
+    tx.set(ref(uid), { firstPaid, coins: next.coins, ...(next.firstDone ? { firstDone: true, day: asReplace(p.day, { ...newDay(next, uid), first: true }) } : {}), updatedAt: serverTimestamp() }, { merge: true });
     return { paid: ids, coins, allDone: next.firstDone };
   });
 }

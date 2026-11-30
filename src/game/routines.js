@@ -78,10 +78,27 @@ const SKILL_CATS = {
   pushups: ["push"], dips: ["push"], pullups: ["pull"], frontlever: ["pull", "skill"], planche: ["skill", "push"], handstand: ["skill"],
   pistol: ["legs"], fingers: ["grip"], grip: ["grip"], boulder: ["grip", "pull"], rope: ["cardio"], breakdance: ["skill", "core"], iso: ["core", "skill"],
 };
+// The exercises that belong to a skill most, shown first (the rest of its categories follow).
+const SKILL_FIRST = {
+  planche: ["tuckPlanche", "plancheLean", "frogStand", "pseudoPlanche", "wristPrep", "hollowHold"],
+  frontlever: ["tuckFrontLever", "tuckFlRaise", "scapPull", "hangingRaise", "deadHang"],
+  handstand: ["wallHandstand", "handstandFree", "wristPrep", "pikePushup", "wallHspu", "frogStand"],
+  fingers: ["fingertipPushup", "pushupMix", "knucklePushup", "fourFingerPushup", "threeFingerPushup", "deadHang", "fingerExt", "riceBucket", "towelHang"],
+  pushups: ["pushup", "knucklePushup", "diamondPushup", "fingertipPushup", "pushupMix", "pikePushup"],
+  pullups: ["pullup", "chinup", "negativePullup", "scapPull", "invertedRow", "deadHang"],
+  core: ["crunch", "plank", "hollowHold", "legRaise", "sidePlank", "hangingRaise"],
+  stretch: ["hamstringStretch", "couchStretch", "pigeon", "butterfly", "pikeFold", "frontSplit"],
+  breakdance: ["frogStand", "wristPrep", "lSit", "hollowHold", "mountainClimber"],
+};
 export function exercisesFor(skill, all) {
   const cats = SKILL_CATS[skill];
-  if (!cats) return [];
-  return all.filter((e) => (cats.includes(e.cat) || (e.also ?? []).some((c) => cats.includes(c))) && (skill === "gym" || e.place === "home"));
+  const first = SKILL_FIRST[skill] ?? [];
+  if (!cats && !first.length) return [];
+  const byId = Object.fromEntries(all.map((e) => [e.id, e]));
+  const top = first.map((id) => byId[id]).filter(Boolean);
+  const rest = all.filter((e) => !first.includes(e.id) && cats && (cats.includes(e.cat) || (e.also ?? []).some((c) => cats.includes(c))) && (skill === "gym" || e.place === "home"))
+    .sort((a, b) => cats.indexOf(a.cat) - cats.indexOf(b.cat));
+  return [...top, ...rest];
 }
 
 // Rough minutes from logged sets: about 3 s a rep (or the hold's seconds) plus a minute of rest per set.

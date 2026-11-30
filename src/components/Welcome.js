@@ -37,7 +37,7 @@ function Step({ n, title, text, done }) {
   );
 }
 
-export default function Welcome({ user, player }) {
+export default function Welcome({ user, player, onDone }) {
   const { color, font } = useTheme();
   const [name, setName] = useState(player?.name ?? "");
   const [gone, setGone] = useState(false);
@@ -46,6 +46,7 @@ export default function Welcome({ user, player }) {
     if (!player.name && name.trim()) setPlayerName(user.uid, name.trim()).catch(() => {});
     updateDoc(doc(db, "players", user.uid), { "tips.welcome": true, updatedAt: serverTimestamp() }).catch(() => {});
     setGone(true);
+    onDone?.();
   };
   return (
     <Modal transparent animationType="fade" visible onRequestClose={close}>

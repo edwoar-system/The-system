@@ -186,8 +186,8 @@ function Lesson({ user, player, id, n, go }) {
       <Section label={t.philo.useIt}><Body>{l.practice}</Body></Section>
       <Section label={t.philo.think}><Body italic>{l.question}</Body></Section>
       <Check key={`${id}${n}`} quiz={l.quiz} onPassed={setPassed.bind(null, true)} />
-      {already ? <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.purple, textAlign: "center" }}>{t.philo.alreadyRead}</Text> : null}
-      {!already && state && typeof state === "object" ? (
+      {already && !(state && typeof state === "object") ? <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.purple, textAlign: "center" }}>{t.philo.alreadyRead}</Text> : null}
+      {state && typeof state === "object" ? (
         <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 12 }}>
           <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.purple }}>{t.philo.marked}</Text>
           {state.coins ? <Coins value={state.coins} sign="+" size={14} /> : null}

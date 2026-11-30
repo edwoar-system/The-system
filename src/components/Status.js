@@ -1,4 +1,5 @@
 // Status: who you are in the System. Attribute hexagon, level, streak and your next main quest.
+import { needsFirst } from "../game/firstQuests";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, ScrollView, Text, View } from "react-native";
 import Svg, { Polygon, Defs, LinearGradient, Stop } from "react-native-svg";
@@ -253,8 +254,8 @@ export default function Status({ user, player, error, onOpenQuests, onOpenSettin
             </>
           ) : (
             <View style={{ flex: 1, gap: 3 }}>
-              <Label tone={color.reward} style={{ letterSpacing: 2 }}>{t.status.allDone}</Label>
-              <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.status.allDoneSub}</Text>
+              <Label tone={color.reward} style={{ letterSpacing: 2 }}>{needsFirst(player) ? t.status.firstTitle : t.status.allDone}</Label>
+              <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{needsFirst(player) ? t.status.firstSub : t.status.allDoneSub}</Text>
             </View>
           )}
         </Frame>

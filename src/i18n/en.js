@@ -40,6 +40,8 @@ export default {
     nextMainSub: "{stat} · {min} min · open the quest board",
     allDone: "ALL MAIN QUESTS CLEAR",
     allDoneSub: "New ones arrive tomorrow.",
+    firstTitle: "FIRST QUESTS WAITING",
+    firstSub: "Six short steps on the quest screen, then your real quests begin.",
   },
   board: {
     trials: "RANK TRIALS",
@@ -52,6 +54,7 @@ export default {
     reward: "REWARD",
     bonusLine: "All {n} clear: +{pct}% coins",
     warning: "WARNING",
+    firstDay: "First day: no penalty today. Clear what you can; tomorrow counts.",
     warningText: "Miss a goal and the Penalty Zone opens at {time}.",
     deadlinePassed: "The deadline has passed. The Penalty Zone arrives with app blocking.",
     allClear: "ALL CLEAR · BONUS +{bonus}",

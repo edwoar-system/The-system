@@ -72,6 +72,19 @@ const rankXp = (from, to) => {
 // What today's board was built from: when your Tune answers or difficulty change, the board offers to update.
 export const boardSource = (player) => JSON.stringify([player?.profile?.picked ?? player?.profile?.interests ?? [], player?.profile?.levels ?? {}, difficultyOf(player), player?.mainSlots ?? 3]);
 
+// The day as a whole: a merge write keeps keys the new day doesn't have (yesterday's journal, did list,
+// type counts…), so every key that was there and isn't anymore is deleted explicitly, also inside nested maps.
+export function asReplace(old, next) {
+  if (!old || typeof old !== "object" || Array.isArray(old) || !next || typeof next !== "object" || Array.isArray(next)) return next;
+  const out = { ...next };
+  for (const k of Object.keys(old)) {
+    if (!(k in next) || next[k] === undefined) out[k] = deleteField();
+    else if (isPlainMap(old[k]) && isPlainMap(next[k])) out[k] = asReplace(old[k], next[k]);
+  }
+  return out;
+}
+const isPlainMap = (v) => !!v && typeof v === "object" && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
+
 export function newDay(player, uid) {
   const date = todayKey();
   // New players clear their first quests first (game/firstQuests.js): no real quests until the System knows them.
@@ -157,7 +170,7 @@ export async function refreshOpenMains(uid) {
       return { id, done: false };
     });
     const side = day.side && !day.side.done && !day.side.chosen && fresh.side ? fresh.side : day.side;
-    tx.set(ref, { day: { ...day, mains, ...(side ? { side } : {}), source: boardSource(player) }, updatedAt: serverTimestamp() }, { merge: true });
+    tx.set(ref, { day: asReplace(player.day, { ...day, mains, ...(side ? { side } : {}), source: boardSource(player) }), updatedAt: serverTimestamp() }, { merge: true });
     return { changed };
   });
 }
@@ -186,7 +199,7 @@ export async function ensureDay(uid) {
     // Streak shield: covers one missed day more than the rules allow (game/streak.js).
     const covered = shieldCover(player);
     const shield = covered ? { streakShields: player.streakShields - 1, lastAllMainsDate: covered, shieldUsed: covered } : {};
-    tx.set(ref, { day: newDay(player, uid), ...shield, updatedAt: serverTimestamp() }, { merge: true });
+    tx.set(ref, { day: asReplace(player.day, newDay(player, uid)), ...shield, updatedAt: serverTimestamp() }, { merge: true });
   });
 }
 
@@ -211,7 +224,7 @@ export async function swapMain(uid, questId) {
     if (!from.length) throw new Error("no-other");
     const next = from[Math.floor(Math.random() * from.length)];
     const mains = day.mains.map((m, k) => (k === i ? { id: next.id, done: false } : m));
-    tx.set(ref, { day: { ...day, mains, swaps: swaps + 1 }, coins: (player.coins ?? 0) - cost, updatedAt: serverTimestamp() }, { merge: true });
+    tx.set(ref, { day: asReplace(player.day, { ...day, mains, swaps: swaps + 1 }), coins: (player.coins ?? 0) - cost, updatedAt: serverTimestamp() }, { merge: true });
     return { id: next.id, cost };
   });
 }
@@ -236,7 +249,7 @@ export async function swapToFit(uid, questId, situation, outdoorOk = true) {
     if (!pool.length) throw new Error("no-other");
     const next = pool[Math.floor(Math.random() * pool.length)];
     const mains = day.mains.map((m, k) => (k === i ? { id: next.id, done: false } : m));
-    tx.set(ref, { day: { ...day, mains, fitSwaps: used + 1 }, updatedAt: serverTimestamp() }, { merge: true });
+    tx.set(ref, { day: asReplace(player.day, { ...day, mains, fitSwaps: used + 1 }), updatedAt: serverTimestamp() }, { merge: true });
     return { id: next.id };
   });
 }
@@ -252,7 +265,7 @@ export async function buyExtraTime(uid, title) {
     const cost = extraPrice(day, isHard(player));
     if (cost == null) throw new Error("max");
     if ((player.coins ?? 0) < cost) throw new Error("no-coins");
-    tx.set(ref, { day: { ...day, extraMin: (day.extraMin ?? 0) + EXTRA_STEP }, coins: player.coins - cost, coinsSpent: (player.coinsSpent ?? 0) + cost, updatedAt: serverTimestamp() }, { merge: true });
+    tx.set(ref, { day: asReplace(player.day, { ...day, extraMin: (day.extraMin ?? 0) + EXTRA_STEP }), coins: player.coins - cost, coinsSpent: (player.coinsSpent ?? 0) + cost, updatedAt: serverTimestamp() }, { merge: true });
     tx.set(logRef, { questId: "shop:extra-time", title, coins: -cost, slot: "shop", date: day.date, at: serverTimestamp() });
     return { cost };
   });
@@ -268,7 +281,7 @@ export async function tickStart(uid, part, which = "start") {
     const player = (await tx.get(ref)).data() ?? {};
     const day = player.day?.date === todayKey() ? player.day : newDay(player, uid);
     const ticks = { ...(day[key] ?? {}), [part]: true };
-    tx.set(ref, { day: { ...day, [key]: ticks }, updatedAt: serverTimestamp() }, { merge: true });
+    tx.set(ref, { day: asReplace(player.day, { ...day, [key]: ticks }), updatedAt: serverTimestamp() }, { merge: true });
     return ticks;
   });
 }
@@ -279,7 +292,7 @@ export async function saveCheckin(uid, checkin) {
   return runTransaction(db, async (tx) => {
     const player = (await tx.get(ref)).data() ?? {};
     const day = player.day?.date === todayKey() ? player.day : newDay(player, uid);
-    tx.set(ref, { day: { ...day, checkin: { ...checkin, at: Date.now() } }, updatedAt: serverTimestamp() }, { merge: true });
+    tx.set(ref, { day: asReplace(player.day, { ...day, checkin: { ...checkin, at: Date.now() } }), updatedAt: serverTimestamp() }, { merge: true });
   });
 }
 
@@ -290,7 +303,7 @@ export async function doChallenge(uid) {
     const player = (await tx.get(ref)).data() ?? {};
     const day = player.day?.date === todayKey() ? player.day : newDay(player, uid);
     if (day.challengeDone) throw new Error("already-done");
-    tx.set(ref, { day: { ...day, challengeDone: true }, coins: (player.coins ?? 0) + CHALLENGE_COINS, xp: (player.xp ?? 0) + CHALLENGE_XP, updatedAt: serverTimestamp() }, { merge: true });
+    tx.set(ref, { day: asReplace(player.day, { ...day, challengeDone: true }), coins: (player.coins ?? 0) + CHALLENGE_COINS, xp: (player.xp ?? 0) + CHALLENGE_XP, updatedAt: serverTimestamp() }, { merge: true });
     return { coins: CHALLENGE_COINS, xp: CHALLENGE_XP };
   });
 }
@@ -317,7 +330,7 @@ export async function acceptQuest(uid, questId) {
     if (day.guild.some((g) => g.id === questId && !g.done)) throw new Error("already-on-board");
     if (day.guild.filter((g) => !g.done).length >= MAX_GUILD_QUESTS) throw new Error("board-full");
     day.guild.push({ id: questId, done: false });
-    tx.set(ref, { day, updatedAt: serverTimestamp() }, { merge: true });
+    tx.set(ref, { day: asReplace(player.day, day), updatedAt: serverTimestamp() }, { merge: true });
   });
 }
 
@@ -383,6 +396,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       // A philosophy lesson read and checked in the Learn tab (no quest on the board needed). Pays once.
       if (!q.school) throw new Error("unknown-quest");
       if ((player.philoRead?.[q.school] ?? []).includes(q.reading) || q.reading < (player.philosophy?.[q.school] ?? 0)) throw new Error("already-done");
+      day.lessons = [...(day.lessons ?? []), q.id];
     } else if (slot === "did") {
       // Something you did on your own (game/didit.js): kept for today's log and the evening journal.
       if (!q.did) throw new Error("unknown-quest");
@@ -505,7 +519,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
     // A "get the gear" quest done: from now on that skill's real quests come.
     const gearDone = q.gearFor ? { profile: { gear: { [q.gearFor]: true } } } : {};
     tx.set(ref, {
-      day,
+      day: asReplace(player.day, day),
       feats,
       ...ownSide,
       ...gearDone,
