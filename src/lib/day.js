@@ -30,6 +30,7 @@ import { DIFF_TIER, difficultyOf } from "../game/difficulty";
 import { trainMuscles } from "./muscles";
 import { CHALLENGE_COINS, CHALLENGE_XP, FULL_MORNING_COINS, FULL_MORNING_XP, isFullMorning, morningPay } from "../game/morning";
 import { plannedOn } from "../game/weekplan";
+import { applyMoves } from "../game/moves";
 
 export const MAX_GUILD_QUESTS = 6;
 
@@ -406,7 +407,8 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       if (!q.did) throw new Error("unknown-quest");
       const note = String(opts.note ?? "").trim().slice(0, 80);
       const ex = opts.ex && Object.keys(opts.ex).length ? opts.ex : null;
-      day.did = [...(day.did ?? []), { skill: q.skill, level: q.did, minutes: q.minutes, at: Date.now(), ...(note ? { note } : {}), ...(ex ? { ex } : {}), ...(opts.routine ? { routine: opts.routine } : {}), ...(q.act ? { act: q.act } : {}) }];
+      const mv = opts.moves && Object.keys(opts.moves).length ? Object.fromEntries(Object.entries(opts.moves).map(([id, v]) => [id, Math.max(0, Number(v.min) || 0)])) : null;
+      day.did = [...(day.did ?? []), { skill: q.skill, level: q.did, minutes: q.minutes, at: Date.now(), ...(note ? { note } : {}), ...(ex ? { ex } : {}), ...(opts.routine ? { routine: opts.routine } : {}), ...(q.act ? { act: q.act } : {}), ...(mv ? { moves: mv } : {}) }];
     } else if (slot === "program") {
       // Boards from before programs had their own list keep the session among the mains.
       const p = (day.programs ?? []).find((x) => x.id === questId && !x.done) ?? day.mains.find((x) => x.id === questId && !x.done);
@@ -520,6 +522,9 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       ...(programDone ? { programs: (f.programs ?? 0) + 1 } : {}),
     };
 
+    // Moves and tricks trained (breakdance flares, snowboard 180s…): minutes, sessions and how far you are with each.
+    const movesUp = q.skill && opts.moves && Object.keys(opts.moves).length ? applyMoves(player.moves?.[q.skill], opts.moves, day.date) : null;
+
     // A "get the gear" quest done: from now on that skill's real quests come.
     const gearDone = q.gearFor ? { profile: { gear: { [q.gearFor]: true } } } : {};
     tx.set(ref, {
@@ -542,6 +547,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       ...(q.gymDay != null && player.gym?.days?.length ? { gym: { next: (q.gymDay + 1) % player.gym.days.length } } : {}),
       ...(duties ? { duties } : {}),
       ...(programs ? { programs } : {}),
+      ...(movesUp ? { moves: { ...(player.moves ?? {}), [q.skill]: movesUp.next } } : {}),
       ...(skillUp?.xp ? { skillBest: { ...(player.skillBest ?? {}), [q.skill]: skillUp.rank } } : {}),
       ...(trial ? { trials: { [q.skill]: trial.complete ? deleteField() : { rank: trial.rank, started: trial.started, done: trial.done } } } : {}),
       ...(q.school ? philoProgress(player, q.school, q.reading) : {}),
@@ -551,7 +557,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
     return {
       programDone, coins, xp, bonus, levelUp: after > before ? after : null, stat: q.stat, streak, skillUp, trialDone: trial?.complete ?? false,
       loot, allClear: slot === "main" && lastAllMainsDate === day.date && (player.lastAllMainsDate ?? null) !== day.date, title: q.title, morningFull,
-      muscles: trained ? trained.report : null,
+      muscles: trained ? trained.report : null, moveFirsts: movesUp?.firsts ?? [],
     };
   });
 

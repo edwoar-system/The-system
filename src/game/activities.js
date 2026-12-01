@@ -3,6 +3,7 @@
 // Search finds them by name or by the extra words (synonyms, other ways to say it). Pure data and rules.
 import { skillById } from "./guild";
 import { EXERCISES } from "./gym";
+import { searchAllMoves } from "./moves";
 
 // [id, name, skill, level (p = play, t = train, h = push), minutes, extra words]
 const RAW = [
@@ -266,6 +267,7 @@ export function searchDid(query, aliases = () => "", max = 14) {
     if (f != null) out.push({ kind: "act", id: a.id, label: a.name, skill: a.skill, score: f });
   }
   for (const sk of Object.values(skillById)) { const f = fit(query, sk.name, aliases(sk.id)); if (f != null) out.push({ kind: "skill", id: sk.id, label: sk.name, skill: sk.id, score: f + 0.5 }); }
+  for (const r of searchAllMoves(query)) out.push({ kind: "move", id: r.move.id, label: r.move.name, skill: r.skill, score: r.score + 0.6 });
   for (const e of EXERCISES) { const f = fit(query, e.name, e.cat); if (f != null) out.push({ kind: "ex", id: e.id, label: e.name, skill: exerciseSkill(e), score: f + 0.7 }); }
   return out.sort((a, b) => a.score - b.score || a.label.length - b.label.length).slice(0, max);
 }

@@ -33,6 +33,7 @@ import { guideFor } from "../game/guides";
 import { buildsOn, helpsWith } from "../game/skilltree";
 import { gearOf, hasGear } from "../game/gear";
 import { goalFor } from "../game/goals";
+import { moveName } from "../game/moves";
 
 function Chevron({ c }) {
   return <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M15 5l-7 7 7 7" fill="none" stroke={c} strokeWidth={1.8} /></Svg>;
@@ -291,6 +292,19 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
         {hasGear(player?.profile, id) === undefined && gearOf(id) ? <View style={{ marginTop: 14 }}><GearAsk user={user} player={player} skill={id} boxed /></View> : null}
         {/* The guide, and how this skill connects to others. */}
         {/* Log what you did, start a routine, or read the guide. */}
+        {Object.keys(player?.moves?.[id] ?? {}).length ? (
+          <View style={{ marginTop: 14, gap: 6 }}>
+            <Label tone={color.hi}>{t.moves.yours}</Label>
+            {Object.entries(player.moves[id]).sort((a, b) => ((b[1].last ?? "") > (a[1].last ?? "") ? 1 : -1)).slice(0, 12).map(([mid, m]) => (
+              <Pressable key={mid} accessibilityRole="button" onPress={() => setLogOpen({ [mid]: { min: 5 } })}
+                style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 40, paddingHorizontal: 10, borderWidth: 1, borderColor: "rgba(159,203,255,0.2)" }}>
+                <Text style={{ flex: 1, fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{moveName(id, mid, player)}</Text>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: m.stage === "learning" ? color.muted : color.accent }}>{t.moves.stages[m.stage ?? "learning"]}</Text>
+                <Text style={{ fontFamily: font.num, fontSize: 12, color: color.muted }}>{fill(t.moves.min, { n: Math.round(m.min ?? 0) })}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         <View style={{ marginTop: 14 }}><SysButton label={t.routine.logIt} onPress={() => setLogOpen(true)} /></View>
         {routinesFor(id).length ? (
           <View style={{ marginTop: 14, gap: 8 }}>
@@ -305,7 +319,7 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
           </View>
         ) : null}
         {guideFor(id) ? <View style={{ marginTop: 14 }}><SysButton label={t.guide.open} onPress={() => setGuideOpen(true)} /></View> : null}
-        {logOpen ? <DidIt user={user} player={player} initialSkill={id} onClose={() => setLogOpen(false)} onDone={() => setLogOpen(false)} /> : null}
+        {logOpen ? <DidIt user={user} player={player} initialSkill={id} initialMoves={logOpen === true ? {} : logOpen} onClose={() => setLogOpen(false)} onDone={() => setLogOpen(false)} /> : null}
         {routine ? <Routine user={user} player={player} routine={routine} onClose={() => setRoutine(null)} /> : null}
         {buildsOn(id).length || helpsWith(id).length ? (
           <View style={{ marginTop: 14, gap: 8 }}>

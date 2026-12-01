@@ -12,6 +12,9 @@ import { questCoins, questXp } from "../game/economy";
 import { completeQuest, currentDay, getQuest } from "../lib/day";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Coins, Label, SysButton } from "./sys";
+import MovePicker from "./MovePicker";
+import { hasMoves, moveName } from "../game/moves";
+import { showSystem } from "../lib/popup";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 
@@ -28,7 +31,7 @@ function Chip({ label, on, onPress, wide, sub }) {
   );
 }
 
-export default function DidIt({ user, player, onClose, onDone, initialSkill = null }) {
+export default function DidIt({ user, player, onClose, onDone, initialSkill = null, initialMoves = {} }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const [skill, setSkill] = useState(initialSkill);
@@ -38,8 +41,10 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
   const [level, setLevel] = useState("play");
   const [chipMin, setChipMin] = useState(null); // null = not chosen: estimated from the sets, or the level's default
   const [typedMin, setTypedMin] = useState("");
+  const [moves, setMoves] = useState(initialMoves); // { moveId: { min, stage? } }
+  const movesMin = Object.values(moves).reduce((n, v) => n + (Number(v.min) || 0), 0);
   const picked = Object.entries(ex).filter(([, v]) => v.sets > 0);
-  const minutes = Math.min(240, Math.round(Number(typedMin)) || chipMin || (picked.length ? setsMinutes(ex) : DID_LEVELS[level].def));
+  const minutes = Math.min(240, Math.round(Number(typedMin)) || chipMin || (movesMin || (picked.length ? setsMinutes(ex) : DID_LEVELS[level].def)));
   const setMinutes = (m) => { setChipMin(m); setTypedMin(""); };
   const addSet = (e) => setEx((x) => ({ ...x, [e.id]: { sets: (x[e.id]?.sets ?? 0) + 1, reps: x[e.id]?.reps ?? e.reps } }));
   const clearEx = (id) => setEx((x) => { const { [id]: _gone, ...rest } = x; return rest; });
@@ -58,6 +63,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
   // An activity brings its skill, usual level and length; an exercise brings its skill and a first set.
   function pick(r) {
     tapFeel();
+    if (r.kind === "move") { setAct(null); setSkill(r.skill); setLevel("train"); setMoves({ [r.id]: { min: 5 } }); return; }
     if (r.kind === "act") { const a = activityById[r.id]; setAct(a); setSkill(a.skill); setLevel(a.level);
       // Its usual length: a chip when there is one, else typed in (still easy to change).
       if (DID_LEVELS[a.level].minutes.includes(a.minutes)) { setChipMin(a.minutes); setTypedMin(""); } else { setChipMin(null); setTypedMin(String(a.minutes)); }
@@ -65,7 +71,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
     setAct(null); setSkill(r.skill);
     if (r.kind === "ex") { const e = exerciseById[r.id]; if (e) { setLevel("train"); addSet(e); } }
   }
-  function back() { setSkill(null); setAct(null); setEx({}); setChipMin(null); setTypedMin(""); setLevel("play"); }
+  function back() { setMoves({}); setSkill(null); setAct(null); setEx({}); setChipMin(null); setTypedMin(""); setLevel("play"); }
   async function save() {
     if (!skill || busy) return;
     setBusy(true);
@@ -75,8 +81,13 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
     const logged = Object.fromEntries(picked.map(([id, v]) => [id, { s: v.sets, r: v.reps || null }]));
     const gym = picked.length ? { gym: { muscles: setsMuscles(sets), minutes } } : {};
     try {
-      const r = await completeQuest(user.uid, id, open ? open.slot : "did", null, open ? gym : { note, ex: logged, ...gym });
+      const mv = Object.keys(moves).length ? { moves } : {};
+      const r = await completeQuest(user.uid, id, open ? open.slot : "did", null, open ? { ...gym, ...mv } : { note, ex: logged, ...gym, ...mv });
       doneFeel();
+      // First time landed or clean: say it.
+      if (r?.moveFirsts?.length) {
+        showSystem({ title: t.moves.firstTitle, tone: "buff", lines: r.moveFirsts.map((f) => fill(t.moves.firstLine[f.stage], { move: moveName(skill, f.id, player) })) });
+      }
       onDone?.(r, id);
     } catch {
       setError(true);
@@ -98,7 +109,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
               {q.trim().length >= 2 ? (
                 found.length ? (
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                    {found.map((r) => <Chip key={`${r.kind}${r.id}`} label={r.label} sub={r.kind === "act" ? skillById[r.skill]?.name : t.did.kinds[r.kind]} onPress={() => pick(r)} />)}
+                    {found.map((r) => <Chip key={`${r.kind}${r.id}`} label={r.label} sub={r.kind === "act" || r.kind === "move" ? skillById[r.skill]?.name : t.did.kinds[r.kind]} onPress={() => pick(r)} />)}
                   </View>
                 ) : <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.did.nothing}</Text>
               ) : (
@@ -136,6 +147,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
                 );
               })}
               {/* What you did: tap an exercise for a set, then set the reps (or seconds) per set. */}
+              {hasMoves(skill, player) ? <MovePicker uid={user.uid} player={player} skill={skill} value={moves} onChange={setMoves} /> : null}
               {exercisesFor(skill, EXERCISES).length ? (
                 <>
                   <Label tone={color.hi}>{t.did.exercises}</Label>
@@ -189,7 +201,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
                   style={{ width: 70, minHeight: 44, textAlign: "center", fontFamily: font.num, fontSize: 18, color: "#FFFFFF", borderWidth: 1, borderColor: typedMin ? color.frame : "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
                 <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.sheet.minutesShort}</Text>
               </View>
-              {!typedMin && chipMin == null ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(picked.length ? t.did.estimate : t.did.defaultMin, { n: minutes })}</Text> : null}
+              {!typedMin && chipMin == null ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(movesMin || picked.length ? t.did.estimate : t.did.defaultMin, { n: minutes })}</Text> : null}
               <TextInput value={note} onChangeText={setNote} maxLength={80} placeholder={t.did.notePlaceholder} placeholderTextColor={color.muted} accessibilityLabel={t.did.note}
                 style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
               {open ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, lineHeight: 18, color: color.gold }}>{fill(t.did.counts, { quest: open.title })}</Text> : null}
