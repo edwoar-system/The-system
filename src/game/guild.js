@@ -28,6 +28,11 @@ const RAW = {
     ["stretch", "Stretching", "15 min full-body routine", "Hold each stretch 30 s, both sides.", 15, "easy", "mobility"],
     ["skate", "Skateboarding", "30 min: practise one basic", "On the board, one basic at a time.", 30, "normal", "sport"],
     ["golf", "Golf", "Range session or 9 holes, at least an hour", "Travel time included. At the range: one club, one target, every shot on purpose.", 90, "normal", "sport"],
+    ["martial", "Martial arts", "A class or 30 min of drills", "Judo, BJJ, karate, kickboxing, taekwondo: any style. Technique before power.", 60, "hard", "sport"],
+    ["volleyball", "Volleyball", "An hour of practice or a game", "Beach or indoor. Passing, setting, serving.", 60, "normal", "sport"],
+    ["tabletennis", "Table tennis", "30 min: drills or games", "Pick one stroke to improve each session.", 30, "easy", "sport"],
+    ["parkour", "Parkour", "30 min: vaults, landings and precision jumps", "Low and safe first. Land softly, roll if needed.", 30, "hard", "sport"],
+    ["rowing", "Rowing", "20 min on a rowing machine or on water", "Legs, then back, then arms. Smooth, not jerky.", 20, "normal", "cardio"],
     ["rope", "Jump rope", "10 rounds of 1 min on, 30 s off", "Count rounds, not trips.", 15, "normal", "cardio"],
     ["balance", "Balance", "10 min single-leg and eyes-closed", "Both legs, equal time.", 10, "easy", "mobility"],
     ["sprints", "Sprints and jumps", "6 × 60 m sprints, full rest", "All-out effort, walk back.", 20, "hard", "cardio"],
@@ -88,11 +93,13 @@ const RAW = {
     ["music", "Music", "20 min instrument or theory", "Practise, don't just play what you know.", 20, "normal", "create"],
     ["crafts", "Crafts and drawing", "30 min making something", "With your hands, start to finish.", 30, "easy", "create"],
     ["photo", "Photography", "20 min: 10 photos with one idea", "Pick one idea (light, lines, people) and keep your best 3.", 20, "easy", "create"],
+    ["firstaid", "First aid", "15 min: learn or practise one first-aid skill", "CPR, the recovery position, bleeding, burns. A course counts too.", 15, "normal", "study"],
     ["docu", "Documentary or lecture", "One episode + 3 lines of notes", "Write down what you learned.", 30, "easy", "reading"],
   ],
   WIL: [
     ["meditation", "Meditation", "10 min, breath focus", "Sitting still with a timer.", 10, "hard", "mind"],
     ["philosophy", "Philosophy", "Read the next page of a path (Learn tab) or a school", "Then answer its question in one honest line.", 20, "normal", "philosophy", "philo"],
+    ["deepwork", "Deep work", "50 min on one hard task, nothing else", "Phone away (or a lock-in), one tab, one task. Then a 10-min break.", 50, "hard", "study"],
     ["nophone", "No-phone hour", "First hour after waking", "The phone stays away until the hour is over.", 15, "hard", "mind"],
     ["journal", "Journal", "3 lines about today", "Honest, not pretty.", 10, "easy", "journal"],
     ["breath", "Breathwork", "10 min box breathing", "4 in, 4 hold, 4 out, 4 hold.", 10, "normal", "mind"],
@@ -110,6 +117,7 @@ const RAW = {
     ["compliment", "Compliment", "One honest, specific compliment", "Something real, said out loud.", 5, "easy", "social"],
     ["helphome", "Help at home", "A chore nobody asked for", "Done before anyone asks.", 15, "easy", "chores"],
     ["thanks", "Thank-you message", "A real thank-you to someone", "At least three sentences.", 10, "easy", "social"],
+    ["debate", "Debating", "Prepare or practise one argument and its rebuttal", "Argue a side for 2 minutes, then answer the best counter-argument.", 20, "hard", "social"],
     ["speaking", "Public speaking", "Practise a 2-min talk out loud", "Out loud or recorded.", 15, "hard", "social"],
     ["plan", "Plan something", "Organise an activity with friends", "A date, a place and people invited.", 15, "normal", "social"],
     ["volunteer", "Volunteering", "An hour helping out", "Unpaid, for a cause or someone who needs it.", 60, "normal", "social"],
@@ -119,7 +127,7 @@ const RAW = {
 
 // Skills you have to go somewhere for (or need gear for): never handed out on their own as a daily quest.
 // You request them, or plan them on fixed days (weekly plan).
-export const OUTING = new Set(["gym", "boulder", "golf", "swim", "ski", "snowboard", "surf", "windsurf", "tennis", "kettlebell", "hike", "volunteer"]);
+export const OUTING = new Set(["gym", "boulder", "golf", "swim", "ski", "snowboard", "surf", "windsurf", "tennis", "kettlebell", "hike", "volunteer", "martial", "volleyball"]);
 
 export const GUILD = Object.fromEntries(
   Object.entries(RAW).map(([stat, list]) => [

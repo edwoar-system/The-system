@@ -34,6 +34,7 @@ import { buildsOn, helpsWith } from "../game/skilltree";
 import { gearOf, hasGear } from "../game/gear";
 import { goalFor } from "../game/goals";
 import { moveName } from "../game/moves";
+import { skillInfo } from "../game/skillInfo";
 
 function Chevron({ c }) {
   return <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M15 5l-7 7 7 7" fill="none" stroke={c} strokeWidth={1.8} /></Svg>;
@@ -79,6 +80,39 @@ function Info({ title, text }) {
       <Label>{title.toUpperCase()}</Label>
       <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: "#CAD6EC" }}>{text}</Text>
     </View>
+  );
+}
+
+// About this skill: why it's worth it (always shown), then how to start, tips, a common mistake and safety.
+function AboutSkill({ id }) {
+  const { color, font } = useTheme();
+  const [more, setMore] = useState(false);
+  const info = skillInfo(id);
+  if (!info) return null;
+  const list = (label, items, tone) => (items.length ? (
+    <View style={{ gap: 4 }}>
+      <Label>{label}</Label>
+      {items.map((x, i) => <Text key={i} style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: tone ?? "#CAD6EC" }}>{`• ${x}`}</Text>)}
+    </View>
+  ) : null);
+  return (
+    <Frame cut={10} contentStyle={{ padding: 14, gap: 10 }}>
+      <Label tone={color.hi}>{t.skills.about}</Label>
+      <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 21, color: "#FFFFFF" }}>{info.why}</Text>
+      {more ? (
+        <>
+          {info.start ? <Info title={t.skills.aboutStart} text={info.start} /> : null}
+          {list(t.skills.aboutTips.toUpperCase(), info.tips)}
+          {list(t.skills.aboutMistake.toUpperCase(), info.mistakes)}
+          {list(t.skills.aboutSafety.toUpperCase(), info.safety, color.gold)}
+        </>
+      ) : null}
+      {info.start || info.tips.length ? (
+        <Pressable accessibilityRole="button" onPress={() => setMore(!more)} style={{ minHeight: 36, justifyContent: "center" }}>
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{more ? t.skills.aboutLess : t.skills.aboutMore}</Text>
+        </Pressable>
+      ) : null}
+    </Frame>
   );
 }
 
@@ -290,6 +324,7 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
         </View>
         {/* A skill that needs something asks that first. */}
         {hasGear(player?.profile, id) === undefined && gearOf(id) ? <View style={{ marginTop: 14 }}><GearAsk user={user} player={player} skill={id} boxed /></View> : null}
+        <View style={{ marginTop: 14 }}><AboutSkill id={id} /></View>
         {/* The guide, and how this skill connects to others. */}
         {/* Log what you did, start a routine, or read the guide. */}
         {Object.keys(player?.moves?.[id] ?? {}).length ? (

@@ -215,6 +215,13 @@ export default {
     tooSoon: "Not yet: the time isn't up.",
   },
   skills: {
+    about: "ABOUT THIS SKILL",
+    aboutStart: "How to start",
+    aboutTips: "Tips",
+    aboutMistake: "Common mistake",
+    aboutSafety: "Safety",
+    aboutMore: "How to start, tips and mistakes ›",
+    aboutLess: "Show less",
     trialSure: "TAP AGAIN TO START THE TRIAL",
     trialCancel: "Cancel",
     trialStopSure: "Tap again to stop this trial",

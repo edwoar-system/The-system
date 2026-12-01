@@ -18,16 +18,16 @@ export const interestOfSkill = (skill) => INTERESTS.find((i) => i.skills.include
 export const INTERESTS = [
   { id: "strength", name: "Strength training", skills: ["gym", "pushups", "pullups", "pistol", "iso", "core", "grip", "dips", "kettlebell", "handstand", "planche", "frontlever"] },
   { id: "climbing", name: "Climbing", skills: ["boulder", "fingers"] },
-  { id: "endurance", name: "Running and endurance", skills: ["running", "rope", "sprints", "swim", "cycle", "zone2", "walk", "hike"] },
-  { id: "sport", name: "Sports and moves", skills: ["skate", "golf", "windsurf", "footwork", "boxing", "breakdance", "snowboard", "ski", "surf", "tennis", "football", "basketball", "juggling", "dance"] },
+  { id: "endurance", name: "Running and endurance", skills: ["running", "rope", "sprints", "swim", "cycle", "zone2", "walk", "hike", "rowing"] },
+  { id: "sport", name: "Sports and moves", skills: ["skate", "golf", "windsurf", "footwork", "boxing", "breakdance", "snowboard", "ski", "surf", "tennis", "football", "basketball", "juggling", "dance", "martial", "volleyball", "tabletennis", "parkour"] },
   { id: "mobility", name: "Mobility and balance", skills: ["toes", "stretch", "balance", "posture", "yoga"] },
   { id: "health", name: "Health and sleep", skills: ["sleep", "winddown", "water", "cook", "light", "coldshower", "cold", "tidy", "chores", "outside", "garden"] },
-  { id: "study", name: "Study and maths", skills: ["study", "maths", "memory", "newwords", "docu", "typing"] },
+  { id: "study", name: "Study and maths", skills: ["study", "maths", "memory", "newwords", "docu", "typing", "deepwork", "firstaid"] },
   { id: "languages", name: "Languages", skills: ["japanese", "latin", "spanish", "french", "german", "italian", "portuguese", "korean", "mandarin", "morse"] },
   { id: "create", name: "Making things", skills: ["coding", "writing", "poetry", "music", "crafts", "photo"] },
   { id: "games", name: "Chess and reading", skills: ["chess", "reading", "cube"] },
   { id: "mind", name: "Mind and philosophy", skills: ["meditation", "breath", "philosophy", "journal", "gratitude", "silent", "nophone", "hardfirst", "craving", "money"] },
-  { id: "social", name: "People", skills: ["reachout", "kindness", "conversation", "compliment", "thanks", "speaking", "plan", "listen", "helphome", "volunteer"] },
+  { id: "social", name: "People", skills: ["reachout", "kindness", "conversation", "compliment", "thanks", "speaking", "plan", "listen", "helphome", "volunteer", "debate"] },
 ];
 // Groups where you'd never want all of them (nobody learns ten languages): only the ones you tick count.
 const PICK_ONLY = new Set(["languages", "sport"]);

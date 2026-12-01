@@ -89,7 +89,7 @@ const RAW = [
   ["climbed", "Went bouldering", "boulder", "h", 120, "climb climbing boulder bouldering"],
   ["ropeclimb", "Went rope climbing", "boulder", "h", 120, "climbing lead toprope wall"],
   ["zone2ride", "Easy cardio", "zone2", "t", 30, "cardio elliptical rowing machine treadmill"],
-  ["rowing", "Rowed", "zone2", "t", 30, "rowing row erg boat"],
+  ["rowing", "Rowed", "rowing", "t", 30, "rowing row erg boat"],
   ["kayak", "Went kayaking", "zone2", "t", 60, "kayak canoe paddle sup"],
   ["roller", "Went rollerblading", "skate", "t", 45, "rollerblade inline skates"],
 
@@ -98,8 +98,8 @@ const RAW = [
   ["basket", "Played basketball", "basketball", "t", 45, "basketball hoops shoot"],
   ["tennised", "Played tennis", "tennis", "t", 60, "tennis match"],
   ["padel", "Played padel", "tennis", "t", 60, "padel squash badminton racket"],
-  ["tabletennis", "Played table tennis", "tennis", "p", 30, "ping pong table tennis"],
-  ["volleyball", "Played volleyball", "football", "t", 60, "volleyball beach"],
+  ["tabletennis", "Played table tennis", "tabletennis", "p", 30, "ping pong table tennis"],
+  ["volleyball", "Played volleyball", "volleyball", "t", 60, "volleyball beach"],
   ["hockey", "Played hockey", "football", "t", 60, "hockey field ice"],
   ["golfed", "Played golf", "golf", "t", 120, "golf range holes"],
   ["putting", "Practised putting", "golf", "p", 20, "putting green chipping"],
@@ -111,7 +111,7 @@ const RAW = [
   ["skied", "Went skiing", "ski", "t", 180, "ski skiing slope piste"],
   ["snowboarded", "Went snowboarding", "snowboard", "t", 180, "snowboard snowboarding slope"],
   ["boxed", "Boxing training", "boxing", "h", 60, "boxing box sparring bag pads"],
-  ["martial", "Martial arts class", "boxing", "h", 60, "karate judo jiu jitsu bjj taekwondo kickboxing muay thai mma"],
+  ["martial", "Martial arts class", "martial", "h", 60, "karate judo jiu jitsu bjj taekwondo kickboxing muay thai mma"],
   ["shadow", "Shadowboxing", "boxing", "t", 15, "shadow boxing"],
 
   // Dance and moves
@@ -214,7 +214,11 @@ const RAW = [
   ["thanked", "Sent a thank-you", "thanks", "p", 10, "thank you thanks"],
   ["listened", "Really listened to someone", "listen", "p", 15, "listen listening"],
   ["organised", "Organised something with friends", "plan", "t", 15, "plan organise organize event"],
-  ["presented", "Gave a presentation", "speaking", "h", 15, "presentation speech talk debate"],
+  ["presented", "Gave a presentation", "speaking", "h", 15, "presentation speech talk"],
+  ["debated", "Debated", "debate", "h", 30, "debate argument rebuttal"],
+  ["focusblock", "Did a deep-work block", "deepwork", "h", 50, "focus deep work lock in concentrated"],
+  ["cpr", "Practised first aid", "firstaid", "t", 15, "first aid cpr ehbo"],
+  ["parkoured", "Parkour session", "parkour", "h", 30, "parkour freerunning vault"],
   ["volunteered", "Volunteered", "volunteer", "t", 60, "volunteer charity food bank"],
   ["helpedsomeone", "Helped someone out", "volunteer", "p", 30, "helped neighbour neighbor move"],
 ];
