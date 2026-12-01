@@ -65,3 +65,5 @@ export async function healthDaily(kind, fromMs, days) {
   try { return (await N()?.healthDaily?.(kind, fromMs, days)) ?? []; } catch { return []; }
 }
 export const repCameraAvailable = () => safe(() => !!N()?.repCameraAvailable?.(), false);
+// AlarmKit permission right now: "authorized" | "denied" | "notDetermined" | null (not available).
+export const alarmAuthState = () => safe(() => N()?.alarmAuthState?.() ?? null, null);
