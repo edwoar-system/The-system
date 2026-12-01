@@ -73,6 +73,9 @@ jobs:
           EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           # The Apple developer account is an individual one (without this, setup picked "Enterprise" and Apple refused).
           EXPO_APPLE_TEAM_TYPE: INDIVIDUAL
+          # Family Controls (Distribution) can't be switched on through Apple's API, so EAS can't sync it: the
+          # capabilities are ticked by hand on developer.apple.com (main app + the three Screen Time extensions).
+          EXPO_NO_CAPABILITY_SYNC: "1"
           # Upload the folder as it is now (with the version set above), not the last commit.
           EAS_NO_VCS: "1"
           SETUP: ${{ inputs.setup }}
