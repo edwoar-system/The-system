@@ -1,4 +1,5 @@
-// Small icons under the body: a glass (tap = one glass of water, hold = undo) and a moon (last night's sleep).
+// Small icons under the body: a glass (tap = one glass of water, hold = undo), a moon (last night's sleep),
+// steps from Apple Health (build 1.9.0, tap = Health page) and Wind down.
 // The water you log fills the body map. Buffs and debuffs sit in one quiet line; the full list is on the body screen.
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -7,6 +8,8 @@ import { statusEffects } from "../game/effects";
 import { quickLog, quickUndo } from "../lib/quick";
 import { tapFeel } from "../lib/haptics";
 import WindDown from "./WindDown";
+import HealthPage from "./HealthPage";
+import { fmtSteps, stepGoal, useSteps } from "../lib/health";
 import { JOURNAL_FROM_HOUR } from "../game/journal";
 import { saidGoodnight } from "../game/night";
 import { useTheme } from "../theme";
@@ -28,6 +31,10 @@ function Glass({ level, c, w }) {
 function Dusk({ c }) {
   return <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M3 18h18M6 21h12M16 14.5A5 5 0 0 1 9.5 8a5 5 0 1 0 6.5 6.5z" fill="none" stroke={c} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" /></Svg>;
 }
+// Steps: a footprint.
+function Foot({ c }) {
+  return <Svg width={18} height={20} viewBox="0 0 24 24"><Path d="M8 3c2 0 3 2.5 3 5s-1 4-3 4-3-1.5-3-4 1-5 3-5zM6 14h4l-.5 4a2 2 0 0 1-3 0zM16 7c2 0 3 2.5 3 5s-1 4-3 4-3-1.5-3-4 1-5 3-5zM14 18h4l-.5 3a2 2 0 0 1-3 0z" fill="none" stroke={c} strokeWidth={1.5} strokeLinejoin="round" /></Svg>;
+}
 function Moon({ c }) {
   return <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke={c} strokeWidth={1.6} strokeLinejoin="round" /></Svg>;
 }
@@ -41,6 +48,9 @@ export default function BodyIcons({ user, player, onSleep, onMore }) {
   const { color, font } = useTheme();
   const [busy, setBusy] = useState(false);
   const [wind, setWind] = useState(false);
+  const [health, setHealth] = useState(false);
+  const steps = useSteps(user?.uid, player);
+  const goal = stepGoal(player);
   const { effects, bars } = statusEffects(player);
   // Wind down lights up in the evening, and shows a tick once you've said goodnight.
   const evening = new Date().getHours() >= JOURNAL_FROM_HOUR;
@@ -66,6 +76,13 @@ export default function BodyIcons({ user, player, onSleep, onMore }) {
           <Moon c={color.text} />
           <Text style={{ fontFamily: font.num, fontSize: 14, color: bars.sleep ? color.text : color.muted }}>{bars.sleep ? `${bars.sleep.value}h` : t.bodyIcons.log}</Text>
         </Pressable>
+        {steps ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={fill(t.health.pill, { n: steps.today ?? 0, goal })} onPress={() => setHealth(true)}
+            style={({ pressed }) => ({ ...pill, backgroundColor: pressed ? "rgba(159,203,255,0.14)" : "transparent" })}>
+            <Foot c={(steps.today ?? 0) >= goal ? color.accent : color.text} />
+            <Text style={{ fontFamily: font.num, fontSize: 14, color: (steps.today ?? 0) >= goal ? color.accent : color.text }}>{fmtSteps(steps.today)}</Text>
+          </Pressable>
+        ) : null}
         <Pressable accessibilityRole="button" accessibilityLabel={t.bodyIcons.windDown} onPress={() => setWind(true)}
           style={({ pressed }) => ({ ...pill, borderColor: evening && !asleep ? color.frame : pill.borderColor, backgroundColor: pressed ? "rgba(159,203,255,0.14)" : "transparent" })}>
           <Dusk c={evening ? "#FFFFFF" : color.text} />
@@ -78,6 +95,7 @@ export default function BodyIcons({ user, player, onSleep, onMore }) {
         </Pressable>
       </View>
       {wind ? <WindDown user={user} player={player} onClose={() => setWind(false)} /> : null}
+      {health ? <HealthPage user={user} player={player} onClose={() => setHealth(false)} /> : null}
     </View>
   );
 }

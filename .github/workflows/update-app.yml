@@ -38,14 +38,14 @@ jobs:
         run: eas update --channel preview --platform ios --message "$(echo "$MSG" | head -n1)" --non-interactive
       # TestFlight builds have their own versions (updates only reach builds of the same version), while app.json stays
       # at the version installed from before. Publish the same update for each TestFlight version too.
-      - name: Publish the same update for the TestFlight builds (1.6.0, 1.7.0, 1.8.0)
+      - name: Publish the same update for the TestFlight builds (1.6.0, 1.7.0, 1.8.0, 1.9.0)
         if: steps.token.outputs.ok == 'true'
         env:
           MSG: ${{ github.event.head_commit.message || 'Manual update' }}
           EAS_NO_VCS: 1
         run: |
           cp app.json /tmp/app.json.orig
-          for V in 1.6.0 1.7.0 1.8.0; do
+          for V in 1.6.0 1.7.0 1.8.0 1.9.0; do
             if grep -q "\"version\": \"$V\"" /tmp/app.json.orig; then echo "app.json is already $V: the first step covered it."; continue; fi
             V=$V node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("/tmp/app.json.orig","utf8"));a.expo.version=process.env.V;fs.writeFileSync("app.json",JSON.stringify(a,null,2));'
             eas update --channel preview --platform ios --message "$(echo "$MSG" | head -n1) ($V)" --non-interactive

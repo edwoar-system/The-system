@@ -11,6 +11,7 @@ import Foundation
 import HealthKit
 #if canImport(AlarmKit)
 import ActivityKit
+import AVFoundation
 import AlarmKit
 import AppIntents
 import SwiftUI
@@ -111,6 +112,20 @@ public class SystemNativeModule: Module {
 
   public func definition() -> ModuleDefinition {
     Name("SystemNative")
+
+    // ---------- Camera rep counter (build 1.9.0) ----------
+
+    Function("repCameraAvailable") { () -> Bool in
+      return AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .unspecified) != nil
+    }
+
+    View(RepCounterView.self) {
+      Events("onRep", "onStatus", "onDepth")
+      Prop("exercise") { (view: RepCounterView, value: String) in view.exercise = value }
+      Prop("front") { (view: RepCounterView, value: Bool) in view.front = value }
+      Prop("active") { (view: RepCounterView, value: Bool) in view.active = value }
+      Prop("resetKey") { (view: RepCounterView, value: Int) in view.resetKey = value }
+    }
 
     // ---------- Alarms ----------
 
@@ -266,6 +281,53 @@ public class SystemNativeModule: Module {
       } catch {
         return false
       }
+    }
+
+    // Build 1.9.0: sleep + steps + exercise minutes in one ask. iOS never tells an app whether reading
+    // was allowed (privacy), so a "no" just reads as 0 steps.
+    AsyncFunction("healthAuthorize") { () async -> Bool in
+      guard HKHealthStore.isHealthDataAvailable() else { return false }
+      var read = Set<HKObjectType>()
+      if let t = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) { read.insert(t) }
+      if let t = HKObjectType.quantityType(forIdentifier: .stepCount) { read.insert(t) }
+      if let t = HKObjectType.quantityType(forIdentifier: .appleExerciseTime) { read.insert(t) }
+      do {
+        try await self.healthStore.requestAuthorization(toShare: Set<HKSampleType>(), read: read)
+        return true
+      } catch {
+        return false
+      }
+    }
+
+    // Steps or exercise minutes per day from a start day (ms, local midnight) for n days: [{ day (ms), value }].
+    // kind: "steps" | "exercise". Uses Health's own sum, so iPhone + Watch steps aren't counted twice.
+    AsyncFunction("healthDaily") { (kind: String, fromMs: Double, days: Int, promise: Promise) in
+      let id: HKQuantityTypeIdentifier = kind == "exercise" ? .appleExerciseTime : .stepCount
+      guard HKHealthStore.isHealthDataAvailable(), let type = HKObjectType.quantityType(forIdentifier: id) else {
+        promise.resolve([[String: Any]]())
+        return
+      }
+      let start = Date(timeIntervalSince1970: fromMs / 1000)
+      let end = Calendar.current.date(byAdding: .day, value: max(1, days), to: start) ?? Date()
+      let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: [])
+      let query = HKStatisticsCollectionQuery(quantityType: type, quantitySamplePredicate: predicate, options: .cumulativeSum,
+                                              anchorDate: start, intervalComponents: DateComponents(day: 1))
+      query.initialResultsHandler = { _, results, error in
+        guard error == nil, let results = results else {
+          promise.resolve([[String: Any]]())
+          return
+        }
+        let unit = kind == "exercise" ? HKUnit.minute() : HKUnit.count()
+        var out: [[String: Any]] = []
+        results.enumerateStatistics(from: start, to: end) { stats, _ in
+          out.append([
+            "day": stats.startDate.timeIntervalSince1970 * 1000,
+            "value": stats.sumQuantity()?.doubleValue(for: unit) ?? 0
+          ])
+        }
+        promise.resolve(out)
+      }
+      self.healthStore.execute(query)
     }
 
     // Sleep samples between two times (ms): [{ start, end, value, source }].

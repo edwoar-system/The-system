@@ -11,6 +11,7 @@ import StatShape from "./StatShape";
 import StatInfo from "./StatInfo";
 import NameText from "./NameText";
 import PartySection from "./Party";
+import DuelsSection from "./Duels";
 import { RankHex } from "./skillParts";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
 import { useTheme } from "../theme";
@@ -220,7 +221,7 @@ function ObserverList({ uid, friends }) {
 }
 
 // One friend, full screen.
-export function FriendPage({ friend, me, myName, myTitle = null, myCoins = 0, trollsDone = 0, onClose }) {
+export function FriendPage({ friend, me, myName, myTitle = null, myCoins = 0, trollsDone = 0, onClose, onChallenge }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const [info, setInfo] = useState(null);
@@ -284,6 +285,11 @@ export function FriendPage({ friend, me, myName, myTitle = null, myCoins = 0, tr
               ) : null}
             </>
           )}
+          {onChallenge ? (
+            <View style={{ marginHorizontal: 14, marginTop: 14 }}>
+              <SysButton label={fill(t.duel.challenge, { name: friend.card?.name ?? friend.name ?? "" })} onPress={() => onChallenge(friend)} />
+            </View>
+          ) : null}
           <SponsorSection me={me} myTitle={myTitle} myCoins={myCoins} friend={friend} />
           <TrollSection me={me} myName={myName} myCoins={myCoins} trollsDone={trollsDone} friend={friend} />
           <View style={{ marginTop: 30, marginHorizontal: 14 }}>
@@ -304,6 +310,7 @@ export default function Friends({ user, player }) {
   const [found, setFound] = useState(null); // { uid, name, code } | "none" | "self" | "friend" | "sent"
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(null);
+  const [challenge, setChallenge] = useState(null); // a friend picked from their page
   const requests = useRequests(user.uid);
   const { friends, error } = useFriends(user.uid);
   const name = player.name ?? "Player";
@@ -345,6 +352,7 @@ export default function Friends({ user, player }) {
 
         {/* Party quests are switched off for now (they need the newest Firestore rules). Set PARTIES_ON to bring them back. */}
         {PARTIES_ON ? <PartySection user={user} player={player} friends={friends ?? []} /> : null}
+        <DuelsSection user={user} player={player} friends={friends ?? []} preset={challenge} onPreset={() => setChallenge(null)} />
 
         {requests?.length ? (
           <Section title={t.friends.requests}>
@@ -412,7 +420,7 @@ export default function Friends({ user, player }) {
           </View>
         </Section>
       </ScrollView>
-      {open ? <FriendPage friend={friends?.find((f) => f.uid === open.uid) ?? open} me={user.uid} myName={name} myTitle={shownTitle(player)?.name ?? null} myCoins={player.coins ?? 0} trollsDone={player.trollsDone ?? 0} onClose={() => setOpen(null)} /> : null}
+      {open ? <FriendPage friend={friends?.find((f) => f.uid === open.uid) ?? open} me={user.uid} myName={name} myTitle={shownTitle(player)?.name ?? null} myCoins={player.coins ?? 0} trollsDone={player.trollsDone ?? 0} onClose={() => setOpen(null)} onChallenge={(f) => { setOpen(null); setChallenge(f); }} /> : null}
     </View>
   );
 }

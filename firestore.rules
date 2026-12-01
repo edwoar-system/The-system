@@ -45,6 +45,20 @@ service cloud.firestore {
       allow delete: if request.auth != null && resource.data.leader == request.auth.uid;
     }
 
+    // Competitions (tug of war): only its two players can see or play it. Only friends can be challenged.
+    match /duels/{id} {
+      allow read: if request.auth != null && request.auth.uid in resource.data.players;
+      allow create: if request.auth != null && request.resource.data.a == request.auth.uid
+        && request.resource.data.players == [request.auth.uid, request.resource.data.b]
+        && request.resource.data.status == "invited"
+        && exists(/databases/$(database)/documents/public/$(request.resource.data.b)/friends/$(request.auth.uid));
+      allow update: if request.auth != null && request.auth.uid in resource.data.players
+        && request.resource.data.players == resource.data.players
+        && request.resource.data.a == resource.data.a && request.resource.data.b == resource.data.b;
+      allow delete: if request.auth != null && resource.data.a == request.auth.uid
+        && resource.data.status in ["invited", "declined"];
+    }
+
     function signedIn() { return request.auth != null; }
     function isFriend(uid) {
       return exists(/databases/$(database)/documents/public/$(uid)/friends/$(request.auth.uid));

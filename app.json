@@ -12,7 +12,7 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSAlarmKitUsageDescription": "The System sets your wake-up alarms, so it knows when you got up.",
-        "NSHealthShareUsageDescription": "The System reads your sleep from Apple Health (read only) to show when you fell asleep and woke up.",
+        "NSHealthShareUsageDescription": "The System reads your sleep, steps and exercise minutes from Apple Health (read only), to show how you slept and how much you moved.",
         "NSHealthUpdateUsageDescription": "The System never writes to Apple Health.",
         "REACT_NATIVE_DEVICE_ACTIVITY_APP_GROUP": "group.com.edwardapps.thesystem"
       },
@@ -50,7 +50,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "The System uses the camera so you can take a photo as proof of a quest.",
+          "cameraPermission": "The System uses the camera for photo proof of a quest and to count your reps. Counting happens on your phone; no video is saved.",
           "photosPermission": "The System opens your photos so you can pick a screenshot (like Strava) as proof of a quest.",
           "microphonePermission": false
         }

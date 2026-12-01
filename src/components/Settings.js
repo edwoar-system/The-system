@@ -22,6 +22,7 @@ import { NOTIFY_KINDS, notifySettings } from "../game/notify";
 import { HARD_DAYS, HARD_EXIT_MIN, HARD_EXIT_PER_DAY, HARD_MAX_DAYS, hardDaysLeft, hardExitPrice, isHard } from "../game/hard";
 import { leaveHard, startHard } from "../lib/hard";
 import { openBlocking } from "../lib/blocking";
+import HealthPage from "./HealthPage";
 import { askLocation, savePlace, setLocationOn } from "../lib/location";
 import { calendarPermission, listCalendars, setCalendarOn } from "../lib/calendar";
 import { setUrgentPerDay } from "../lib/urgent";
@@ -695,6 +696,7 @@ export default function Settings({ user, player, synced }) {
   const [name, setName] = useState(player.name ?? "");
   const [feedback, setFeedback] = useState(false);
   const [gymOpen, setGymOpen] = useState(false);
+  const [healthOpen, setHealthOpen] = useState(false);
   const [schedOpen, setSchedOpen] = useState(false);
   const { stamp, track, Provider } = useSavedStamp();
 
@@ -792,6 +794,10 @@ export default function Settings({ user, player, synced }) {
           {pendingSeverity ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, color: color.frame }}>{fill(t.settings.severityNext, { sev: t.penalty.severities[pendingSeverity] })}</Text> : null}
         </View>
       </Section>
+      <Section title={t.health.section} sub={t.health.sectionSub} {...fold("health")}>
+        <SysButton label={t.health.open} onPress={() => setHealthOpen(true)} />
+      </Section>
+      {healthOpen ? <HealthPage user={user} player={player} onClose={() => setHealthOpen(false)} /> : null}
       <Section title={t.blocking.section} sub={t.blocking.sectionSub} {...fold("block")}>
         <Text style={{ fontFamily: font.body, fontSize: 13, color: color.text }}>{player?.blocking?.on ? fill(t.blocking.summaryOn, { n: (player.blocking.rules ?? []).filter((r) => r.on).length }) : t.blocking.summaryOff}</Text>
         <SysButton label={t.blocking.open} onPress={openBlocking} />

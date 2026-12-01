@@ -50,3 +50,18 @@ export async function sleepAuthorize() {
 export async function sleepSamples(fromMs, toMs) {
   try { return (await N()?.sleepSamples?.(fromMs, toMs)) ?? []; } catch { return []; }
 }
+
+// Build 1.9.0: Health steps and exercise minutes, and the camera rep counter.
+export async function healthAuthorize() {
+  const m = N();
+  try {
+    if (m?.healthAuthorize) return !!(await m.healthAuthorize());
+    return !!(await m?.sleepAuthorize?.()); // 1.7.0/1.8.0: sleep only
+  } catch { return false; }
+}
+export const healthStepsAvailable = () => safe(() => typeof N()?.healthDaily === "function", false);
+// [{ day (ms, local midnight), value }] for n days from a local midnight.
+export async function healthDaily(kind, fromMs, days) {
+  try { return (await N()?.healthDaily?.(kind, fromMs, days)) ?? []; } catch { return []; }
+}
+export const repCameraAvailable = () => safe(() => !!N()?.repCameraAvailable?.(), false);

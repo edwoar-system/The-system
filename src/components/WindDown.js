@@ -12,7 +12,7 @@ import { Frame, Glow, Label, SysButton } from "./sys";
 import { eveningDone } from "./todayRows";
 import { currentDay } from "../lib/day";
 import { goToSleep, notSleeping } from "../lib/night";
-import { connectHealth, disconnectHealth } from "../lib/alarms";
+import { connectHealthAll as connectHealth, disconnectHealthAll as disconnectHealth } from "../lib/health";
 import { lockNow, openBlocking, screenTimeAvailable } from "../lib/blocking";
 import { lockActive, makePlan } from "../game/blocking";
 import { dayTimes } from "../game/profile";
