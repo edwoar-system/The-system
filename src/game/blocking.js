@@ -31,7 +31,7 @@ export const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 export const WEEKDAYS = [2, 3, 4, 5, 6];
 export const STRENGTHS = ["free", "coins", "none"];
 export const RANK = { free: 0, coins: 1, none: 2 };
-export const DEFAULT_LIMITS = { price: 10, maxUnlocks: 3, unlockMax: 30 };
+export const DEFAULT_LIMITS = { price: 10, maxUnlocks: 3, unlockMax: 30, pause: 5 }; // pause = seconds to think before the seal can be held
 export const UNLOCK_STEPS = [5, 15, 30, 60];
 
 const mod24 = (h) => ((h % 24) + 24) % 24;
@@ -298,8 +298,38 @@ export function blockedNow(plan, t = Date.now()) {
   return { until: Math.max(...ends), rules, lock: s.lock, state: s };
 }
 
-// Can the player unlock now? { ok, price (coins), reason, strength }.
-export function unlockQuote(plan, limits, t = Date.now(), date) {
+// Unlocks can get dearer (each part is a setting the player turns on and tunes):
+//   surge: { on, afterMin, pct }  → +pct% for every `afterMin` minutes already unlocked today
+//   peak:  { on, morningH, morningPct, eveningH, eveningPct } → dearer in the first hours after waking
+//          and the last hours before bed
+// "Used today" is the unlock time bought through The System (Screen Time doesn't tell apps how long each app ran).
+export const RECOMMENDED_PRICING = {
+  surge: { on: true, afterMin: 60, pct: 50 },
+  peak: { on: true, morningH: 2, morningPct: 50, eveningH: 2, eveningPct: 50 },
+};
+export function priceFactor(limits, profile, t = Date.now(), date) {
+  const parts = [];
+  const s = limits?.surge;
+  if (s?.on) {
+    const used = limits?.used?.date === date ? limits.used.min ?? 0 : 0;
+    const steps = Math.floor(used / Math.max(1, s.afterMin ?? 60));
+    if (steps > 0) parts.push({ kind: "surge", pct: steps * (s.pct ?? 50), used: Math.round(used) });
+  }
+  const p = limits?.peak;
+  if (p?.on) {
+    const times = dayTimes(profile, t);
+    const d = new Date(t);
+    const h = d.getHours() + d.getMinutes() / 60;
+    const inside = (from, len) => len > 0 && ((h - mod24(from) + 24) % 24) < len;
+    if (inside(times.wake, p.morningH ?? 2)) parts.push({ kind: "morning", pct: p.morningPct ?? 50 });
+    else if (inside(times.bed - (p.eveningH ?? 2), p.eveningH ?? 2)) parts.push({ kind: "evening", pct: p.eveningPct ?? 50 });
+  }
+  return { factor: 1 + parts.reduce((a, x) => a + x.pct, 0) / 100, parts };
+}
+
+// Can the player unlock now? { ok, coins, pricePer15, factor, parts, max, reason, stillBlocked }.
+// maxUnlocks 0 = no daily limit.
+export function unlockQuote(plan, limits, t = Date.now(), date, profile) {
   const s = stateAt(plan, t);
   const active = rulesAt(plan, t).filter(({ rule }) => s.ruleIds.includes(rule.id));
   const liftable = active.filter(({ rule }) => rule.strength !== "none");
@@ -307,11 +337,28 @@ export function unlockQuote(plan, limits, t = Date.now(), date) {
   const l = { ...DEFAULT_LIMITS, ...(limits ?? {}) };
   const used = limits?.unlocks?.date === date ? limits.unlocks.n ?? 0 : 0;
   const coins = liftable.some(({ rule }) => rule.strength === "coins");
-  if (coins && used >= l.maxUnlocks) return { ok: false, reason: "limit", max: l.maxUnlocks };
+  if (coins && l.maxUnlocks > 0 && used >= l.maxUnlocks) return { ok: false, reason: "limit", max: l.maxUnlocks };
   const stillBlocked = active.length > liftable.length || s.lock;
-  return { ok: true, coins, pricePer15: coins ? l.price : 0, max: l.unlockMax, stillBlocked };
+  const f = coins ? priceFactor(limits, profile, t, date) : { factor: 1, parts: [] };
+  return { ok: true, coins, pricePer15: coins ? l.price : 0, factor: f.factor, parts: f.parts, max: l.unlockMax, stillBlocked, left: l.maxUnlocks > 0 ? l.maxUnlocks - used : null };
 }
-export const unlockPrice = (quote, minutes) => (quote?.coins ? Math.ceil(minutes / 15) * quote.pricePer15 : 0);
+// Coins for `minutes` (any number, 8.5 too): the price per 15 minutes, pro rata, times the surcharges.
+export const unlockPrice = (quote, minutes) => (quote?.coins ? Math.ceil((minutes / 15) * quote.pricePer15 * (quote.factor ?? 1)) : 0);
+
+// In Hard mode limits only get stricter: a dearer price, fewer unlocks, shorter unlocks, surcharges kept.
+export function limitsLooser(old = {}, next = {}) {
+  const o = { ...DEFAULT_LIMITS, ...old };
+  const n = { ...DEFAULT_LIMITS, ...next };
+  const cap = (x) => (x > 0 ? x : Infinity);
+  if (n.price < o.price) return true;
+  if (cap(n.maxUnlocks) > cap(o.maxUnlocks)) return true;
+  if (n.unlockMax > o.unlockMax) return true;
+  if ((n.pause ?? 0) < (o.pause ?? 0)) return true;
+  if (o.surge?.on && (!n.surge?.on || (n.surge.pct ?? 0) < (o.surge.pct ?? 0) || (n.surge.afterMin ?? 60) > (o.surge.afterMin ?? 60))) return true;
+  if (o.peak?.on && (!n.peak?.on || (n.peak.morningPct ?? 0) < (o.peak.morningPct ?? 0) || (n.peak.eveningPct ?? 0) < (o.peak.eveningPct ?? 0)
+    || (n.peak.morningH ?? 0) < (o.peak.morningH ?? 0) || (n.peak.eveningH ?? 0) < (o.peak.eveningH ?? 0))) return true;
+  return false;
+}
 
 // A rule that is blocking right now with strength "none" can't be changed or turned off until it ends;
 // in Hard mode nothing can be loosened. Returns the reason, or null if the change is fine.

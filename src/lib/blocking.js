@@ -7,9 +7,10 @@ import { AppState, Platform } from "react-native";
 import { doc, runTransaction, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { currentDay } from "./day";
-import { DEFAULT_LIMITS, LOCK_SEL, actionsFor, blockedNow, exemptionsDue, lockActive, makePlan, offBlocked, planMonitors, selOf, stateAt, syncPlan, unlockPrice, unlockQuote } from "../game/blocking";
+import { DEFAULT_LIMITS, LOCK_SEL, priceFactor, actionsFor, blockedNow, exemptionsDue, lockActive, makePlan, offBlocked, planMonitors, selOf, stateAt, syncPlan, unlockPrice, unlockQuote } from "../game/blocking";
 import { todayKey } from "../game/quests";
 import { MORNING_DEFAULT } from "../game/morning";
+import { QUOTES } from "../game/quotes";
 import { t } from "../i18n";
 
 export const ALLOWED_SEL = "allowed";
@@ -75,9 +76,33 @@ const hhmm = (h) => { const m = Math.round(h * 60) % 1440; return `${String(Math
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const notifyUnlock = { title: t.blocking.shieldNoteTitle, body: t.blocking.shieldNoteBody, sound: "default", userInfo: { kind: "unlock", body: { kind: "unlock" } } };
 
+// The block screen can't be interactive (Apple draws it from a fixed layout: icon, title, text, two buttons),
+// so it carries the seal as its icon and a question + a short quote to stop and think. The seal you hold to
+// break is in The System's unlock screen, one tap away.
+const SHORT_QUOTES = QUOTES.filter((q) => q.text.length <= 90);
+let iconReady = false;
+async function ensureShieldIcon(m) {
+  if (iconReady) return true;
+  try {
+    const { Asset } = require("expo-asset");
+    const a = Asset.fromModule(require("../../assets/seal-shield.png"));
+    await a.downloadAsync();
+    const dir = m.getAppGroupFileDirectory();
+    if (!a.localUri || !dir) return false;
+    m.copyFile(a.localUri, `${dir.endsWith("/") ? dir : `${dir}/`}seal-shield.png`, true);
+    iconReady = true;
+  } catch { iconReady = false; }
+  return iconReady;
+}
+
 function shieldFor(strength, name, until) {
-  const subtitle = fill(strength === "none" ? t.blocking.shieldNone : strength === "coins" ? t.blocking.shieldCoins : t.blocking.shieldFree, { name, until });
-  const config = { ...C, title: t.blocking.shieldTitle, subtitle, iconSystemName: strength === "none" ? "lock.fill" : "lock.shield", primaryButtonLabel: strength === "none" ? t.blocking.shieldOk : t.blocking.shieldOpen };
+  const seed = Math.floor(Date.now() / 3600000);
+  const question = t.blocking.questions[seed % t.blocking.questions.length];
+  const q = SHORT_QUOTES[seed % SHORT_QUOTES.length];
+  const line = fill(strength === "none" ? t.blocking.shieldNone : strength === "coins" ? t.blocking.shieldCoins : t.blocking.shieldFree, { name, until });
+  const subtitle = `${line}\n\n${question}${q ? `\n\n“${q.text}” ${q.who}` : ""}`;
+  const icon = iconReady ? { iconAppGroupRelativePath: "seal-shield.png" } : { iconSystemName: strength === "none" ? "lock.fill" : "lock.shield" };
+  const config = { ...C, title: t.blocking.shieldTitle, subtitle, ...icon, primaryButtonLabel: strength === "none" ? t.blocking.shieldOk : t.blocking.shieldOpen };
   if (strength !== "none") config.secondaryButtonLabel = t.blocking.shieldOk;
   const actions = strength === "none"
     ? { primary: { behavior: "close" } }
@@ -138,6 +163,7 @@ export function syncPhone(plan, now = Date.now()) {
   const m = RNDA();
   if (!m || !authorized()) return null;
   timers.splice(0).forEach(clearTimeout);
+  if (!iconReady) ensureShieldIcon(m).then((ok) => { if (ok) writeShields(m, plan); });
   // Picked apps only: a rule whose apps weren't picked on this phone blocks nothing (the screen says so).
   writeShields(m, plan);
   try {
@@ -198,13 +224,19 @@ export async function unlockFor(uid, minutes) {
     const now = Date.now();
     const date = todayKey();
     const plan = makePlan(p.blocking, p.profile, now);
-    const quote = unlockQuote(plan, p.blocking, now, date);
+    const quote = unlockQuote(plan, p.blocking, now, date, p.profile);
     if (!quote.ok) throw new Error(quote.reason);
-    const m = Math.max(1, Math.min(minutes, quote.max));
+    const m = Math.max(1, Math.min(Number(minutes) || 0, quote.max));
     const price = unlockPrice(quote, m);
     if ((p.coins ?? 0) < price) throw new Error("coins");
     const used = p.blocking?.unlocks?.date === date ? p.blocking.unlocks.n ?? 0 : 0;
-    const blocking = { ...(p.blocking ?? {}), unlock: { from: now, until: now + m * 60000, date }, unlocks: quote.coins ? { date, n: used + 1 } : p.blocking?.unlocks ?? { date, n: used } };
+    const usedMin = p.blocking?.used?.date === date ? p.blocking.used.min ?? 0 : 0;
+    const blocking = {
+      ...(p.blocking ?? {}),
+      unlock: { from: now, until: now + Math.round(m * 60000), date },
+      unlocks: quote.coins ? { date, n: used + 1 } : p.blocking?.unlocks ?? { date, n: used },
+      used: { date, min: usedMin + m }, // unlocked minutes today (for the "more you use, the dearer" surcharge)
+    };
     if (planMonitors(makePlan(blocking, p.profile, now), now).error) throw new Error("full");
     tx.set(ref(uid), { blocking, coins: (p.coins ?? 0) - price, updatedAt: serverTimestamp() }, { merge: true });
     return { price, until: blocking.unlock.until };
@@ -226,8 +258,9 @@ export function endLockPrice(player, now = Date.now()) {
   const l = player?.blocking?.lockNow;
   if (!l || l.until <= now) return null;
   if (l.strength === "none") return { ok: false };
-  const left = Math.ceil((l.until - now) / 60000);
-  return { ok: true, price: l.strength === "coins" ? Math.ceil(left / 15) * (player.blocking?.price ?? DEFAULT_LIMITS.price) : 0 };
+  const left = (l.until - now) / 60000;
+  const f = priceFactor(player.blocking, player.profile, now, todayKey());
+  return { ok: true, price: l.strength === "coins" ? Math.ceil((left / 15) * (player.blocking?.price ?? DEFAULT_LIMITS.price) * f.factor) : 0 };
 }
 export async function endLock(uid) {
   return runTransaction(db, async (tx) => {

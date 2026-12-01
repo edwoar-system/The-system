@@ -6,12 +6,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import SwipeBack from "./SwipeBack";
 import TimeInput, { fmtTime } from "./TimeInput";
+import NumberField from "./NumberField";
+import Unlock from "./Unlock";
 import { Frame, Glow, Label, SysButton } from "./sys";
 import { ALLOWED_SEL, PickerSheet, authorize, authorized, endLock, endLockPrice, lockNow, pickSize, saveBlocking, saveRules, savePickCounts, screenTimeAvailable, setBlockingOn, syncPhone, unlockFor } from "../lib/blocking";
-import { ALL_DAYS, DEFAULT_LIMITS, LOCK_SEL, RULE_SLOTS, STRENGTHS, UNLOCK_STEPS, WEEKDAYS, blockedNow, changeBlocked, lockActive, makePlan, makeRule, monitorCount, preset, resolveRule, selOf, unlockActive, unlockPrice, unlockQuote, windowAt } from "../game/blocking";
+import { ALL_DAYS, DEFAULT_LIMITS, LOCK_SEL, RECOMMENDED_PRICING, RULE_SLOTS, STRENGTHS, UNLOCK_STEPS, WEEKDAYS, blockedNow, limitsLooser, changeBlocked, lockActive, makePlan, makeRule, monitorCount, preset, resolveRule, selOf, unlockActive, unlockPrice, unlockQuote, windowAt } from "../game/blocking";
 import { dayTimes } from "../game/profile";
 import { isHard } from "../game/hard";
 import { todayKey } from "../game/quests";
+import { QUOTES } from "../game/quotes";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 
@@ -21,6 +24,13 @@ const clock = (ms) => {
   const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   return d.toDateString() === new Date().toDateString() ? hm : fill(t.blocking.tomorrowAt, { time: hm });
 };
+const mins = (m) => (Number.isInteger(m) ? String(m) : String(Math.round(m * 10) / 10));
+// A moment to think before unlocking: a question and a short line of old wisdom, different each time.
+const SHORT_QUOTES = QUOTES.filter((q) => q.text.length <= 90);
+function pauseWords(seed) {
+  const qs = t.blocking.questions;
+  return { question: qs[seed % qs.length], quote: SHORT_QUOTES[(seed * 7) % SHORT_QUOTES.length] };
+}
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const SHOW_DAYS = [2, 3, 4, 5, 6, 7, 1];
 
@@ -59,9 +69,10 @@ export default function Blocking({ user, player, onClose }) {
   const [lockMin, setLockMin] = useState(60);
   const [lockApps, setLockApps] = useState("all");
   const [lockStrength, setLockStrength] = useState("coins");
+  const [seal, setSeal] = useState(null); // { minutes, cost, kind, words } while the unlock seal is open
 
   const blocked = blockedNow(plan, now);
-  const quote = blocked ? unlockQuote(plan, b, now, todayKey()) : null;
+  const quote = blocked ? unlockQuote(plan, b, now, todayKey(), player?.profile) : null;
   const unlockedUntil = unlockActive(plan, now) ? b.unlock.until : null;
   const lockOn = lockActive(plan, now);
   const endQ = lockOn ? endLockPrice(player, now) : null;
@@ -73,6 +84,11 @@ export default function Blocking({ user, player, onClose }) {
   async function run(fn, w = "now") {
     setBusy(true); setMsg(null); setWhere(w);
     try { await fn(); } catch (e) { setMsg(errText(e?.message)); } finally { setBusy(false); }
+  }
+  // Limits are saved as you type; Hard mode refuses anything looser.
+  function saveLimits(patch) {
+    if (hard && limitsLooser(b, { ...b, ...patch })) { say(t.blocking.errHard, "limits"); return; }
+    run(() => saveBlocking(user.uid, patch), "limits");
   }
   // A rule that can't change now: say until when (its own window end).
   const ruleEnd = (rule) => { const w = rule ? windowAt(resolveRule(rule, player.profile), Date.now()) : null; return w ? clock(w[1]) : ""; };
@@ -171,8 +187,11 @@ export default function Blocking({ user, player, onClose }) {
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                     {UNLOCK_STEPS.filter((m) => m <= quote.max).map((m) => <Chip key={m} on={unlockMin === m} label={`${m} min`} onPress={() => setUnlockMin(m)} />)}
                   </View>
-                  <SysButton disabled={busy} label={quote.coins ? fill(t.blocking.unlockBtnCoins, { m: unlockMin, c: unlockPrice(quote, unlockMin) }) : fill(t.blocking.unlockBtn, { m: unlockMin })}
-                    onPress={() => run(async () => { const r = await unlockFor(user.uid, unlockMin); setMsg(fill(t.blocking.unlocked, { time: clock(r.until) })); })} />
+                  <NumberField label={t.blocking.orType} value={unlockMin} unit="min" min={1} max={quote.max} decimals={1} onCommit={setUnlockMin} />
+                  {quote.coins && quote.parts?.length ? <Small tone={color.gold}>{quote.parts.map((x) => fill(t.blocking.surcharge[x.kind], { pct: x.pct, used: x.used })).join(" · ")}</Small> : null}
+                  {quote.left != null && quote.coins ? <Small>{fill(t.blocking.unlocksLeft, { n: quote.left })}</Small> : null}
+                  <SysButton disabled={busy} label={quote.coins ? fill(t.blocking.unlockBtnCoins, { m: mins(unlockMin), c: unlockPrice(quote, unlockMin) }) : fill(t.blocking.unlockBtn, { m: mins(unlockMin) })}
+                    onPress={() => { setMsg(null); setSeal({ minutes: unlockMin, cost: unlockPrice(quote, unlockMin), kind: blocked.rules.filter(({ rule }) => rule.strength !== "none").map(({ rule }) => rule.name || t.blocking.kinds[rule.kind]).join(", "), words: pauseWords(Math.floor(Date.now() / 60000)) }); }} />
                   {quote.stillBlocked ? <Small>{t.blocking.stillBlocked}</Small> : null}
                 </View>
               ) : blocked && quote?.reason === "none" ? <Small tone={color.gold}>{fill(t.blocking.noWayOut, { time: clock(blocked.until) })}</Small>
@@ -196,6 +215,7 @@ export default function Blocking({ user, player, onClose }) {
                     {[30, 60, 120, 180].map((m) => <Chip key={m} on={lockMin === m} label={m < 60 ? `${m} min` : `${m / 60} h`} onPress={() => setLockMin(m)} />)}
                     <Chip on={lockMin === "wake"} label={fill(t.blocking.lockUntil, { time: fmtTime(wake) })} onPress={() => setLockMin("wake")} />
                   </View>
+                  <NumberField label={t.blocking.orType} value={lockMin === "wake" ? null : lockMin} unit="min" min={1} max={1440} decimals={1} onCommit={setLockMin} />
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                     <Chip on={lockApps === "all"} label={t.blocking.appsAll} onPress={() => setLockApps("all")} />
                     <Chip on={lockApps === "pick"} label={t.blocking.appsPick} onPress={() => setLockApps("pick")} />
@@ -248,6 +268,7 @@ export default function Blocking({ user, player, onClose }) {
                       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                         {[0, 30, 60, 90, 120].map((n) => <Chip key={n} on={(edit.before ?? 60) === n} label={fill(t.blocking.beforeMin, { n })} onPress={() => setEdit({ ...edit, before: n })} />)}
                       </View>
+                      <NumberField label={t.blocking.orType} value={edit.before ?? 60} unit="min" min={0} max={600} onCommit={(n) => setEdit({ ...edit, before: n })} />
                     </View>
                   ) : (
                     <TimeInput label={t.blocking.morningTo} value={edit.to ?? 10} onChange={(to) => setEdit({ ...edit, to })} min={4} max={14} />
@@ -310,25 +331,55 @@ export default function Blocking({ user, player, onClose }) {
               <Link label={pickLabel(ALLOWED_SEL)} onPress={() => native && setPicker(ALLOWED_SEL)} />
             </Frame>
 
-            {/* Limits */}
+            {/* Limits: everything can be typed; in Hard mode only stricter. */}
             <Frame cut={12} contentStyle={{ padding: 16, gap: 10 }}>
               <Label tone={color.hi}>{t.blocking.limits}</Label>
-              <Small>{t.blocking.price}</Small>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                {[5, 10, 15, 20, 30, 50].map((n) => <Chip key={n} on={limits.price === n} label={`${n} C`} disabled={hard && n < limits.price} onPress={() => run(() => saveBlocking(user.uid, { price: n }))} />)}
+              <NumberField label={t.blocking.price} value={limits.price} unit="C" min={0} max={999} onCommit={(n) => saveLimits({ price: n })} />
+              <NumberField label={t.blocking.maxUnlocks} value={limits.maxUnlocks} min={0} max={99} onCommit={(n) => saveLimits({ maxUnlocks: n })} />
+              <Small>{t.blocking.maxUnlocksSub}</Small>
+              <NumberField label={t.blocking.unlockMax} value={limits.unlockMax} unit="min" min={1} max={240} decimals={1} onCommit={(n) => saveLimits({ unlockMax: n })} />
+              <NumberField label={t.blocking.pause} value={limits.pause ?? 5} unit="s" min={0} max={120} onCommit={(n) => saveLimits({ pause: n })} />
+              <Small>{t.blocking.pauseSub}</Small>
+            </Frame>
+
+            {/* Dearer when you use more, and in the morning and evening. */}
+            <Frame cut={12} contentStyle={{ padding: 16, gap: 10 }}>
+              <Label tone={color.hi}>{t.blocking.dearer}</Label>
+              <Small>{t.blocking.dearerSub}</Small>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <Text style={{ flex: 1, fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{t.blocking.surgeTitle}</Text>
+                <Chip on={!!limits.surge?.on} label={limits.surge?.on ? t.blocking.on : t.blocking.off} onPress={() => saveLimits({ surge: { ...RECOMMENDED_PRICING.surge, ...(limits.surge ?? {}), on: !limits.surge?.on } })} />
               </View>
-              <Small>{t.blocking.maxUnlocks}</Small>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                {[1, 2, 3, 5, 10].map((n) => <Chip key={n} on={limits.maxUnlocks === n} label={String(n)} disabled={hard && n > limits.maxUnlocks} onPress={() => run(() => saveBlocking(user.uid, { maxUnlocks: n }))} />)}
+              {limits.surge?.on ? (
+                <>
+                  <NumberField label={t.blocking.surgeEvery} value={limits.surge.afterMin ?? 60} unit="min" min={5} max={600} onCommit={(n) => saveLimits({ surge: { ...limits.surge, afterMin: n } })} />
+                  <NumberField label={t.blocking.surgePct} value={limits.surge.pct ?? 50} unit="%" min={0} max={1000} onCommit={(n) => saveLimits({ surge: { ...limits.surge, pct: n } })} />
+                </>
+              ) : null}
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <Text style={{ flex: 1, fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{t.blocking.peakTitle}</Text>
+                <Chip on={!!limits.peak?.on} label={limits.peak?.on ? t.blocking.on : t.blocking.off} onPress={() => saveLimits({ peak: { ...RECOMMENDED_PRICING.peak, ...(limits.peak ?? {}), on: !limits.peak?.on } })} />
               </View>
-              <Small>{t.blocking.unlockMax}</Small>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                {UNLOCK_STEPS.map((n) => <Chip key={n} on={limits.unlockMax === n} label={`${n} min`} disabled={hard && n > limits.unlockMax} onPress={() => run(() => saveBlocking(user.uid, { unlockMax: n }))} />)}
-              </View>
+              {limits.peak?.on ? (
+                <>
+                  <NumberField label={t.blocking.morningHours} value={limits.peak.morningH ?? 2} unit="h" min={0} max={12} decimals={1} onCommit={(n) => saveLimits({ peak: { ...limits.peak, morningH: n } })} />
+                  <NumberField label={t.blocking.morningPct} value={limits.peak.morningPct ?? 50} unit="%" min={0} max={1000} onCommit={(n) => saveLimits({ peak: { ...limits.peak, morningPct: n } })} />
+                  <NumberField label={t.blocking.eveningHours} value={limits.peak.eveningH ?? 2} unit="h" min={0} max={12} decimals={1} onCommit={(n) => saveLimits({ peak: { ...limits.peak, eveningH: n } })} />
+                  <NumberField label={t.blocking.eveningPct} value={limits.peak.eveningPct ?? 50} unit="%" min={0} max={1000} onCommit={(n) => saveLimits({ peak: { ...limits.peak, eveningPct: n } })} />
+                </>
+              ) : null}
+              <Link label={t.blocking.useRecommended} onPress={() => saveLimits({ surge: RECOMMENDED_PRICING.surge, peak: RECOMMENDED_PRICING.peak })} />
+              <Small>{t.blocking.recommendedSub}</Small>
+              {msg && where === "limits" ? <Small tone={color.gold}>{msg}</Small> : null}
             </Frame>
           </ScrollView>
         </KeyboardAvoidingView>
       </SwipeBack>
+      {seal ? (
+        <Unlock kind={seal.kind} minutes={mins(seal.minutes)} cost={seal.cost} question={seal.words.question} quote={seal.words.quote} pause={limits.pause ?? 5}
+          note={t.blocking.sealNote} errorText={(code) => errText(code)}
+          onConfirm={async () => { await unlockFor(user.uid, seal.minutes); }} onClose={() => setSeal(null)} />
+      ) : null}
       {picker ? (
         <PickerSheet familyActivitySelectionId={picker} includeEntireCategory={picker === ALLOWED_SEL}
           onSelectionChange={(e) => { savePickCounts(picker, e.nativeEvent); bump((n) => n + 1); }}
