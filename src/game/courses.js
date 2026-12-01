@@ -3,6 +3,7 @@
 // a set unlocks the next one; its cards come back in spaced reviews (1, 2, 4, 7, 15 and 30 days later) so they stick.
 // Pure: content and rules only. Progress lives in players/{uid}/courses/{courseId} (lib/courses.js).
 
+import { SCHOOLS as PHILO_SCHOOLS } from "./philo";
 import { GRAMMAR, PHRASES, PHRASE_THEMES, RU_ALPHABET, RU_ALPHABET_SETS, RU_WORDS } from "./courseMore";
 
 // ---- Japanese kana ----
@@ -919,6 +920,22 @@ export const COURSES = [
   { id: "portuguese", name: "Portuguese", skill: "portuguese", speech: "pt-BR", stages: ["words", ...MORE_STAGES], sets: [...wordSets("pt", PT_WORDS), ...more("pt")] },
 ];
 COURSES.push({ id: "russian", name: "Russian", skill: "russian", speech: "ru-RU", stages: ["alphabet", "words", ...MORE_STAGES], sets: [...RU_SETS, ...wordSets("ru", RU_WORDS), ...more("ru")] });
+// Philosophy as flashcards: each school's key words (from its lessons), then the thinkers and how they thought.
+// Same steps as a language: learn, quiz, test, and reviews so it sticks.
+const firstSentence = (s) => (String(s).match(/^.*?[.!?](\s|$)/)?.[0] ?? String(s)).trim();
+const seenTerms = new Set();
+const PHILO_TERM_SETS = PHILO_SCHOOLS.map((s) => ({
+  id: `philo-t-${s.id}`, stage: "terms", label: s.name, note: s.define?.[0] ?? null,
+  items: s.lessons.flatMap((l) => l.terms).filter(([term]) => { const k = term.toLowerCase(); if (seenTerms.has(k)) return false; seenTerms.add(k); return true; })
+    .slice(0, 10).map(([term, meaning]) => ({ id: `philo:t:${term}`, front: term, back: meaning, say: term })),
+})).filter((x) => x.items.length >= 3);
+const THINKERS_ALL = PHILO_SCHOOLS.flatMap((s) => (s.thinkers ?? []).map((x) => ({ ...x, schoolName: s.name })));
+const PHILO_THINKER_SETS = Array.from({ length: Math.ceil(THINKERS_ALL.length / 8) }, (_, i) => ({
+  id: `philo-h-${i + 1}`, stage: "thinkers",
+  items: THINKERS_ALL.slice(i * 8, i * 8 + 8).map((x) => ({ id: `philo:h:${x.name}`, front: x.name, reading: `${x.schoolName} · ${x.when}`, back: firstSentence(x.how), note: x.how, say: x.name })),
+}));
+COURSES.push({ id: "philosophy", name: "Philosophy: key words and thinkers", skill: "philosophy", speech: "en-US", stages: ["terms", "thinkers"], sets: [...PHILO_TERM_SETS, ...PHILO_THINKER_SETS] });
+
 export const courseById = Object.fromEntries(COURSES.map((c) => [c.id, c]));
 export const courseForSkill = (skill) => COURSES.find((c) => c.skill === skill) ?? null;
 

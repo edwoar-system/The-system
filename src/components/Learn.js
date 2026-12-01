@@ -333,7 +333,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
       </ScrollView>
 
       {page?.kind === "quotes" ? <QuoteLibrary mine={player.profile?.schools ?? []} favs={favs} onStar={star} onClose={() => setPage(null)} /> : null}
-      {page?.kind === "philoList" ? <Philosophy user={user} player={player} onClose={() => setPage(null)} /> : null}
+      {page?.kind === "philoList" ? <Philosophy user={user} player={player} onClose={() => setPage(null)} onFlashcards={() => { setPage(null); setCourse("philosophy"); }} /> : null}
       {page?.kind === "paths" ? (
         <Page title={t.learn.shelves.paths.title} sub={t.learn.shelves.paths.sub} onClose={() => setPage(null)}>
           <Paths user={user} player={player} />

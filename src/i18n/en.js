@@ -1509,7 +1509,7 @@ export default {
     allDone: "Every set passed. Keep doing the reviews.",
     reviewDue: "REVIEW {n} CARDS DUE TODAY",
     noReview: "No reviews due today.",
-    stages: { hira: "HIRAGANA", kata: "KATAKANA", hangul: "HANGUL (THE ALPHABET)", alphabet: "THE ALPHABET (CYRILLIC)", words: "FIRST 100 WORDS", phrases: "USEFUL PHRASES", grammar: "GRAMMAR" },
+    stages: { hira: "HIRAGANA", kata: "KATAKANA", hangul: "HANGUL (THE ALPHABET)", alphabet: "THE ALPHABET (CYRILLIC)", terms: "KEY WORDS, SCHOOL BY SCHOOL", thinkers: "THE THINKERS", words: "FIRST 100 WORDS", phrases: "USEFUL PHRASES", grammar: "GRAMMAR" },
     themes: { numbers: "Numbers", people: "People", time: "Time", food: "Food and drink", places: "Places and things", nature: "Body and nature", verbs: "Verbs", describe: "Describing words", little: "Little words", greet: "Greetings and manners", around: "Getting around", me: "About you", present: "Verbs: the present", be: "To be: ser and estar", basics: "Basics", sentence: "How a sentence works", endings: "Verb endings" },
     cards: "{n} cards",
     passed: "passed",
@@ -2029,6 +2029,9 @@ export default {
     watch: "Watch: {what} tutorials ›",
   },
   philo: {
+    flashTitle: "LEARN IT AS FLASHCARDS",
+    flashSub: "Key words of every school and the 36 thinkers, with quizzes, tests and reviews spread over days so they stick. Like a language course.",
+    flashGo: "Open the flashcards",
     struggle: "WHAT ARE YOU STRUGGLING WITH?",
     morningCard: "PHILOSOPHY QUEST · 5 MIN",
     questStart: "Start the 5-minute quest",

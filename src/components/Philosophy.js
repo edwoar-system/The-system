@@ -85,13 +85,21 @@ function Body({ children, muted, italic }) {
   return <Text style={{ fontFamily: font.body, fontSize: 16, lineHeight: 25, color: muted ? color.muted : color.text, fontStyle: italic ? "italic" : "normal" }}>{children}</Text>;
 }
 
-function Home({ user, player, go }) {
+function Home({ user, player, go, onFlashcards }) {
   const { color, font } = useTheme();
   const on = !!player?.philoMorning;
   const today = thinkerOfDay(todayKey(), player?.profile?.schools);
   return (
     <>
       <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.muted }}>{t.philo.homeSub}</Text>
+      {onFlashcards ? (
+        <Section label={t.philo.flashTitle}>
+          <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
+            <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{t.philo.flashSub}</Text>
+            <SysButton label={t.philo.flashGo} onPress={onFlashcards} />
+          </Frame>
+        </Section>
+      ) : null}
       <Section label={t.philo.struggle}>
         <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{t.philo.struggleSub}</Text>
         <Frame cut={12} contentStyle={{ paddingHorizontal: 14, paddingVertical: 4 }}>
@@ -323,7 +331,7 @@ function Situation({ player, id, go }) {
   );
 }
 
-export default function Philosophy({ user, player, onClose, start }) {
+export default function Philosophy({ user, player, onClose, start, onFlashcards }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const [stack, setStack] = useState(start ? [{ kind: "home" }, start] : [{ kind: "home" }]);
@@ -348,7 +356,7 @@ export default function Philosophy({ user, player, onClose, start }) {
               <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{`‹ ${backLabel}`}</Text>
             </Pressable>
             <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 26, lineHeight: 32, color: "#FFFFFF" }}>{title}</Text>
-            {top.kind === "home" ? <Home user={user} player={player} go={go} /> : null}
+            {top.kind === "home" ? <Home user={user} player={player} go={go} onFlashcards={onFlashcards} /> : null}
             {top.kind === "problem" ? <Problem player={player} id={top.id} go={go} /> : null}
             {top.kind === "school" ? <School player={player} id={top.id} go={go} /> : null}
             {top.kind === "lesson" ? <Lesson key={`${top.id}${top.n}`} user={user} player={player} id={top.id} n={top.n} go={go} /> : null}
