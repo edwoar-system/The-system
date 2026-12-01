@@ -27,6 +27,8 @@ async function run(uid, { action, params }, goTo) {
     await addTodo(uid, String(params.text), tomorrow ? todayKey(new Date(Date.now() + 86400000)) : todayKey());
     showSystem({ title: t.links.todo, lines: [String(params.text)], tone: "buff" });
     goTo({ tab: "quests" });
+  } else if (action === "unlock" || action === "blocking") {
+    require("./blocking").openBlocking();
   } else if (TABS.includes(action)) {
     goTo({ tab: action });
   }

@@ -1,0 +1,389 @@
+// App blocking (Screen Time, build 1.8.0): pure rules. No React, no phone: lib/blocking.js does the phone side,
+// and a simulator checks these rules over many days.
+//
+// players.blocking = {
+//   on: false,                                 // master switch (nothing is blocked by default)
+//   rules: [{ id, name, on, kind, apps, days, from, to, before, until, strength }],
+//     kind: "window" (from–to) | "bedtime" (`before` minutes before bed until wake) | "morning" (wake until `to`)
+//     apps: "pick" (apps picked on the phone, selection "sel_<id>") | "all" (everything except the allowed apps)
+//     days: [1..7], 1 = Sunday (iOS numbering); a window that crosses midnight belongs to the day it starts
+//     until: null | "morning" (lifted when the morning routine is done) | "quests" (when the main quests are done)
+//     strength: "free" (unlock for free) | "coins" (unlock with coins) | "none" (no way out until it ends)
+//   price, maxUnlocks, unlockMax,              // coins per 15 min, unlocks a day, longest unlock in minutes
+//   unlock: { from, until, date }              // a bought/free unlock: lifts free and coin rules until `until`
+//   lockNow: { from, until, apps, strength }   // "Lock in now" and the Wind down sleep lock
+//   exempt: { [ruleId]: until }                // a rule lifted early (morning routine or quests done)
+//   unlocks: { date, n }                       // unlocks used today
+// }
+// Which apps were picked never leaves the phone: the database only has the rules.
+//
+// How the phone follows the rules: Screen Time "monitors" wake a small extension at set times, even when the app
+// is closed. Every wake-up applies the FULL state for that moment (reset, then block what should be blocked), so
+// overlapping rules, midnight and the order of wake-ups can't leave apps open by mistake. Repeating monitors only
+// know the rules; temporary things (unlock, lock now, a lifted rule) get one-off monitors of their own.
+import { dayTimes } from "./profile";
+
+export const MAX_MONITORS = 20; // Apple's limit per app
+export const RULE_SLOTS = 15; // the rules may use 15; 5 stay free for unlocks, lock-nows and lifted rules
+export const MIN_MIN = 15; // Apple's shortest schedule
+export const REASSERT_S = 60; // one-off wake-ups land a minute after a repeating boundary, so they win
+export const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
+export const WEEKDAYS = [2, 3, 4, 5, 6];
+export const STRENGTHS = ["free", "coins", "none"];
+export const RANK = { free: 0, coins: 1, none: 2 };
+export const DEFAULT_LIMITS = { price: 10, maxUnlocks: 3, unlockMax: 30 };
+export const UNLOCK_STEPS = [5, 15, 30, 60];
+
+const mod24 = (h) => ((h % 24) + 24) % 24;
+
+// Local midnight of a moment.
+export function midnight(ms) { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); }
+// The moment `h` hours (7.5 = 07:30) after the midnight of `dayMs` (DST-safe).
+export function atHour(dayMs, h) { const d = new Date(midnight(dayMs)); d.setMinutes(Math.round(h * 60)); return d.getTime(); }
+const iosDay = (ms) => new Date(ms).getDay() + 1;
+const addDays = (ms, n) => { const d = new Date(ms); d.setDate(d.getDate() + n); return d.getTime(); };
+
+// ---------- Rules ----------
+
+let seq = 0;
+export const newRuleId = () => `${Date.now().toString(36)}${(seq++).toString(36)}`;
+
+export function makeRule(fields = {}) {
+  return { id: newRuleId(), name: "", on: true, kind: "window", apps: "pick", days: [...ALL_DAYS], from: 21, to: 23, before: 60, until: null, strength: "coins", ...fields };
+}
+
+// Turn bedtime/morning rules into plain from–to hours (from the player's sleep times), and keep windows Apple
+// accepts: at least 15 minutes, and an overnight window keeps 15 minutes on each side of midnight.
+export function resolveRule(rule, profile, now = Date.now()) {
+  const times = dayTimes(profile, now);
+  let from = rule.from ?? 21;
+  let to = rule.to ?? 23;
+  let until = rule.until ?? null;
+  if (rule.kind === "bedtime") { from = mod24(times.bed - (rule.before ?? 60) / 60); to = mod24(times.wake); }
+  if (rule.kind === "morning") { from = mod24(times.wake); to = rule.to ?? 10; until = until ?? "morning"; }
+  from = Math.round(mod24(from) * 60) / 60;
+  to = Math.round(mod24(to) * 60) / 60;
+  if (from === to) return { ...rule, from, to, until, valid: false };
+  if (rule.kind === "morning" && to < from) return { ...rule, from, to, until, valid: false };
+  if (to > from) { if ((to - from) * 60 < MIN_MIN) to = from + MIN_MIN / 60; }
+  else { from = Math.min(from, 24 - (MIN_MIN + 1) / 60); to = Math.max(to, MIN_MIN / 60); }
+  return { ...rule, from, to, until, valid: true };
+}
+
+export const overnight = (r) => r.to <= r.from;
+export const lengthH = (r) => (overnight(r) ? 24 - r.from + r.to : r.to - r.from);
+
+// The block window of a rule that starts on the day of `dayMs`: [start, end) or null.
+export function windowOn(rule, dayMs) {
+  if (!rule.on || rule.valid === false || !(rule.days ?? ALL_DAYS).includes(iosDay(dayMs))) return null;
+  const start = atHour(dayMs, rule.from);
+  const end = overnight(rule) ? atHour(addDays(dayMs, 1), rule.to) : atHour(dayMs, rule.to);
+  return [start, end];
+}
+
+// The window of this rule around `t` (it can have started yesterday), or null.
+export function windowAt(rule, t) {
+  for (const day of [midnight(t), midnight(addDays(t, -1))]) {
+    const w = windowOn(rule, day);
+    if (w && t >= w[0] && t < w[1]) return w;
+  }
+  return null;
+}
+
+// The plan the engine works on: the stored blocking settings with every rule resolved.
+export function makePlan(blocking, profile, now = Date.now()) {
+  const b = blocking ?? {};
+  return {
+    on: !!b.on,
+    rules: (b.rules ?? []).map((r) => resolveRule(r, profile, now)),
+    unlock: b.unlock ?? null,
+    lockNow: b.lockNow ?? null,
+    exempt: b.exempt ?? {},
+  };
+}
+
+export const baseOf = (plan) => ({ ...plan, unlock: null, lockNow: null, exempt: {} });
+
+// ---------- State at a moment ----------
+
+export const selOf = (ruleId) => `sel_${ruleId}`;
+export const LOCK_SEL = "sel_lock";
+const shieldOf = (ruleId) => `r_${ruleId}`;
+
+// Rules blocking at `t` before temporary things: [{ rule, end }].
+export function rulesAt(plan, t) {
+  if (!plan?.on) return [];
+  const out = [];
+  for (const r of plan.rules ?? []) {
+    const w = windowAt(r, t);
+    if (w) out.push({ rule: r, end: w[1] });
+  }
+  return out;
+}
+
+export const lockActive = (plan, t) => !!(plan?.lockNow && t >= (plan.lockNow.from ?? 0) && t < plan.lockNow.until);
+export const unlockActive = (plan, t) => !!(plan?.unlock && t >= (plan.unlock.from ?? 0) && t < plan.unlock.until);
+
+// What should be blocked at `t`: { all, sels: [{ sel, shield }], allShield, ruleIds, lock }.
+export function stateAt(plan, t) {
+  let active = rulesAt(plan, t).filter(({ rule }) => !((plan.exempt?.[rule.id] ?? 0) > t));
+  if (unlockActive(plan, t)) active = active.filter(({ rule }) => rule.strength === "none");
+  const lock = lockActive(plan, t) ? plan.lockNow : null;
+  const strictest = (list) => [...list].sort((a, b) => RANK[b.rule.strength] - RANK[a.rule.strength] || b.end - a.end)[0];
+  const allRules = active.filter(({ rule }) => rule.apps === "all");
+  const all = allRules.length > 0 || lock?.apps === "all";
+  const sels = active.filter(({ rule }) => rule.apps !== "all").map(({ rule }) => ({ sel: selOf(rule.id), shield: shieldOf(rule.id) }));
+  if (lock && lock.apps !== "all") sels.push({ sel: LOCK_SEL, shield: "lock" });
+  sels.sort((a, b) => (a.sel < b.sel ? -1 : 1));
+  const allShield = !all ? null : lock?.apps === "all" ? "lock" : shieldOf(strictest(allRules).rule.id);
+  return { all, sels, allShield, ruleIds: active.map(({ rule }) => rule.id).sort(), lock: !!lock };
+}
+
+export const stateKey = (s) => `${s.all ? `ALL:${s.allShield}` : "-"}|${s.sels.map((x) => `${x.sel}:${x.shield}`).join(",")}`;
+
+// The Screen Time actions that make the phone match a state (same list for the app and the extension).
+export function actionsFor(state) {
+  const list = [{ type: "resetBlocks" }, { type: "disableBlockAllMode" }];
+  for (const { sel, shield } of state.sels) list.push({ type: "blockSelection", familyActivitySelectionId: sel, shieldId: shield });
+  if (state.all) list.push({ type: "enableBlockAllMode", shieldId: state.allShield });
+  return list;
+}
+
+// ---------- Monitors ----------
+
+// Clock components of an hour value (not of a moment, so a daylight-saving day can't shift a daily schedule).
+const hComps = (h) => (h >= 24 ? { hour: 23, minute: 59, second: 59 } : { hour: Math.floor(h), minute: Math.round((h % 1) * 60) % 60, second: 0 });
+const fullComps = (ms) => { const d = new Date(ms); return { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate(), hour: d.getHours(), minute: d.getMinutes(), second: d.getSeconds() }; };
+
+// The parts of a rule inside single days: [{ s, e, shift }] (e = 24 means 23:59:59; shift 1 = the next day).
+function parts(rule) {
+  return overnight(rule) ? [{ s: rule.from, e: 24, shift: 0 }, { s: 0, e: rule.to, shift: 1 }] : [{ s: rule.from, e: rule.to, shift: 0 }];
+}
+const partStart = (dayMs, p) => atHour(dayMs, p.s);
+const partEnd = (dayMs, p) => (p.e === 24 ? atHour(addDays(dayMs, 1), 0) - 1000 : atHour(dayMs, p.e));
+
+// All monitors for a plan: repeating ones for the rules, one-offs for what's temporary.
+// Returns { monitors: [{ name, kind, schedule, startActions, endActions, at? }], current, error, dropped }.
+export function planMonitors(plan, now = Date.now()) {
+  const base = baseOf(plan);
+  const repeating = [];
+  const today = midnight(now);
+  const week = Array.from({ length: 7 }, (_, i) => addDays(today, i)); // a date for every weekday
+  const dateOf = (iso) => week.find((d) => iosDay(d) === iso);
+  // Boundaries within two minutes of each other can be run in any order by iOS: each one applies the state
+  // after the last of them, so the order doesn't matter (e.g. 23:59:59 and 00:00 around midnight).
+  const bounds = [];
+  if (plan.on) {
+    for (const rule of plan.rules ?? []) {
+      if (!rule.on || rule.valid === false) continue;
+      for (let d = addDays(today, -1); d <= addDays(today, 8); d = addDays(d, 1)) {
+        if (!(rule.days ?? []).includes(iosDay(d))) continue;
+        for (const p of parts(rule)) { const day = p.shift ? addDays(d, 1) : d; bounds.push(partStart(day, p), partEnd(day, p)); }
+      }
+    }
+  }
+  const settle = (t) => bounds.reduce((m, b) => (b >= t && b - t <= 120000 && b > m ? b : m), t);
+  const baseAt = (t) => stateAt(base, settle(t));
+  if (plan.on) {
+    for (const rule of plan.rules ?? []) {
+      if (!rule.on || rule.valid === false || !(rule.days ?? []).length) continue;
+      const tag = rule.apps === "all" ? "all" : selOf(rule.id);
+      parts(rule).forEach((p, pi) => {
+        const days = (rule.days ?? ALL_DAYS).map((d) => (p.shift ? (d % 7) + 1 : d));
+        const occ = days.map((d) => { const day = dateOf(d); return { d, start: partStart(day, p), end: partEnd(day, p) }; });
+        const sKeys = new Set(occ.map((o) => stateKey(baseAt(o.start))));
+        const eKeys = new Set(occ.map((o) => stateKey(baseAt(o.end))));
+        if (days.length === 7 && sKeys.size === 1 && eKeys.size === 1) {
+          const o = occ[0];
+          repeating.push({
+            name: `r_${rule.id}_${pi}_daily__${tag}`, kind: "daily", rule: rule.id,
+            schedule: { intervalStart: hComps(p.s), intervalEnd: hComps(p.e), repeats: true },
+            startActions: actionsFor(baseAt(o.start)), endActions: actionsFor(baseAt(o.end)),
+            occurs: (d) => ({ start: partStart(d, p), end: partEnd(d, p) }),
+          });
+        } else {
+          for (const o of occ) {
+            repeating.push({
+              name: `r_${rule.id}_${pi}_d${o.d}__${tag}`, kind: "weekly", rule: rule.id, weekday: o.d,
+              schedule: { intervalStart: { weekday: o.d, ...hComps(p.s) }, intervalEnd: { weekday: o.d, ...hComps(p.e) }, repeats: true },
+              startActions: actionsFor(baseAt(o.start)), endActions: actionsFor(baseAt(o.end)),
+              occurs: (d) => (iosDay(d) === o.d ? { start: partStart(d, p), end: partEnd(d, p) } : null),
+            });
+          }
+        }
+      });
+    }
+  }
+
+  // Temporary things: a wake-up when each ends, and a re-assert after every repeating boundary while it lasts
+  // (a repeating wake-up only knows the rules, so it would undo an unlock or a lock-now).
+  const wakes = []; // { at, prio } — prio 0 must stay (ends, lock re-asserts), 1 may be dropped (unlock re-asserts)
+  const ends = new Set();
+  if (plan.lockNow?.until > now) ends.add(plan.lockNow.until);
+  if (plan.unlock?.until > now) ends.add(plan.unlock.until);
+  for (const u of Object.values(plan.exempt ?? {})) if (u > now) ends.add(u);
+  for (const u of ends) wakes.push({ at: u, prio: 0 });
+  const lastEnd = Math.max(0, ...ends);
+  if (lastEnd > now) {
+    const seen = new Set(ends);
+    for (const m of repeating) {
+      for (let d = addDays(today, -1); d <= lastEnd; d = addDays(d, 1)) {
+        const o = m.occurs(d);
+        if (!o) continue;
+        for (const b of [o.start, o.end]) {
+          const t = b + REASSERT_S * 1000;
+          if (b <= now || b >= lastEnd || seen.has(t)) continue;
+          seen.add(t);
+          const want = stateAt(plan, t);
+          const would = stateAt(base, t);
+          if (stateKey(want) === stateKey(would)) continue;
+          // Missing this one would leave apps open (a lock, a "none" rule): keep. Only blocking more is droppable.
+          const opens = (would.all && !want.all) || want.sels.some((x) => !would.sels.some((y) => y.sel === x.sel)) || (want.all && !would.all);
+          wakes.push({ at: t, prio: opens ? 0 : 1 });
+        }
+      }
+    }
+  }
+  // Two wake-ups close together could run in the wrong order (iOS can be late by a few seconds): keep the later.
+  wakes.sort((x, y) => x.at - y.at);
+  for (let i = wakes.length - 2; i >= 0; i--) if (wakes[i + 1].at - wakes[i].at < 120000) wakes.splice(i, 1);
+  // One-off monitors carry two wake-ups each when they're 15+ minutes apart (start and end of the interval).
+  const budget = MAX_MONITORS - repeating.length;
+  const pack = (list) => {
+    const sorted = [...list].sort((x, y) => x.at - y.at);
+    const out = [];
+    for (let i = 0; i < sorted.length; i++) {
+      const a1 = sorted[i];
+      const a2 = sorted[i + 1];
+      if (a2 && a2.at - a1.at >= MIN_MIN * 60000) {
+        out.push({ name: `o_${out.length}__${LOCK_SEL}`, kind: "once", at: a2.at, schedule: { intervalStart: fullComps(a1.at), intervalEnd: fullComps(a2.at), repeats: false }, startActions: actionsFor(stateAt(plan, a1.at)), endActions: actionsFor(stateAt(plan, a2.at)) });
+        i++;
+      } else {
+        out.push({ name: `o_${out.length}__${LOCK_SEL}`, kind: "once", at: a1.at, schedule: { intervalStart: fullComps(a1.at - MIN_MIN * 60000), intervalEnd: fullComps(a1.at), repeats: false }, startActions: [], endActions: actionsFor(stateAt(plan, a1.at)) });
+      }
+    }
+    return out;
+  };
+  let onceList = pack(wakes);
+  let dropped = 0;
+  if (onceList.length > budget) {
+    const must = wakes.filter((w) => w.prio === 0);
+    const may = wakes.filter((w) => w.prio === 1);
+    let keep = may.length;
+    while (keep > 0 && pack([...must, ...may.slice(0, keep)]).length > budget) keep--;
+    dropped = may.length - keep;
+    onceList = pack([...must, ...may.slice(0, keep)]);
+  }
+  let error = null;
+  if (onceList.length > budget) { error = "tooMany"; dropped += onceList.length - Math.max(0, budget); onceList = onceList.slice(0, Math.max(0, budget)); }
+  let monitors = [...repeating, ...onceList];
+  if (monitors.length > MAX_MONITORS) { error = "tooMany"; monitors = monitors.slice(0, MAX_MONITORS); }
+  return { monitors: monitors.map(({ occurs, ...m }) => m), current: actionsFor(stateAt(plan, now)), error, dropped, repeatingCount: repeating.length };
+}
+
+// How many schedule slots the rules need (Apple allows 20 per app; rules may use RULE_SLOTS).
+// A rule on every day takes 1 (2 if it crosses midnight); a rule on some days takes 1 per day (and part).
+export function monitorCount(plan, now = Date.now()) { return planMonitors({ ...baseOf(plan), on: true }, now).repeatingCount; }
+export const fitsSlots = (plan, now = Date.now()) => monitorCount(plan, now) <= RULE_SLOTS;
+
+// ---------- Rules for the player ----------
+
+// When does what blocks now end? { until, rules: [...] } or null.
+export function blockedNow(plan, t = Date.now()) {
+  const s = stateAt(plan, t);
+  if (!s.all && !s.sels.length) return null;
+  const rules = rulesAt(plan, t).filter(({ rule }) => s.ruleIds.includes(rule.id));
+  const ends = rules.map((r) => r.end);
+  if (s.lock) ends.push(plan.lockNow.until);
+  return { until: Math.max(...ends), rules, lock: s.lock, state: s };
+}
+
+// Can the player unlock now? { ok, price (coins), reason, strength }.
+export function unlockQuote(plan, limits, t = Date.now(), date) {
+  const s = stateAt(plan, t);
+  const active = rulesAt(plan, t).filter(({ rule }) => s.ruleIds.includes(rule.id));
+  const liftable = active.filter(({ rule }) => rule.strength !== "none");
+  if (!liftable.length) return { ok: false, reason: active.length || s.lock ? "none" : "nothing" };
+  const l = { ...DEFAULT_LIMITS, ...(limits ?? {}) };
+  const used = limits?.unlocks?.date === date ? limits.unlocks.n ?? 0 : 0;
+  const coins = liftable.some(({ rule }) => rule.strength === "coins");
+  if (coins && used >= l.maxUnlocks) return { ok: false, reason: "limit", max: l.maxUnlocks };
+  const stillBlocked = active.length > liftable.length || s.lock;
+  return { ok: true, coins, pricePer15: coins ? l.price : 0, max: l.unlockMax, stillBlocked };
+}
+export const unlockPrice = (quote, minutes) => (quote?.coins ? Math.ceil(minutes / 15) * quote.pricePer15 : 0);
+
+// A rule that is blocking right now with strength "none" can't be changed or turned off until it ends;
+// in Hard mode nothing can be loosened. Returns the reason, or null if the change is fine.
+export function changeBlocked(plan, oldRule, newRule, { hard = false, now = Date.now() } = {}) {
+  if (!oldRule) return null;
+  const active = !!windowAt(oldRule, now) && plan.on;
+  if (active && oldRule.strength === "none") return "lockedNow";
+  if (hard) {
+    if (!newRule || !newRule.on) return "hard";
+    if (RANK[newRule.strength] < RANK[oldRule.strength]) return "hard";
+    if (newRule.apps !== oldRule.apps && oldRule.apps === "all") return "hard";
+    if ((oldRule.days ?? []).some((d) => !(newRule.days ?? []).includes(d))) return "hard";
+    if (newRule.kind !== oldRule.kind || newRule.from !== oldRule.from || newRule.to !== oldRule.to || newRule.before !== oldRule.before) return "hard";
+  }
+  return null;
+}
+// The master switch can't go off while a "none" rule or a "none" lock is blocking, nor in Hard mode.
+export function offBlocked(plan, { hard = false, now = Date.now() } = {}) {
+  if (hard) return "hard";
+  if (rulesAt(plan, now).some(({ rule }) => rule.strength === "none")) return "lockedNow";
+  if (lockActive(plan, now) && plan.lockNow.strength === "none") return "lockedNow";
+  return null;
+}
+
+// Presets (from the decided design): nothing blocked by default; these only fill in rules.
+export function preset(name) {
+  if (name === "recommended") return [
+    makeRule({ kind: "morning", name: "", apps: "pick", to: 10, until: "morning", strength: "coins" }),
+    makeRule({ kind: "bedtime", name: "", apps: "all", before: 60, strength: "coins" }),
+  ];
+  if (name === "strict") return [
+    makeRule({ kind: "morning", name: "", apps: "all", to: 10, until: "morning", strength: "coins" }),
+    makeRule({ kind: "bedtime", name: "", apps: "all", before: 60, strength: "none" }),
+  ];
+  return [];
+}
+
+// When a rule's "until" is met (morning routine or main quests done), lift it for the rest of its window.
+export function exemptionsDue(plan, { morningDone = false, questsDone = false } = {}, t = Date.now()) {
+  const out = {};
+  for (const { rule, end } of rulesAt(plan, t)) {
+    if ((plan.exempt?.[rule.id] ?? 0) >= end) continue;
+    if ((rule.until === "morning" && morningDone) || (rule.until === "quests" && questsDone)) out[rule.id] = end;
+  }
+  return out;
+}
+
+// ---------- Keeping the phone in step ----------
+
+// Makes the phone's Screen Time monitors match the plan and applies the state for now. `io` is a thin wrapper
+// around react-native-device-activity (lib/blocking.js) or the simulator's fake phone:
+//   io.activities() → names, io.stop(names), io.configure(name, callback, actions), io.start(name, schedule),
+//   io.run(actions), io.get(key), io.set(key, value).
+// Monitors that didn't change are left alone (restarting one inside its window fires it again).
+export const MONITORS_KEY = "system_monitors";
+const ours = (name) => name.startsWith("r_") || name.startsWith("o_");
+export function syncPlan(io, plan, now = Date.now()) {
+  const res = planMonitors(plan, now);
+  const prev = io.get(MONITORS_KEY) ?? {};
+  const want = {};
+  for (const m of res.monitors) want[m.name] = JSON.stringify([m.schedule, m.startActions, m.endActions]);
+  const running = (io.activities() ?? []).filter(ours);
+  const stale = [...new Set([...running, ...Object.keys(prev)])].filter((n) => ours(n) && want[n] !== prev[n]);
+  if (stale.length) io.stop(stale);
+  const errors = [];
+  for (const m of res.monitors) {
+    if (prev[m.name] === want[m.name] && running.includes(m.name)) continue;
+    io.configure(m.name, "intervalDidStart", m.startActions);
+    io.configure(m.name, "intervalDidEnd", m.endActions);
+    try { io.start(m.name, m.schedule); } catch (e) { errors.push({ name: m.name, error: String(e?.message ?? e) }); delete want[m.name]; }
+  }
+  io.set(MONITORS_KEY, want);
+  io.run(res.current);
+  return { ...res, errors };
+}

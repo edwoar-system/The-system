@@ -13,6 +13,10 @@ import { eveningDone } from "./todayRows";
 import { currentDay } from "../lib/day";
 import { goToSleep, notSleeping } from "../lib/night";
 import { connectHealth, disconnectHealth } from "../lib/alarms";
+import { lockNow, openBlocking, screenTimeAvailable } from "../lib/blocking";
+import { lockActive, makePlan } from "../game/blocking";
+import { dayTimes } from "../game/profile";
+import { fmtTime } from "./TimeInput";
 import { alarmsAvailable, healthAvailable } from "../lib/systemNative";
 import { fmtDur, fmtHM, nextAlarm, nightSummary } from "../game/alarms";
 import { saidGoodnight, clock, quietUntil } from "../game/night";
@@ -29,11 +33,21 @@ export default function WindDown({ user, player, onClose }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
   const [alarmsOpen, setAlarmsOpen] = useState(false);
+  const [sleepFor, setSleepFor] = useState("wake");
+  const [sleepStrength, setSleepStrength] = useState("coins");
   const day = currentDay(player, user.uid);
   const bed = saidGoodnight(player);
   const quiet = quietUntil(player);
   const next = nextAlarm(player?.alarms);
   const healthOn = !!player?.health?.sleep;
+  const wakeH = dayTimes(player?.profile).wake;
+  const lockOn = lockActive(makePlan(player?.blocking, player?.profile), Date.now());
+  const sleepUntil = () => {
+    if (sleepFor !== "wake") return Date.now() + sleepFor * 3600000;
+    const d = new Date(); d.setHours(Math.floor(wakeH), Math.round((wakeH % 1) * 60), 0, 0);
+    if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  };
   const canHealth = healthAvailable();
   const canAlarm = alarmsAvailable();
   // Newest first: the last week of nights.
@@ -85,8 +99,40 @@ export default function WindDown({ user, player, onClose }) {
                   <SysButton label={busy ? t.windDown.saving : t.windDown.sleep} onPress={() => run(goToSleep)} disabled={busy} />
                 </>
               )}
-              <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.windDown.blockSoon}</Text>
               {err ? <Text style={{ fontFamily: font.body, fontSize: 13, color: color.dangerSoft }}>{t.windDown.failed}</Text> : null}
+            </Frame>
+
+            {/* Sleep lock: block all apps for a while (App blocking, build 1.8.0). */}
+            <Frame cut={12} contentStyle={{ padding: 16, gap: 10 }}>
+              <Label tone={color.hi}>{t.blocking.sleepTitle}</Label>
+              {lockOn ? (
+                <Text style={{ fontFamily: font.bold, fontSize: 16, color: "#FFFFFF" }}>{fill(t.blocking.locked, { time: fmtHM(player.blocking.lockNow.until) })}</Text>
+              ) : (
+                <>
+                  <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{t.blocking.sleepSub}</Text>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {[1, 2, "wake"].map((v) => (
+                      <Pressable key={String(v)} accessibilityRole="button" accessibilityState={{ selected: sleepFor === v }} onPress={() => setSleepFor(v)}
+                        style={{ minHeight: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: sleepFor === v ? color.frame : color.line, backgroundColor: sleepFor === v ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                        <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: sleepFor === v ? "#FFFFFF" : color.muted }}>{v === "wake" ? fill(t.blocking.sleepUntilWake, { time: fmtTime(wakeH) }) : `${v} h`}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {["free", "coins", "none"].map((v) => (
+                      <Pressable key={v} accessibilityRole="button" accessibilityState={{ selected: sleepStrength === v }} onPress={() => setSleepStrength(v)}
+                        style={{ minHeight: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: sleepStrength === v ? color.frame : color.line, backgroundColor: sleepStrength === v ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                        <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: sleepStrength === v ? "#FFFFFF" : color.muted }}>{t.blocking.strengths[v]}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                  <SysButton label={t.blocking.sleepBtn} disabled={busy} onPress={() => run((uid) => lockNow(uid, player, { until: sleepUntil(), apps: "all", strength: sleepStrength }))} />
+                  {!screenTimeAvailable() ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.blocking.needBuild}</Text> : null}
+                </>
+              )}
+              <Pressable accessibilityRole="button" onPress={() => { onClose(); setTimeout(openBlocking, 450); }} hitSlop={6} style={{ minHeight: 36, justifyContent: "center" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.blocking.sleepMore}</Text>
+              </Pressable>
             </Frame>
 
             {/* 3. Your alarm. */}

@@ -21,6 +21,7 @@ import { askNotifyPermission, notifyPermission, notifySupported } from "../lib/n
 import { NOTIFY_KINDS, notifySettings } from "../game/notify";
 import { HARD_DAYS, HARD_EXIT_MIN, HARD_EXIT_PER_DAY, HARD_MAX_DAYS, hardDaysLeft, hardExitPrice, isHard } from "../game/hard";
 import { leaveHard, startHard } from "../lib/hard";
+import { openBlocking } from "../lib/blocking";
 import { askLocation, savePlace, setLocationOn } from "../lib/location";
 import { calendarPermission, listCalendars, setCalendarOn } from "../lib/calendar";
 import { setUrgentPerDay } from "../lib/urgent";
@@ -790,6 +791,10 @@ export default function Settings({ user, player, synced }) {
           {isHard(player) ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.hard.settingsLocked}</Text> : null}
           {pendingSeverity ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, color: color.frame }}>{fill(t.settings.severityNext, { sev: t.penalty.severities[pendingSeverity] })}</Text> : null}
         </View>
+      </Section>
+      <Section title={t.blocking.section} sub={t.blocking.sectionSub} {...fold("block")}>
+        <Text style={{ fontFamily: font.body, fontSize: 13, color: color.text }}>{player?.blocking?.on ? fill(t.blocking.summaryOn, { n: (player.blocking.rules ?? []).filter((r) => r.on).length }) : t.blocking.summaryOff}</Text>
+        <SysButton label={t.blocking.open} onPress={openBlocking} />
       </Section>
       <Section title={t.hard.title} sub={t.hard.sub} {...fold("s4")}>
         <HardMode user={user} player={player} />

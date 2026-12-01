@@ -1,0 +1,339 @@
+// App blocking (build 1.8.0): what's blocked now (unlock), Lock in now, your rules, always-allowed apps and
+// unlock limits. Rules are stored in the database; which apps you picked stays on the phone.
+import { useState } from "react";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Path } from "react-native-svg";
+import SwipeBack from "./SwipeBack";
+import TimeInput, { fmtTime } from "./TimeInput";
+import { Frame, Glow, Label, SysButton } from "./sys";
+import { ALLOWED_SEL, PickerSheet, authorize, authorized, endLock, endLockPrice, lockNow, pickSize, saveBlocking, saveRules, savePickCounts, screenTimeAvailable, setBlockingOn, syncPhone, unlockFor } from "../lib/blocking";
+import { ALL_DAYS, DEFAULT_LIMITS, LOCK_SEL, RULE_SLOTS, STRENGTHS, UNLOCK_STEPS, WEEKDAYS, blockedNow, changeBlocked, lockActive, makePlan, makeRule, monitorCount, preset, resolveRule, selOf, unlockActive, unlockPrice, unlockQuote, windowAt } from "../game/blocking";
+import { dayTimes } from "../game/profile";
+import { isHard } from "../game/hard";
+import { todayKey } from "../game/quests";
+import { useTheme } from "../theme";
+import { t } from "../i18n";
+
+const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
+const clock = (ms) => {
+  const d = new Date(ms);
+  const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return d.toDateString() === new Date().toDateString() ? hm : fill(t.blocking.tomorrowAt, { time: hm });
+};
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const SHOW_DAYS = [2, 3, 4, 5, 6, 7, 1];
+
+function daysText(days) {
+  const d = [...(days ?? [])].sort();
+  if (d.length === 7) return t.blocking.everyDay;
+  if (d.join() === [...WEEKDAYS].sort().join()) return t.blocking.weekdays;
+  if (d.join() === "1,7") return t.blocking.weekend;
+  return SHOW_DAYS.filter((x) => d.includes(x)).map((x) => DAY_NAMES[x - 1]).join(" ");
+}
+
+export function ruleLine(rule, profile) {
+  const r = resolveRule(rule, profile);
+  const days = daysText(rule.days);
+  if (rule.kind === "bedtime") return fill(t.blocking.bedtimeLine, { days, n: rule.before ?? 60, from: fmtTime(r.from), to: fmtTime(r.to) });
+  if (rule.kind === "morning") return fill(t.blocking.morningLine, { days, to: fmtTime(r.to) });
+  return fill(t.blocking.window, { days, from: fmtTime(r.from), to: fmtTime(r.to) });
+}
+
+export default function Blocking({ user, player, onClose }) {
+  const { color, font } = useTheme();
+  const insets = useSafeAreaInsets();
+  const b = player?.blocking ?? {};
+  const limits = { ...DEFAULT_LIMITS, ...b };
+  const now = Date.now();
+  const plan = makePlan(b, player?.profile, now);
+  const hard = isHard(player);
+  const native = screenTimeAvailable();
+  const [allowedOk, setAllowedOk] = useState(() => native && authorized());
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [edit, setEdit] = useState(null); // a rule being edited (copy) + { isNew }
+  const [picker, setPicker] = useState(null); // selection id being picked
+  const [, bump] = useState(0);
+  const [unlockMin, setUnlockMin] = useState(15);
+  const [lockMin, setLockMin] = useState(60);
+  const [lockApps, setLockApps] = useState("all");
+  const [lockStrength, setLockStrength] = useState("coins");
+
+  const blocked = blockedNow(plan, now);
+  const quote = blocked ? unlockQuote(plan, b, now, todayKey()) : null;
+  const unlockedUntil = unlockActive(plan, now) ? b.unlock.until : null;
+  const lockOn = lockActive(plan, now);
+  const endQ = lockOn ? endLockPrice(player, now) : null;
+  const usedSlots = monitorCount(plan, now);
+
+  // Messages show next to what you touched: "now" (unlock/lock), "rules" or "edit".
+  const [where, setWhere] = useState("now");
+  const say = (text, w) => { setMsg(text); setWhere(w); };
+  async function run(fn, w = "now") {
+    setBusy(true); setMsg(null); setWhere(w);
+    try { await fn(); } catch (e) { setMsg(errText(e?.message)); } finally { setBusy(false); }
+  }
+  // A rule that can't change now: say until when (its own window end).
+  const ruleEnd = (rule) => { const w = rule ? windowAt(resolveRule(rule, player.profile), Date.now()) : null; return w ? clock(w[1]) : ""; };
+  const errText = (code, rule) => ({
+    lockedNow: t.blocking.errLocked.replace("{time}", rule ? ruleEnd(rule) : blocked ? clock(blocked.until) : ""),
+    hard: t.blocking.errHard, coins: t.blocking.unlockNoCoins, full: t.blocking.full, none: fill(t.blocking.noWayOut, { time: blocked ? clock(blocked.until) : "" }),
+    limit: fill(t.blocking.unlockLimit, { n: limits.maxUnlocks }), off: t.blocking.errOff,
+  }[code] ?? t.blocking.errSave);
+
+  const Chip = ({ on, label, onPress, disabled }) => (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on, disabled: !!disabled }} onPress={onPress} disabled={disabled}
+      style={{ minHeight: 36, paddingHorizontal: 10, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent", opacity: disabled ? 0.45 : 1 }}>
+      <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.muted }}>{label}</Text>
+    </Pressable>
+  );
+  const Small = ({ children, tone }) => <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: tone ?? color.muted }}>{children}</Text>;
+  const Link = ({ label, onPress }) => (
+    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={6} style={{ minHeight: 36, justifyContent: "center", alignSelf: "flex-start" }}>
+      <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{label}</Text>
+    </Pressable>
+  );
+  const pickLabel = (sel) => {
+    if (!native) return t.blocking.pickOnPhone;
+    const n = pickSize(sel);
+    return n ? `${fill(t.blocking.picked, { n })} · ${t.blocking.pick}` : t.blocking.pick;
+  };
+
+  // ---------- rules ----------
+  async function saveEdit() {
+    const { isNew, ...rule } = edit;
+    const old = (b.rules ?? []).find((r) => r.id === rule.id);
+    const why = old ? changeBlocked(plan, resolveRule(old, player.profile), resolveRule(rule, player.profile), { hard }) : null;
+    if (why) { say(errText(why, old), "edit"); return; }
+    if (!resolveRule(rule, player.profile).valid) { say(t.blocking.invalid, "edit"); return; }
+    const rules = isNew ? [...(b.rules ?? []), rule] : (b.rules ?? []).map((r) => (r.id === rule.id ? rule : r));
+    if (monitorCount(makePlan({ ...b, rules }, player.profile), now) > RULE_SLOTS) { say(t.blocking.tooMany, "edit"); return; }
+    await run(async () => { await saveRules(user.uid, rules); setEdit(null); }, "edit");
+  }
+  async function removeRule() {
+    const old = (b.rules ?? []).find((r) => r.id === edit.id);
+    const why = old ? changeBlocked(plan, resolveRule(old, player.profile), null, { hard }) : null;
+    if (why) { say(errText(why, old), "edit"); return; }
+    await run(async () => { await saveRules(user.uid, (b.rules ?? []).filter((r) => r.id !== edit.id)); setEdit(null); }, "edit");
+  }
+  async function toggleRule(rule) {
+    const next = { ...rule, on: !rule.on };
+    const why = changeBlocked(plan, resolveRule(rule, player.profile), resolveRule(next, player.profile), { hard });
+    if (why) { say(errText(why, rule), "rules"); return; }
+    await run(() => saveRules(user.uid, (b.rules ?? []).map((r) => (r.id === rule.id ? next : r))), "rules");
+  }
+  async function addPreset(name) {
+    const rules = [...(b.rules ?? []), ...preset(name)];
+    if (monitorCount(makePlan({ ...b, rules }, player.profile), now) > RULE_SLOTS) { say(t.blocking.tooMany, "rules"); return; }
+    await run(() => saveBlocking(user.uid, { rules, on: true }), "rules");
+  }
+
+  const wake = dayTimes(player?.profile).wake;
+  const lockUntilWake = (() => { const d = new Date(); d.setHours(Math.floor(wake), Math.round((wake % 1) * 60), 0, 0); if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1); return d.getTime(); })();
+
+  return (
+    <Modal animationType="slide" visible onRequestClose={onClose}>
+      <SwipeBack onBack={onClose}>
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: color.bg }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 30, paddingHorizontal: 14, gap: 14, maxWidth: 560, width: "100%", alignSelf: "center" }}>
+            <Glow height={360} at={0.2} />
+            <Pressable accessibilityRole="button" onPress={onClose} hitSlop={8} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M15 5l-7 7 7 7" fill="none" stroke={color.muted} strokeWidth={1.8} /></Svg>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.muted }}>{t.blocking.back}</Text>
+            </Pressable>
+            <View style={{ gap: 6 }}>
+              <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 26, color: "#FFFFFF" }}>{t.blocking.title}</Text>
+              <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>{t.blocking.lead}</Text>
+              {!native ? <Small tone={color.gold}>{t.blocking.needBuild}</Small> : null}
+            </View>
+
+            {native && !allowedOk ? (
+              <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
+                <Small tone={color.text}>{t.blocking.needAuth}</Small>
+                <SysButton label={t.blocking.allow} disabled={busy} onPress={() => run(async () => { const ok = await authorize(); setAllowedOk(ok); if (ok) syncPhone(plan); else setMsg(t.blocking.authFailed); })} />
+              </Frame>
+            ) : null}
+
+            {/* Now: blocked? unlock */}
+            <Frame cut={12} contentStyle={{ padding: 16, gap: 10 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <Text style={{ flex: 1, fontFamily: font.bold, fontSize: 18, color: "#FFFFFF" }}>
+                  {blocked ? fill(t.blocking.nowBlocked, { time: clock(blocked.until) }) : unlockedUntil ? fill(t.blocking.nowUnlocked, { time: clock(unlockedUntil) }) : t.blocking.nowFree}
+                </Text>
+                <Chip on={b.on} label={b.on ? t.blocking.on : t.blocking.off} onPress={() => run(() => setBlockingOn(user.uid, player, !b.on, hard).catch((e) => { throw new Error(e.message === "lockedNow" || e.message === "hard" ? "off" : e.message); }))} />
+              </View>
+              {blocked && unlockedUntil ? <Small>{fill(t.blocking.nowUnlocked, { time: clock(unlockedUntil) })} · {t.blocking.stillBlocked}</Small> : null}
+              {blocked ? <Small>{fill(t.blocking.nowBlockedBy, { names: [...blocked.rules.map(({ rule }) => rule.name || t.blocking.kinds[rule.kind]), ...(blocked.lock ? [t.blocking.lockName] : [])].join(", ") })}</Small> : null}
+              {blocked && quote?.ok ? (
+                <View style={{ gap: 8 }}>
+                  <Label tone={color.hi}>{t.blocking.unlockTitle}</Label>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {UNLOCK_STEPS.filter((m) => m <= quote.max).map((m) => <Chip key={m} on={unlockMin === m} label={`${m} min`} onPress={() => setUnlockMin(m)} />)}
+                  </View>
+                  <SysButton disabled={busy} label={quote.coins ? fill(t.blocking.unlockBtnCoins, { m: unlockMin, c: unlockPrice(quote, unlockMin) }) : fill(t.blocking.unlockBtn, { m: unlockMin })}
+                    onPress={() => run(async () => { const r = await unlockFor(user.uid, unlockMin); setMsg(fill(t.blocking.unlocked, { time: clock(r.until) })); })} />
+                  {quote.stillBlocked ? <Small>{t.blocking.stillBlocked}</Small> : null}
+                </View>
+              ) : blocked && quote?.reason === "none" ? <Small tone={color.gold}>{fill(t.blocking.noWayOut, { time: clock(blocked.until) })}</Small>
+                : blocked && quote?.reason === "limit" ? <Small tone={color.gold}>{fill(t.blocking.unlockLimit, { n: limits.maxUnlocks })}</Small> : null}
+              {msg && where === "now" ? <Small tone={color.gold}>{msg}</Small> : null}
+            </Frame>
+
+            {/* Lock in now */}
+            <Frame cut={12} contentStyle={{ padding: 16, gap: 10 }}>
+              <Label tone={color.hi}>{t.blocking.lockTitle}</Label>
+              {lockOn ? (
+                <>
+                  <Text style={{ fontFamily: font.bold, fontSize: 16, color: "#FFFFFF" }}>{fill(t.blocking.locked, { time: clock(b.lockNow.until) })}</Text>
+                  {endQ?.ok ? <SysButton disabled={busy} label={endQ.price ? fill(t.blocking.endLockCoins, { c: endQ.price }) : t.blocking.endLock} onPress={() => run(() => endLock(user.uid))} />
+                    : <Small tone={color.gold}>{fill(t.blocking.endLockNone, { time: clock(b.lockNow.until) })}</Small>}
+                </>
+              ) : (
+                <>
+                  <Small>{t.blocking.lockSub}</Small>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {[30, 60, 120, 180].map((m) => <Chip key={m} on={lockMin === m} label={m < 60 ? `${m} min` : `${m / 60} h`} onPress={() => setLockMin(m)} />)}
+                    <Chip on={lockMin === "wake"} label={fill(t.blocking.lockUntil, { time: fmtTime(wake) })} onPress={() => setLockMin("wake")} />
+                  </View>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    <Chip on={lockApps === "all"} label={t.blocking.appsAll} onPress={() => setLockApps("all")} />
+                    <Chip on={lockApps === "pick"} label={t.blocking.appsPick} onPress={() => setLockApps("pick")} />
+                  </View>
+                  {lockApps === "pick" ? <Link label={pickLabel(LOCK_SEL)} onPress={() => native && setPicker(LOCK_SEL)} /> : null}
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {STRENGTHS.map((s) => <Chip key={s} on={lockStrength === s} label={t.blocking.strengths[s]} onPress={() => setLockStrength(s)} />)}
+                  </View>
+                  <Small>{t.blocking.strengthSubs[lockStrength]}</Small>
+                  <SysButton disabled={busy} label={t.blocking.lockBtn} onPress={() => run(() => lockNow(user.uid, player, { until: lockMin === "wake" ? lockUntilWake : Date.now() + lockMin * 60000, apps: lockApps, strength: lockStrength }))} />
+                </>
+              )}
+            </Frame>
+
+            {/* Rules */}
+            <View style={{ gap: 10 }}>
+              <Label tone={color.hi}>{t.blocking.rules}</Label>
+              {!(b.rules ?? []).length && !edit ? <Small>{t.blocking.noRules}</Small> : null}
+              {(b.rules ?? []).map((r) => (edit?.id === r.id ? null : (
+                <Frame key={r.id} cut={12} contentStyle={{ padding: 14, gap: 6 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                    <Pressable accessibilityRole="button" accessibilityLabel={t.blocking.edit} onPress={() => { setMsg(null); setEdit({ ...r }); }} style={{ flex: 1, gap: 3 }}>
+                      <Text style={{ fontFamily: font.bold, fontSize: 16, color: r.on ? "#FFFFFF" : color.muted }}>{r.name || t.blocking.kinds[r.kind]}</Text>
+                      <Small tone={color.text}>{ruleLine(r, player?.profile)}</Small>
+                      <Small>{r.apps === "all" ? t.blocking.appsAll : native ? (pickSize(selOf(r.id)) ? fill(t.blocking.picked, { n: pickSize(selOf(r.id)) }) : t.blocking.notPicked) : t.blocking.appsPick} · {t.blocking.strengths[r.strength]}</Small>
+                      {r.until ? <Small>{fill(t.blocking.untilLine, { what: r.until === "morning" ? t.blocking.untilMorning : t.blocking.untilQuests })}</Small> : null}
+                    </Pressable>
+                    <Chip on={r.on} label={r.on ? t.blocking.ruleOn : t.blocking.ruleOff} onPress={() => toggleRule(r)} />
+                  </View>
+                </Frame>
+              )))}
+
+              {edit ? (
+                <Frame cut={12} contentStyle={{ padding: 14, gap: 12 }}>
+                  <Label tone={color.hi}>{edit.isNew ? t.blocking.newRule : t.blocking.editRule}</Label>
+                  <TextInput value={edit.name} onChangeText={(name) => setEdit({ ...edit, name })} placeholder={t.blocking.namePh} placeholderTextColor={color.muted} accessibilityLabel={t.blocking.name}
+                    style={{ minHeight: 44, borderWidth: 1, borderColor: color.line, paddingHorizontal: 10, color: "#FFFFFF", fontFamily: font.body, fontSize: 14 }} />
+                  <Small>{t.blocking.kind}</Small>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {["window", "bedtime", "morning"].map((k) => <Chip key={k} on={edit.kind === k} label={t.blocking.kinds[k]} onPress={() => setEdit({ ...edit, kind: k, until: k === "morning" ? "morning" : edit.kind === "morning" ? null : edit.until, to: k === "morning" ? 10 : edit.to })} />)}
+                  </View>
+                  {edit.kind === "window" ? (
+                    <View style={{ gap: 8 }}>
+                      <TimeInput label={t.blocking.from} value={edit.from} onChange={(from) => setEdit({ ...edit, from })} min={0} max={24} />
+                      <TimeInput label={t.blocking.to} value={edit.to} onChange={(to) => setEdit({ ...edit, to })} min={0} max={24} />
+                    </View>
+                  ) : edit.kind === "bedtime" ? (
+                    <View style={{ gap: 6 }}>
+                      <Small>{t.blocking.before}</Small>
+                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                        {[0, 30, 60, 90, 120].map((n) => <Chip key={n} on={(edit.before ?? 60) === n} label={fill(t.blocking.beforeMin, { n })} onPress={() => setEdit({ ...edit, before: n })} />)}
+                      </View>
+                    </View>
+                  ) : (
+                    <TimeInput label={t.blocking.morningTo} value={edit.to ?? 10} onChange={(to) => setEdit({ ...edit, to })} min={4} max={14} />
+                  )}
+                  <Small>{ruleLine(edit, player?.profile)}</Small>
+                  <Small>{t.blocking.days}</Small>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {SHOW_DAYS.map((d) => <Chip key={d} on={edit.days.includes(d)} label={DAY_NAMES[d - 1]} onPress={() => setEdit({ ...edit, days: edit.days.includes(d) ? edit.days.filter((x) => x !== d) : [...edit.days, d] })} />)}
+                  </View>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    <Chip on={edit.days.length === 7} label={t.blocking.everyDay} onPress={() => setEdit({ ...edit, days: [...ALL_DAYS] })} />
+                    <Chip on={edit.days.length === 5 && WEEKDAYS.every((d) => edit.days.includes(d))} label={t.blocking.weekdays} onPress={() => setEdit({ ...edit, days: [...WEEKDAYS] })} />
+                  </View>
+                  <Small>{t.blocking.apps}</Small>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    <Chip on={edit.apps === "pick"} label={t.blocking.appsPick} onPress={() => setEdit({ ...edit, apps: "pick" })} />
+                    <Chip on={edit.apps === "all"} label={t.blocking.appsAll} onPress={() => setEdit({ ...edit, apps: "all" })} />
+                  </View>
+                  {edit.apps === "pick" ? <Link label={pickLabel(selOf(edit.id))} onPress={() => native && setPicker(selOf(edit.id))} /> : <Small>{t.blocking.appsAllSub}</Small>}
+                  {edit.kind === "window" ? (
+                    <>
+                      <Small>{t.blocking.until}</Small>
+                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                        {[null, "morning", "quests"].map((u) => <Chip key={String(u)} on={(edit.until ?? null) === u} label={u === "morning" ? t.blocking.untilMorning : u === "quests" ? t.blocking.untilQuests : t.blocking.untilNone} onPress={() => setEdit({ ...edit, until: u })} />)}
+                      </View>
+                    </>
+                  ) : null}
+                  <Small>{t.blocking.strength}</Small>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {STRENGTHS.map((s) => <Chip key={s} on={edit.strength === s} label={t.blocking.strengths[s]} onPress={() => setEdit({ ...edit, strength: s })} />)}
+                  </View>
+                  <Small>{t.blocking.strengthSubs[edit.strength]}</Small>
+                  <View style={{ flexDirection: "row", gap: 10 }}>
+                    <SysButton label={t.blocking.save} onPress={saveEdit} disabled={busy || !edit.days.length} style={{ flex: 1 }} />
+                    <SysButton label={t.blocking.cancel} tone={color.line} onPress={() => { setEdit(null); setMsg(null); }} style={{ flex: 1 }} />
+                  </View>
+                  {!edit.isNew ? <Link label={t.blocking.remove} onPress={removeRule} /> : null}
+                  {msg && where === "edit" ? <Small tone={color.gold}>{msg}</Small> : null}
+                </Frame>
+              ) : (
+                <>
+                  <SysButton label={t.blocking.add} onPress={() => { setMsg(null); setEdit({ ...makeRule({ name: "" }), isNew: true }); }} />
+                  <Small>{t.blocking.presets}</Small>
+                  {["recommended", "strict"].map((p) => (
+                    <Pressable key={p} accessibilityRole="button" onPress={() => addPreset(p)} style={{ borderWidth: 1, borderColor: color.line, padding: 12, gap: 4 }}>
+                      <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{p === "strict" ? t.blocking.presetStrict : t.blocking.presetRecommended}</Text>
+                      <Small>{p === "strict" ? t.blocking.presetStrictSub : t.blocking.presetRecommendedSub}</Small>
+                    </Pressable>
+                  ))}
+                </>
+              )}
+              {msg && where === "rules" ? <Small tone={color.gold}>{msg}</Small> : null}
+              <Small>{fill(t.blocking.slots, { n: usedSlots, max: RULE_SLOTS })}</Small>
+            </View>
+
+            {/* Always allowed */}
+            <Frame cut={12} contentStyle={{ padding: 16, gap: 6 }}>
+              <Label tone={color.hi}>{t.blocking.allowed}</Label>
+              <Small>{t.blocking.allowedSub}</Small>
+              <Link label={pickLabel(ALLOWED_SEL)} onPress={() => native && setPicker(ALLOWED_SEL)} />
+            </Frame>
+
+            {/* Limits */}
+            <Frame cut={12} contentStyle={{ padding: 16, gap: 10 }}>
+              <Label tone={color.hi}>{t.blocking.limits}</Label>
+              <Small>{t.blocking.price}</Small>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {[5, 10, 15, 20, 30, 50].map((n) => <Chip key={n} on={limits.price === n} label={`${n} C`} disabled={hard && n < limits.price} onPress={() => run(() => saveBlocking(user.uid, { price: n }))} />)}
+              </View>
+              <Small>{t.blocking.maxUnlocks}</Small>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {[1, 2, 3, 5, 10].map((n) => <Chip key={n} on={limits.maxUnlocks === n} label={String(n)} disabled={hard && n > limits.maxUnlocks} onPress={() => run(() => saveBlocking(user.uid, { maxUnlocks: n }))} />)}
+              </View>
+              <Small>{t.blocking.unlockMax}</Small>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {UNLOCK_STEPS.map((n) => <Chip key={n} on={limits.unlockMax === n} label={`${n} min`} disabled={hard && n > limits.unlockMax} onPress={() => run(() => saveBlocking(user.uid, { unlockMax: n }))} />)}
+              </View>
+            </Frame>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SwipeBack>
+      {picker ? (
+        <PickerSheet familyActivitySelectionId={picker} includeEntireCategory={picker === ALLOWED_SEL}
+          onSelectionChange={(e) => { savePickCounts(picker, e.nativeEvent); bump((n) => n + 1); }}
+          onDismissRequest={() => { setPicker(null); syncPhone(makePlan(player?.blocking, player?.profile)); }} />
+      ) : null}
+    </Modal>
+  );
+}

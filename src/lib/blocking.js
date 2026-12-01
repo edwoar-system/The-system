@@ -1,0 +1,256 @@
+// App blocking on the phone (build 1.8.0) and its database writes. The rules live in game/blocking.js;
+// this file talks to Screen Time through react-native-device-activity and keeps the phone in step.
+// Older builds and the website don't have Screen Time: everything native then says "not available",
+// and the rules can still be edited (they start working on the iPhone).
+import { useEffect, useRef } from "react";
+import { AppState, Platform } from "react-native";
+import { doc, runTransaction, serverTimestamp, setDoc } from "firebase/firestore";
+import { db } from "./firebase";
+import { currentDay } from "./day";
+import { DEFAULT_LIMITS, LOCK_SEL, actionsFor, blockedNow, exemptionsDue, lockActive, makePlan, offBlocked, planMonitors, selOf, stateAt, syncPlan, unlockPrice, unlockQuote } from "../game/blocking";
+import { todayKey } from "../game/quests";
+import { MORNING_DEFAULT } from "../game/morning";
+import { t } from "../i18n";
+
+export const ALLOWED_SEL = "allowed";
+const COUNTS_KEY = "system_pick_counts";
+
+let mod;
+export function RNDA() {
+  if (mod !== undefined) return mod;
+  mod = null;
+  if (Platform.OS !== "ios") return mod;
+  try {
+    if (!require("expo").requireOptionalNativeModule("ReactNativeDeviceActivity")) return mod;
+    mod = require("react-native-device-activity");
+  } catch {
+    mod = null;
+  }
+  return mod;
+}
+const safe = (fn, fallback) => { try { return fn() ?? fallback; } catch { return fallback; } };
+
+export const screenTimeAvailable = () => !!RNDA() && safe(() => RNDA().isAvailable?.() ?? true, false);
+export const authStatus = () => safe(() => RNDA()?.getAuthorizationStatus?.(), null);
+export const authorized = () => { const m = RNDA(); return !!m && authStatus() === m.AuthorizationStatus?.approved; };
+export async function authorize() {
+  const m = RNDA();
+  if (!m) return false;
+  try { await m.requestAuthorization("individual"); } catch { /* the user said no */ }
+  try { await m.pollAuthorizationStatus({ pollIntervalMs: 500, maxAttempts: 10 }); } catch { /* keep the last status */ }
+  return authorized();
+}
+
+// ---------- Picked apps (only on this phone) ----------
+
+export const hasPick = (sel) => !!safe(() => RNDA()?.getFamilyActivitySelectionId(sel), null);
+export function pickCounts() { return safe(() => RNDA()?.userDefaultsGet(COUNTS_KEY), {}) ?? {}; }
+// The persisted picker saves the selection on the phone by id; we keep only how many apps it holds.
+export function savePickCounts(sel, meta) {
+  const m = RNDA();
+  if (!m) return;
+  const counts = { ...pickCounts(), [sel]: { apps: meta?.applicationCount ?? 0, cats: meta?.categoryCount ?? 0, sites: meta?.webDomainCount ?? 0 } };
+  safe(() => m.userDefaultsSet(COUNTS_KEY, counts), null);
+}
+export const pickSize = (sel) => { const c = pickCounts()[sel]; return c ? c.apps + c.cats + c.sites : hasPick(sel) ? 1 : 0; };
+export const PickerSheet = (props) => {
+  const m = RNDA();
+  if (!m?.DeviceActivitySelectionSheetViewPersisted) return null;
+  const V = m.DeviceActivitySelectionSheetViewPersisted;
+  return <V style={{ width: 1, height: 1, position: "absolute" }} {...props} />;
+};
+
+// ---------- Shields (the screen you see when you open a blocked app) ----------
+
+const C = {
+  backgroundColor: { red: 4, green: 8, blue: 18 },
+  titleColor: { red: 230, green: 240, blue: 255 },
+  subtitleColor: { red: 159, green: 203, blue: 255 },
+  primaryButtonBackgroundColor: { red: 159, green: 203, blue: 255 },
+  primaryButtonLabelColor: { red: 4, green: 8, blue: 18 },
+  secondaryButtonLabelColor: { red: 159, green: 203, blue: 255 },
+  iconTint: { red: 159, green: 203, blue: 255 },
+};
+const hhmm = (h) => { const m = Math.round(h * 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
+const notifyUnlock = { title: t.blocking.shieldNoteTitle, body: t.blocking.shieldNoteBody, sound: "default", userInfo: { kind: "unlock", body: { kind: "unlock" } } };
+
+function shieldFor(strength, name, until) {
+  const subtitle = fill(strength === "none" ? t.blocking.shieldNone : strength === "coins" ? t.blocking.shieldCoins : t.blocking.shieldFree, { name, until });
+  const config = { ...C, title: t.blocking.shieldTitle, subtitle, iconSystemName: strength === "none" ? "lock.fill" : "lock.shield", primaryButtonLabel: strength === "none" ? t.blocking.shieldOk : t.blocking.shieldOpen };
+  if (strength !== "none") config.secondaryButtonLabel = t.blocking.shieldOk;
+  const actions = strength === "none"
+    ? { primary: { behavior: "close" } }
+    : { primary: { behavior: "close", actions: [{ type: "sendNotification", payload: notifyUnlock }] }, secondary: { behavior: "close" } };
+  return { config, actions };
+}
+
+function writeShields(m, plan) {
+  for (const r of plan.rules) {
+    const { config, actions } = shieldFor(r.strength, r.name || t.blocking.kinds[r.kind], hhmm(r.to));
+    m.updateShieldWithId(config, actions, `r_${r.id}`);
+    if (r.apps !== "all") { m.userDefaultsSet(`shieldConfigurationForSelection_${selOf(r.id)}`, config); m.userDefaultsSet(`shieldActionsForSelection_${selOf(r.id)}`, actions); }
+  }
+  if (plan.lockNow) {
+    const until = new Date(plan.lockNow.until);
+    const { config, actions } = shieldFor(plan.lockNow.strength, t.blocking.lockName, hhmm(until.getHours() + until.getMinutes() / 60));
+    m.updateShieldWithId(config, actions, "lock");
+    m.userDefaultsSet(`shieldConfigurationForSelection_${LOCK_SEL}`, config);
+    m.userDefaultsSet(`shieldActionsForSelection_${LOCK_SEL}`, actions);
+  }
+}
+
+// ---------- The phone as `io` for syncPlan ----------
+
+function phoneIO(m) {
+  return {
+    activities: () => safe(() => m.getActivities(), []),
+    stop: (names) => safe(() => m.stopMonitoring(names), null),
+    configure: (name, callbackName, actions) => m.configureActions({ activityName: name, callbackName, actions }),
+    start: (name, schedule) => { const p = m.startMonitoring(name, schedule, []); p?.catch?.((e) => safe(() => m.userDefaultsSet("system_last_error", `${name}: ${e?.message ?? e}`), null)); },
+    run: (actions) => runNow(m, actions),
+    get: (k) => safe(() => m.userDefaultsGet(k), undefined),
+    set: (k, v) => safe(() => m.userDefaultsSet(k, v), null),
+  };
+}
+
+// Apply a list of Screen Time actions right now, from the app (the extension runs the same lists).
+function runNow(m, actions) {
+  for (const a of actions) {
+    try {
+      if (a.type === "resetBlocks") m.resetBlocks("system");
+      else if (a.type === "disableBlockAllMode") m.disableBlockAllMode("system");
+      else if (a.type === "enableBlockAllMode") {
+        const cfg = m.userDefaultsGet(`shieldConfiguration_${a.shieldId}`);
+        const act = m.userDefaultsGet(`shieldActions_${a.shieldId}`);
+        if (cfg && act) m.updateShield(cfg, act, "system");
+        m.enableBlockAllMode("system");
+      } else if (a.type === "blockSelection") {
+        if (pickSize(a.familyActivitySelectionId) > 0) m.blockSelection({ activitySelectionId: a.familyActivitySelectionId }, "system");
+      }
+    } catch { /* keep going: one missing selection mustn't stop the rest */ }
+  }
+}
+
+// Make the phone follow the plan now (and a few times more, in case a restarted monitor fires late).
+const timers = [];
+export function syncPhone(plan, now = Date.now()) {
+  const m = RNDA();
+  if (!m || !authorized()) return null;
+  timers.splice(0).forEach(clearTimeout);
+  // Picked apps only: a rule whose apps weren't picked on this phone blocks nothing (the screen says so).
+  writeShields(m, plan);
+  try {
+    m.clearWhitelist();
+    if (pickSize(ALLOWED_SEL) > 0) m.addSelectionToWhitelistAndUpdateBlock({ activitySelectionId: ALLOWED_SEL }, "system");
+  } catch { /* no allowed list */ }
+  const res = syncPlan(phoneIO(m), plan, now);
+  for (const d of [2000, 10000, 30000, 90000]) timers.push(setTimeout(() => runNow(m, actionsFor(stateAt(plan, Date.now()))), d));
+  return res;
+}
+
+// In Shell: keep the phone in step when the rules or sleep times change, and whenever the app opens or closes.
+// Also lifts a morning/quests rule once that's done.
+export function useBlockingSync(uid, player) {
+  const live = useRef(player);
+  live.current = player;
+  const day = player ? currentDay(player, uid) : null;
+  const morningDone = morningComplete(player, day);
+  const questsDone = !!day?.mains?.length && day.mains.every((m) => m.done);
+  const key = JSON.stringify([player?.blocking ?? null, player?.profile?.wake, player?.profile?.bed, player?.profile?.wakeGoal, player?.profile?.bedGoal, morningDone, questsDone]);
+  useEffect(() => {
+    if (!uid || !player || !screenTimeAvailable()) return;
+    const now = Date.now();
+    const plan = makePlan(player.blocking, player.profile, now);
+    const due = exemptionsDue(plan, { morningDone, questsDone }, now);
+    if (Object.keys(due).length) { saveBlocking(uid, { exempt: { ...(player.blocking?.exempt ?? {}), ...due } }).catch(() => {}); return; }
+    syncPhone(plan, now);
+  }, [key, uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!uid) return undefined;
+    const sub = AppState.addEventListener("change", (s) => {
+      const p = live.current;
+      if (!p || !screenTimeAvailable()) return;
+      if (s === "active" || s === "background") syncPhone(makePlan(p.blocking, p.profile, Date.now()));
+    });
+    return () => sub.remove();
+  }, [uid]);
+}
+
+export function morningComplete(player, day) {
+  const items = player?.morning?.items ?? MORNING_DEFAULT;
+  return items.length > 0 && items.every((id) => day?.startTicks?.[id]);
+}
+
+// ---------- Database writes ----------
+
+const ref = (uid) => doc(db, "players", uid);
+export const saveBlocking = (uid, patch) => setDoc(ref(uid), { blocking: patch, updatedAt: serverTimestamp() }, { merge: true });
+
+// Rules are saved whole (a list can't be merged), and only if they still fit Apple's 20 schedules.
+export const saveRules = (uid, rules) => saveBlocking(uid, { rules });
+
+// Unlock for `minutes`: checks the strength, limits and coins again inside a transaction.
+export async function unlockFor(uid, minutes) {
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref(uid));
+    const p = snap.data() ?? {};
+    const now = Date.now();
+    const date = todayKey();
+    const plan = makePlan(p.blocking, p.profile, now);
+    const quote = unlockQuote(plan, p.blocking, now, date);
+    if (!quote.ok) throw new Error(quote.reason);
+    const m = Math.max(1, Math.min(minutes, quote.max));
+    const price = unlockPrice(quote, m);
+    if ((p.coins ?? 0) < price) throw new Error("coins");
+    const used = p.blocking?.unlocks?.date === date ? p.blocking.unlocks.n ?? 0 : 0;
+    const blocking = { ...(p.blocking ?? {}), unlock: { from: now, until: now + m * 60000, date }, unlocks: quote.coins ? { date, n: used + 1 } : p.blocking?.unlocks ?? { date, n: used } };
+    if (planMonitors(makePlan(blocking, p.profile, now), now).error) throw new Error("full");
+    tx.set(ref(uid), { blocking, coins: (p.coins ?? 0) - price, updatedAt: serverTimestamp() }, { merge: true });
+    return { price, until: blocking.unlock.until };
+  });
+}
+
+// Lock in now (or the Wind down sleep lock): apps "all" | "pick", strength, until (ms).
+export async function lockNow(uid, player, { until, apps, strength }) {
+  const now = Date.now();
+  const lock = { from: now, until, apps, strength };
+  const plan = makePlan({ ...(player.blocking ?? {}), lockNow: lock }, player.profile, now);
+  if (planMonitors(plan, now).error) throw new Error("full");
+  await saveBlocking(uid, { lockNow: lock });
+  return lock;
+}
+
+// End a lock early: free → free, coins → the unlock price for the time left, none → not possible.
+export function endLockPrice(player, now = Date.now()) {
+  const l = player?.blocking?.lockNow;
+  if (!l || l.until <= now) return null;
+  if (l.strength === "none") return { ok: false };
+  const left = Math.ceil((l.until - now) / 60000);
+  return { ok: true, price: l.strength === "coins" ? Math.ceil(left / 15) * (player.blocking?.price ?? DEFAULT_LIMITS.price) : 0 };
+}
+export async function endLock(uid) {
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref(uid));
+    const p = snap.data() ?? {};
+    const q = endLockPrice(p);
+    if (!q?.ok) throw new Error("none");
+    if ((p.coins ?? 0) < q.price) throw new Error("coins");
+    tx.set(ref(uid), { blocking: { ...(p.blocking ?? {}), lockNow: null }, coins: (p.coins ?? 0) - q.price, updatedAt: serverTimestamp() }, { merge: true });
+    return q.price;
+  });
+}
+
+// The master switch (refused while a "none" rule or lock is blocking, or in Hard mode).
+export async function setBlockingOn(uid, player, on, hard) {
+  const plan = makePlan(player.blocking, player.profile, Date.now());
+  if (!on) { const why = offBlocked(plan, { hard }); if (why) throw new Error(why); }
+  await saveBlocking(uid, { on });
+}
+
+export { blockedNow, lockActive };
+
+// Open the App blocking screen from anywhere (Settings, Wind down, a shield notification); Shell shows it.
+const openers = new Set();
+export const onOpenBlocking = (fn) => { openers.add(fn); return () => openers.delete(fn); };
+export const openBlocking = () => openers.forEach((fn) => fn());

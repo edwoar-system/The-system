@@ -40,6 +40,8 @@ import { useObserverEvents } from "../lib/observers";
 import { useLinkActions } from "../lib/links";
 import { useWidgetSync } from "../lib/widget";
 import { useNightSync } from "../lib/alarms";
+import { onOpenBlocking, useBlockingSync } from "../lib/blocking";
+import Blocking from "./Blocking";
 import SwipeBack from "./SwipeBack";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -166,6 +168,9 @@ function ShellBody({ user, state }) {
   // The home-screen widget (iPhone builds from 1.6.0).
   useWidgetSync(user.uid, player);
   useNightSync(user.uid, player);
+  useBlockingSync(user.uid, player);
+  const [blockingOpen, setBlockingOpen] = useState(false);
+  useEffect(() => onOpenBlocking(() => setBlockingOpen(true)), []);
   // Website: the page behind the app and Safari's own bars take your skin's background, so no white edges.
   useEffect(() => {
     if (Platform.OS !== "web" || typeof document === "undefined") return;
@@ -242,6 +247,7 @@ function ShellBody({ user, state }) {
   useEffect(() => onNotificationTap((data) => {
     if (data.kind === "urgent") offerNotifiedUrgent(user.uid).catch(() => {});
     else if (data.kind === "quests") goToRef.current({ tab: "quests" });
+    else if (data.kind === "unlock") setBlockingOpen(true);
     else if (data.kind === "status") goToRef.current({ tab: "status" });
     else if (data.kind === "skill" && data.skill) goToRef.current({ tab: "skills", skillFocus: data.skill });
   }), [user.uid]);
@@ -280,6 +286,7 @@ function ShellBody({ user, state }) {
       {player && penaltyView ? <PenaltyZone user={user} player={player} intro={penaltyView === "intro"} onClose={() => setPenaltyView(null)} /> : null}
       {player?.notice && !player.notice.seen && !penaltyView ? <ShieldNotice player={player} onClose={() => dismissNotice(user.uid)} /> : null}
       {inPenalty ? <PenaltyBar player={player} onOpen={() => setPenaltyView("manual")} /> : null}
+      {player && blockingOpen ? <Blocking user={user} player={player} onClose={() => setBlockingOpen(false)} /> : null}
       <View accessibilityRole="tablist" style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: color.line, backgroundColor: "rgba(1,4,10,0.96)", paddingBottom: Math.max(insets.bottom, 8) }}>
         {TABS.map((id) => {
           const active = tab === id;

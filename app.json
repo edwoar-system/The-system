@@ -13,14 +13,16 @@
         "ITSAppUsesNonExemptEncryption": false,
         "NSAlarmKitUsageDescription": "The System sets your wake-up alarms, so it knows when you got up.",
         "NSHealthShareUsageDescription": "The System reads your sleep from Apple Health (read only) to show when you fell asleep and woke up.",
-        "NSHealthUpdateUsageDescription": "The System never writes to Apple Health."
+        "NSHealthUpdateUsageDescription": "The System never writes to Apple Health.",
+        "REACT_NATIVE_DEVICE_ACTIVITY_APP_GROUP": "group.com.edwardapps.thesystem"
       },
       "entitlements": {
         "com.apple.security.application-groups": [
           "group.com.edwardapps.thesystem"
         ],
         "com.apple.developer.healthkit": true,
-        "com.apple.developer.healthkit.access": []
+        "com.apple.developer.healthkit.access": [],
+        "com.apple.developer.family-controls": true
       }
     },
     "android": {
