@@ -2,6 +2,7 @@
 // around on your hands and an hour to your limit both count, just not the same. Pure rules; the sheet is
 // components/DidIt.js and the write is completeQuest(…, "did") in lib/day.js.
 import { skillById } from "./guild";
+import { activityById } from "./activities";
 import { goalSkills } from "./goals";
 import { interestSkills } from "./profile";
 
@@ -13,14 +14,16 @@ export const DID_LEVELS = {
 };
 export const DID_ORDER = ["play", "train", "push"];
 
-export const didId = (skill, level, minutes) => `did:${skill}:${level}:${minutes}`;
+// act: an everyday activity from game/activities.js ("Did the dishes"), which names the entry; the skill still counts.
+export const didId = (skill, level, minutes, act = null) => `did:${skill}:${level}:${minutes}${act ? `:${act}` : ""}`;
 export function didQuest(id) {
-  const [, skill, level, m] = String(id).split(":");
+  const [, skill, level, m, actId] = String(id).split(":");
+  const act = actId && activityById[actId]?.skill === skill ? activityById[actId] : null;
   const s = skillById[skill];
   const L = DID_LEVELS[level];
   const minutes = Math.max(1, Math.min(240, Number(m) || 0));
   if (!s || !L || !minutes) return null;
-  return { id, skill, stat: s.stat, type: s.type ?? skill, difficulty: L.difficulty, minutes, did: level, title: s.name, how: "", own: true };
+  return { id, skill, stat: s.stat, type: s.type ?? skill, difficulty: L.difficulty, minutes, did: level, title: act ? act.name : s.name, ...(act ? { act: act.id } : {}), how: "", own: true };
 }
 
 // The skills to offer first: goal skills, then the ones you ticked, most recently done first.

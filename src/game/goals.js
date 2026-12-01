@@ -43,6 +43,14 @@ const HINTS = [
   [/skill|impress|trick/i, ["juggling", "cube", "memory", "typing"]],
   [/school|grade|exam|study/i, ["study", "maths"]],
   [/friend|social|people|talk/i, ["conversation", "reachout", "speaking"]],
+  [/hik|trek|trail|mountain/i, ["hike", "walk", "zone2"]],
+  [/danc/i, ["dance"]],
+  [/photo|camera/i, ["photo"]],
+  [/money|budget|save|saving|financ/i, ["money"]],
+  [/volunt|charity|help others/i, ["volunteer", "kindness"]],
+  [/clean|tidy|chore|household|house/i, ["chores", "tidy"]],
+  [/outside|outdoor|nature/i, ["outside", "walk", "hike"]],
+  [/plant|garden/i, ["garden"]],
 ];
 
 // Any listed skill whose name matches what you type (the search under a goal).

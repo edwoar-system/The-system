@@ -406,7 +406,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       if (!q.did) throw new Error("unknown-quest");
       const note = String(opts.note ?? "").trim().slice(0, 80);
       const ex = opts.ex && Object.keys(opts.ex).length ? opts.ex : null;
-      day.did = [...(day.did ?? []), { skill: q.skill, level: q.did, minutes: q.minutes, at: Date.now(), ...(note ? { note } : {}), ...(ex ? { ex } : {}), ...(opts.routine ? { routine: opts.routine } : {}) }];
+      day.did = [...(day.did ?? []), { skill: q.skill, level: q.did, minutes: q.minutes, at: Date.now(), ...(note ? { note } : {}), ...(ex ? { ex } : {}), ...(opts.routine ? { routine: opts.routine } : {}), ...(q.act ? { act: q.act } : {}) }];
     } else if (slot === "program") {
       // Boards from before programs had their own list keep the session among the mains.
       const p = (day.programs ?? []).find((x) => x.id === questId && !x.done) ?? day.mains.find((x) => x.id === questId && !x.done);

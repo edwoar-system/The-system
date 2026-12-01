@@ -44,6 +44,8 @@ const RAW = {
     ["football", "Football", "30 min ball work, or a match", "Touches, passing against a wall, keepy-ups.", 30, "normal", "sport"],
     ["basketball", "Basketball", "30 min shooting and handles", "Count your makes; both hands for the handles.", 30, "normal", "sport"],
     ["yoga", "Yoga", "20 min flow", "Follow the breath; hold each pose 5 breaths.", 20, "easy", "mobility"],
+    ["dance", "Dancing", "20 min dancing to music", "Any style. Keep moving for the whole song, then the next one.", 20, "normal", "sport"],
+    ["hike", "Hiking", "A hike of 2 hours or more", "Trails, hills or a long route on foot. Bring water.", 120, "normal", "cardio"],
     ["juggling", "Juggling", "15 min with 3 balls", "Count catches in a row; drops start a new count.", 15, "easy", "skill"],
   ],
   VIT: [
@@ -56,6 +58,9 @@ const RAW = {
     ["coldshower", "Cold shower", "Finish with 30–60 s cold", "Fully cold, calm breathing.", 5, "normal", "cold"],
     ["zone2", "Zone 2 cardio", "30 min at talking pace", "You can still hold a conversation.", 30, "normal", "cardio"],
     ["posture", "Posture break", "5 min mobility, 3 times today", "Every two hours of sitting.", 15, "easy", "mobility"],
+    ["chores", "Chores", "20 min of housework", "Dishes, laundry, vacuuming, the bathroom: whatever the home needs.", 20, "easy", "chores"],
+    ["outside", "Time outside", "30 min outside, phone away", "Sitting, reading or just being outdoors counts. Not on your phone.", 30, "easy", "health"],
+    ["garden", "Plants and garden", "20 min with your plants or garden", "Watering, repotting, weeding or planting.", 20, "easy", "chores"],
     ["winddown", "Wind-down", "Screens off 30 min before bed", "Read or stretch instead.", 30, "normal", "sleep"],
   ],
   INT: [
@@ -82,6 +87,7 @@ const RAW = {
     ["morse", "Morse code", "10 min: learn 5 letters", "Decode a message at the end.", 10, "easy", "language"],
     ["music", "Music", "20 min instrument or theory", "Practise, don't just play what you know.", 20, "normal", "create"],
     ["crafts", "Crafts and drawing", "30 min making something", "With your hands, start to finish.", 30, "easy", "create"],
+    ["photo", "Photography", "20 min: 10 photos with one idea", "Pick one idea (light, lines, people) and keep your best 3.", 20, "easy", "create"],
     ["docu", "Documentary or lecture", "One episode + 3 lines of notes", "Write down what you learned.", 30, "easy", "reading"],
   ],
   WIL: [
@@ -94,6 +100,7 @@ const RAW = {
     ["silent", "Silent hour", "One hour without music or talking", "No podcasts either.", 15, "normal", "mind"],
     ["cold", "Cold exposure", "2 min cold water, calm breathing", "Slow breaths the whole time.", 5, "hard", "cold"],
     ["craving", "Delay a craving", "Wait 30 min before giving in", "Start the timer when the craving starts.", 10, "normal", "mind"],
+    ["money", "Money admin", "15 min: check your spending or plan a budget", "Look at what went out this week and write down one change.", 15, "normal", "chores"],
     ["gratitude", "Gratitude", "Write down 3 specific things", "Specific, not just \"my family\".", 5, "easy", "journal"],
   ],
   CHA: [
@@ -105,13 +112,14 @@ const RAW = {
     ["thanks", "Thank-you message", "A real thank-you to someone", "At least three sentences.", 10, "easy", "social"],
     ["speaking", "Public speaking", "Practise a 2-min talk out loud", "Out loud or recorded.", 15, "hard", "social"],
     ["plan", "Plan something", "Organise an activity with friends", "A date, a place and people invited.", 15, "normal", "social"],
+    ["volunteer", "Volunteering", "An hour helping out", "Unpaid, for a cause or someone who needs it.", 60, "normal", "social"],
     ["listen", "Listen", "A conversation where you mostly listen", "Ask, don't steer.", 15, "normal", "social"],
   ],
 };
 
 // Skills you have to go somewhere for (or need gear for): never handed out on their own as a daily quest.
 // You request them, or plan them on fixed days (weekly plan).
-export const OUTING = new Set(["gym", "boulder", "golf", "swim", "ski", "snowboard", "surf", "windsurf", "tennis", "kettlebell"]);
+export const OUTING = new Set(["gym", "boulder", "golf", "swim", "ski", "snowboard", "surf", "windsurf", "tennis", "kettlebell", "hike", "volunteer"]);
 
 export const GUILD = Object.fromEntries(
   Object.entries(RAW).map(([stat, list]) => [

@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DID_LEVELS, DID_ORDER, didId, didQuest, didSkills, openQuestFor } from "../game/didit";
-import { searchSkills } from "../game/goals";
+import { EVERYDAY, activityById, searchDid } from "../game/activities";
+import { skillAliases } from "../game/custom";
 import { EXERCISES, exerciseById } from "../game/gym";
 import { exercisesFor, setsMinutes, setsMuscles } from "../game/routines";
 import { skillById } from "../game/guild";
@@ -16,12 +17,13 @@ import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
-function Chip({ label, on, onPress, wide }) {
+function Chip({ label, on, onPress, wide, sub }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on }} onPress={onPress}
       style={{ flex: wide ? 1 : undefined, minHeight: 42, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.text }}>{label}</Text>
+      {sub ? <Text style={{ fontFamily: font.body, fontSize: 10, color: color.muted }}>{sub}</Text> : null}
     </Pressable>
   );
 }
@@ -30,6 +32,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const [skill, setSkill] = useState(initialSkill);
+  const [act, setAct] = useState(null); // an everyday activity (game/activities.js) that names the entry
   const [ex, setEx] = useState({}); // exercise id → { sets, reps } (reps = seconds for holds)
   const [allEx, setAllEx] = useState(false);
   const [level, setLevel] = useState("play");
@@ -45,18 +48,29 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const mine = didSkills(player);
-  const found = searchSkills(q);
+  const found = searchDid(q, skillAliases);
   const day = currentDay(player, user.uid);
   const open = skill && level !== "play" ? openQuestFor(day, skill, (id) => getQuest(id, player)) : null;
-  const preview = skill ? didQuest(didId(skill, level, minutes)) : null;
+  const preview = skill ? didQuest(didId(skill, level, minutes, act?.id)) : null;
   const reward = preview ? { coins: questCoins(preview), xp: questXp(preview) } : null;
 
   function pickLevel(l) { setLevel(l); setChipMin(null); }
+  // An activity brings its skill, usual level and length; an exercise brings its skill and a first set.
+  function pick(r) {
+    tapFeel();
+    if (r.kind === "act") { const a = activityById[r.id]; setAct(a); setSkill(a.skill); setLevel(a.level);
+      // Its usual length: a chip when there is one, else typed in (still easy to change).
+      if (DID_LEVELS[a.level].minutes.includes(a.minutes)) { setChipMin(a.minutes); setTypedMin(""); } else { setChipMin(null); setTypedMin(String(a.minutes)); }
+      return; }
+    setAct(null); setSkill(r.skill);
+    if (r.kind === "ex") { const e = exerciseById[r.id]; if (e) { setLevel("train"); addSet(e); } }
+  }
+  function back() { setSkill(null); setAct(null); setEx({}); setChipMin(null); setTypedMin(""); setLevel("play"); }
   async function save() {
     if (!skill || busy) return;
     setBusy(true);
     setError(false);
-    const id = open ? open.id : didId(skill, level, minutes);
+    const id = open ? open.id : didId(skill, level, minutes, act?.id);
     const sets = Object.fromEntries(picked.map(([id, v]) => [id, v.sets]));
     const logged = Object.fromEntries(picked.map(([id, v]) => [id, { s: v.sets, r: v.reps || null }]));
     const gym = picked.length ? { gym: { muscles: setsMuscles(sets), minutes } } : {};
@@ -79,23 +93,35 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
 
           {!skill ? (
             <>
-              {mine.length ? <Label tone={color.hi}>{t.did.yours}</Label> : null}
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                {mine.slice(0, 15).map((id) => <Chip key={id} label={skillById[id].name} onPress={() => { tapFeel(); setSkill(id); }} />)}
-              </View>
-              <TextInput value={q} onChangeText={setQ} placeholder={t.did.search} placeholderTextColor={color.muted} accessibilityLabel={t.did.search}
+              <TextInput value={q} onChangeText={setQ} placeholder={t.did.search} placeholderTextColor={color.muted} accessibilityLabel={t.did.search} autoCorrect={false}
                 style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
-              {found.length ? (
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                  {found.map((id) => <Chip key={id} label={skillById[id].name} onPress={() => { tapFeel(); setSkill(id); }} />)}
-                </View>
-              ) : null}
+              {q.trim().length >= 2 ? (
+                found.length ? (
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {found.map((r) => <Chip key={`${r.kind}${r.id}`} label={r.label} sub={r.kind === "act" ? skillById[r.skill]?.name : t.did.kinds[r.kind]} onPress={() => pick(r)} />)}
+                  </View>
+                ) : <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.did.nothing}</Text>
+              ) : (
+                <>
+                  <Label tone={color.hi}>{t.did.everyday}</Label>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {EVERYDAY.map((id) => activityById[id]).filter(Boolean).map((a) => <Chip key={a.id} label={a.name} onPress={() => pick({ kind: "act", id: a.id })} />)}
+                  </View>
+                  {mine.length ? <Label tone={color.hi}>{t.did.yours}</Label> : null}
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {mine.slice(0, 15).map((id) => <Chip key={id} label={skillById[id].name} onPress={() => pick({ kind: "skill", id, skill: id })} />)}
+                  </View>
+                </>
+              )}
             </>
           ) : (
             <>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                <Text style={{ fontFamily: font.bold, fontSize: 20, color: "#FFFFFF" }}>{skillById[skill].name}</Text>
-                <Pressable accessibilityRole="button" onPress={() => setSkill(null)} hitSlop={8} style={{ minHeight: 40, justifyContent: "center" }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: font.bold, fontSize: 20, color: "#FFFFFF" }}>{act ? act.name : skillById[skill].name}</Text>
+                  {act ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.did.countsFor, { skill: skillById[skill].name })}</Text> : null}
+                </View>
+                <Pressable accessibilityRole="button" onPress={back} hitSlop={8} style={{ minHeight: 40, justifyContent: "center" }}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.muted }}>{t.did.change}</Text>
                 </Pressable>
               </View>

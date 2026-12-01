@@ -13,7 +13,7 @@ export const SETUP = {
 export const setupMinutes = (q) => (q?.setup != null ? q.setup : SETUP[q?.skill] ?? 0);
 
 // Quests you do outside: bad weather makes them harder (swap them, or go anyway for a bonus).
-export const OUTDOOR = ["running", "cycle", "zone2", "sprints", "walk", "golf", "skate", "windsurf", "snowboard", "ski", "surf", "tennis", "football", "light"];
+export const OUTDOOR = ["running", "cycle", "zone2", "sprints", "walk", "golf", "skate", "windsurf", "snowboard", "ski", "surf", "tennis", "football", "light", "outside", "hike"];
 export const isOutdoor = (q) => !!q && q.where !== "home" && (OUTDOOR.includes(q.skill) || q.outdoor === true);
 
 // Where a quest can be done. Situations: home, out, training, travelling, school.
@@ -38,7 +38,7 @@ export function whereKind(q) {
   if (q.where) return q.where;
   if (PLACE_SKILLS.includes(q.skill)) return "place";
   if (isOutdoor(q)) return "outside";
-  if (HOME_TYPES.includes(q.type) || ["tidy", "helphome", "cook", "coldshower"].includes(q.skill)) return "home";
+  if (HOME_TYPES.includes(q.type) || ["tidy", "helphome", "cook", "coldshower", "chores", "garden", "money"].includes(q.skill)) return "home";
   if (ANYWHERE_TYPES.includes(q.type) || ANYWHERE_SKILLS.includes(q.skill)) return "anywhere";
   return "body";
 }

@@ -67,6 +67,7 @@ export function registerCustomSkills(custom = {}) {
 // ── Search help: "did you mean…" ──────────────────────────────────────────────
 
 // Other words people use for a skill.
+export const skillAliases = (id) => ALIASES[id] ?? "";
 const ALIASES = {
   gym: "weights weightlifting lifting fitness", running: "run jogging jog marathon", boulder: "climbing climb rock", swim: "swimming",
   cycle: "bike biking cycling", boxing: "fight fighting kickboxing mma martial", study: "school homework exam", reading: "read books book",
@@ -75,6 +76,10 @@ const ALIASES = {
   music: "guitar piano drums singing sing instrument violin bass ukulele", crafts: "draw drawing art paint painting sketch", coding: "code programming python javascript app",
   writing: "write essay story blog", maths: "math mathematics algebra", spanish: "espanol", mandarin: "chinese", cook: "cooking baking", breath: "breathing breathwork",
   speaking: "presentation speech talk", docu: "documentary lecture podcast", gratitude: "thankful",
+  chores: "housework household cleaning clean dishes laundry vacuum hoover mop chore", outside: "outdoors outdoor nature park fresh air sun sunlight sat sit",
+  garden: "gardening plants plant watering weeding allotment balcony", hike: "hiking trail trek mountain mountains hill trekking", dance: "dancing salsa hiphop ballet choreography",
+  photo: "photos photography camera pictures shoot", volunteer: "volunteering charity help foodbank community", money: "budget budgeting finance savings bills spending",
+  tidy: "clean room declutter organise organize", helphome: "help parents household chore", walk: "walking stroll steps", light: "daylight sun morning outside",
 };
 
 function editDistance(a, b) {
