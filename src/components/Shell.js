@@ -39,6 +39,7 @@ import { useTitleAlerts } from "../lib/titles";
 import { useObserverEvents } from "../lib/observers";
 import { useLinkActions } from "../lib/links";
 import { useWidgetSync } from "../lib/widget";
+import { useNightSync } from "../lib/alarms";
 import SwipeBack from "./SwipeBack";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -164,6 +165,7 @@ function ShellBody({ user, state }) {
   useObserverEvents(user.uid);
   // The home-screen widget (iPhone builds from 1.6.0).
   useWidgetSync(user.uid, player);
+  useNightSync(user.uid, player);
   // Website: the page behind the app and Safari's own bars take your skin's background, so no white edges.
   useEffect(() => {
     if (Platform.OS !== "web" || typeof document === "undefined") return;

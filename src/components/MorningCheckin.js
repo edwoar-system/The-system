@@ -7,6 +7,8 @@ import { saveCheckin } from "../lib/day";
 import { logSleep } from "../lib/habits";
 import { bedFrom, morningItems } from "../game/morning";
 import { dayTimes } from "../game/profile";
+import { todayKey } from "../game/quests";
+import { fmtDur, fmtHM, nightSummary } from "../game/alarms";
 import { saidGoodnight, clock, hoursSince } from "../game/night";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
@@ -30,13 +32,16 @@ export default function MorningCheckin({ user, player }) {
   const now = new Date();
   // Profile times are "07:30" strings: dayTimes turns them into hours (and follows the sleep goal).
   const times = dayTimes(player.profile, now.getTime());
-  const wakeGuess = Math.min(now.getHours() + now.getMinutes() / 60, times.wake);
+  // Last night's record: Apple Health sleep and/or the System alarm you stopped (from build 1.7.0).
+  const rec = nightSummary(player.nights?.[todayKey()]);
+  const upAt = rec?.up ? new Date(rec.up) : null;
+  const wakeGuess = upAt ? upAt.getHours() + upAt.getMinutes() / 60 : Math.min(now.getHours() + now.getMinutes() / 60, times.wake);
   // Said goodnight in Wind down? Then the hours start from the real bed time.
   const bed = saidGoodnight(player, now.getTime());
-  const slept = bed ? hoursSince(bed, wakeGuess) : null;
+  const slept = rec?.hours ? Math.round(rec.hours * 2) / 2 : bed ? hoursSince(bed, wakeGuess) : null;
   const usual = slept ?? Math.round(((times.wake - times.bed + 48) % 24) * 2) / 2;
   const [quality, setQuality] = useState(null);
-  const [hours, setHours] = useState(HOURS.includes(usual) ? usual : bed ? HOURS.reduce((a, h) => (Math.abs(h - usual) < Math.abs(a - usual) ? h : a)) : 8);
+  const [hours, setHours] = useState(HOURS.includes(usual) ? usual : slept != null ? HOURS.reduce((a, h) => (Math.abs(h - usual) < Math.abs(a - usual) ? h : a)) : 8);
   const [kind, setKind] = useState(null);
   const [time, setTime] = useState(null);
   const [plan, setPlan] = useState("");
@@ -71,7 +76,9 @@ export default function MorningCheckin({ user, player }) {
               {[1, 2, 3, 4, 5].map((q) => <Pick key={q} on={quality === q} text={t.morning.quality[q]} onPress={() => setQuality(q)} />)}
             </View>
             <H>{t.morning.qHours}</H>
-            {bed ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.morning.bedAt, { time: clock(bed), h: slept })}</Text> : null}
+            {rec?.fromHealth ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.morning.healthAt, { from: fmtHM(rec.start), to: fmtHM(rec.end), d: fmtDur(rec.hours) })}</Text>
+              : bed ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.morning.bedAt, { time: clock(bed), h: slept })}</Text> : null}
+            {player.nights?.[todayKey()]?.stop ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(rec.snoozes ? t.morning.alarmSnoozed : t.morning.alarmStopped, { time: fmtHM(player.nights[todayKey()].stop), n: rec.snoozes })}</Text> : null}
             <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
               {HOURS.map((h) => <Pick key={h} on={hours === h} text={`${h} h`} onPress={() => setHours(h)} />)}
             </View>

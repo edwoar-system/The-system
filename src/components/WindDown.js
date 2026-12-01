@@ -5,12 +5,16 @@ import { useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
+import Alarms from "./Alarms";
 import Evening from "./Evening";
 import SwipeBack from "./SwipeBack";
 import { Frame, Glow, Label, SysButton } from "./sys";
 import { eveningDone } from "./todayRows";
 import { currentDay } from "../lib/day";
 import { goToSleep, notSleeping } from "../lib/night";
+import { connectHealth, disconnectHealth } from "../lib/alarms";
+import { alarmsAvailable, healthAvailable } from "../lib/systemNative";
+import { fmtDur, fmtHM, nextAlarm, nightSummary } from "../game/alarms";
 import { saidGoodnight, clock, quietUntil } from "../game/night";
 import { journaledToday } from "../game/journal";
 import { doneFeel } from "../lib/haptics";
@@ -24,9 +28,17 @@ export default function WindDown({ user, player, onClose }) {
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
+  const [alarmsOpen, setAlarmsOpen] = useState(false);
   const day = currentDay(player, user.uid);
   const bed = saidGoodnight(player);
   const quiet = quietUntil(player);
+  const next = nextAlarm(player?.alarms);
+  const healthOn = !!player?.health?.sleep;
+  const canHealth = healthAvailable();
+  const canAlarm = alarmsAvailable();
+  // Newest first: the last week of nights.
+  const nights = Object.entries(player?.nights ?? {}).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 7)
+    .map(([date, n]) => ({ date, ...nightSummary(n) })).filter((n) => n.start || n.end);
 
   async function run(fn) {
     setBusy(true); setErr(false);
@@ -63,7 +75,7 @@ export default function WindDown({ user, player, onClose }) {
                 <>
                   <Text style={{ fontFamily: font.bold, fontSize: 18, color: "#FFFFFF" }}>{fill(t.windDown.night, { time: clock(bed) })}</Text>
                   <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{fill(t.windDown.quiet, { time: clock(quiet) })}</Text>
-                  <Pressable accessibilityRole="button" onPress={() => run(notSleeping)} disabled={busy} hitSlop={6} style={{ minHeight: 40, justifyContent: "center" }}>
+                  <Pressable accessibilityRole="button" onPress={() => run((uid) => notSleeping(uid, bed))} disabled={busy} hitSlop={6} style={{ minHeight: 40, justifyContent: "center" }}>
                     <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.accent }}>{t.windDown.undo}</Text>
                   </Pressable>
                 </>
@@ -76,9 +88,42 @@ export default function WindDown({ user, player, onClose }) {
               <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.windDown.blockSoon}</Text>
               {err ? <Text style={{ fontFamily: font.body, fontSize: 13, color: color.dangerSoft }}>{t.windDown.failed}</Text> : null}
             </Frame>
+
+            {/* 3. Your alarm. */}
+            <Frame cut={12} contentStyle={{ padding: 16, gap: 8 }}>
+              <Label tone={color.hi}>{t.windDown.alarmTitle}</Label>
+              <Text style={{ fontFamily: font.bold, fontSize: 18, color: "#FFFFFF" }}>
+                {next ? fill(t.windDown.alarmNext, { time: fmtHM(next.at), day: new Date(next.at).toDateString() === new Date().toDateString() ? t.alarms.today.toLowerCase() : t.alarms.tomorrow.toLowerCase() }) : t.windDown.alarmNone}
+              </Text>
+              {!canAlarm ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.alarms.needBuild}</Text> : null}
+              <Pressable accessibilityRole="button" onPress={() => setAlarmsOpen(true)} hitSlop={6} style={{ minHeight: 40, justifyContent: "center" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.windDown.alarmsLink}</Text>
+              </Pressable>
+            </Frame>
+
+            {/* 4. Last nights: goodnight, asleep (Apple Health), up (alarm stopped). */}
+            <Frame cut={12} contentStyle={{ padding: 16, gap: 10 }}>
+              <Label tone={color.hi}>{t.windDown.nightsTitle}</Label>
+              {nights.length ? nights.map((n) => (
+                <View key={n.date} style={{ flexDirection: "row", alignItems: "baseline", gap: 10 }}>
+                  <Text style={{ width: 54, fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{t.alarms.days[new Date(`${n.date}T12:00:00`).getDay()]} {Number(n.date.slice(8))}</Text>
+                  <Text style={{ flex: 1, fontFamily: font.body, fontSize: 13, color: color.text }}>
+                    {fmtHM(n.start)} → {fmtHM(n.end)}{n.snoozes ? ` · ${fill(t.windDown.snoozes, { n: n.snoozes })}` : ""}
+                  </Text>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: "#FFFFFF" }}>{fmtDur(n.hours)}</Text>
+                </View>
+              )) : <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{t.windDown.nightsNone}</Text>}
+              {canHealth ? (
+                <Pressable accessibilityRole="button" onPress={() => run((uid) => (healthOn ? disconnectHealth(uid) : connectHealth(uid)))} disabled={busy} hitSlop={6} style={{ minHeight: 40, justifyContent: "center" }}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{healthOn ? t.windDown.healthOff : t.windDown.healthOn}</Text>
+                </Pressable>
+              ) : null}
+              <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{healthOn ? t.windDown.healthOnNote : t.windDown.healthNote}</Text>
+            </Frame>
           </ScrollView>
         </KeyboardAvoidingView>
       </SwipeBack>
+      {alarmsOpen ? <Alarms user={user} player={player} onClose={() => setAlarmsOpen(false)} /> : null}
     </Modal>
   );
 }
