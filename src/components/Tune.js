@@ -16,6 +16,8 @@ import TimeInput from "./TimeInput";
 import GearAsk from "./GearAsk";
 import { gearOf, hasGear } from "../game/gear";
 import { HORIZONS, MAX_GOALS, searchSkills, suggestFor } from "../game/goals";
+import { FIT, SESSION_MIN, mondayOf, targets } from "../game/activity";
+import { todayKey } from "../game/quests";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const hhmm = (h) => { const m = Math.round(h * 60); return `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
@@ -29,6 +31,60 @@ function Chip({ label, sub, on, onPress, flex }) {
       <Text style={{ fontFamily: font.bold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{label}</Text>
       {sub ? <Text style={{ fontFamily: font.body, fontSize: 11, color: color.muted }}>{sub}</Text> : null}
     </Pressable>
+  );
+}
+
+// How often you do things now and how often you want to: the weekly target climbs from one to the other.
+function ActivityForm({ draft, set }) {
+  const { color, font } = useTheme();
+  const a = draft.activity ?? {};
+  const put = (area, v) => set({ activity: { ...a, [area]: { ...(a[area] ?? {}), ...v }, since: mondayOf(todayKey()) } });
+  const days = (area, key, from = 0) => (
+    <View style={{ flexDirection: "row", gap: 4 }}>
+      {Array.from({ length: 8 - from }, (_, i) => i + from).map((n) => (
+        <Chip key={n} flex label={n === 7 ? "7" : String(n)} on={a[area]?.[key] === n} onPress={() => put(area, { [key]: n })} />
+      ))}
+    </View>
+  );
+  const q = (text) => <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 20, color: color.text }}>{text}</Text>;
+  const preview = (area) => {
+    const p = a[area];
+    if (p?.now == null || p?.want == null) return null;
+    const tg = targets({ activity: { [area]: p } }, area, []);
+    const weeks = Math.max(0, p.want - tg[0]);
+    return (
+      <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.accent }}>
+        {p.want <= p.now ? fill(t.activity.keep, { n: p.want }) : fill(t.activity.plan, { start: tg[0], want: p.want, weeks: weeks + 1 })}
+      </Text>
+    );
+  };
+  return (
+    <View style={{ gap: 10 }}>
+      <Text style={{ fontFamily: font.bold, fontSize: 14, color: "#FFFFFF" }}>{t.activity.sport}</Text>
+      {q(t.activity.nowQ)}
+      {days("sport", "now")}
+      {q(t.activity.lengthQ)}
+      <View style={{ flexDirection: "row", gap: 4 }}>{SESSION_MIN.map((m) => <Chip key={m} flex label={fill(t.activity.min, { n: m })} on={a.sport?.min === m} onPress={() => put("sport", { min: m })} />)}</View>
+      {q(t.activity.wantQ)}
+      {days("sport", "want", 1)}
+      {preview("sport")}
+      {q(t.activity.fitQ)}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{FIT.map((f) => <Chip key={f} label={t.activity.fit[f]} on={a.fit === f} onPress={() => set({ activity: { ...a, fit: f } })} />)}</View>
+      {a.fit ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.activity.fitTip[a.fit]}</Text> : null}
+      <Text style={{ fontFamily: font.bold, fontSize: 14, color: "#FFFFFF", marginTop: 6 }}>{t.activity.read}</Text>
+      {q(t.activity.nowQRead)}
+      {days("read", "now")}
+      {q(t.activity.wantQRead)}
+      {days("read", "want", 1)}
+      {preview("read")}
+      <Text style={{ fontFamily: font.bold, fontSize: 14, color: "#FFFFFF", marginTop: 6 }}>{t.activity.mind}</Text>
+      {q(t.activity.nowQMind)}
+      {days("mind", "now")}
+      {q(t.activity.wantQMind)}
+      {days("mind", "want", 1)}
+      {preview("mind")}
+      <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.activity.how}</Text>
+    </View>
   );
 }
 
@@ -204,6 +260,7 @@ function PartForm({ part, draft, set, user, player }) {
     );
   }
   if (part === "goals") return <GoalsForm draft={draft} set={set} />;
+  if (part === "activity") return <ActivityForm draft={draft} set={set} />;
   if (part === "interests") return <InterestsForm draft={draft} set={set} user={user} player={player} />;
   if (part === "drive") {
     return <View style={row}>{DRIVES.map((d) => <Chip key={d} label={t.tune.drives[d]} on={draft.drive === d} onPress={() => set({ drive: draft.drive === d ? null : d })} />)}</View>;
@@ -301,6 +358,7 @@ function patchFor(part, d) {
   }
   if (part === "interests") { const picked = d.picked ?? []; return { picked, interests: pickedGroups(picked), levels: d.levels ?? {} }; }
   if (part === "drive") return { drive: d.drive ?? null };
+  if (part === "activity") return { activity: d.activity ?? null };
   if (part === "energy") return { energy: d.energy ?? null };
   if (part === "mountains") return { mountains: d.mountains ?? {} };
   if (part === "duties") return { duties: d.duties ?? [], dutyDays: d.dutyDays ?? {} };

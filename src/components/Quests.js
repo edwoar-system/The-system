@@ -38,6 +38,7 @@ import FirstQuests from "./FirstQuests";
 import Todos from "./Todos";
 import TodayGoals from "./TodayGoals";
 import { DuelNotice } from "./Duels";
+import ActivityWeek from "./ActivityWeek";
 import WeekCard, { SidePicker } from "./Week";
 import { needsFirst } from "../game/firstQuests";
 import MorningCheckin from "./MorningCheckin";
@@ -509,7 +510,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
             onStart={() => openQuest({ id: nowQuest.id, slot: "main", done: false })} onDone={() => complete(nowQuest.id, "main")} onQuick={() => nowQuick(nowQuest.id)} />
         ) : null}
 
-        <View style={{ marginHorizontal: 14, marginTop: 10, gap: 8 }}><DuelNotice user={user} player={player} /></View>
+        <View style={{ marginHorizontal: 14, marginTop: 10, gap: 8 }}><DuelNotice user={user} player={player} /><ActivityWeek user={user} player={player} /></View>
         <TodayGoals user={user} day={day} />
         {day.checkin?.plan && !(day.goals ?? []).length ? (
           <Text style={{ marginTop: 10, marginHorizontal: 18, fontFamily: font.bodyMedium, fontSize: 13, color: color.text }}>

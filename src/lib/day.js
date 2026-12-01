@@ -31,6 +31,7 @@ import { trainMuscles } from "./muscles";
 import { CHALLENGE_COINS, CHALLENGE_XP, FULL_MORNING_COINS, FULL_MORNING_XP, isFullMorning, morningPay } from "../game/morning";
 import { plannedOn } from "../game/weekplan";
 import { applyMoves } from "../game/moves";
+import { behindSkills, recordActivity } from "../game/activity";
 
 export const MAX_GUILD_QUESTS = 6;
 
@@ -110,7 +111,7 @@ export function newDay(player, uid) {
     const tier = Math.max(0, Math.min(2, base + DIFF_TIER[difficultyOf(player)]));
     return guildQuest(tier ? `g:${id}:${tier}` : `g:${id}`) ?? guildQuest(`g:${id}`);
   }).filter(Boolean);
-  const mains = pickMainQuests({ date, uid, lastDoneByStat: player?.lastDoneByStat ?? {}, mainSlots: slots, liked, tired, outside, extra, goal: goalSkills(player?.profile) });
+  const mains = pickMainQuests({ date, uid, lastDoneByStat: player?.lastDoneByStat ?? {}, mainSlots: slots, liked, tired, outside, extra, goal: new Set([...goalSkills(player?.profile), ...(player ? behindSkills(player, date) : [])]) });
   const gym = gymToday(player?.gym, date, (muscles) => Object.entries(muscles).some(([m, k]) => k >= 0.7 && tired.has(m)));
   if (gym) {
     const at = mains.findIndex((id) => !id.startsWith("p:") && getQuest(id, player)?.stat === "STR");
@@ -523,6 +524,8 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
     };
 
     // Moves and tricks trained (breakdance flares, snowboard 180s…): minutes, sessions and how far you are with each.
+    // Your activity plan: this day counts for the quest's area (sport, reading, mind).
+    const actUp = q.skill ? recordActivity(player, q.skill, day.date) : null;
     const movesUp = q.skill && opts.moves && Object.keys(opts.moves).length ? applyMoves(player.moves?.[q.skill], opts.moves, day.date) : null;
 
     // A "get the gear" quest done: from now on that skill's real quests come.
@@ -547,6 +550,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       ...(q.gymDay != null && player.gym?.days?.length ? { gym: { next: (q.gymDay + 1) % player.gym.days.length } } : {}),
       ...(duties ? { duties } : {}),
       ...(programs ? { programs } : {}),
+      ...(actUp ?? {}),
       ...(movesUp ? { moves: { ...(player.moves ?? {}), [q.skill]: movesUp.next } } : {}),
       ...(skillUp?.xp ? { skillBest: { ...(player.skillBest ?? {}), [q.skill]: skillUp.rank } } : {}),
       ...(trial ? { trials: { [q.skill]: trial.complete ? deleteField() : { rank: trial.rank, started: trial.started, done: trial.done } } } : {}),

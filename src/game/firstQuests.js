@@ -7,6 +7,7 @@ export const FIRST_COINS = 5;
 export const FIRST_QUESTS = [
   { id: "name", done: (p) => !!p?.name },
   { id: "skills", done: (p) => partsDone(p?.profile).interests },
+  { id: "activity", done: (p) => partsDone(p?.profile).activity },
   { id: "day", done: (p) => partsDone(p?.profile).day },
   { id: "busy", done: (p) => (p?.schedule ?? []).length > 0, skippable: true },
   { id: "energy", done: (p) => partsDone(p?.profile).energy },
