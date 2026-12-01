@@ -68,7 +68,7 @@ export default function Course({ user, course, onClose }) {
                       style={({ pressed }) => ({ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, borderTopWidth: 1, borderTopColor: color.line, opacity: open ? (pressed ? 0.7 : 1) : 0.4 })}>
                       <Text style={{ width: 26, fontFamily: font.num, fontSize: 13, color: passed ? color.purple : color.muted }}>{passed ? "✓" : n}</Text>
                       <View style={{ flex: 1, paddingVertical: 8, gap: 2 }}>
-                        <Text numberOfLines={1} style={{ fontSize: 17, color: "#FFFFFF" }}>{s.items.map((it) => it.front).slice(0, s.stage === "words" ? 4 : 10).join(s.stage === "words" ? ", " : " ")}{s.stage === "words" && s.items.length > 4 ? " …" : ""}</Text>
+                        <Text numberOfLines={1} style={{ fontSize: 17, color: "#FFFFFF" }}>{s.items.map((it) => it.front).slice(0, s.stage === "words" || s.stage === "phrases" || s.stage === "grammar" ? 4 : 10).join(s.stage === "words" || s.stage === "phrases" || s.stage === "grammar" ? ", " : " ")}{s.stage === "words" && s.items.length > 4 ? " …" : ""}</Text>
                         <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>
                           {s.theme ? `${t.course.themes[s.theme]} · ` : ""}{fill(t.course.cards, { n: s.items.length })}{passed ? ` · ${t.course.passed}` : open ? ` · ${t.course.open}` : ""}
                         </Text>

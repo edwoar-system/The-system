@@ -23,7 +23,7 @@ export const INTERESTS = [
   { id: "mobility", name: "Mobility and balance", skills: ["toes", "stretch", "balance", "posture", "yoga"] },
   { id: "health", name: "Health and sleep", skills: ["sleep", "winddown", "water", "cook", "light", "coldshower", "cold", "tidy", "chores", "outside", "garden"] },
   { id: "study", name: "Study and maths", skills: ["study", "maths", "memory", "newwords", "docu", "typing", "deepwork", "firstaid"] },
-  { id: "languages", name: "Languages", skills: ["japanese", "latin", "spanish", "french", "german", "italian", "portuguese", "korean", "mandarin", "morse"] },
+  { id: "languages", name: "Languages", skills: ["japanese", "latin", "spanish", "french", "german", "italian", "portuguese", "russian", "korean", "mandarin", "morse"] },
   { id: "create", name: "Making things", skills: ["coding", "writing", "poetry", "music", "crafts", "photo"] },
   { id: "games", name: "Chess and reading", skills: ["chess", "reading", "cube"] },
   { id: "mind", name: "Mind and philosophy", skills: ["meditation", "breath", "philosophy", "journal", "gratitude", "silent", "nophone", "hardfirst", "craving", "money"] },

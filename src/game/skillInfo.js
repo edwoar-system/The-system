@@ -294,6 +294,11 @@ T: A little every day with spaced repetition.
 % latin
 W: Latin explains a huge part of English, Dutch and the Romance languages, and trains precise thinking.
 S: Vocabulary and the case endings, a little every day.
+% russian
+W: Spoken by over 250 million people, with great literature (Tolstoy, Dostoevsky) and a script you can learn in a week.
+S: Learn the Cyrillic alphabet first (Learn tab), then words and phrases a little every day.
+T: Learn the stress of every word: it changes how vowels sound.
+M: Skipping the alphabet and relying on romanised spelling.
 % spanish
 W: Spoken by over 500 million people; easy to start for English speakers.
 S: Daily vocab plus listening to easy Spanish.

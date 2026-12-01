@@ -74,6 +74,7 @@ const RAW = {
     ["chess", "Chess", "15 puzzles", "Solve, then check why the answer works.", 20, "normal", "chess"],
     ["japanese", "Japanese", "Learn the next 10 kana (Learn tab, Japanese)", "Read them, write them, then pass the quick test.", 15, "easy", "language"],
     ["latin", "Latin", "20 min: one passage or 15 words", "Translate it yourself first.", 20, "normal", "language"],
+    ["russian", "Russian", "Learn the next set (Learn tab, Russian)", "The alphabet first, then words, phrases and grammar. Say each one out loud.", 15, "easy", "language"],
     ["spanish", "Spanish", "Learn the next set of words (Learn tab, Spanish)", "Learn them, write them, then pass the quick test. Say each one out loud.", 15, "easy", "language"],
     ["french", "French", "Learn the next set of words (Learn tab, French)", "Learn them, write them, then pass the quick test. Say each one out loud.", 15, "easy", "language"],
     ["german", "German", "Learn the next set of words (Learn tab, German)", "Learn them, write them, then pass the quick test. Say each one out loud.", 15, "easy", "language"],

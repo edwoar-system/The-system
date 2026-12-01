@@ -3,6 +3,8 @@
 // a set unlocks the next one; its cards come back in spaced reviews (1, 2, 4, 7, 15 and 30 days later) so they stick.
 // Pure: content and rules only. Progress lives in players/{uid}/courses/{courseId} (lib/courses.js).
 
+import { GRAMMAR, PHRASES, PHRASE_THEMES, RU_ALPHABET, RU_ALPHABET_SETS, RU_WORDS } from "./courseMore";
+
 // ---- Japanese kana ----
 const ROWS = {
   hira: [
@@ -889,17 +891,34 @@ const HANGUL_SETS = [[0, 6], [6, 12], [12, 17], [17, 22], [22, 26]].map(([a, b],
   items: HANGUL.slice(a, b).map(([ch, ro]) => ({ id: `hangul:${ch}`, front: ch, back: ro, say: HANGUL_SAY[ch], write: true })),
 }));
 
+// ---- Phrases, grammar and Russian (content in courseMore.js) ----
+const phraseSets = (lang) => PHRASE_THEMES.map((theme, i) => ({
+  id: `${lang}-p-${theme}`, stage: "phrases", theme,
+  items: (PHRASES[lang] ?? []).slice(i * 10, i * 10 + 10).map(([front, reading, back]) => ({ id: `${lang}:p:${front}`, front, reading: reading || null, back, say: front })),
+})).filter((x) => x.items.length);
+const grammarSets = (lang) => (GRAMMAR[lang] ?? []).map((g) => ({
+  id: `${lang}-g-${g.theme}`, stage: "grammar", theme: g.theme, note: g.note,
+  items: g.items.map(([front, reading, back, note]) => ({ id: `${lang}:g:${front}`, front, reading: reading || null, back, say: front, ...(note ? { note } : {}) })),
+}));
+const more = (lang) => [...phraseSets(lang), ...grammarSets(lang)];
+const MORE_STAGES = ["phrases", "grammar"];
+const RU_SETS = RU_ALPHABET_SETS.map(([a, b], i) => ({
+  id: `cyr${i + 1}`, stage: "alphabet",
+  items: RU_ALPHABET.slice(a, b).map(([ch, ro, how]) => ({ id: `cyr:${ch}`, front: ch, back: ro, note: how, say: ch, write: true })),
+}));
+
 // ---- The courses ----
 export const COURSES = [
-  { id: "japanese", name: "Japanese", skill: "japanese", speech: "ja-JP", stages: ["hira", "kata", "words"], sets: [...kanaSets("hira"), ...kanaSets("kata"), ...wordSets("ja", JA_WORDS)] },
-  { id: "korean", name: "Korean", skill: "korean", speech: "ko-KR", stages: ["hangul", "words"], sets: [...HANGUL_SETS, ...wordSets("ko", KO_WORDS)] },
-  { id: "mandarin", name: "Mandarin Chinese", skill: "mandarin", speech: "zh-CN", stages: ["words"], sets: wordSets("zh", ZH_WORDS) },
-  { id: "spanish", name: "Spanish", skill: "spanish", speech: "es-ES", stages: ["words"], sets: wordSets("es", ES_WORDS) },
-  { id: "french", name: "French", skill: "french", speech: "fr-FR", stages: ["words"], sets: wordSets("fr", FR_WORDS) },
-  { id: "german", name: "German", skill: "german", speech: "de-DE", stages: ["words"], sets: wordSets("de", DE_WORDS) },
-  { id: "italian", name: "Italian", skill: "italian", speech: "it-IT", stages: ["words"], sets: wordSets("it", IT_WORDS) },
-  { id: "portuguese", name: "Portuguese", skill: "portuguese", speech: "pt-BR", stages: ["words"], sets: wordSets("pt", PT_WORDS) },
+  { id: "japanese", name: "Japanese", skill: "japanese", speech: "ja-JP", stages: ["hira", "kata", "words", ...MORE_STAGES], sets: [...[...kanaSets("hira"), ...kanaSets("kata"), ...wordSets("ja", JA_WORDS)], ...more("ja")] },
+  { id: "korean", name: "Korean", skill: "korean", speech: "ko-KR", stages: ["hangul", "words", ...MORE_STAGES], sets: [...[...HANGUL_SETS, ...wordSets("ko", KO_WORDS)], ...more("ko")] },
+  { id: "mandarin", name: "Mandarin Chinese", skill: "mandarin", speech: "zh-CN", stages: ["words", ...MORE_STAGES], sets: [...wordSets("zh", ZH_WORDS), ...more("zh")] },
+  { id: "spanish", name: "Spanish", skill: "spanish", speech: "es-ES", stages: ["words", ...MORE_STAGES], sets: [...wordSets("es", ES_WORDS), ...more("es")] },
+  { id: "french", name: "French", skill: "french", speech: "fr-FR", stages: ["words", ...MORE_STAGES], sets: [...wordSets("fr", FR_WORDS), ...more("fr")] },
+  { id: "german", name: "German", skill: "german", speech: "de-DE", stages: ["words", ...MORE_STAGES], sets: [...wordSets("de", DE_WORDS), ...more("de")] },
+  { id: "italian", name: "Italian", skill: "italian", speech: "it-IT", stages: ["words", ...MORE_STAGES], sets: [...wordSets("it", IT_WORDS), ...more("it")] },
+  { id: "portuguese", name: "Portuguese", skill: "portuguese", speech: "pt-BR", stages: ["words", ...MORE_STAGES], sets: [...wordSets("pt", PT_WORDS), ...more("pt")] },
 ];
+COURSES.push({ id: "russian", name: "Russian", skill: "russian", speech: "ru-RU", stages: ["alphabet", "words", ...MORE_STAGES], sets: [...RU_SETS, ...wordSets("ru", RU_WORDS), ...more("ru")] });
 export const courseById = Object.fromEntries(COURSES.map((c) => [c.id, c]));
 export const courseForSkill = (skill) => COURSES.find((c) => c.skill === skill) ?? null;
 
