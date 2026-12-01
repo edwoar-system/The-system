@@ -36,6 +36,7 @@ import { courseForSkill } from "../game/courses";
 import { needsWelcome } from "./Welcome";
 import FirstQuests from "./FirstQuests";
 import Todos from "./Todos";
+import TodayGoals from "./TodayGoals";
 import WeekCard, { SidePicker } from "./Week";
 import { needsFirst } from "../game/firstQuests";
 import MorningCheckin from "./MorningCheckin";
@@ -507,7 +508,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
             onStart={() => openQuest({ id: nowQuest.id, slot: "main", done: false })} onDone={() => complete(nowQuest.id, "main")} onQuick={() => nowQuick(nowQuest.id)} />
         ) : null}
 
-        {day.checkin?.plan ? (
+        <TodayGoals user={user} day={day} />
+        {day.checkin?.plan && !(day.goals ?? []).length ? (
           <Text style={{ marginTop: 10, marginHorizontal: 18, fontFamily: font.bodyMedium, fontSize: 13, color: color.text }}>
             <Text style={{ fontFamily: font.bold, fontSize: 10, letterSpacing: 2, color: color.accent }}>{`${t.morning.planLabel}  `}</Text>{day.checkin.plan}
           </Text>

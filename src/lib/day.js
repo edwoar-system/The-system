@@ -3,6 +3,7 @@ import { gearQuest } from "../game/gear";
 import { weekToday } from "../game/week";
 import { comebackFor, comebackQuest } from "../game/comeback";
 import { db } from "./firebase";
+import { GOALS_MAX, cleanGoals } from "./dayGoals";
 import { allMainsBonus, levelFromXp, questCoins, questXp } from "../game/economy";
 import { QUESTS, SIDE_BONUS, pickMainQuests, pickSideQuest, questById, todayKey, widenBy } from "../game/quests";
 import { PROGRAM_DONE_BONUS, dueSessions, programById, programQuest, weekKey } from "../game/programs";
@@ -292,7 +293,10 @@ export async function saveCheckin(uid, checkin) {
   return runTransaction(db, async (tx) => {
     const player = (await tx.get(ref)).data() ?? {};
     const day = player.day?.date === todayKey() ? player.day : newDay(player, uid);
-    tx.set(ref, { day: asReplace(player.day, { ...day, checkin: { ...checkin, at: Date.now() } }), updatedAt: serverTimestamp() }, { merge: true });
+    // Goals typed in the morning go to today's goals (day.goals), next to any added earlier.
+    const { goals: goalTexts, ...rest } = checkin;
+    const goals = [...(day.goals ?? []), ...cleanGoals(goalTexts)].slice(0, GOALS_MAX);
+    tx.set(ref, { day: asReplace(player.day, { ...day, goals, checkin: { ...rest, at: Date.now() } }), updatedAt: serverTimestamp() }, { merge: true });
   });
 }
 

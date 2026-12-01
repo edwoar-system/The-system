@@ -26,6 +26,7 @@ export function todayRows(player, day) {
     ...(day.programs ?? []).filter((g) => g.done).map((g) => ({ key: g.id, title: titleOf(g.id) })),
     ...(day.lessons ?? []).map((id) => ({ key: `ls${id}`, title: titleOf(id) })),
     ...(day.did ?? []).map((x, i) => ({ key: `did${i}`, title: `${skillById[x.skill]?.name ?? x.skill}${x.routine ? ` (${routineById[x.routine]?.name ?? ""})` : ""}: ${[x.note, Object.entries(x.ex ?? {}).map(([id, n]) => exLine(id, n)).join(", ")].filter(Boolean).join("; ") || `${x.minutes} min`}`, tag: t.did.levels[x.level] })),
+    ...(day.goals ?? []).filter((g) => g.done).map((g) => ({ key: `g${g.id}`, title: g.text, tag: t.log.goal })),
     ...(day.end?.done ? [{ key: "end", title: t.log.evening }] : []),
     ...(player.todos ?? []).filter((x) => x.done && x.doneOn === today && !(day.side?.id === `todo:${x.id}`)).map((x) => ({ key: `t${x.id}`, title: x.title, tag: t.log.todo })),
     ...(day.journal ? [{ key: "journal", title: t.evening.logged }] : []),

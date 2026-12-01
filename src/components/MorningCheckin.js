@@ -44,7 +44,9 @@ export default function MorningCheckin({ user, player }) {
   const [hours, setHours] = useState(HOURS.includes(usual) ? usual : slept != null ? HOURS.reduce((a, h) => (Math.abs(h - usual) < Math.abs(a - usual) ? h : a)) : 8);
   const [kind, setKind] = useState(null);
   const [time, setTime] = useState(null);
-  const [plan, setPlan] = useState("");
+  const [feel, setFeel] = useState(null);
+  const [note, setNote] = useState("");
+  const [goals, setGoals] = useState([""]);
   const [busy, setBusy] = useState(false);
   const [gone, setGone] = useState(false);
   if (gone) return null;
@@ -54,7 +56,7 @@ export default function MorningCheckin({ user, player }) {
     setBusy(true);
     try {
       if (!skip && quality) await logSleep(user.uid, bedFrom(Math.round(wakeGuess * 4) / 4, hours), Math.round(wakeGuess * 4) / 4, quality).catch(() => null);
-      await saveCheckin(user.uid, skip ? { skipped: true } : { quality, hours, kind, time: time ?? "all", plan: plan.trim().slice(0, 80) });
+      await saveCheckin(user.uid, skip ? { skipped: true } : { quality, hours, kind, time: time ?? "all", feel, note: note.trim().slice(0, 200), goals });
       setGone(true);
     } catch {
       setBusy(false);
@@ -94,9 +96,20 @@ export default function MorningCheckin({ user, player }) {
               {["all", "quick", "none"].map((k) => <Pick key={k} wide on={time === k} text={fill(t.morning.times[k], { first: t.morning.items[items[0]] })} onPress={() => setTime(k)} />)}
             </View>
 
-            <H>{t.morning.qPlan}</H>
-            <TextInput value={plan} onChangeText={setPlan} placeholder={t.morning.planPh} placeholderTextColor="#4A5A7A" maxLength={80} returnKeyType="done"
-              style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+            <H>{t.morning.qFeel}</H>
+            <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+              {[1, 2, 3, 4, 5].map((f) => <Pick key={f} on={feel === f} text={t.morning.feels[f]} onPress={() => setFeel(f)} />)}
+            </View>
+            <TextInput value={note} onChangeText={setNote} placeholder={t.morning.notePh} placeholderTextColor="#4A5A7A" maxLength={200} multiline
+              style={{ minHeight: 44, paddingHorizontal: 12, paddingVertical: 10, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+
+            <H>{t.morning.qGoals}</H>
+            <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.morning.goalsSub}</Text>
+            {goals.map((g, i) => (
+              <TextInput key={i} value={g} placeholder={i === 0 ? t.morning.goalPh : t.morning.goalPhMore} placeholderTextColor="#4A5A7A" maxLength={80} returnKeyType="done"
+                onChangeText={(v) => setGoals((list) => { const next = list.map((x, j) => (j === i ? v : x)); return v && i === next.length - 1 && next.length < 5 ? [...next, ""] : next; })}
+                style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+            ))}
 
             <Pressable accessibilityRole="button" disabled={busy} onPress={() => save(false)}
               style={({ pressed }) => ({ marginTop: 8, minHeight: 50, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.22)" : "rgba(159,203,255,0.12)" })}>
