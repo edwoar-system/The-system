@@ -1,0 +1,23 @@
+name: EAS build status
+
+# Prints the latest iPhone builds and submissions (status, version, errors) so they can be checked without expo.dev.
+# Runs when .github/eas-check changes on dev, or by hand.
+on:
+  push:
+    branches: [dev]
+    paths: [".github/eas-check"]
+  workflow_dispatch:
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Latest builds
+        run: eas build:list --platform ios --limit 3 --non-interactive
+      - name: Latest submissions
+        run: eas submit:list --platform ios --limit 2 --non-interactive || true
