@@ -24,5 +24,10 @@ jobs:
           token: ${{ secrets.EXPO_TOKEN }}
       - name: Latest builds
         run: eas build:list --platform ios --limit 3 --non-interactive
+      - name: Error of the latest build
+        run: |
+          ID=$(eas build:list --platform ios --limit 1 --non-interactive --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s)[0].id))')
+          eas build:view "$ID" --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const b=JSON.parse(s);console.log(JSON.stringify({status:b.status,error:b.error,logs:b.logFiles},null,1))})'
+          for U in $(eas build:view "$ID" --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log((JSON.parse(s).logFiles||[]).join(" ")))'); do curl -sL "$U" | grep -i -E "error|fail|❌|provision|entitle" | tail -40; done
       - name: Latest submissions
         run: eas submit:list --platform ios --limit 2 --non-interactive || true
