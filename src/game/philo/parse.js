@@ -39,3 +39,29 @@ export function parseSchools(src) {
   }
   return schools;
 }
+
+// The deeper layer (philo/deep.js): "% schoolId", then D: W: U: R: F: X: lines, and H: Name | dates | how they thought.
+export function parseDeep(src, schools) {
+  const byId = Object.fromEntries(schools.map((s) => [s.id, s]));
+  let s = null;
+  for (const raw of src.split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith("% ")) {
+      s = byId[line.slice(2).trim()] ?? null;
+      if (s) Object.assign(s, { define: [], whenHelps: [], why: [], use: [], ask: [], thinkers: [], myths: [] });
+      continue;
+    }
+    if (!s) continue;
+    const tag = line.slice(0, 2);
+    const v = line.slice(2).trim();
+    if (tag === "D:") s.define.push(v);
+    else if (tag === "F:") s.whenHelps.push(v);
+    else if (tag === "W:") s.why.push(v);
+    else if (tag === "U:") s.use.push(v);
+    else if (tag === "R:") s.ask.push(v);
+    else if (tag === "X:") s.myths.push(v);
+    else if (tag === "H:") { const [name, when, how] = v.split("|").map((x) => x.trim()); s.thinkers.push({ name, when, how, school: s.id }); }
+  }
+  return schools;
+}

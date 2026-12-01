@@ -57,11 +57,24 @@ export const QUOTES = [
   { id: "knowledge", school: "confucian", text: "Knowing what you know, and knowing what you don't: that is knowledge.", who: "Confucius", work: "Analects" },
   { id: "better", school: "confucian", text: "When you meet someone better than you, think about becoming like them.", who: "Confucius", work: "Analects" },
   { id: "childheart", school: "confucian", text: "A great person never loses the heart they had as a child.", who: "Mencius", work: "Mencius" },
+  // Pragmatism
+  { id: "difference", school: "pragmatism", text: "Act as if what you do makes a difference. It does.", who: "William James", work: "attributed" },
+  { id: "flywheel", school: "pragmatism", text: "Habit is the enormous flywheel of society. Make the useful things automatic, as early as you can.", who: "William James", work: "The Principles of Psychology" },
+  { id: "forked", school: "pragmatism", text: "Thinking begins at a fork in the road. Pick a way, test it, and learn.", who: "John Dewey", work: "How We Think" },
+  // Transcendentalism
+  { id: "trustthyself", school: "transcendentalism", text: "Trust thyself: every heart vibrates to that iron string.", who: "Ralph Waldo Emerson", work: "Self-Reliance" },
+  { id: "deliberately", school: "transcendentalism", text: "I went to the woods because I wished to live deliberately.", who: "Henry David Thoreau", work: "Walden" },
+  { id: "simplify", school: "transcendentalism", text: "Our life is frittered away by detail. Simplify, simplify.", who: "Henry David Thoreau", work: "Walden" },
+  // Cynicism
+  { id: "sun", school: "cynicism", text: "Stand out of my sun.", who: "Diogenes", work: "to Alexander the Great" },
+  { id: "refused", school: "cynicism", text: "I'm practising being refused.", who: "Diogenes", work: "begging from a statue" },
+  { id: "needlittle", school: "cynicism", text: "The gods need nothing; those most like them need very little.", who: "Diogenes", work: "Diogenes Laërtius, Lives" },
 ];
 
 export const SCHOOL_NAMES = {
   stoicism: "Stoicism", taoism: "Taoism", absurdism: "Existentialism", buddhism: "Buddhism and Zen",
   greek: "Greek philosophy", warrior: "The warrior's way", confucian: "Confucianism",
+  pragmatism: "Pragmatism", transcendentalism: "Transcendentalism", cynicism: "Cynicism",
 };
 
 function hash(s) {

@@ -4,7 +4,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { SCHOOLS, SITUATIONS, schoolById } from "../game/philo";
+import { PROBLEMS, SCHOOLS, SITUATIONS, THINKERS, problemById, schoolById, thinkerOfDay } from "../game/philo";
+import { doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { db } from "../lib/firebase";
+import { todayKey } from "../game/quests";
 import { completeQuest, currentDay } from "../lib/day";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Coins, Frame, Label, SysButton } from "./sys";
@@ -51,16 +54,68 @@ function Section({ label, children }) {
   );
 }
 
+// A list with small diamond bullets.
+function Bullets({ items, strong }) {
+  const { color, font } = useTheme();
+  return (
+    <Frame cut={10} contentStyle={{ padding: 14, gap: 8 }}>
+      {items.map((x, i) => (
+        <View key={i} style={{ flexDirection: "row", gap: 10 }}>
+          <View style={{ width: 6, height: 6, marginTop: 8, backgroundColor: color.frame, transform: [{ rotate: "45deg" }] }} />
+          <Text style={{ flex: 1, fontFamily: strong ? font.bodyMedium : font.body, fontSize: 15, lineHeight: 22, color: strong ? "#FFFFFF" : color.text }}>{x}</Text>
+        </View>
+      ))}
+    </Frame>
+  );
+}
+
+function Thinker({ x }) {
+  const { color, font } = useTheme();
+  return (
+    <View style={{ gap: 3, paddingVertical: 10, borderTopWidth: 1, borderTopColor: color.line }}>
+      <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{x.name}</Text>
+      <Text style={{ fontFamily: font.body, fontSize: 12, color: color.accent }}>{x.when}</Text>
+      <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 21, color: color.text }}>{x.how}</Text>
+    </View>
+  );
+}
+
 function Body({ children, muted, italic }) {
   const { color, font } = useTheme();
   return <Text style={{ fontFamily: font.body, fontSize: 16, lineHeight: 25, color: muted ? color.muted : color.text, fontStyle: italic ? "italic" : "normal" }}>{children}</Text>;
 }
 
-function Home({ player, go }) {
+function Home({ user, player, go }) {
   const { color, font } = useTheme();
+  const on = !!player?.philoMorning;
+  const today = thinkerOfDay(todayKey(), player?.profile?.schools);
   return (
     <>
       <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.muted }}>{t.philo.homeSub}</Text>
+      <Section label={t.philo.struggle}>
+        <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{t.philo.struggleSub}</Text>
+        <Frame cut={12} contentStyle={{ paddingHorizontal: 14, paddingVertical: 4 }}>
+          {PROBLEMS.map((p, i) => <Row key={p.id} first={i === 0} title={p.problem} sub={p.schools.map((s) => schoolById[s]?.name).filter(Boolean).join(" · ")} onPress={() => go({ kind: "problem", id: p.id })} />)}
+        </Frame>
+      </Section>
+      <Section label={t.philo.morningTitle}>
+        <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
+          <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{t.philo.morningSub}</Text>
+          <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} onPress={() => { tapFeel(); setDoc(doc(db, "players", user.uid), { philoMorning: !on, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {}); }}
+            style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <View style={{ width: 44, height: 26, borderRadius: 13, padding: 3, backgroundColor: on ? color.accent : "rgba(159,203,255,0.2)", alignItems: on ? "flex-end" : "flex-start" }}>
+              <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: "#FFFFFF" }} />
+            </View>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{on ? t.philo.morningOn : t.philo.morningOff}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => go({ kind: "school", id: today.school })} style={{ gap: 3 }}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 11, letterSpacing: 1.5, color: color.hi }}>{t.philo.todayThinker}</Text>
+            <Text style={{ fontFamily: font.bold, fontSize: 16, color: "#FFFFFF" }}>{`${today.name} · ${today.schoolName}`}</Text>
+            <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 21, color: color.text }}>{today.how}</Text>
+            {today.question ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 21, color: color.accent }}>{today.question}</Text> : null}
+          </Pressable>
+        </Frame>
+      </Section>
       <Section label={t.philo.situations}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {SITUATIONS.map((s) => (
@@ -70,6 +125,11 @@ function Home({ player, go }) {
             </Pressable>
           ))}
         </View>
+      </Section>
+      <Section label={fill(t.philo.thinkers, { n: THINKERS.length })}>
+        <Frame cut={12} contentStyle={{ paddingHorizontal: 14, paddingVertical: 4 }}>
+          {SCHOOLS.map((s, i) => <Row key={s.id} first={i === 0} title={s.name} sub={(s.thinkers ?? []).map((x) => x.name).join(", ")} onPress={() => go({ kind: "school", id: s.id, at: "thinkers" })} />)}
+        </Frame>
       </Section>
       <Section label={t.philo.schools}>
         <Frame cut={12} contentStyle={{ paddingHorizontal: 14, paddingVertical: 4 }}>
@@ -90,9 +150,20 @@ function School({ player, id, go }) {
   return (
     <>
       <Text style={{ fontFamily: font.body, fontSize: 13, color: color.accent }}>{`${s.who}. ${s.when}`}</Text>
+      {s.define?.length ? <Section label={t.philo.whatItIs}>{s.define.map((p, i) => <Body key={i}>{p}</Body>)}</Section> : null}
+      {s.whenHelps?.length ? <Section label={t.philo.whenHelps}><Bullets items={s.whenHelps} strong /></Section> : null}
+      {s.why?.length ? <Section label={t.philo.whyHelps}><Bullets items={s.why} /></Section> : null}
+      {s.use?.length ? <Section label={t.philo.howUse}><Bullets items={s.use} /></Section> : null}
+      {s.ask?.length ? <Section label={t.philo.askYourself}><Bullets items={s.ask} strong /></Section> : null}
       <Section label={t.philo.overview}>
         {s.overview.map((p, i) => <Body key={i}>{p}</Body>)}
       </Section>
+      {s.thinkers?.length ? (
+        <Section label={t.philo.theThinkers}>
+          <Frame cut={12} contentStyle={{ paddingHorizontal: 14, paddingBottom: 4 }}>{s.thinkers.map((x) => <Thinker key={x.name} x={x} />)}</Frame>
+        </Section>
+      ) : null}
+      {s.myths?.length ? <Section label={t.philo.myths}><Bullets items={s.myths} /></Section> : null}
       <Section label={t.philo.ideas}>
         <Frame cut={10} contentStyle={{ padding: 14, gap: 8 }}>
           {s.ideas.map((x, i) => (
@@ -207,6 +278,34 @@ function Lesson({ user, player, id, n, go }) {
   );
 }
 
+function Problem({ player, id, go }) {
+  const { color, font } = useTheme();
+  const p = problemById[id];
+  const [sid, n] = p.start;
+  const first = schoolById[sid]?.lessons[n];
+  return (
+    <>
+      <Body>{p.why}</Body>
+      {first ? (
+        <Section label={t.philo.startHere}>
+          <Frame cut={12} contentStyle={{ paddingHorizontal: 14, paddingVertical: 4 }}>
+            <Row first done={readSet(player, sid).has(n)} title={first.title} sub={`${schoolById[sid].name}: ${first.intro}`} onPress={() => go({ kind: "lesson", id: sid, n })} />
+          </Frame>
+        </Section>
+      ) : null}
+      {p.schools.map((s) => schoolById[s]).filter(Boolean).map((s) => (
+        <Section key={s.id} label={s.name}>
+          <Frame cut={12} contentStyle={{ padding: 14, gap: 8 }}>
+            {s.define?.[0] ? <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 21, color: color.text }}>{s.define[0]}</Text> : null}
+            {s.ask?.[0] ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 21, color: color.accent }}>{s.ask[0]}</Text> : null}
+            <SysButton label={fill(t.philo.openSchool, { name: s.name })} tone={color.line} onPress={() => go({ kind: "school", id: s.id })} />
+          </Frame>
+        </Section>
+      ))}
+    </>
+  );
+}
+
 function Situation({ player, id, go }) {
   const { color, font } = useTheme();
   const sit = SITUATIONS.find((s) => s.id === id);
@@ -235,6 +334,7 @@ export default function Philosophy({ user, player, onClose, start }) {
     if (top.kind === "school") return schoolById[top.id].name;
     if (top.kind === "lesson") return schoolById[top.id].lessons[top.n].title;
     if (top.kind === "situation") return t.philo.situationNames[top.id];
+    if (top.kind === "problem") return problemById[top.id].problem;
     return t.philo.title;
   }, [top]);
   const backLabel = stack.length > 1 ? (stack[stack.length - 2].kind === "home" ? t.philo.title : stack[stack.length - 2].kind === "school" ? schoolById[stack[stack.length - 2].id].name : t.philo.back) : t.learn.title;
@@ -248,7 +348,8 @@ export default function Philosophy({ user, player, onClose, start }) {
               <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{`‹ ${backLabel}`}</Text>
             </Pressable>
             <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 26, lineHeight: 32, color: "#FFFFFF" }}>{title}</Text>
-            {top.kind === "home" ? <Home player={player} go={go} /> : null}
+            {top.kind === "home" ? <Home user={user} player={player} go={go} /> : null}
+            {top.kind === "problem" ? <Problem player={player} id={top.id} go={go} /> : null}
             {top.kind === "school" ? <School player={player} id={top.id} go={go} /> : null}
             {top.kind === "lesson" ? <Lesson key={`${top.id}${top.n}`} user={user} player={player} id={top.id} n={top.n} go={go} /> : null}
             {top.kind === "situation" ? <Situation player={player} id={top.id} go={go} /> : null}
