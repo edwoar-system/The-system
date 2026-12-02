@@ -27,9 +27,9 @@ function Big({ item, onSay, course }) {
   const { color, font } = useTheme();
   return (
     <View style={{ alignItems: "center", gap: 6 }}>
-      <Text style={{ fontSize: item.front.length > 14 ? 28 : item.front.length > 3 ? 44 : 84, lineHeight: item.front.length > 14 ? 36 : item.front.length > 3 ? 54 : 100, color: "#FFFFFF", textAlign: "center" }}>{item.front}</Text>
+      <Text style={{ fontFamily: course.speech === "none" ? font.num : undefined, fontSize: item.front.length > 14 ? 28 : item.front.length > 3 ? 44 : 84, lineHeight: item.front.length > 14 ? 36 : item.front.length > 3 ? 54 : 100, color: "#FFFFFF", textAlign: "center" }}>{item.front}</Text>
       {item.reading ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 16, color: color.accent }}>{item.reading}</Text> : null}
-      {onSay && canSpeak() ? (
+      {onSay && canSpeak() && course.speech !== "none" ? (
         <Pressable accessibilityRole="button" accessibilityLabel={t.course.listen} onPress={() => say(item.say ?? item.front, course.speech)} hitSlop={8}
           style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: pressed ? "rgba(159,203,255,0.15)" : "transparent" })}>
           <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.text }}>{t.course.listen}</Text>

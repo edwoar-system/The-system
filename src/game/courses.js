@@ -4,7 +4,7 @@
 // Pure: content and rules only. Progress lives in players/{uid}/courses/{courseId} (lib/courses.js).
 
 import { SCHOOLS as PHILO_SCHOOLS } from "./philo";
-import { GRAMMAR, PHRASES, PHRASE_THEMES, RU_ALPHABET, RU_ALPHABET_SETS, RU_WORDS } from "./courseMore";
+import { GRAMMAR, PHRASES, PHRASE_THEMES, PY_SETS, RU_ALPHABET, RU_ALPHABET_SETS, RU_WORDS } from "./courseMore";
 
 // ---- Japanese kana ----
 const ROWS = {
@@ -934,6 +934,11 @@ const PHILO_THINKER_SETS = Array.from({ length: Math.ceil(THINKERS_ALL.length / 
   id: `philo-h-${i + 1}`, stage: "thinkers",
   items: THINKERS_ALL.slice(i * 8, i * 8 + 8).map((x) => ({ id: `philo:h:${x.name}`, front: x.name, reading: `${x.schoolName} · ${x.when}`, back: firstSentence(x.how), note: x.how, say: x.name })),
 }));
+// Programming (Python): read the code, say what it does. No reading aloud (speech "none").
+COURSES.push({ id: "python", name: "Programming (Python)", skill: "coding", speech: "none", stages: ["code"], sets: PY_SETS.map((g) => ({
+  id: `py-${g.theme}`, stage: "code", theme: g.theme, note: g.note,
+  items: g.items.map(([front, , back, note]) => ({ id: `py:${front}`, front: front.replace(/\\n/g, "\n"), back, ...(note ? { note } : {}) })),
+})) });
 COURSES.push({ id: "philosophy", name: "Philosophy: key words and thinkers", skill: "philosophy", speech: "en-US", stages: ["terms", "thinkers"], sets: [...PHILO_TERM_SETS, ...PHILO_THINKER_SETS] });
 
 export const courseById = Object.fromEntries(COURSES.map((c) => [c.id, c]));

@@ -24,6 +24,7 @@ import { leaveHard, startHard } from "../lib/hard";
 import { openBlocking } from "../lib/blocking";
 import HealthPage from "./HealthPage";
 import SystemCheck from "./SystemCheck";
+import Connections from "./Connections";
 import { askLocation, savePlace, setLocationOn } from "../lib/location";
 import { calendarPermission, listCalendars, setCalendarOn } from "../lib/calendar";
 import { setUrgentPerDay } from "../lib/urgent";
@@ -699,6 +700,7 @@ export default function Settings({ user, player, synced }) {
   const [gymOpen, setGymOpen] = useState(false);
   const [healthOpen, setHealthOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
+  const [linksOpen, setLinksOpen] = useState(false);
   const [schedOpen, setSchedOpen] = useState(false);
   const { stamp, track, Provider } = useSavedStamp();
 
@@ -796,6 +798,10 @@ export default function Settings({ user, player, synced }) {
           {pendingSeverity ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, color: color.frame }}>{fill(t.settings.severityNext, { sev: t.penalty.severities[pendingSeverity] })}</Text> : null}
         </View>
       </Section>
+      <Section title={t.connect.title} sub={t.connect.sectionSub} {...fold("links")}>
+        <SysButton label={t.health.open} onPress={() => setLinksOpen(true)} />
+      </Section>
+      {linksOpen ? <Connections user={user} player={player} onClose={() => setLinksOpen(false)} /> : null}
       <Section title={t.check.title} sub={t.check.sectionSub} {...fold("check")}>
         <SysButton label={t.health.open} onPress={() => setCheckOpen(true)} />
       </Section>

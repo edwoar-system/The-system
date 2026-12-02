@@ -23,7 +23,7 @@ export const canSpeak = () => !!S();
 
 export function say(text, language, rate = 0.85) {
   const m = S();
-  if (!m || !text) return false;
+  if (!m || !text || language === "none") return false;
   try {
     m.stop?.();
     m.speak(text, { language, rate });

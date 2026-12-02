@@ -599,3 +599,55 @@ export const RU_WORDS = L(`
 тоже|tozhe|also
 не|ne|not
 `);
+
+// ---- Programming (Python): code on the front, what it does or prints on the back ----
+export const PY_SETS = [
+  { theme: "basics", note: "Python runs your lines top to bottom. print() shows something on the screen. A variable is a name for a value: x = 5 stores 5 under the name x. Text goes in quotes (a string); numbers don't.", items: L(`
+print("Hi")||Shows: Hi|print() writes to the screen
+x = 5||Stores 5 in the variable x|= means "store", not "equals"
+print(x + 2)||Shows: 7|uses the value stored in x
+name = "Mia"||Stores the text Mia|text (a string) goes in quotes
+print("Hi " + name)||Shows: Hi Mia|+ joins strings
+print(7 / 2)||Shows: 3.5|/ always gives a decimal
+print(7 // 2)||Shows: 3|// divides and drops the decimals
+print(7 % 2)||Shows: 1|% gives the remainder
+`) },
+  { theme: "logic", note: "if runs a block only when a condition is True. The block is the indented lines below it. == compares (is it equal?), = stores. elif and else catch the other cases.", items: L(`
+5 > 3||True|comparisons give True or False
+5 == 5||True|== asks "is it equal?"
+5 != 4||True|!= means "not equal"
+if age >= 18:||Runs the indented lines only if age is 18 or more|the colon starts a block
+else:||Runs when the if was False|
+x > 0 and x < 10||True if x is between 1 and 9|and: both must be true
+x < 0 or x > 10||True if x is outside 0–10|or: one is enough
+not True||False|not flips it
+`) },
+  { theme: "loops", note: "A loop repeats a block. for goes through every item (or a range of numbers); while repeats as long as a condition stays True. range(3) gives 0, 1, 2: it starts at 0 and stops before 3.", items: L(`
+for i in range(3): print(i)||Shows 0, 1, 2|range stops before the end
+for i in range(1, 4): print(i)||Shows 1, 2, 3|start at 1, stop before 4
+for c in "hey": print(c)||Shows h, e, y|loops over letters
+while n > 0: n = n - 1||Counts n down to 0|stops when the condition is False
+break||Leaves the loop right away|
+continue||Skips to the next round of the loop|
+total = 0\\nfor n in [1, 2, 3]: total += n||total becomes 6|+= adds to what's there
+`) },
+  { theme: "lists", note: "A list holds several values in order: [1, 2, 3]. Positions start at 0. A dict stores pairs: a key and its value, like a word and its meaning.", items: L(`
+nums = [4, 8, 15]||A list of three numbers|square brackets
+nums[0]||4|the first item is at position 0
+nums[-1]||15|-1 is the last item
+nums.append(16)||Adds 16 to the end|
+len(nums)||How many items: 4 (after the append)|len works on strings too
+ages = {"Mia": 16}||A dict: Mia → 16|curly brackets, key: value
+ages["Mia"]||16|look up by key
+"Mia" in ages||True|in checks if a key exists
+`) },
+  { theme: "functions", note: "A function is a named block you can run again and again. def defines it, the names in brackets are its inputs (parameters), and return gives a value back.", items: L(`
+def double(n):\\n    return n * 2||Defines a function that doubles a number|def + name + inputs + colon
+double(4)||8|calling the function
+def hi(name="you"):||An input with a default value|hi() uses "you"
+return||Sends a value back and ends the function|
+input("Name? ")||Asks the user to type something|it always gives back a string
+int("42")||42 as a number|turns text into a whole number
+str(42)||"42" as text|turns a number into text
+`) },
+];
