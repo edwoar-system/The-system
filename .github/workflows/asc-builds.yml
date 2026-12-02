@@ -1,0 +1,59 @@
+name: App Store Connect builds
+
+# Lists the latest builds in App Store Connect (version, build, processing, encryption answer, TestFlight state)
+# and the TestFlight groups, and adds every valid build to the internal groups so testers see it.
+# Runs when .github/asc-check changes on dev. Uses the ASC_* secrets; nothing is printed from them.
+on:
+  push:
+    branches: [dev]
+    paths: [".github/asc-check"]
+
+jobs:
+  builds:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install pyjwt cryptography requests
+      - env:
+          ASC_API_KEY: ${{ secrets.ASC_API_KEY }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APP_ID: "6839325471"
+        shell: python
+        run: |
+          import os, time, jwt, requests
+          now = int(time.time())
+          token = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": now, "exp": now + 1000, "aud": "appstoreconnect-v1"},
+                             os.environ["ASC_API_KEY"], algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"]})
+          H = {"Authorization": f"Bearer {token}"}
+          B = "https://api.appstoreconnect.apple.com/v1"
+          app = os.environ["APP_ID"]
+          r = requests.get(f"{B}/builds", headers=H, params={"filter[app]": app, "sort": "-uploadedDate", "limit": 10,
+                           "include": "preReleaseVersion,buildBetaDetail", "fields[preReleaseVersions]": "version"})
+          print("builds status", r.status_code)
+          data = r.json()
+          inc = {(x["type"], x["id"]): x for x in data.get("included", [])}
+          builds = data.get("data", [])
+          for b in builds:
+            a = b["attributes"]
+            pv = b["relationships"]["preReleaseVersion"]["data"]
+            ver = inc.get(("preReleaseVersions", pv["id"]), {}).get("attributes", {}).get("version") if pv else "?"
+            bd = b["relationships"]["buildBetaDetail"]["data"]
+            beta = inc.get(("buildBetaDetails", bd["id"]), {}).get("attributes", {}) if bd else {}
+            print(f"{ver} ({a.get('version')}) processing={a.get('processingState')} expired={a.get('expired')} "
+                  f"encryptionAnswer={a.get('usesNonExemptEncryption')} internal={beta.get('internalBuildState')} external={beta.get('externalBuildState')} uploaded={a.get('uploadedDate')}")
+          g = requests.get(f"{B}/apps/{app}/betaGroups", headers=H).json().get("data", [])
+          for x in g:
+            print("group", x["attributes"]["name"], "internal" if x["attributes"].get("isInternalGroup") else "external",
+                  "autoAddNewBuilds" if x["attributes"].get("hasAccessToAllBuilds") else "picked builds only")
+          # Answer the export question (the app only uses standard HTTPS) and add valid builds to the internal groups.
+          for b in builds:
+            a = b["attributes"]
+            if a.get("processingState") != "VALID" or a.get("expired"):
+              continue
+            if a.get("usesNonExemptEncryption") is None:
+              p = requests.patch(f"{B}/builds/{b['id']}", headers=H, json={"data": {"type": "builds", "id": b["id"], "attributes": {"usesNonExemptEncryption": False}}})
+              print("answered encryption for build", a.get("version"), p.status_code)
+            for x in g:
+              if x["attributes"].get("isInternalGroup") and not x["attributes"].get("hasAccessToAllBuilds"):
+                p = requests.post(f"{B}/betaGroups/{x['id']}/relationships/builds", headers=H, json={"data": [{"type": "builds", "id": b["id"]}]})
+                print("added build", a.get("version"), "to", x["attributes"]["name"], p.status_code)
