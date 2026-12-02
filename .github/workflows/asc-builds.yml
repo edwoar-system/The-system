@@ -57,3 +57,21 @@ jobs:
               if x["attributes"].get("isInternalGroup") and not x["attributes"].get("hasAccessToAllBuilds"):
                 p = requests.post(f"{B}/betaGroups/{x['id']}/relationships/builds", headers=H, json={"data": [{"type": "builds", "id": b["id"]}]})
                 print("added build", a.get("version"), "to", x["attributes"]["name"], p.status_code)
+          # The newest valid build also goes to the external groups (your testers): it needs "what to test" text
+          # and Apple's beta review; after approval it shows in TestFlight for everyone in the group.
+          newest = next((b for b in builds if b["attributes"].get("processingState") == "VALID" and not b["attributes"].get("expired")), None)
+          if newest:
+            bid = newest["id"]; num = newest["attributes"].get("version")
+            locs = requests.get(f"{B}/builds/{bid}/betaBuildLocalizations", headers=H).json().get("data", [])
+            text = "New: sick mode, System check (Settings), camera push-up counter, Health steps, competitions, Russian and Python courses, deeper philosophy."
+            if not locs:
+              p = requests.post(f"{B}/betaBuildLocalizations", headers=H, json={"data": {"type": "betaBuildLocalizations", "attributes": {"locale": "en-US", "whatsNew": text}, "relationships": {"build": {"data": {"type": "builds", "id": bid}}}}})
+              print("what to test", p.status_code, p.text[:200] if p.status_code >= 300 else "")
+            for x in g:
+              if not x["attributes"].get("isInternalGroup"):
+                p = requests.post(f"{B}/betaGroups/{x['id']}/relationships/builds", headers=H, json={"data": [{"type": "builds", "id": bid}]})
+                print("added newest build", num, "to", x["attributes"]["name"], p.status_code, p.text[:200] if p.status_code >= 300 else "")
+            p = requests.post(f"{B}/betaAppReviewSubmissions", headers=H, json={"data": {"type": "betaAppReviewSubmissions", "relationships": {"build": {"data": {"type": "builds", "id": bid}}}}})
+            print("beta review submission", num, p.status_code, p.text[:300] if p.status_code >= 300 else "")
+            st = requests.get(f"{B}/builds/{bid}/buildBetaDetail", headers=H).json().get("data", {}).get("attributes", {})
+            print("now: external", st.get("externalBuildState"))
