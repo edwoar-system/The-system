@@ -9,6 +9,7 @@ import { quickLog, quickUndo } from "../lib/quick";
 import { tapFeel } from "../lib/haptics";
 import WindDown from "./WindDown";
 import HealthPage from "./HealthPage";
+import { SickSheet } from "./Sick";
 import { fmtSteps, stepGoal, useSteps } from "../lib/health";
 import { JOURNAL_FROM_HOUR } from "../game/journal";
 import { saidGoodnight } from "../game/night";
@@ -31,6 +32,10 @@ function Glass({ level, c, w }) {
 function Dusk({ c }) {
   return <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M3 18h18M6 21h12M16 14.5A5 5 0 0 1 9.5 8a5 5 0 1 0 6.5 6.5z" fill="none" stroke={c} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" /></Svg>;
 }
+// Sick: a thermometer.
+function Thermo({ c }) {
+  return <Svg width={16} height={20} viewBox="0 0 24 24"><Path d="M10 4a2 2 0 0 1 4 0v10.3a4 4 0 1 1-4 0zM12 15v-5" fill="none" stroke={c} strokeWidth={1.6} strokeLinecap="round" /></Svg>;
+}
 // Steps: a footprint.
 function Foot({ c }) {
   return <Svg width={18} height={20} viewBox="0 0 24 24"><Path d="M8 3c2 0 3 2.5 3 5s-1 4-3 4-3-1.5-3-4 1-5 3-5zM6 14h4l-.5 4a2 2 0 0 1-3 0zM16 7c2 0 3 2.5 3 5s-1 4-3 4-3-1.5-3-4 1-5 3-5zM14 18h4l-.5 3a2 2 0 0 1-3 0z" fill="none" stroke={c} strokeWidth={1.5} strokeLinejoin="round" /></Svg>;
@@ -49,6 +54,8 @@ export default function BodyIcons({ user, player, onSleep, onMore }) {
   const [busy, setBusy] = useState(false);
   const [wind, setWind] = useState(false);
   const [health, setHealth] = useState(false);
+  const [sick, setSick] = useState(false);
+  const isSick = !!player?.sick?.since;
   const steps = useSteps(user?.uid, player);
   const goal = stepGoal(player);
   const { effects, bars } = statusEffects(player);
@@ -88,6 +95,10 @@ export default function BodyIcons({ user, player, onSleep, onMore }) {
           <Dusk c={evening ? "#FFFFFF" : color.text} />
           <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: evening ? "#FFFFFF" : color.text }}>{asleep ? "✓" : t.bodyIcons.windShort}</Text>
         </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={isSick ? t.sick.pillOn : t.sick.pill} onPress={() => setSick(true)}
+          style={({ pressed }) => ({ ...pill, paddingHorizontal: 9, borderColor: isSick ? color.gold : pill.borderColor, backgroundColor: pressed ? "rgba(159,203,255,0.14)" : "transparent" })}>
+          <Thermo c={isSick ? color.gold : color.muted} />
+        </Pressable>
         <Pressable accessibilityRole="button" onPress={onMore} style={{ flex: 1, minHeight: 40, justifyContent: "center" }}>
           <Text numberOfLines={2} style={{ fontFamily: font.bodyBold, fontSize: 11, lineHeight: 15, color: color.muted, textAlign: "right" }}>
             {effects.filter((e) => e.pct).map((e) => `${e.pct > 0 ? "▲" : "▼"} ${t.effects.names[e.id]} ${e.pct > 0 ? "+" : "−"}${Math.abs(e.pct)}%`).join("  ")}
@@ -96,6 +107,7 @@ export default function BodyIcons({ user, player, onSleep, onMore }) {
       </View>
       {wind ? <WindDown user={user} player={player} onClose={() => setWind(false)} /> : null}
       {health ? <HealthPage user={user} player={player} onClose={() => setHealth(false)} /> : null}
+      {sick ? <SickSheet user={user} player={player} onClose={() => setSick(false)} /> : null}
     </View>
   );
 }

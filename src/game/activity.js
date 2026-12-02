@@ -36,7 +36,8 @@ const plan = (profile, area) => profile?.activity?.[area] ?? null;
 export const hasPlan = (profile, area) => { const p = plan(profile, area); return !!p && p.want != null && p.now != null; };
 
 // The target for each week, from the start through the weeks in hist, and this week's target last.
-export function targets(profile, area, hist = []) {
+// sickLog: weeks with 2+ sick days keep the same target (being ill never lowers it).
+export function targets(profile, area, hist = [], sickLog = []) {
   const p = plan(profile, area);
   if (!p || p.want == null || p.now == null) return [];
   const want = Math.max(0, Math.min(7, p.want));
@@ -49,6 +50,8 @@ export function targets(profile, area, hist = []) {
     if (startKey && h.key < startKey) continue; // weeks before the plan was made don't count
     out.push(t);
     const done = h[area] ?? 0;
+    const sickDays = sickLog.filter((d) => d >= h.key && d <= nextMonday(h.key)).length;
+    if (sickDays >= 2 && done < t) continue;
     if (done >= t) t = Math.min(want, t + 1);
     else if (done < t / 2) t = Math.max(floor, t - 1);
   }
@@ -56,7 +59,7 @@ export function targets(profile, area, hist = []) {
   return out;
 }
 
-export const weekTarget = (profile, area, hist) => targets(profile, area, hist).at(-1) ?? null;
+export const weekTarget = (profile, area, hist, sickLog = []) => targets(profile, area, hist, sickLog).at(-1) ?? null;
 
 // This week so far for one area: { target, done, want, left (days left incl. today), behind }.
 export function weekState(player, area, today) {
@@ -64,7 +67,7 @@ export function weekState(player, area, today) {
   const key = mondayOf(today);
   const week = player.actWeek?.key === key ? player.actWeek : null;
   const done = week?.days?.[area]?.length ?? 0;
-  const target = weekTarget(player.profile, area, player.actHist ?? []);
+  const target = weekTarget(player.profile, area, player.actHist ?? [], player.sickLog ?? []);
   const dow = (new Date(`${today}T12:00:00`).getDay() + 6) % 7; // 0 = Monday
   const left = 7 - dow;
   const doneToday = week?.days?.[area]?.includes(today) ?? false;
@@ -112,6 +115,7 @@ export function weeksToGoal(profile, area, hist) {
 // Skills to push on the board when an area is behind this week (the board picks them more often).
 export function behindSkills(player, today) {
   const out = [];
+  if (player?.sick?.since) return out; // sick: no pushing
   for (const a of AREAS) if (weekState(player, a, today)?.behind) out.push(...AREA_SKILLS[a]);
   return out;
 }

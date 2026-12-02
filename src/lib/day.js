@@ -32,6 +32,7 @@ import { CHALLENGE_COINS, CHALLENGE_XP, FULL_MORNING_COINS, FULL_MORNING_XP, isF
 import { plannedOn } from "../game/weekplan";
 import { applyMoves } from "../game/moves";
 import { behindSkills, recordActivity } from "../game/activity";
+import { backEasy, hurts, injuredMuscles, keepStreak, noSport, sickMains, sickNow } from "../game/sick";
 
 export const MAX_GUILD_QUESTS = 6;
 
@@ -131,12 +132,20 @@ export function newDay(player, uid) {
   // Something you planned for today in "This week" (free text) takes its place.
   const weekNow = weekToday(player);
   const weekText = weekNow.find((x) => !x.skill);
-  const side = weekText ? `wk:${weekText.id}` : liked.size ? pickSideQuest({ date, uid, liked, tired, avoid: mains }) : null;
+  // Sick mode (game/sick.js): recovery quests, or your normal board without what hurts and smaller;
+  // the first days back are smaller too.
+  const sick = sickNow(player) ? player.sick : null;
+  const recovery = sickMains(sick);
+  const injured = injuredMuscles(sick?.where);
+  const okSick = (id) => !hurts(getQuest(id, player), injured) && !(noSport(sick) && ["STR", "AGI"].includes(getQuest(id, player)?.stat));
+  const board = recovery ?? (sick || backEasy(player, date) ? (() => { const b = mains.filter(okSick).slice(0, 2); return b.length ? b : ["g:water"]; })() : mains);
+  const side = sick ? null : weekText ? `wk:${weekText.id}` : liked.size ? pickSideQuest({ date, uid, liked, tired, avoid: mains }) : null;
   return {
     date,
     start: { id: "start", done: false },
     end: { id: "end", done: false },
-    mains: mains.map((id) => ({ id, done: false })),
+    mains: board.map((id) => ({ id, done: false })),
+    ...(sick ? { sick: true } : {}),
     ...(side ? { side: { id: side, done: false } } : {}),
     ...(gym ? { gym: { planned: gym.planned, index: gym.index, swapped: gym.swapped, allTired: !!gym.allTired } } : {}),
     // Skills you planned for this weekday (weekly plan) are on the board already, like a quest you asked for.
@@ -144,9 +153,9 @@ export function newDay(player, uid) {
       const byRank = tierForRank(skillView(skill, player?.skills?.[skill]).rank);
       const tier = Math.max(0, Math.min(2, byRank));
       const id = tier && guildQuest(`g:${skill}:${tier}`) ? `g:${skill}:${tier}` : `g:${skill}`;
-      return guildQuest(id) ? { id, done: false, planned: true } : null;
+      return guildQuest(id) && !recovery && okSick(id) ? { id, done: false, planned: true } : null;
     }).filter(Boolean),
-    programs: programs.map((id) => ({ id, done: false })),
+    programs: recovery || noSport(sick) ? [] : programs.map((id) => ({ id, done: false })),
     typeCounts: {},
     mainCoins: 0,
     bonusPaid: false,
@@ -202,7 +211,10 @@ export async function ensureDay(uid) {
     // Streak shield: covers one missed day more than the rules allow (game/streak.js).
     const covered = shieldCover(player);
     const shield = covered ? { streakShields: player.streakShields - 1, lastAllMainsDate: covered, shieldUsed: covered } : {};
-    tx.set(ref, { day: asReplace(player.day, newDay(player, uid)), ...shield, updatedAt: serverTimestamp() }, { merge: true });
+    // Sick: today is a sick day, and the streak stays where it was.
+    const today = todayKey();
+    const sickKeep = sickNow(player) ? { sickLog: [...new Set([...(player.sickLog ?? []), today])].slice(-60), ...(keepStreak(player, today) ?? {}) } : {};
+    tx.set(ref, { day: asReplace(player.day, newDay(player, uid)), ...shield, ...sickKeep, updatedAt: serverTimestamp() }, { merge: true });
   });
 }
 
