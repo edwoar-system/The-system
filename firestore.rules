@@ -46,6 +46,24 @@ service cloud.firestore {
     }
 
     // Competitions (tug of war): only its two players can see or play it. Only friends can be challenged.
+    // Ask your friends: you write it for the friends you have; they can only add one answer of their own.
+    match /asks/{id} {
+      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || request.auth.uid in resource.data.to);
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+        && request.resource.data.text is string && request.resource.data.text.size() <= 200
+        && request.resource.data.to is list && request.resource.data.to.size() <= 50
+        && request.resource.data.answers.size() == 0;
+      allow update: if request.auth != null && (
+        (resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["open"]))
+        || (request.auth.uid in resource.data.to
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["answers"])
+          && request.resource.data.answers.size() == resource.data.answers.size() + 1
+          && request.resource.data.answers[resource.data.answers.size()].uid == request.auth.uid
+          && request.resource.data.answers[resource.data.answers.size()].text.size() <= 200));
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+
     match /duels/{id} {
       allow read: if request.auth != null && request.auth.uid in resource.data.players;
       allow create: if request.auth != null && request.resource.data.a == request.auth.uid
