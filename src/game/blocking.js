@@ -10,7 +10,10 @@
 //     until: null | "morning" (lifted when the morning routine is done) | "quests" (when the main quests are done)
 //     strength: "free" (unlock for free) | "coins" (unlock with coins) | "none" (no way out until it ends)
 //   price, maxUnlocks, unlockMax,              // coins per 15 min, unlocks a day, longest unlock in minutes
-//   unlock: { from, until, date }              // a bought/free unlock: lifts free and coin rules until `until`
+//   unlock: { from, until, date, rules? }      // a bought/free unlock: lifts free and coin rules until `until`
+//                                              // (rules = the ids it lifts; none = all of them)
+//   rule.price, rule.rise                      // a rule's own coins per 15 min, and +rise% for each unlock of it today
+//   ruleUnlocks: { date, n: { [ruleId]: count } }
 //   lockNow: { from, until, apps, strength }   // "Lock in now" and the Wind down sleep lock
 //   exempt: { [ruleId]: until }                // a rule lifted early (morning routine or quests done)
 //   unlocks: { date, n }                       // unlocks used today
@@ -129,7 +132,10 @@ export const unlockActive = (plan, t) => !!(plan?.unlock && t >= (plan.unlock.fr
 // What should be blocked at `t`: { all, sels: [{ sel, shield }], allShield, ruleIds, lock }.
 export function stateAt(plan, t) {
   let active = rulesAt(plan, t).filter(({ rule }) => !((plan.exempt?.[rule.id] ?? 0) > t));
-  if (unlockActive(plan, t)) active = active.filter(({ rule }) => rule.strength === "none");
+  if (unlockActive(plan, t)) {
+    const ids = plan.unlock.rules;
+    active = active.filter(({ rule }) => rule.strength === "none" || (ids && !ids.includes(rule.id)));
+  }
   const lock = lockActive(plan, t) ? plan.lockNow : null;
   const strictest = (list) => [...list].sort((a, b) => RANK[b.rule.strength] - RANK[a.rule.strength] || b.end - a.end)[0];
   const allRules = active.filter(({ rule }) => rule.apps === "all");
@@ -329,20 +335,38 @@ export function priceFactor(limits, profile, t = Date.now(), date) {
   return { factor: 1 + parts.reduce((a, x) => a + x.pct, 0) / 100, parts };
 }
 
-// Can the player unlock now? { ok, coins, pricePer15, factor, parts, max, reason, stillBlocked }.
-// maxUnlocks 0 = no daily limit.
-export function unlockQuote(plan, limits, t = Date.now(), date, profile) {
+// A rule's coins per 15 minutes now: its own price (or the general one), +rise% for each unlock of it today.
+export function rulePrice(rule, limits, date) {
+  if (rule.strength !== "coins") return 0;
+  const base = rule.price ?? { ...DEFAULT_LIMITS, ...(limits ?? {}) }.price;
+  const n = limits?.ruleUnlocks?.date === date ? limits.ruleUnlocks.n?.[rule.id] ?? 0 : 0;
+  return Math.round(base * (1 + ((rule.rise ?? 0) / 100) * n) * 10) / 10;
+}
+
+// What you can unlock right now: one option per rule that blocks (cheapest first). Opening a rule's apps also
+// lifts the rules that block all apps (they'd still block them); "all" lifts everything that can be lifted.
+// Returns { ok, options: [{ id, ruleIds, per15, coins }], coins, pricePer15, factor, parts, max, stillBlocked, left }
+// with the chosen option's numbers on top (`pick` = an option id; default: the cheapest).
+export function unlockQuote(plan, limits, t = Date.now(), date, profile, pick = null) {
   const s = stateAt(plan, t);
   const active = rulesAt(plan, t).filter(({ rule }) => s.ruleIds.includes(rule.id));
-  const liftable = active.filter(({ rule }) => rule.strength !== "none");
+  const liftable = active.filter(({ rule }) => rule.strength !== "none").map(({ rule }) => rule);
   if (!liftable.length) return { ok: false, reason: active.length || s.lock ? "none" : "nothing" };
   const l = { ...DEFAULT_LIMITS, ...(limits ?? {}) };
   const used = limits?.unlocks?.date === date ? limits.unlocks.n ?? 0 : 0;
-  const coins = liftable.some(({ rule }) => rule.strength === "coins");
-  if (coins && l.maxUnlocks > 0 && used >= l.maxUnlocks) return { ok: false, reason: "limit", max: l.maxUnlocks };
-  const stillBlocked = active.length > liftable.length || s.lock;
-  const f = coins ? priceFactor(limits, profile, t, date) : { factor: 1, parts: [] };
-  return { ok: true, coins, pricePer15: coins ? l.price : 0, factor: f.factor, parts: f.parts, max: l.unlockMax, stillBlocked, left: l.maxUnlocks > 0 ? l.maxUnlocks - used : null };
+  const alls = liftable.filter((r) => r.apps === "all");
+  const sum = (rules) => Math.round(rules.reduce((a, r) => a + rulePrice(r, limits, date), 0) * 10) / 10;
+  const option = (id, rules) => ({ id, ruleIds: rules.map((r) => r.id), per15: sum(rules), coins: rules.some((r) => r.strength === "coins") });
+  const options = [];
+  if (alls.length) options.push(option("rest", alls));
+  for (const r of liftable.filter((x) => x.apps !== "all")) options.push(option(r.id, [r, ...alls]));
+  if (options.length > 1) options.push(option("all", liftable));
+  options.sort((a, b) => a.per15 - b.per15 || a.ruleIds.length - b.ruleIds.length);
+  const chosen = options.find((o) => o.id === pick) ?? options[0]; // default: the cheapest
+  if (chosen.coins && l.maxUnlocks > 0 && used >= l.maxUnlocks) return { ok: false, reason: "limit", max: l.maxUnlocks };
+  const stillBlocked = active.length > chosen.ruleIds.length || s.lock;
+  const f = chosen.coins ? priceFactor(limits, profile, t, date) : { factor: 1, parts: [] };
+  return { ok: true, options, chosen: chosen.id, ruleIds: chosen.ruleIds, coins: chosen.coins, pricePer15: chosen.per15, factor: f.factor, parts: f.parts, max: l.unlockMax, stillBlocked, left: l.maxUnlocks > 0 ? l.maxUnlocks - used : null };
 }
 // Coins for `minutes` (any number, 8.5 too): the price per 15 minutes, pro rata, times the surcharges.
 export const unlockPrice = (quote, minutes) => (quote?.coins ? Math.ceil((minutes / 15) * quote.pricePer15 * (quote.factor ?? 1)) : 0);
@@ -371,6 +395,7 @@ export function changeBlocked(plan, oldRule, newRule, { hard = false, now = Date
   if (hard) {
     if (!newRule || !newRule.on) return "hard";
     if (RANK[newRule.strength] < RANK[oldRule.strength]) return "hard";
+    if ((newRule.price ?? 0) < (oldRule.price ?? 0) || (newRule.rise ?? 0) < (oldRule.rise ?? 0)) return "hard";
     if (newRule.apps !== oldRule.apps && oldRule.apps === "all") return "hard";
     if ((oldRule.days ?? []).some((d) => !(newRule.days ?? []).includes(d))) return "hard";
     if (newRule.kind !== oldRule.kind || newRule.from !== oldRule.from || newRule.to !== oldRule.to || newRule.before !== oldRule.before) return "hard";
@@ -386,10 +411,16 @@ export function offBlocked(plan, { hard = false, now = Date.now() } = {}) {
 }
 
 // Presets (from the decided design): nothing blocked by default; these only fill in rules.
-export function preset(name) {
+export function preset(name, names = {}) {
   if (name === "recommended") return [
     makeRule({ kind: "morning", name: "", apps: "pick", to: 10, until: "morning", strength: "coins" }),
     makeRule({ kind: "bedtime", name: "", apps: "all", before: 60, strength: "coins" }),
+  ];
+  // Almost everything, with prices (tiers): you pick the apps of the first two; the last blocks all other apps.
+  if (name === "tiers") return [
+    makeRule({ kind: "window", name: names.social ?? "Social", apps: "pick", from: 0, to: 23 + 59 / 60, strength: "coins", price: 20, rise: 50 }),
+    makeRule({ kind: "window", name: names.fun ?? "Fun", apps: "pick", from: 0, to: 23 + 59 / 60, strength: "coins", price: 10, rise: 25 }),
+    makeRule({ kind: "window", name: names.rest ?? "Everything else", apps: "all", from: 0, to: 23 + 59 / 60, strength: "coins", price: 3, rise: 0 }),
   ];
   if (name === "strict") return [
     makeRule({ kind: "morning", name: "", apps: "all", to: 10, until: "morning", strength: "coins" }),
@@ -435,4 +466,22 @@ export function syncPlan(io, plan, now = Date.now()) {
   io.set(MONITORS_KEY, want);
   io.run(res.current);
   return { ...res, errors };
+}
+
+export const ruleKey = (r) => JSON.stringify([r.kind, r.apps, r.from, r.to, r.before ?? 60, r.until ?? null, r.strength, [...(r.days ?? [])].sort(), r.price ?? null, r.rise ?? 0, r.on]);
+// The same rule twice (same times, days, apps kind, strength, price): returns the ids of the extra copies.
+// Picked-apps copies keep the one that has apps (`hasApps(rule)`), else the first.
+export function duplicateRules(rules, hasApps = () => false) {
+  const groups = {};
+  for (const r of rules ?? []) {
+    const key = ruleKey(r);
+    (groups[key] = groups[key] ?? []).push(r);
+  }
+  const extra = [];
+  for (const list of Object.values(groups)) {
+    if (list.length < 2) continue;
+    const keep = list.find((r) => r.apps === "pick" && hasApps(r)) ?? list[0];
+    list.forEach((r) => { if (r !== keep && !(r.apps === "pick" && hasApps(r))) extra.push(r.id); });
+  }
+  return extra;
 }

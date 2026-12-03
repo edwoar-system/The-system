@@ -323,24 +323,28 @@ export function applyDuePending(uid, player) {
 }
 
 // Unlock for `minutes`: checks the strength, limits and coins again inside a transaction.
-export async function unlockFor(uid, minutes) {
+export async function unlockFor(uid, minutes, pick = null) {
   return runTransaction(db, async (tx) => {
     const snap = await tx.get(ref(uid));
     const p = snap.data() ?? {};
     const now = Date.now();
     const date = todayKey();
     const plan = makePlan(p.blocking, p.profile, now);
-    const quote = unlockQuote(plan, p.blocking, now, date, p.profile);
+    const quote = unlockQuote(plan, p.blocking, now, date, p.profile, pick);
     if (!quote.ok) throw new Error(quote.reason);
     const m = Math.max(1, Math.min(Number(minutes) || 0, quote.max));
     const price = unlockPrice(quote, m);
     if ((p.coins ?? 0) < price) throw new Error("coins");
     const used = p.blocking?.unlocks?.date === date ? p.blocking.unlocks.n ?? 0 : 0;
     const usedMin = p.blocking?.used?.date === date ? p.blocking.used.min ?? 0 : 0;
+    const counts = p.blocking?.ruleUnlocks?.date === date ? { ...(p.blocking.ruleUnlocks.n ?? {}) } : {};
+    quote.ruleIds.forEach((id) => { counts[id] = (counts[id] ?? 0) + 1; });
+    const everything = quote.chosen === "all" || quote.options.length === 1;
     const blocking = {
       ...(p.blocking ?? {}),
-      unlock: { from: now, until: now + Math.round(m * 60000), date },
+      unlock: { from: now, until: now + Math.round(m * 60000), date, ...(everything ? {} : { rules: quote.ruleIds }) },
       unlocks: quote.coins ? { date, n: used + 1 } : p.blocking?.unlocks ?? { date, n: used },
+      ruleUnlocks: { date, n: counts }, // each rule gets dearer with every unlock today (rule.rise)
       used: { date, min: usedMin + m }, // unlocked minutes today (for the "more you use, the dearer" surcharge)
     };
     if (planMonitors(makePlan(blocking, p.profile, now), now).error) throw new Error("full");
