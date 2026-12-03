@@ -32,6 +32,7 @@ import { CHALLENGE_COINS, CHALLENGE_XP, FULL_MORNING_COINS, FULL_MORNING_XP, isF
 import { plannedOn } from "../game/weekplan";
 import { applyMoves } from "../game/moves";
 import { UNDO_MIN, UNDO_SKIP, undoState } from "../game/undo";
+import { MAX_PASSES } from "../game/pass";
 import { behindSkills, recordActivity } from "../game/activity";
 import { backEasy, hurts, injuredMuscles, keepStreak, noSport, sickMains, sickNow } from "../game/sick";
 
@@ -580,6 +581,8 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       ...gearDone,
       coins: (player.coins ?? 0) + coins + bonus + (loot?.coins ?? 0),
       ...(loot?.shield ? { streakShields: Math.min(MAX_SHIELDS, (player.streakShields ?? 0) + loot.shield) } : {}),
+      // A level up brings an emergency pass (you hold at most 2).
+      ...(levelFromXp(totalXp).level > levelFromXp(player.xp ?? 0).level ? { passes: Math.min(MAX_PASSES, (player.passes ?? 0) + 1) } : {}),
       xp: totalXp,
       level: after,
       statXp: { ...(player.statXp ?? {}), [q.stat]: (player.statXp?.[q.stat] ?? 0) + xp },

@@ -1,6 +1,7 @@
 // Buying app time: coins go down, the session starts (or gets longer), and it's written in your quest log.
 import { collection, doc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase";
+import { MAX_PASSES, PASS_PRICE } from "../game/pass";
 import { EFFECT_PRICE, MAX_SHIELDS, NAME_CHANGE_PRICE, NAME_EFFECTS, SHIELD_PRICE, SKINS, skinPrice, activeAppTime, lateExtra, priceFor, refundFor, usedToday } from "../game/shop";
 import { todayKey } from "../game/quests";
 
@@ -68,6 +69,11 @@ function purchase(uid, cost, title, apply) {
 export const buyShield = (uid, title) => purchase(uid, SHIELD_PRICE, title, (p) => {
   if ((p.streakShields ?? 0) >= MAX_SHIELDS) throw new Error("have-shield");
   return { streakShields: (p.streakShields ?? 0) + 1 };
+});
+
+export const buyPass = (uid, title) => purchase(uid, PASS_PRICE, title, (p) => {
+  if ((p.passes ?? 0) >= MAX_PASSES) throw new Error("have-pass");
+  return { passes: (p.passes ?? 0) + 1 };
 });
 
 // Buying a skin also puts it on. Owned skins switch for free.

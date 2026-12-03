@@ -10,6 +10,7 @@ import { currentDay } from "./day";
 import { DEFAULT_LIMITS, LOCK_SEL, priceFactor, actionsFor, blockedNow, exemptionsDue, lockActive, makePlan, offBlocked, planMonitors, selOf, stateAt, syncPlan, unlockPrice, unlockQuote } from "../game/blocking";
 import { todayKey } from "../game/quests";
 import { commitGate, duePatch, loosens, splitPatch } from "../game/commit";
+import { PASS_MIN, passState } from "../game/pass";
 import { MORNING_DEFAULT } from "../game/morning";
 import { QUOTES } from "../game/quotes";
 import { t } from "../i18n";
@@ -352,6 +353,21 @@ export async function unlockFor(uid, minutes, pick = null) {
     if (planMonitors(makePlan(blocking, p.profile, now), now).error) throw new Error("full");
     tx.set(ref(uid), { blocking, coins: (p.coins ?? 0) - price, updatedAt: serverTimestamp() }, { merge: true });
     return { price, until: blocking.unlock.until };
+  });
+}
+
+// Spend an emergency pass: everything opens for PASS_MIN minutes (game/pass.js). Settings stay as they are.
+export async function spendPass(uid) {
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref(uid));
+    const p = snap.data() ?? {};
+    const now = Date.now();
+    const st = passState(p, now);
+    if (!st.ok) throw new Error(st.reason === "week" ? "pass-week" : "pass-none");
+    const until = now + PASS_MIN * 60000;
+    const blocking = { ...(p.blocking ?? {}), unlock: { from: now, until, date: todayKey(), pass: true } };
+    tx.set(ref(uid), { blocking, passes: st.n - 1, passUsedAt: now, updatedAt: serverTimestamp() }, { merge: true });
+    return { until };
   });
 }
 

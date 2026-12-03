@@ -132,11 +132,14 @@ export const unlockActive = (plan, t) => !!(plan?.unlock && t >= (plan.unlock.fr
 // What should be blocked at `t`: { all, sels: [{ sel, shield }], allShield, ruleIds, lock }.
 export function stateAt(plan, t) {
   let active = rulesAt(plan, t).filter(({ rule }) => !((plan.exempt?.[rule.id] ?? 0) > t));
-  if (unlockActive(plan, t)) {
+  // An emergency pass (unlock.pass) opens everything: no-way-out rules and locks too (game/pass.js).
+  const pass = unlockActive(plan, t) && plan.unlock.pass;
+  if (pass) active = [];
+  else if (unlockActive(plan, t)) {
     const ids = plan.unlock.rules;
     active = active.filter(({ rule }) => rule.strength === "none" || (ids && !ids.includes(rule.id)));
   }
-  const lock = lockActive(plan, t) ? plan.lockNow : null;
+  const lock = lockActive(plan, t) && !pass ? plan.lockNow : null;
   const strictest = (list) => [...list].sort((a, b) => RANK[b.rule.strength] - RANK[a.rule.strength] || b.end - a.end)[0];
   const allRules = active.filter(({ rule }) => rule.apps === "all");
   const all = allRules.length > 0 || lock?.apps === "all";
