@@ -89,7 +89,6 @@ function Body({ children, muted, italic }) {
 
 function Home({ user, player, go, onFlashcards }) {
   const { color, font } = useTheme();
-  const on = !!player?.philoMorning;
   const today = thinkerOfDay(todayKey(), player?.profile?.schools);
   return (
     <>
@@ -112,13 +111,18 @@ function Home({ user, player, go, onFlashcards }) {
       <Section label={t.philo.morningTitle}>
         <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
           <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{t.philo.morningSub}</Text>
-          <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} onPress={() => { tapFeel(); setDoc(doc(db, "players", user.uid), { philoMorning: !on, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {}); }}
-            style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <View style={{ width: 44, height: 26, borderRadius: 13, padding: 3, backgroundColor: on ? color.accent : "rgba(159,203,255,0.2)", alignItems: on ? "flex-end" : "flex-start" }}>
-              <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: "#FFFFFF" }} />
-            </View>
-            <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{on ? t.philo.morningOn : t.philo.morningOff}</Text>
-          </Pressable>
+          {/* Your choice: nothing, the thinker of the day (short), or the next morning path lesson (long). */}
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {[["off", false], ["thinker", true], ["path", "path"]].map(([k, v]) => {
+              const sel = (player?.philoMorning ?? false) === v || (k === "thinker" && player?.philoMorning === true);
+              return (
+                <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: sel }} onPress={() => { tapFeel(); setDoc(doc(db, "players", user.uid), { philoMorning: v, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {}); }}
+                  style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: sel ? color.frame : color.line, backgroundColor: sel ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: sel ? "#FFFFFF" : color.text }}>{t.philo.morningKinds[k]}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
           <Pressable accessibilityRole="button" onPress={() => go({ kind: "school", id: today.school })} style={{ gap: 3 }}>
             <Text style={{ fontFamily: font.bodyBold, fontSize: 11, letterSpacing: 1.5, color: color.hi }}>{t.philo.todayThinker}</Text>
             <Text style={{ fontFamily: font.bold, fontSize: 16, color: "#FFFFFF" }}>{`${today.name} · ${today.schoolName}`}</Text>

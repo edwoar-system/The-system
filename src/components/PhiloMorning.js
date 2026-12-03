@@ -27,8 +27,8 @@ export default function PhiloMorning({ user, player }) {
   const today = todayKey();
   if (!player?.philoMorning || player?.philoSeen === today || new Date().getHours() >= 12) return open ? <Philosophy user={user} player={player} start={open} onClose={() => setOpen(null)} /> : null;
   const x = thinkerOfDay(today, player?.profile?.schools);
-  // The morning path first (one long lesson a morning); once it's all read, the thinker of the day.
-  const lesson = nextLesson(player);
+  // Your choice in Philosophy: the next morning path lesson ("path"), or the thinker of the day (true).
+  const lesson = player?.philoMorning === "path" ? nextLesson(player) : null;
   // The 5-minute quest: read, think, write one honest answer. Counts as a philosophy session.
   async function finish() {
     if (busy || !answer.trim()) return;

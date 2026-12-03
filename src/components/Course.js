@@ -11,7 +11,26 @@ import { Frame, Glow, Label, SysButton } from "./sys";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 import QuestsToggle from "./QuestsToggle";
+import { doc, serverTimestamp, updateDoc } from "firebase/firestore";
+import { db } from "../lib/firebase";
 import SwipeBack from "./SwipeBack";
+
+// "A bit every morning": a card on Quests until noon that opens this course (players.morningCourses).
+function MorningToggle({ user, player, id }) {
+  const { color, font } = useTheme();
+  const list = player.morningCourses ?? [];
+  const on = list.includes(id);
+  const flip = () => updateDoc(doc(db, "players", user.uid), { morningCourses: on ? list.filter((x) => x !== id) : [...list, id].slice(-3), updatedAt: serverTimestamp() }).catch(() => {});
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 4 }}>
+      <Text style={{ flex: 1, fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{on ? t.morningCourse.onSub : t.morningCourse.offSub}</Text>
+      <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={t.morningCourse.label} onPress={flip}
+        style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+        <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.text }}>{on ? t.morningCourse.on : t.morningCourse.off}</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
@@ -38,6 +57,7 @@ export default function Course({ user, player = null, course, onClose }) {
           <Text accessibilityRole="header" style={{ textAlign: "center", fontFamily: font.bold, fontSize: 26, color: "#FFFFFF" }}>{fill(t.course.title, { name: course.name })}</Text>
           <Text style={{ textAlign: "center", fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{t.course.how}</Text>
           {course.skill ? <QuestsToggle user={user} player={player} skill={course.skill} /> : null}
+          {player ? <MorningToggle user={user} player={player} id={course.id} /> : null}
 
           <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
