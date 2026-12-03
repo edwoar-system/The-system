@@ -12,6 +12,8 @@ import { completeQuest, currentDay } from "../lib/day";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Coins, Frame, Label, SysButton } from "./sys";
 import SwipeBack from "./SwipeBack";
+import { Combo, ComboList, OwnLesson, OwnList, PathHome, PathLesson, PathList, Toolbox } from "./PhiloPath";
+import { comboById, pathById } from "../game/philo/path";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 
@@ -92,6 +94,7 @@ function Home({ user, player, go, onFlashcards }) {
   return (
     <>
       <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.muted }}>{t.philo.homeSub}</Text>
+      <PathHome user={user} player={player} go={go} />
       {onFlashcards ? (
         <Section label={t.philo.flashTitle}>
           <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
@@ -343,6 +346,13 @@ export default function Philosophy({ user, player, onClose, start, onFlashcards 
     if (top.kind === "lesson") return schoolById[top.id].lessons[top.n].title;
     if (top.kind === "situation") return t.philo.situationNames[top.id];
     if (top.kind === "problem") return problemById[top.id].problem;
+    if (top.kind === "path") return pathById[top.id].title;
+    if (top.kind === "pathList") return t.path.all;
+    if (top.kind === "toolbox") return t.path.toolbox;
+    if (top.kind === "comboList") return t.path.useTitle;
+    if (top.kind === "combo") return comboById[top.id].title;
+    if (top.kind === "ownList") return t.path.own;
+    if (top.kind === "own") return t.path.ownLabel;
     return t.philo.title;
   }, [top]);
   const backLabel = stack.length > 1 ? (stack[stack.length - 2].kind === "home" ? t.philo.title : stack[stack.length - 2].kind === "school" ? schoolById[stack[stack.length - 2].id].name : t.philo.back) : t.learn.title;
@@ -361,6 +371,13 @@ export default function Philosophy({ user, player, onClose, start, onFlashcards 
             {top.kind === "school" ? <School player={player} id={top.id} go={go} /> : null}
             {top.kind === "lesson" ? <Lesson key={`${top.id}${top.n}`} user={user} player={player} id={top.id} n={top.n} go={go} /> : null}
             {top.kind === "situation" ? <Situation player={player} id={top.id} go={go} /> : null}
+            {top.kind === "path" ? <PathLesson key={top.id} user={user} player={player} lesson={pathById[top.id]} go={go} /> : null}
+            {top.kind === "pathList" ? <PathList player={player} go={go} /> : null}
+            {top.kind === "toolbox" ? <Toolbox player={player} go={go} /> : null}
+            {top.kind === "comboList" ? <ComboList go={go} /> : null}
+            {top.kind === "combo" ? <Combo key={top.id} user={user} id={top.id} /> : null}
+            {top.kind === "ownList" ? <OwnList user={user} player={player} go={go} /> : null}
+            {top.kind === "own" ? <OwnLesson key={top.id} user={user} player={player} id={top.id} go={go} /> : null}
           </ScrollView>
         </View>
       </SwipeBack>

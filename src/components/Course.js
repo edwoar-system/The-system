@@ -10,11 +10,12 @@ import Lesson from "./Lesson";
 import { Frame, Glow, Label, SysButton } from "./sys";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
+import QuestsToggle from "./QuestsToggle";
 import SwipeBack from "./SwipeBack";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
-export default function Course({ user, course, onClose }) {
+export default function Course({ user, player = null, course, onClose }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const progress = useCourse(user.uid, course.id);
@@ -36,6 +37,7 @@ export default function Course({ user, course, onClose }) {
           </Pressable>
           <Text accessibilityRole="header" style={{ textAlign: "center", fontFamily: font.bold, fontSize: 26, color: "#FFFFFF" }}>{fill(t.course.title, { name: course.name })}</Text>
           <Text style={{ textAlign: "center", fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{t.course.how}</Text>
+          {course.skill ? <QuestsToggle user={user} player={player} skill={course.skill} /> : null}
 
           <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>

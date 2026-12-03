@@ -386,7 +386,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
       {page?.kind === "words" ? <Page title={t.learn.shelves.words.title} sub={t.learn.shelves.words.sub} onClose={() => setPage(null)}><Glossary /></Page> : null}
       {page?.kind === "wiki" ? <Article title={page.id} onClose={() => setPage(null)} /> : null}
       {quote ? <QuotePage quote={quote} starred={favs.includes(quote.id)} onStar={() => star(quote.id)} onClose={() => setQuote(null)} /> : null}
-      {course && courseById[course] ? <Course user={user} course={courseById[course]} onClose={() => setCourse(null)} /> : null}
+      {course && courseById[course] ? <Course user={user} player={player} course={courseById[course]} onClose={() => setCourse(null)} /> : null}
     </View>
   );
 }

@@ -25,6 +25,7 @@ import { courseForSkill } from "../game/courses";
 import { PLAN_TIMES, WEEKDAYS } from "../game/weekplan";
 import { patchProfile, setWeekPlan } from "../lib/player";
 import GearAsk from "./GearAsk";
+import QuestsToggle from "./QuestsToggle";
 import Guide from "./Guide";
 import DidIt from "./DidIt";
 import CamCount from "./CamCount";
@@ -325,6 +326,7 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
         </View>
         {/* A skill that needs something asks that first. */}
         {hasGear(player?.profile, id) === undefined && gearOf(id) ? <View style={{ marginTop: 14 }}><GearAsk user={user} player={player} skill={id} boxed /></View> : null}
+        <View style={{ marginTop: 10 }}><QuestsToggle user={user} player={player} skill={id} /></View>
         <View style={{ marginTop: 14 }}><AboutSkill id={id} /></View>
         {/* The guide, and how this skill connects to others. */}
         {/* Log what you did, start a routine, or read the guide. */}

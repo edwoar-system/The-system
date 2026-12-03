@@ -11,9 +11,12 @@ import { completeQuest } from "../lib/day";
 import { didId } from "../game/didit";
 import { doneFeel } from "../lib/haptics";
 import { thinkerOfDay } from "../game/philo";
+import { PATH, nextLesson, readMinutes } from "../game/philo/path";
 import { todayKey } from "../game/quests";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
+
+const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
 export default function PhiloMorning({ user, player }) {
   const { color, font } = useTheme();
@@ -24,6 +27,8 @@ export default function PhiloMorning({ user, player }) {
   const today = todayKey();
   if (!player?.philoMorning || player?.philoSeen === today || new Date().getHours() >= 12) return open ? <Philosophy user={user} player={player} start={open} onClose={() => setOpen(null)} /> : null;
   const x = thinkerOfDay(today, player?.profile?.schools);
+  // The morning path first (one long lesson a morning); once it's all read, the thinker of the day.
+  const lesson = nextLesson(player);
   // The 5-minute quest: read, think, write one honest answer. Counts as a philosophy session.
   async function finish() {
     if (busy || !answer.trim()) return;
@@ -35,6 +40,21 @@ export default function PhiloMorning({ user, player }) {
     } catch { setBusy(false); }
   }
   const hide = () => setDoc(doc(db, "players", user.uid), { philoSeen: today, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
+  if (lesson) return (
+    <>
+      <Frame cut={10} contentStyle={{ padding: 12, gap: 6 }}>
+        <Label tone={color.hi}>{fill(t.path.card, { n: PATH.indexOf(lesson) + 1 })}</Label>
+        <Text style={{ fontFamily: font.bold, fontSize: 16, color: "#FFFFFF" }}>{lesson.who}</Text>
+        <Text style={{ fontFamily: font.bodyMedium, fontSize: 15, lineHeight: 21, color: color.text }}>{lesson.title}</Text>
+        <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 21, color: color.muted }}>{lesson.hook}</Text>
+        <SysButton label={fill(t.path.read, { min: readMinutes(lesson) })} onPress={() => setOpen({ kind: "path", id: lesson.id })} />
+        <Pressable accessibilityRole="button" onPress={hide} style={{ minHeight: 40, justifyContent: "center" }}>
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.muted }}>{t.philo.gotIt}</Text>
+        </Pressable>
+      </Frame>
+      {open ? <Philosophy user={user} player={player} start={open} onClose={() => setOpen(null)} /> : null}
+    </>
+  );
   return (
     <>
       <Frame cut={10} contentStyle={{ padding: 12, gap: 6 }}>
