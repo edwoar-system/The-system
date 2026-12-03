@@ -1,6 +1,6 @@
 // App blocking (build 1.8.0): what's blocked now (unlock), Lock in now, your rules, always-allowed apps and
 // unlock limits. Rules are stored in the database; which apps you picked stays on the phone.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
@@ -10,7 +10,7 @@ import NumberField from "./NumberField";
 import Unlock from "./Unlock";
 import { Frame, Glow, Label, SysButton } from "./sys";
 import { ALLOWED_SEL, PickerSheet, addListTo, authorize, authorized, cancelPending, cancelSel, commitPick, commitSave, endLock, endLockPrice, listSel, lockNow, pendingSels, pickSize, queueSel, restoreSel, saveBlocking, savePickCounts, screenTimeAvailable, selLooser, selToken, syncPhone, unlockFor } from "../lib/blocking";
-import { COMMIT_CHOICES, COMMIT_MODES, commitGate, commitOf, committed, loosens } from "../game/commit";
+import { COMMIT_CHOICES, COMMIT_KEY, COMMIT_MODES, EDIT_OPEN_MIN, commitGate, commitOf, commitLooser, committed, loosens } from "../game/commit";
 import { ALL_DAYS, DEFAULT_LIMITS, LOCK_SEL, RECOMMENDED_PRICING, RULE_SLOTS, STRENGTHS, UNLOCK_STEPS, WEEKDAYS, blockedNow, limitsLooser, changeBlocked, lockActive, offBlocked, duplicateRules, rulePrice, ruleKey, MAX_SITES, parseSites, makePlan, makeRule, monitorCount, preset, resolveRule, selOf, unlockActive, unlockPrice, unlockQuote, windowAt } from "../game/blocking";
 import { dayTimes } from "../game/profile";
 import { isHard } from "../game/hard";
@@ -51,6 +51,27 @@ export function ruleLine(rule, profile) {
   return fill(t.blocking.window, { days, from: fmtTime(r.from), to: fmtTime(r.to) });
 }
 
+// Timer mode: a countdown you have to sit through (screen open) before the change is allowed.
+function WaitTimer({ seconds, onYes }) {
+  const { color, font } = useTheme();
+  const [left, setLeft] = useState(seconds);
+  useEffect(() => {
+    const end = Date.now() + seconds * 1000;
+    const id = setInterval(() => setLeft(Math.max(0, Math.ceil((end - Date.now()) / 1000))), 250);
+    return () => clearInterval(id);
+  }, [seconds]);
+  const mm = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  return (
+    <View style={{ alignItems: "center", gap: 8 }}>
+      <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.num, fontSize: 40, color: left ? "#FFFFFF" : color.accent }}>{mm}</Text>
+      <Pressable accessibilityRole="button" disabled={left > 0} onPress={onYes}
+        style={{ minHeight: 44, alignSelf: "stretch", alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: left ? color.line : color.frame, opacity: left ? 0.4 : 1 }}>
+        <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: "#FFFFFF" }}>{left ? t.pledge.timerWait : t.pledge.yes.timer}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export default function Blocking({ user, player, onClose }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
@@ -71,7 +92,9 @@ export default function Blocking({ user, player, onClose }) {
   const [lockApps, setLockApps] = useState("all");
   const [lockStrength, setLockStrength] = useState("coins");
   const [seal, setSeal] = useState(null); // { minutes, cost, kind, words } while the unlock seal is open
-  const [ask, setAsk] = useState(null); // commitment question: { text, yes, onYes, onNo }
+  const [ask, setAsk] = useState(null); // commitment question: { text, yes, onYes, onNo, timer }
+  const [editOpen, setEditOpen] = useState(0); // timer mode: loosening allowed until this time (after waiting)
+  const [draft, setDraft] = useState(null); // the commitment you're choosing, saved only on "Save"
   const [pickBefore, setPickBefore] = useState(null); // the apps before the picker opened (committed rules)
   const [listName, setListName] = useState("");
   const [siteText, setSiteText] = useState("");
@@ -111,6 +134,7 @@ export default function Blocking({ user, player, onClose }) {
   // Commitment: a loosening change asks first (wait / coins / once); tightening saves straight away.
   const dateText = (ms) => new Date(ms).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
   const when = (ms) => { const d = new Date(ms); return `${dateText(ms)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  const secText = (n) => (n < 60 ? fill(t.pledge.secs, { n }) : fill(t.pledge.mins, { n: Math.round(n / 60) }));
   const gateWords = (g) => ({ text: fill(t.pledge.ask[g.mode], { n: g.mode === "wait" ? g.hours : g.mode === "coins" ? g.coins : g.days, time: g.at ? when(g.at) : "" }), yes: fill(t.pledge.yes[g.mode], { n: g.coins }) });
   function guard(patch, w, after) {
     const save = () => run(async () => {
@@ -121,6 +145,11 @@ export default function Blocking({ user, player, onClose }) {
     }, w);
     if (!committed(b) || !loosens(b, patch).length) return save();
     const g = commitGate(b);
+    if (g.mode === "timer") {
+      if (Date.now() < editOpen) return save();
+      setAsk({ timer: g.seconds, text: fill(t.pledge.ask.timer, { n: secText(g.seconds) }), yes: t.pledge.yes.timer, onYes: () => { setEditOpen(Date.now() + EDIT_OPEN_MIN * 60000); save(); } });
+      return null;
+    }
     if (!g.ok) { say(fill(t.pledge.onceUsed, { date: dateText(g.nextAt) }), w); return null; }
     setAsk({ ...gateWords(g), onYes: save });
     return null;
@@ -129,10 +158,16 @@ export default function Blocking({ user, player, onClose }) {
   const committedSel = (sel) => committed(b) && (sel === ALLOWED_SEL || (b.rules ?? []).some((r) => r.on && selOf(r.id) === sel));
   function openPicker(sel) {
     if (!native) return;
+    if (committedSel(sel) && commitOf(b).mode === "timer" && Date.now() >= editOpen) {
+      const sec = commitOf(b).seconds;
+      setAsk({ timer: sec, text: fill(t.pledge.ask.timer, { n: secText(sec) }), yes: t.pledge.yes.timer, onYes: () => { setEditOpen(Date.now() + EDIT_OPEN_MIN * 60000); setPickBefore(null); setPicker(sel); } });
+      return;
+    }
     setPickBefore(committedSel(sel) ? { sel, token: selToken(sel) } : null);
     setPicker(sel);
   }
   function pickerClosed(sel) {
+    if (commitOf(b).mode === "timer") { setPickBefore(null); syncPhone(makePlan(player?.blocking, player?.profile)); return; }
     const before = pickBefore?.sel === sel ? pickBefore.token : null;
     setPickBefore(null);
     if (!before || !selLooser(sel, before)) { syncPhone(makePlan(player?.blocking, player?.profile)); return; }
@@ -497,18 +532,36 @@ export default function Blocking({ user, player, onClose }) {
             <Frame cut={12} contentStyle={{ padding: 16, gap: 10 }}>
               <Label tone={color.hi}>{t.pledge.title}</Label>
               <Small>{t.pledge.sub}</Small>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                {COMMIT_MODES.map((m) => <Chip key={m} on={pledge.mode === m} label={t.pledge.modes[m]} onPress={() => guard({ commit: { ...pledge, mode: m } }, "pledge")} />)}
-              </View>
-              {pledge.mode !== "off" ? (
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                  {(pledge.mode === "wait" ? COMMIT_CHOICES.hours : pledge.mode === "coins" ? COMMIT_CHOICES.coins : COMMIT_CHOICES.days).map((n) => {
-                    const key = pledge.mode === "wait" ? "hours" : pledge.mode === "coins" ? "coins" : "days";
-                    return <Chip key={n} on={pledge[key] === n} label={fill(t.pledge[key], { n })} onPress={() => guard({ commit: { ...pledge, [key]: n } }, "pledge")} />;
-                  })}
-                </View>
-              ) : null}
-              <Small tone={color.text}>{fill(t.pledge.modeSubs[pledge.mode], { n: pledge.mode === "wait" ? pledge.hours : pledge.mode === "coins" ? pledge.coins : pledge.days })}</Small>
+              {(() => {
+                // Nothing is saved until you tap Save, so a stray tap can't commit you.
+                const d = draft ?? pledge;
+                const key = COMMIT_KEY[d.mode];
+                const changed = !!draft && JSON.stringify({ ...draft, at: 0 }) !== JSON.stringify({ ...pledge, at: 0 });
+                const weaker = changed && commitLooser(b.commit, draft);
+                return (
+                  <View style={{ gap: 10 }}>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                      {COMMIT_MODES.map((m) => <Chip key={m} on={d.mode === m} label={t.pledge.modes[m]} onPress={() => setDraft({ ...d, mode: m })} />)}
+                    </View>
+                    {key ? (
+                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                        {COMMIT_CHOICES[key].map((n) => <Chip key={n} on={d[key] === n} label={key === "seconds" ? secText(n) : fill(t.pledge[key], { n })} onPress={() => setDraft({ ...d, [key]: n })} />)}
+                      </View>
+                    ) : null}
+                    <Small tone={color.text}>{fill(t.pledge.modeSubs[d.mode], { n: key === "seconds" ? secText(d.seconds) : d[key] })}</Small>
+                    {changed ? (
+                      <View style={{ gap: 6 }}>
+                        <Small tone={color.gold}>{weaker ? t.pledge.saveWeaker : d.mode === "off" ? t.pledge.saveOff : t.pledge.saveWarn}</Small>
+                        <View style={{ flexDirection: "row", gap: 8 }}>
+                          <Chip label={t.pledge.discard} onPress={() => setDraft(null)} />
+                          <Chip on label={t.pledge.save} disabled={busy} onPress={() => { guard({ commit: { ...draft, at: Date.now() } }, "pledge", () => setDraft(null)); }} />
+                        </View>
+                      </View>
+                    ) : null}
+                    {committed(b) && b.commit?.at && Date.now() - b.commit.at < 10 * 60000 ? <Small>{t.pledge.grace}</Small> : null}
+                  </View>
+                );
+              })()}
               {(b.pending ?? []).length || localPending.length ? (
                 <View style={{ gap: 6, marginTop: 4 }}>
                   <Label tone={color.hi}>{t.pledge.pendingTitle}</Label>
@@ -580,10 +633,13 @@ export default function Blocking({ user, player, onClose }) {
               <Label tone={color.gold}>{t.pledge.askTitle}</Label>
               {ask.sub ? <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{ask.sub}</Text> : null}
               <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>{ask.text}</Text>
+              {ask.timer ? <WaitTimer seconds={ask.timer} onYes={() => { const a = ask; setAsk(null); a.onYes(); }} /> : null}
               <SysButton label={t.pledge.no} onPress={() => { ask.onNo?.(); setAsk(null); }} />
-              <Pressable accessibilityRole="button" onPress={() => { const a = ask; setAsk(null); a.onYes(); }} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.muted }}>{ask.yes}</Text>
-              </Pressable>
+              {ask.timer ? null : (
+                <Pressable accessibilityRole="button" onPress={() => { const a = ask; setAsk(null); a.onYes(); }} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.muted }}>{ask.yes}</Text>
+                </Pressable>
+              )}
             </Frame>
           </View>
         </Modal>

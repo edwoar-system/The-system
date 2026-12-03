@@ -297,6 +297,7 @@ export async function commitSave(uid, patch) {
       tx.set(ref(uid), { blocking: patch, coins: p.coins - gate.coins, coinsSpent: (p.coinsSpent ?? 0) + gate.coins, updatedAt: serverTimestamp() }, { merge: true });
       return { queued: 0, paid: gate.coins };
     }
+    // timer: the screen made you wait already; once: uses this period's change.
     tx.set(ref(uid), { blocking: { ...patch, ...(gate.mode === "once" ? { lastLoosen: now } : {}) }, updatedAt: serverTimestamp() }, { merge: true });
     return { queued: 0, paid: 0 };
   });

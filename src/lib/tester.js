@@ -33,3 +33,6 @@ export async function testerReset(uid, player) {
   for (const sub of ["log", "sent", "courses", "proof"]) await clear(["players", uid, sub]).catch(() => {});
   await setDoc(ref(uid), { name: player.name ?? null, tester: true, coins: 0, xp: 0, level: 1, createdAt: serverTimestamp() });
 }
+
+// Test accounts only: drop the blocking commitment and anything it queued (for trying the commitment modes).
+export const testerResetCommit = (uid) => setDoc(doc(db, "players", uid), { blocking: { commit: { mode: "off" }, pending: [], lastLoosen: null }, updatedAt: serverTimestamp() }, { merge: true });

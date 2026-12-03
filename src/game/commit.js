@@ -1,6 +1,7 @@
 // Commitment (App blocking): once you set it, loosening your own blocking can't happen on a whim.
 // Tightening is always instant. Loosening (a rule off, removed, weaker, fewer days, other times, blocking off,
 // cheaper or looser limits, more always-allowed apps, a weaker commitment) goes through the commitment:
+//   timer — before you can loosen anything, wait `seconds` with the screen open; then 5 minutes to make changes
 //   wait  — the change is queued and happens after `hours` (cancel any time)
 //   coins — the change costs `coins` coins
 //   once  — one change per `days` days
@@ -8,9 +9,12 @@
 // blocking.pending = [{ id, at, kind: rule (ruleId, rule|null) | set (patch) }]
 import { DEFAULT_LIMITS, RANK, limitsLooser } from "./blocking";
 
-export const COMMIT_MODES = ["off", "wait", "coins", "once"];
-export const COMMIT_DEFAULTS = { hours: 24, coins: 50, days: 7 };
-export const COMMIT_CHOICES = { hours: [12, 24, 48, 72], coins: [25, 50, 100, 200], days: [3, 7, 14, 30] };
+export const COMMIT_MODES = ["off", "timer", "wait", "coins", "once"];
+export const COMMIT_DEFAULTS = { seconds: 60, hours: 24, coins: 50, days: 7 };
+export const COMMIT_CHOICES = { seconds: [30, 60, 180, 600], hours: [1, 12, 24, 48, 72], coins: [25, 50, 100, 200], days: [3, 7, 14, 30] };
+export const COMMIT_KEY = { timer: "seconds", wait: "hours", coins: "coins", once: "days" };
+export const EDIT_OPEN_MIN = 5; // after the timer: this long to make your changes
+export const GRACE_MIN = 10; // a commitment you just set can be changed freely for this long (a mis-tap)
 export const LIMIT_KEYS = ["price", "maxUnlocks", "unlockMax", "pause", "surge", "peak"];
 
 export const commitOf = (b) => ({ mode: "off", ...COMMIT_DEFAULTS, ...(b?.commit ?? {}) });
@@ -36,6 +40,7 @@ export function commitLooser(o, n) {
   const b = commitOf({ commit: n });
   if (a.mode === "off") return false;
   if (b.mode !== a.mode) return true;
+  if (a.mode === "timer") return b.seconds < a.seconds;
   if (a.mode === "wait") return b.hours < a.hours;
   if (a.mode === "coins") return b.coins < a.coins;
   if (a.mode === "once") return b.days < a.days;
@@ -44,8 +49,9 @@ export function commitLooser(o, n) {
 
 // What a patch to `blocking` loosens: a list of what goes through the commitment ([] = instant).
 // patch: { rules?, on?, commit?, ...limits }
-export function loosens(b, patch) {
+export function loosens(b, patch, now = Date.now()) {
   const out = [];
+  const grace = b?.commit?.at && now - b.commit.at < GRACE_MIN * 60000;
   if (patch.rules) {
     const next = Object.fromEntries(patch.rules.map((r) => [r.id, r]));
     for (const o of b?.rules ?? []) if (ruleLooser(o, next[o.id] ?? null)) out.push({ kind: "rule", id: o.id });
@@ -53,7 +59,7 @@ export function loosens(b, patch) {
   if (patch.on === false && b?.on) out.push({ kind: "off" });
   const lim = Object.fromEntries(LIMIT_KEYS.filter((k) => k in patch).map((k) => [k, patch[k]]));
   if (Object.keys(lim).length && limitsLooser({ ...DEFAULT_LIMITS, ...b }, { ...DEFAULT_LIMITS, ...b, ...lim })) out.push({ kind: "limits" });
-  if ("commit" in patch && commitLooser(b?.commit, patch.commit)) out.push({ kind: "commit" });
+  if ("commit" in patch && !grace && commitLooser(b?.commit, patch.commit)) out.push({ kind: "commit" });
   return out;
 }
 
@@ -61,6 +67,7 @@ export function loosens(b, patch) {
 export function commitGate(b, now = Date.now()) {
   const c = commitOf(b);
   if (c.mode === "off") return { ok: true, mode: "off" };
+  if (c.mode === "timer") return { ok: true, mode: "timer", seconds: c.seconds };
   if (c.mode === "wait") return { ok: true, mode: "wait", at: now + c.hours * 3600000, hours: c.hours };
   if (c.mode === "coins") return { ok: true, mode: "coins", coins: c.coins };
   const nextAt = (b?.lastLoosen ?? 0) + c.days * 86400000;
@@ -88,7 +95,8 @@ export function splitPatch(b, patch, at) {
     queued.push({ kind: "set", patch: lim, at });
     LIMIT_KEYS.forEach((k) => delete now[k]);
   }
-  if ("commit" in patch && commitLooser(b?.commit, patch.commit)) { queued.push({ kind: "set", patch: { commit: patch.commit }, at }); delete now.commit; }
+  const grace = b?.commit?.at && Date.now() - b.commit.at < GRACE_MIN * 60000;
+  if ("commit" in patch && !grace && commitLooser(b?.commit, patch.commit)) { queued.push({ kind: "set", patch: { commit: patch.commit }, at }); delete now.commit; }
   return { now, queued: queued.map((q, i) => ({ ...q, id: `${at}_${i}` })) };
 }
 

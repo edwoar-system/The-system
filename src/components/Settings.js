@@ -10,7 +10,7 @@ import { setDifficulty, setSimple, setVoice, setFeelSetting, setMorning, setNoti
 import { difficultyOf } from "../game/difficulty";
 import { hhmm } from "../game/schedule";
 import { changeName } from "../lib/shop";
-import { isTester, testerFill, testerReset } from "../lib/tester";
+import { isTester, testerFill, testerReset, testerResetCommit } from "../lib/tester";
 import { NAME_CHANGE_PRICE } from "../game/shop";
 import { setFeel, doneFeel } from "../lib/haptics";
 import { SavedStamp, useSavedStamp, useTrack } from "./saved";
@@ -571,6 +571,7 @@ function Tester({ user, player }) {
   return (
     <View style={{ gap: 10 }}>
       <Button label={t.tester.fill} disabled={busy} onPress={() => run(() => testerFill(user.uid), t.tester.filled)} />
+      <Button kind="text" label={t.tester.resetCommit} disabled={busy} onPress={() => run(() => testerResetCommit(user.uid), t.tester.resetCommitDone)} />
       <Button kind={sure ? undefined : "text"} label={sure ? t.tester.resetSure : t.tester.reset} disabled={busy}
         onPress={() => (sure ? run(() => testerReset(user.uid, player), t.tester.resetDone) : setSure(true))} />
       {msg ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.muted }}>{msg}</Text> : null}
