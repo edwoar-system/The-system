@@ -72,14 +72,16 @@ export default function QuestClear() {
 
   useEffect(() => () => clearTimers(), []);
 
-  function close() {
+  // undo: a misclick, so take it back and skip what would come next (level up, check-in…).
+  function close(undo = false) {
     clearTimers();
     const m = current.current;
     current.current = null;
+    if (undo) m?.onUndo?.();
     Animated.parallel([
       Animated.timing(dim, { toValue: 0, duration: 200, useNativeDriver: nativeDriver }),
       Animated.timing(tall, { toValue: 0, duration: 160, useNativeDriver: nativeDriver }),
-    ]).start(() => { setMsg(null); m?.then?.(); });
+    ]).start(() => { setMsg(null); if (!undo) m?.then?.(); });
   }
 
   if (!msg) return null;
@@ -90,7 +92,7 @@ export default function QuestClear() {
   const header = msg.morningFull ? t.clear.morningHeader : msg.allClear ? t.clear.allHeader : t.clear.header;
   return (
     <Animated.View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 60, opacity: dim }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${header}. ${msg.title ?? ""}. ${t.clear.tap}`} onPress={close}
+      <Pressable accessibilityRole="button" accessibilityLabel={`${header}. ${msg.title ?? ""}. ${t.clear.tap}`} onPress={() => close()}
         style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.62)", alignItems: "center", justifyContent: "center", paddingHorizontal: 20 }}>
         <Animated.View style={{ width: "100%", maxWidth: 400, transform: [{ scaleX: wide.interpolate({ inputRange: [0, 1], outputRange: [0.04, 1] }) }, { scaleY: tall.interpolate({ inputRange: [0, 1], outputRange: [0.03, 1] }) }],
           borderWidth: 1, borderColor: tone, backgroundColor: "rgba(4,10,24,0.97)", paddingVertical: 18, paddingHorizontal: 18, gap: 12,
@@ -136,6 +138,11 @@ export default function QuestClear() {
             </Animated.View>
           ) : null}
           <Text style={{ fontFamily: font.body, fontSize: 11, color: color.muted, textAlign: "center" }}>{t.clear.tap}</Text>
+          {msg.onUndo ? (
+            <Pressable accessibilityRole="button" onPress={() => close(true)} hitSlop={8} style={{ alignSelf: "center", minHeight: 32, paddingHorizontal: 12, justifyContent: "center" }}>
+              <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 2, color: color.muted, textDecorationLine: "underline" }}>{t.undo.clear}</Text>
+            </Pressable>
+          ) : null}
         </Animated.View>
       </Pressable>
     </Animated.View>

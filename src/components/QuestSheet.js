@@ -3,7 +3,8 @@ import { boardKey } from "../game/penalty";
 import { useEffect, useState } from "react";
 import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { TINY_FACTOR, completeQuest, currentDay, getQuest, rewardPreview, swapMain } from "../lib/day";
+import { TINY_FACTOR, completeQuest, currentDay, getQuest, rewardPreview, swapMain, undoLastQuest } from "../lib/day";
+import { undoState } from "../game/undo";
 import { skillById } from "../game/guild";
 import { RANKS } from "../game/ladders";
 import { skillView } from "../game/skills";
@@ -94,7 +95,7 @@ function SetsPanel({ user, player, item, day, onFinished }) {
 }
 
 // slot: "main" | "guild" | "trial" | "start". done: already completed today.
-export default function QuestSheet({ user, player, questId, slot, done, onClose, onResult, onOpenSkill, onOpenCourse }) {
+export default function QuestSheet({ user, player, questId, slot, done, onClose, onResult, onUndone, onOpenSkill, onOpenCourse }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const q = questId ? getQuest(questId) : null;
@@ -320,7 +321,18 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
             {error ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.dangerSoft }}>{error}</Text> : null}
             {done ? (
               <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.frame, textAlign: "center" }}>{t.sheet.done}</Text>
-            ) : (
+            ) : null}
+            {done && undoState(player, questId).ok ? (
+              <Pressable accessibilityRole="button" disabled={busy} onPress={async () => {
+                setBusy(true);
+                try { const r = await undoLastQuest(user.uid); tapFeel(); onUndone?.(r); onClose(); }
+                catch (e) { setError(t.undo[e.message] ?? t.quests.error); }
+                finally { setBusy(false); }
+              }} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.muted }}>{t.undo.button}</Text>
+              </Pressable>
+            ) : null}
+            {done ? null : (
               <SysButton label={q.trial ? t.sheet.completeTrial : t.sheet.complete} onPress={complete} disabled={busy} />
             )}
             {slot === "main" && !done && isHard(player) ? (

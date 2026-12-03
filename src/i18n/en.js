@@ -178,6 +178,14 @@ export default {
     noSkills: "Pick skills in Tune the System first: sub-scenarios only come from those.",
     perDay: "Sub-scenarios per day",
   },
+  undo: {
+    button: "Undo, misclick",
+    clear: "MISCLICK? UNDO",
+    done: "Undone: −{coins} coins, −{xp} EXP.",
+    "too-late": "Too late to undo: only within 10 minutes.",
+    spent: "Can't undo: you already spent those coins.",
+    none: "Only your last completed quest can be undone.",
+  },
   penalty: {
     warning: "WARNING",
     failed: "Main quest failed: {title}",

@@ -1,4 +1,4 @@
-import { collection, deleteField, doc, runTransaction, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
+import { collection, deleteDoc, deleteField, doc, runTransaction, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { gearQuest } from "../game/gear";
 import { weekToday } from "../game/week";
 import { comebackFor, comebackQuest } from "../game/comeback";
@@ -31,6 +31,7 @@ import { trainMuscles } from "./muscles";
 import { CHALLENGE_COINS, CHALLENGE_XP, FULL_MORNING_COINS, FULL_MORNING_XP, isFullMorning, morningPay } from "../game/morning";
 import { plannedOn } from "../game/weekplan";
 import { applyMoves } from "../game/moves";
+import { UNDO_MIN, UNDO_SKIP, undoState } from "../game/undo";
 import { behindSkills, recordActivity } from "../game/activity";
 import { backEasy, hurts, injuredMuscles, keepStreak, noSport, sickMains, sickNow } from "../game/sick";
 
@@ -376,6 +377,7 @@ function philoProgress(player, school, n) {
 
 export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
   const ref = doc(db, "players", uid);
+  const logRef = doc(collection(db, "players", uid, "log"));
   let q = getQuest(questId);
   const result = await runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
@@ -385,6 +387,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
     // A logged gym session counts what you actually did: its muscles and (at most the planned) minutes.
     if (opts.gym) q = { ...q, muscles: opts.gym.muscles, minutes: Math.min(q.minutes, opts.gym.minutes ?? q.minutes) };
     const day = JSON.parse(JSON.stringify(currentDay(player, uid)));
+    const dayBefore = JSON.parse(JSON.stringify(day)); // for undo (a misclick)
     const today = dayNum(day.date);
     let trial = null; // the updated trial when this is a trial part
     let duties = null; // the updated duties list when this is a duty
@@ -542,7 +545,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
 
     // A "get the gear" quest done: from now on that skill's real quests come.
     const gearDone = q.gearFor ? { profile: { gear: { [q.gearFor]: true } } } : {};
-    tx.set(ref, {
+    const write = {
       day: asReplace(player.day, day),
       feats,
       ...ownSide,
@@ -568,17 +571,22 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       ...(trial ? { trials: { [q.skill]: trial.complete ? deleteField() : { rank: trial.rank, started: trial.started, done: trial.done } } } : {}),
       ...(q.school ? philoProgress(player, q.school, q.reading) : {}),
       updatedAt: serverTimestamp(),
-    }, { merge: true });
+    };
+    // Undo (a misclick): what every changed field looked like before, and what was added (game/undo.js).
+    const was = {};
+    for (const k of Object.keys(write)) if (!UNDO_SKIP.includes(k)) was[k] = player[k] === undefined ? null : player[k];
+    was.day = dayBefore;
+    write.undo = asReplace(player.undo, { questId, slot, at: Date.now(), logId: logRef.id, coins: write.coins - (player.coins ?? 0), xp: totalXp - (player.xp ?? 0), before: was });
+    tx.set(ref, write, { merge: true });
 
     return {
-      programDone, coins, xp, bonus, levelUp: after > before ? after : null, stat: q.stat, streak, skillUp, trialDone: trial?.complete ?? false,
+      undoable: true, programDone, coins, xp, bonus, levelUp: after > before ? after : null, stat: q.stat, streak, skillUp, trialDone: trial?.complete ?? false,
       loot, allClear: slot === "main" && lastAllMainsDate === day.date && (player.lastAllMainsDate ?? null) !== day.date, title: q.title, morningFull,
       muscles: trained ? trained.report : null, moveFirsts: movesUp?.firsts ?? [],
     };
   });
 
   // Quest log (Settings > History, and the check-in answers). Separate write: if it fails, the reward still counts.
-  const logRef = doc(collection(db, "players", uid, "log"));
   setDoc(logRef, {
     questId, slot, title: q.title, type: q.type, stat: q.stat, ...(log?.value != null ? { value: log.value, unit: log.unit ?? null } : {}), ...(log?.reps != null ? { reps: log.reps } : {}), ...(log?.seconds != null ? { seconds: log.seconds } : {}),
     ...(opts.quick ? { quick: true } : {}),
@@ -586,4 +594,25 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
   }).catch(() => {});
 
   return { ...result, logId: logRef.id, slot };
+}
+
+// Undo the last quest you completed (a misclick), within a few minutes and only if you haven't spent the coins.
+// Everything it changed goes back: the board, streak, skill time, muscles, moves, coins and EXP; its log entry goes.
+export async function undoLastQuest(uid) {
+  const ref = doc(db, "players", uid);
+  const u = await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const p = snap.data() ?? {};
+    const st = undoState(p);
+    if (!st.ok) throw new Error(st.reason);
+    const out = { undo: deleteField(), updatedAt: serverTimestamp() };
+    for (const [k, v] of Object.entries(p.undo.before ?? {})) out[k] = v === null ? deleteField() : asReplace(p[k], v);
+    out.coins = (p.coins ?? 0) - (p.undo.coins ?? 0);
+    out.xp = Math.max(0, (p.xp ?? 0) - (p.undo.xp ?? 0));
+    out.level = levelFromXp(out.xp).level;
+    tx.set(ref, out, { merge: true });
+    return p.undo;
+  });
+  if (u.logId) deleteDoc(doc(db, "players", uid, "log", u.logId)).catch(() => {});
+  return { questId: u.questId, coins: u.coins, xp: u.xp, minutes: UNDO_MIN };
 }

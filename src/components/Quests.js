@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { END_PARTS, FREE_FIT_SWAPS, boardSource, commitTomorrow, doChallenge, buyExtraTime, refreshOpenMains, completeQuest, currentDay, getQuest, rewardPreview, swapToFit, tickStart } from "../lib/day";
+import { END_PARTS, FREE_FIT_SWAPS, boardSource, commitTomorrow, doChallenge, buyExtraTime, refreshOpenMains, completeQuest, currentDay, undoLastQuest, getQuest, rewardPreview, swapToFit, tickStart } from "../lib/day";
 import { useSituation } from "../lib/location";
 import { useWeather } from "../lib/weather";
 import { fitsSituation, isOutdoor } from "../game/effort";
@@ -306,6 +306,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
     ]).start(({ finished }) => finished && setToast(null));
   }
 
+  const undone = (u) => { tapFeel(); showToast({ note: fill(t.undo.done, { coins: u.coins, xp: u.xp }) }); };
+
   function onResult(r, questId) {
     const q = getQuest(questId);
     // The clear window first; level ups, rank ups, the body report and the check-in follow when it closes
@@ -319,7 +321,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
       if (r.skillUp) setRankUp({ letter: RANKS[r.skillUp.rank], name: skillById[r.skillUp.id]?.name ?? "", xp: r.skillUp.xp });
       else if (r.trialDone && q?.skill) setRankUp({ letter: RANKS[q.trial.rank], name: skillById[q.skill]?.name ?? "", xp: 0, restored: true });
     };
-    showClear({ title: r.morningFull ? t.morning.fullTitle : q?.title ?? r.title, coins: r.coins + r.bonus, bonus: r.bonus, xp: r.xp + (r.morningFull ? FULL_MORNING_XP : 0), streak: r.streak, allClear: r.allClear, morningFull: !!r.morningFull, loot: r.loot ?? null, then: next });
+    const onUndo = r.undoable ? () => { undoLastQuest(user.uid).then(undone).catch((e) => showToast({ error: true, text: t.undo[e.message] ?? null })); } : null;
+    showClear({ onUndo, title: r.morningFull ? t.morning.fullTitle : q?.title ?? r.title, coins: r.coins + r.bonus, bonus: r.bonus, xp: r.xp + (r.morningFull ? FULL_MORNING_XP : 0), streak: r.streak, allClear: r.allClear, morningFull: !!r.morningFull, loot: r.loot ?? null, then: next });
   }
 
   async function complete(questId, slot) {
@@ -896,7 +899,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
       {sheet && sheet.id.startsWith("gs:") && !sheet.done ? (
         <GymSession user={user} player={player} questId={sheet.id} slot={sheet.slot} onClose={() => setSheet(null)} onResult={(r) => onResult(r, sheet.id)} />
       ) : null}
-      {sheet && !(sheet.id.startsWith("gs:") && !sheet.done) ? <QuestSheet user={user} player={player} questId={sheet.id} slot={sheet.slot} done={sheet.done} onClose={() => setSheet(null)} onResult={(r) => onResult(r, sheet.id)}
+      {sheet && !(sheet.id.startsWith("gs:") && !sheet.done) ? <QuestSheet user={user} player={player} questId={sheet.id} slot={sheet.slot} done={sheet.done} onClose={() => setSheet(null)} onResult={(r) => onResult(r, sheet.id)} onUndone={undone}
         onOpenSkill={onOpenSkill ? (id) => { const from = { id: sheet.id, slot: sheet.slot }; setSheet(null); onOpenSkill(id, from); } : null}
         onOpenCourse={onOpenCourse ? (id) => { const from = { id: sheet.id, slot: sheet.slot }; setSheet(null); onOpenCourse(id, from); } : null} /> : null}
       <CheckIn uid={user.uid} data={check} onClose={() => setCheck(null)} />
