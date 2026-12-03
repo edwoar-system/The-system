@@ -10,7 +10,8 @@ import Evening from "./Evening";
 import SwipeBack from "./SwipeBack";
 import { Frame, Glow, Label, SysButton } from "./sys";
 import { eveningDone } from "./todayRows";
-import { currentDay } from "../lib/day";
+import { commitTomorrow, currentDay } from "../lib/day";
+import { todayKey } from "../game/quests";
 import { goToSleep, notSleeping } from "../lib/night";
 import { connectHealthAll as connectHealth, disconnectHealthAll as disconnectHealth } from "../lib/health";
 import { lockNow, openBlocking, screenTimeAvailable } from "../lib/blocking";
@@ -31,6 +32,7 @@ export default function WindDown({ user, player, onClose }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
+  const committedTomorrow = player?.commit?.date === todayKey(new Date(Date.now() + 86400000)) && !!player?.commit?.nophone;
   const [err, setErr] = useState(false);
   const [alarmsOpen, setAlarmsOpen] = useState(false);
   const [sleepFor, setSleepFor] = useState("wake");
@@ -133,6 +135,14 @@ export default function WindDown({ user, player, onClose }) {
               <Pressable accessibilityRole="button" onPress={() => { onClose(); setTimeout(openBlocking, 450); }} hitSlop={6} style={{ minHeight: 36, justifyContent: "center" }}>
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.blocking.sleepMore}</Text>
               </Pressable>
+            </Frame>
+
+            {/* Phone-free first hour tomorrow: chosen tonight (it starts the moment you wake). Lived on the quest board before. */}
+            <Frame cut={12} contentStyle={{ padding: 16, gap: 8 }}>
+              <Label tone={color.hi}>{t.commit.title}</Label>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.commit.nophone}</Text>
+              <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: committedTomorrow ? "#F6B45A" : color.muted }}>{committedTomorrow ? t.commit.warningOn : t.commit.warning}</Text>
+              <SysButton label={committedTomorrow ? t.commit.undo : t.commit.go} tone={committedTomorrow ? color.line : undefined} disabled={busy} onPress={() => run((uid) => commitTomorrow(uid, !committedTomorrow))} />
             </Frame>
 
             {/* 3. Your alarm. */}

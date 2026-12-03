@@ -68,43 +68,45 @@ export default function BodyIcons({ user, player, onSleep, onMore }) {
     setBusy(true);
     try { await (undo ? quickUndo(user.uid, "water") : quickLog(user.uid, "water")); tapFeel(); } catch { /* try again */ } finally { setBusy(false); }
   }
-  const pill = { minHeight: 40, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, borderWidth: 1, borderColor: "rgba(159,203,255,0.24)" };
+  // The pills share the row's width, so all of them (the thermometer too) fit on any phone.
+  const pill = { minHeight: 40, flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, paddingHorizontal: 6, borderWidth: 1, borderColor: "rgba(159,203,255,0.24)" };
+  const effectLine = effects.filter((e) => e.pct).map((e) => `${e.pct > 0 ? "▲" : "▼"} ${t.effects.names[e.id]} ${e.pct > 0 ? "+" : "−"}${Math.abs(e.pct)}%`).join("  ");
   return (
     <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <Pressable accessibilityRole="button" accessibilityLabel={fill(t.bodyIcons.water, { n: h.value, of: h.max })} accessibilityHint={t.bodyIcons.waterHint}
           onPress={() => glass(false)} onLongPress={() => h.value > 0 && glass(true)} disabled={busy}
           style={({ pressed }) => ({ ...pill, backgroundColor: pressed ? "rgba(96,170,255,0.18)" : "transparent" })}>
           <Glass level={h.max ? h.value / h.max : 0} c={color.text} w="#60AAFF" />
-          <Text style={{ fontFamily: font.num, fontSize: 14, color: h.value >= h.max ? color.accent : color.text }}>{`${h.value}/${h.max}`}</Text>
+          <Text numberOfLines={1} style={{ fontFamily: font.num, fontSize: 14, color: h.value >= h.max ? color.accent : color.text }}>{`${h.value}/${h.max}`}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={bars.sleep ? fill(t.bodyIcons.sleep, { h: bars.sleep.value }) : t.bodyIcons.sleepNone} onPress={onSleep}
           style={({ pressed }) => ({ ...pill, backgroundColor: pressed ? "rgba(159,203,255,0.14)" : "transparent" })}>
           <Moon c={color.text} />
-          <Text style={{ fontFamily: font.num, fontSize: 14, color: bars.sleep ? color.text : color.muted }}>{bars.sleep ? `${bars.sleep.value}h` : t.bodyIcons.log}</Text>
+          <Text numberOfLines={1} style={{ fontFamily: font.num, fontSize: 14, color: bars.sleep ? color.text : color.muted }}>{bars.sleep ? `${bars.sleep.value}h` : t.bodyIcons.log}</Text>
         </Pressable>
         {steps ? (
           <Pressable accessibilityRole="button" accessibilityLabel={fill(t.health.pill, { n: steps.today ?? 0, goal })} onPress={() => setHealth(true)}
             style={({ pressed }) => ({ ...pill, backgroundColor: pressed ? "rgba(159,203,255,0.14)" : "transparent" })}>
             <Foot c={(steps.today ?? 0) >= goal ? color.accent : color.text} />
-            <Text style={{ fontFamily: font.num, fontSize: 14, color: (steps.today ?? 0) >= goal ? color.accent : color.text }}>{fmtSteps(steps.today)}</Text>
+            <Text numberOfLines={1} style={{ fontFamily: font.num, fontSize: 14, color: (steps.today ?? 0) >= goal ? color.accent : color.text }}>{fmtSteps(steps.today)}</Text>
           </Pressable>
         ) : null}
         <Pressable accessibilityRole="button" accessibilityLabel={t.bodyIcons.windDown} onPress={() => setWind(true)}
           style={({ pressed }) => ({ ...pill, borderColor: evening && !asleep ? color.frame : pill.borderColor, backgroundColor: pressed ? "rgba(159,203,255,0.14)" : "transparent" })}>
           <Dusk c={evening ? "#FFFFFF" : color.text} />
-          <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: evening ? "#FFFFFF" : color.text }}>{asleep ? "✓" : t.bodyIcons.windShort}</Text>
+          {asleep ? <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: "#FFFFFF" }}>✓</Text> : null}
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={isSick ? t.sick.pillOn : t.sick.pill} onPress={() => setSick(true)}
-          style={({ pressed }) => ({ ...pill, paddingHorizontal: 9, borderColor: isSick ? color.gold : pill.borderColor, backgroundColor: pressed ? "rgba(159,203,255,0.14)" : "transparent" })}>
+          style={({ pressed }) => ({ ...pill, borderColor: isSick ? color.gold : pill.borderColor, backgroundColor: pressed ? "rgba(159,203,255,0.14)" : "transparent" })}>
           <Thermo c={isSick ? color.gold : color.muted} />
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={onMore} style={{ flex: 1, minHeight: 40, justifyContent: "center" }}>
-          <Text numberOfLines={2} style={{ fontFamily: font.bodyBold, fontSize: 11, lineHeight: 15, color: color.muted, textAlign: "right" }}>
-            {effects.filter((e) => e.pct).map((e) => `${e.pct > 0 ? "▲" : "▼"} ${t.effects.names[e.id]} ${e.pct > 0 ? "+" : "−"}${Math.abs(e.pct)}%`).join("  ")}
-          </Text>
-        </Pressable>
       </View>
+      {effectLine ? (
+        <Pressable accessibilityRole="button" onPress={onMore} style={{ minHeight: 28, justifyContent: "center" }}>
+          <Text numberOfLines={2} style={{ fontFamily: font.bodyBold, fontSize: 11, lineHeight: 15, color: color.muted }}>{effectLine}</Text>
+        </Pressable>
+      ) : null}
       {wind ? <WindDown user={user} player={player} onClose={() => setWind(false)} /> : null}
       {health ? <HealthPage user={user} player={player} onClose={() => setHealth(false)} /> : null}
       {sick ? <SickSheet user={user} player={player} onClose={() => setSick(false)} /> : null}

@@ -733,7 +733,7 @@ export default {
   commit: {
     title: "TOMORROW",
     nophone: "Phone-free first hour after waking",
-    warning: "Commit now and it's one of tomorrow's main quests. Warning: once app blocking is in the app, your apps are locked for the first hour after you wake. Until then it's on your honour.",
+    warning: "Commit now and it's one of tomorrow's main quests. When you tap Start the day in the morning check-in, your apps lock for an hour (Phone, Messages, Maps and your always-allowed apps stay open).",
     warningOn: "Committed. Tomorrow's first hour is phone-free: it's one of your main quests, so skipping it counts as a miss.",
     go: "COMMIT FOR TOMORROW",
     undo: "Take it back",

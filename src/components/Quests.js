@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { END_PARTS, FREE_FIT_SWAPS, boardSource, commitTomorrow, doChallenge, buyExtraTime, refreshOpenMains, completeQuest, currentDay, undoLastQuest, getQuest, rewardPreview, swapToFit, tickStart } from "../lib/day";
+import { END_PARTS, FREE_FIT_SWAPS, boardSource, doChallenge, buyExtraTime, refreshOpenMains, completeQuest, currentDay, undoLastQuest, getQuest, rewardPreview, swapToFit, tickStart } from "../lib/day";
 import { useSituation } from "../lib/location";
 import { useWeather } from "../lib/weather";
 import { fitsSituation, isOutdoor } from "../game/effort";
@@ -287,7 +287,6 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   const [showCleared, setShowCleared] = useState(false);
   const todaysReminders = remindersOn(player);
   const morningNow = morningToday(player, day);
-  const committed = player.commit?.date === todayKey(new Date(Date.now() + 86400000)) && !!player.commit?.nophone;
   // Quests you do bit by bit all day (water) are never the "Now" quest unless nothing else is left.
   const allDayIds = new Set(QUICK.filter((it) => it.allDay).flatMap((it) => (Array.isArray(it.quest) ? it.quest : [it.quest])));
   const nowHour = nowD.getHours() + nowD.getMinutes() / 60;
@@ -567,19 +566,6 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
           <Evening user={user} done={eveningDone(player, day)} style={{ marginTop: 14, marginHorizontal: 14 }} />
         ) : null}
 
-        {/* Tomorrow: commit tonight to a phone-free first hour (it starts the moment you wake, so it's chosen the day before). */}
-        {nowD.getHours() >= 17 && !simple ? (
-          <Frame style={{ marginTop: 14, marginHorizontal: 14 }} cut={10} contentStyle={{ paddingVertical: 12, paddingHorizontal: 16, gap: 8 }}>
-            <Label tone={color.accent}>{t.commit.title}</Label>
-            <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.commit.nophone}</Text>
-            <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: committed ? "#F6B45A" : color.muted }}>{committed ? t.commit.warningOn : t.commit.warning}</Text>
-            <Pressable accessibilityRole="button" disabled={busy} onPress={() => { tapFeel(); commitTomorrow(user.uid, !committed).catch(() => showToast({ error: true })); }}
-              style={({ pressed }) => ({ minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: committed ? "rgba(159,203,255,0.3)" : color.frame,
-                backgroundColor: pressed ? "rgba(159,203,255,0.2)" : committed ? "transparent" : "rgba(159,203,255,0.1)" })}>
-              <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 1.5, color: committed ? color.muted : "#FFFFFF" }}>{committed ? t.commit.undo : t.commit.go}</Text>
-            </Pressable>
-          </Frame>
-        ) : null}
 
         <Frame kind="premium" cut={16} corners style={{ marginTop: 14, marginHorizontal: 14 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "rgba(159,203,255,0.18)" }}>
