@@ -22,6 +22,7 @@ export function ruleLooser(o, n) {
   if (!n || !n.on) return true;
   if (RANK[n.strength] < RANK[o.strength]) return true;
   if ((n.price ?? 0) < (o.price ?? 0) || (n.rise ?? 0) < (o.rise ?? 0)) return true; // cheaper to unlock
+  if ((o.sites ?? []).some((d) => !(n.sites ?? []).includes(d))) return true; // a website taken out
   if (o.apps === "all" && n.apps !== "all") return true;
   if ((o.days ?? []).some((d) => !(n.days ?? []).includes(d))) return true;
   if (n.kind !== o.kind || n.from !== o.from || n.to !== o.to || (n.before ?? 60) !== (o.before ?? 60)) return true;

@@ -11,7 +11,7 @@ import Unlock from "./Unlock";
 import { Frame, Glow, Label, SysButton } from "./sys";
 import { ALLOWED_SEL, PickerSheet, addListTo, authorize, authorized, cancelPending, cancelSel, commitPick, commitSave, endLock, endLockPrice, listSel, lockNow, pendingSels, pickSize, queueSel, restoreSel, saveBlocking, savePickCounts, screenTimeAvailable, selLooser, selToken, syncPhone, unlockFor } from "../lib/blocking";
 import { COMMIT_CHOICES, COMMIT_MODES, commitGate, commitOf, committed, loosens } from "../game/commit";
-import { ALL_DAYS, DEFAULT_LIMITS, LOCK_SEL, RECOMMENDED_PRICING, RULE_SLOTS, STRENGTHS, UNLOCK_STEPS, WEEKDAYS, blockedNow, limitsLooser, changeBlocked, lockActive, offBlocked, duplicateRules, rulePrice, ruleKey, makePlan, makeRule, monitorCount, preset, resolveRule, selOf, unlockActive, unlockPrice, unlockQuote, windowAt } from "../game/blocking";
+import { ALL_DAYS, DEFAULT_LIMITS, LOCK_SEL, RECOMMENDED_PRICING, RULE_SLOTS, STRENGTHS, UNLOCK_STEPS, WEEKDAYS, blockedNow, limitsLooser, changeBlocked, lockActive, offBlocked, duplicateRules, rulePrice, ruleKey, MAX_SITES, parseSites, makePlan, makeRule, monitorCount, preset, resolveRule, selOf, unlockActive, unlockPrice, unlockQuote, windowAt } from "../game/blocking";
 import { dayTimes } from "../game/profile";
 import { isHard } from "../game/hard";
 import { todayKey } from "../game/quests";
@@ -74,6 +74,7 @@ export default function Blocking({ user, player, onClose }) {
   const [ask, setAsk] = useState(null); // commitment question: { text, yes, onYes, onNo }
   const [pickBefore, setPickBefore] = useState(null); // the apps before the picker opened (committed rules)
   const [listName, setListName] = useState("");
+  const [siteText, setSiteText] = useState("");
   const lists = b.lists ?? [];
   const pledge = commitOf(b);
 
@@ -304,6 +305,7 @@ export default function Blocking({ user, player, onClose }) {
                       <Small tone={color.text}>{ruleLine(r, player?.profile)}</Small>
                       <Small>{r.apps === "all" ? t.blocking.appsAll : native ? (pickSize(selOf(r.id)) ? fill(t.blocking.picked, { n: pickSize(selOf(r.id)) }) : t.blocking.notPicked) : t.blocking.appsPick} · {t.blocking.strengths[r.strength]}</Small>
                       {r.until ? <Small>{fill(t.blocking.untilLine, { what: r.until === "morning" ? t.blocking.untilMorning : t.blocking.untilQuests })}</Small> : null}
+                      {(r.sites ?? []).length ? <Small>{fill(t.blocking.sitesLine, { n: r.sites.length })}</Small> : null}
                       {r.strength === "coins" ? <Small tone={color.gold}>{[fill(t.blocking.priceLine, { n: r.price ?? limits.price }), r.rise ? fill(t.blocking.riseLine, { n: r.rise }) : null, rulePrice(r, b, todayKey()) !== (r.price ?? limits.price) ? fill(t.blocking.nowPrice, { n: rulePrice(r, b, todayKey()) }) : null].filter(Boolean).join(" · ")}</Small> : null}
                     </Pressable>
                     <View style={{ alignItems: "flex-end", gap: 6 }}>
@@ -366,6 +368,20 @@ export default function Blocking({ user, player, onClose }) {
                   </View>
                   {edit.apps === "pick" ? <Link label={pickLabel(selOf(edit.id))} onPress={() => openPicker(selOf(edit.id))} /> : <Small>{t.blocking.appsAllSub}</Small>}
                   {edit.apps === "pick" ? <ListChips sel={selOf(edit.id)} /> : null}
+                  {/* Websites typed by address (Apple's web filter): blocked in Safari and other browsers while this rule blocks. */}
+                  <Small>{fill(t.blocking.sitesTitle, { n: (edit.sites ?? []).length, max: MAX_SITES })}</Small>
+                  {(edit.sites ?? []).length ? (
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                      {(edit.sites ?? []).map((d) => <Chip key={d} label={`${d}  ×`} onPress={() => setEdit({ ...edit, sites: (edit.sites ?? []).filter((x) => x !== d) })} />)}
+                    </View>
+                  ) : null}
+                  <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+                    <TextInput value={siteText} onChangeText={setSiteText} placeholder={t.blocking.sitesPh} placeholderTextColor={color.muted} autoCapitalize="none" autoCorrect={false} keyboardType="url" accessibilityLabel={t.blocking.sitesPh}
+                      onSubmitEditing={() => { setEdit({ ...edit, sites: [...new Set([...(edit.sites ?? []), ...parseSites(siteText)])].slice(0, MAX_SITES) }); setSiteText(""); }}
+                      style={{ flex: 1, minHeight: 44, borderWidth: 1, borderColor: color.line, paddingHorizontal: 10, color: "#FFFFFF", fontFamily: font.body, fontSize: 14 }} />
+                    <Chip label={t.blocking.sitesAdd} disabled={!parseSites(siteText).length} onPress={() => { setEdit({ ...edit, sites: [...new Set([...(edit.sites ?? []), ...parseSites(siteText)])].slice(0, MAX_SITES) }); setSiteText(""); }} />
+                  </View>
+                  <Small>{t.blocking.sitesSub}</Small>
                   {edit.kind === "window" ? (
                     <>
                       <Small>{t.blocking.until}</Small>

@@ -208,7 +208,8 @@ function runNow(m, actions) {
         m.enableBlockAllMode("system");
       } else if (a.type === "blockSelection") {
         if (pickSize(a.familyActivitySelectionId) > 0) m.blockSelection({ activitySelectionId: a.familyActivitySelectionId }, "system");
-      }
+      } else if (a.type === "setWebContentFilterPolicy") m.setWebContentFilterPolicy(a.policy, "system");
+      else if (a.type === "clearWebContentFilterPolicy") m.clearWebContentFilterPolicy("system");
     } catch { /* keep going: one missing selection mustn't stop the rest */ }
   }
 }

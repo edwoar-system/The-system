@@ -144,16 +144,27 @@ export function stateAt(plan, t) {
   if (lock && lock.apps !== "all") sels.push({ sel: LOCK_SEL, shield: "lock" });
   sels.sort((a, b) => (a.sel < b.sel ? -1 : 1));
   const allShield = !all ? null : lock?.apps === "all" ? "lock" : shieldOf(strictest(allRules).rule.id);
-  return { all, sels, allShield, ruleIds: active.map(({ rule }) => rule.id).sort(), lock: !!lock };
+  // Typed websites (rule.sites) go to Apple's web filter: blocked in Safari and other browsers while the rule blocks.
+  const sites = [...new Set(active.flatMap(({ rule }) => rule.sites ?? []))].sort().slice(0, MAX_SITES);
+  return { all, sels, allShield, sites, ruleIds: active.map(({ rule }) => rule.id).sort(), lock: !!lock };
 }
 
-export const stateKey = (s) => `${s.all ? `ALL:${s.allShield}` : "-"}|${s.sels.map((x) => `${x.sel}:${x.shield}`).join(",")}`;
+export const stateKey = (s) => `${s.all ? `ALL:${s.allShield}` : "-"}|${s.sels.map((x) => `${x.sel}:${x.shield}`).join(",")}|W:${(s.sites ?? []).join(",")}`;
+
+// Websites you type yourself (Apple's web filter takes at most 50): "https://www.Example.com/read/1" → "example.com".
+export const MAX_SITES = 50;
+export function cleanSite(raw) {
+  const d = String(raw ?? "").trim().toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/^www\./, "").split(/[/?#\s]/)[0].replace(/:\d+$/, "");
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d) ? d : null;
+}
+export const parseSites = (text) => [...new Set(String(text ?? "").split(/[\s,;]+/).map(cleanSite).filter(Boolean))];
 
 // The Screen Time actions that make the phone match a state (same list for the app and the extension).
 export function actionsFor(state) {
   const list = [{ type: "resetBlocks" }, { type: "disableBlockAllMode" }];
   for (const { sel, shield } of state.sels) list.push({ type: "blockSelection", familyActivitySelectionId: sel, shieldId: shield });
   if (state.all) list.push({ type: "enableBlockAllMode", shieldId: state.allShield });
+  list.push((state.sites ?? []).length ? { type: "setWebContentFilterPolicy", policy: { type: "specific", domains: state.sites } } : { type: "clearWebContentFilterPolicy" });
   return list;
 }
 
@@ -396,6 +407,7 @@ export function changeBlocked(plan, oldRule, newRule, { hard = false, now = Date
     if (!newRule || !newRule.on) return "hard";
     if (RANK[newRule.strength] < RANK[oldRule.strength]) return "hard";
     if ((newRule.price ?? 0) < (oldRule.price ?? 0) || (newRule.rise ?? 0) < (oldRule.rise ?? 0)) return "hard";
+    if ((oldRule.sites ?? []).some((d) => !(newRule.sites ?? []).includes(d))) return "hard";
     if (newRule.apps !== oldRule.apps && oldRule.apps === "all") return "hard";
     if ((oldRule.days ?? []).some((d) => !(newRule.days ?? []).includes(d))) return "hard";
     if (newRule.kind !== oldRule.kind || newRule.from !== oldRule.from || newRule.to !== oldRule.to || newRule.before !== oldRule.before) return "hard";
@@ -474,7 +486,7 @@ export function syncPlan(io, plan, now = Date.now()) {
   return { ...res, errors };
 }
 
-export const ruleKey = (r) => JSON.stringify([r.kind, r.apps, r.from, r.to, r.before ?? 60, r.until ?? null, r.strength, [...(r.days ?? [])].sort(), r.price ?? null, r.rise ?? 0, r.on]);
+export const ruleKey = (r) => JSON.stringify([r.kind, r.apps, r.from, r.to, r.before ?? 60, r.until ?? null, r.strength, [...(r.days ?? [])].sort(), r.price ?? null, r.rise ?? 0, r.on, [...(r.sites ?? [])].sort()]);
 // The same rule twice (same times, days, apps kind, strength, price): returns the ids of the extra copies.
 // Picked-apps copies keep the one that has apps (`hasApps(rule)`), else the first.
 export function duplicateRules(rules, hasApps = () => false) {
