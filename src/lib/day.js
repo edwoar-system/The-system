@@ -13,7 +13,7 @@ import { didQuest } from "../game/didit";
 import { ladderById } from "../game/ladders";
 import { dayNum, habitRank, isHabit, passTrial, recordTraining, skillView, SKILL_RULES, trialQuest, trialState, weekNum } from "../game/skills";
 import { tierForRank } from "../game/tiers";
-import { dutiesDue, dutyQuest, interestOfSkill, interestSkills, mountainFactor } from "../game/profile";
+import { dutiesDue, dutyQuest, interestOfSkill, interestSkills, mountainFactor, pickedGroups } from "../game/profile";
 import { hitsTired, questLoad, tiredSet } from "../game/muscles";
 import { MAX_SHIELDS, swapPrice } from "../game/shop";
 import { rollLoot } from "../game/loot";
@@ -188,6 +188,31 @@ export async function refreshOpenMains(uid) {
   });
 }
 
+// "Not for me": stop giving quests of this skill (out of your picked skills and goal links), and put another
+// quest in place of this one. Free: a quest you never asked for shouldn't cost a swap.
+export async function dropSkill(uid, questId) {
+  const ref = doc(db, "players", uid);
+  return runTransaction(db, async (tx) => {
+    const player = (await tx.get(ref)).data() ?? {};
+    const day = player.day?.date === boardKey(player) ? player.day : null;
+    const skill = getQuest(questId, player)?.skill;
+    if (!skill) throw new Error("not-open");
+    const prof = player.profile ?? {};
+    const picked = [...interestSkills(prof)].filter((x) => x !== skill);
+    const goals = (prof.goals ?? []).map((g) => ({ ...g, skills: (g.skills ?? []).filter((x) => x !== skill) }));
+    const profile = { ...prof, picked, interests: pickedGroups(picked), goals };
+    let mains = day?.mains ?? null;
+    if (day) {
+      const fresh = newDay({ ...player, profile }, uid);
+      const onBoard = new Set(day.mains.map((m) => m.id));
+      const pool = fresh.mains.map((m) => m.id).filter((id) => !onBoard.has(id) && getQuest(id, player)?.skill !== skill);
+      mains = day.mains.flatMap((m) => (m.id !== questId || m.done ? [m] : pool.length ? [{ id: pool.shift(), done: false }] : []));
+    }
+    tx.set(ref, { profile: asReplace(prof, profile), ...(day ? { day: asReplace(player.day, { ...day, mains }) } : {}), updatedAt: serverTimestamp() }, { merge: true });
+    return { skill };
+  });
+}
+
 // The streak as it stands today (rules in game/streak.js: never miss twice, strict in Hard mode).
 export function currentStreak(player) {
   return liveStreak(player);
@@ -311,7 +336,10 @@ export async function saveCheckin(uid, checkin) {
     // Goals typed in the morning go to today's goals (day.goals), next to any added earlier.
     const { goals: goalTexts, ...rest } = checkin;
     const goals = [...(day.goals ?? []), ...cleanGoals(goalTexts)].slice(0, GOALS_MAX);
-    tx.set(ref, { day: asReplace(player.day, { ...day, goals, checkin: { ...rest, at: Date.now() } }), updatedAt: serverTimestamp() }, { merge: true });
+    // Phone-free first hour chosen now: it becomes a main quest (if last night's commitment didn't put it there).
+    const { nophone, ...kept } = rest;
+    const mains = nophone && !day.mains.some((m) => m.id === "nophone") ? [...day.mains, { id: "nophone", done: false }] : day.mains;
+    tx.set(ref, { day: asReplace(player.day, { ...day, mains, goals, checkin: { ...kept, ...(nophone ? { nophone: true } : {}), at: Date.now() } }), updatedAt: serverTimestamp() }, { merge: true });
   });
 }
 

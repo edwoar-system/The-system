@@ -237,6 +237,18 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
     focusTimer.current = setTimeout(() => setSheet(f), 600);
   }, [focus, onFocusDone]);
   useEffect(() => () => clearTimeout(focusTimer.current), []);
+  const resultRef = useRef(null);
+  // The morning's phone-free hour (a no-way-out lock): when it's over, its quest is done by itself.
+  const phoneLock = player?.blocking?.lockNow?.why === "nophone" ? player.blocking.lockNow : null;
+  const nophoneOpen = !!player?.day?.mains?.some((m) => m.id === "nophone" && !m.done);
+  useEffect(() => {
+    if (!phoneLock || !nophoneOpen || new Date(phoneLock.from).toDateString() !== new Date().toDateString()) return undefined;
+    const finish = () => completeQuest(user.uid, "nophone", "main").then((r) => resultRef.current?.(r, "nophone")).catch(() => {});
+    const wait = phoneLock.until - Date.now();
+    if (wait <= 0) { finish(); return undefined; }
+    const id = setTimeout(finish, wait + 1000);
+    return () => clearTimeout(id);
+  }, [phoneLock?.until, nophoneOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Active rank trials, with the parts still to do.
   const trials = Object.entries(player.trials ?? {}).map(([skillId, tr]) => {
@@ -308,6 +320,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
 
   const undone = (u) => { tapFeel(); showToast({ note: fill(t.undo.done, { coins: u.coins, xp: u.xp }) }); };
 
+  resultRef.current = (r, id) => onResult(r, id);
   function onResult(r, questId) {
     const q = getQuest(questId);
     // The clear window first; level ups, rank ups, the body report and the check-in follow when it closes

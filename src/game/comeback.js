@@ -9,7 +9,9 @@ export const COMEBACK_PREFIX = "cb:";
 
 export function comebackFor(player, date) {
   const today = dayNum(date);
-  const habits = tracked(player).filter((id) => HABIT_IDS.includes(id) && guildQuest(`g:${id}`));
+  // The phone-free hour is something you commit to (the evening before or in the morning check-in), never a
+  // comeback the System gives you on its own.
+  const habits = tracked(player).filter((id) => id !== "nophone" && HABIT_IDS.includes(id) && guildQuest(`g:${id}`));
   const missed = habits.filter((id) => {
     const days = player?.skills?.[id]?.days ?? [];
     const lately = days.some((d) => d < today - 1 && d >= today - 8); // kept it up in the week before

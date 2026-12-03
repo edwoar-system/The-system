@@ -336,6 +336,11 @@ export default {
     continue: "CONTINUE",
   },
   sheet: {
+    whyPicked: "You get this because {skill} is one of your picked skills (Tune → Skills).",
+    whyComeback: "You kept this up lately and missed it yesterday: never miss twice.",
+    whySide: "Side quest: something outside your usual skills, optional.",
+    whyWiden: "Your streak is long, so the System mixes in something outside your picked skills now and then.",
+    notForMe: "Not for me: stop giving me {skill}",
     yourWay: "YOUR WAY",
     focusLine: "Working on: {x}",
     limitLine: "Your limit: {x}",
@@ -752,6 +757,11 @@ export default {
     reminderText: "Read today's page (Learn → Paths)",
   },
   morning: {
+    qNoPhone: "NO PHONE FOR THE FIRST HOUR?",
+    noPhoneSub: "Commit now and your apps lock for an hour. Only Phone, Messages, Maps and your always-allowed apps stay open.",
+    noPhoneCommitted: "You committed to this last night. Your apps lock for an hour when you tap Go (Phone, Messages, Maps and your always-allowed apps stay open).",
+    noPhoneLock: "Yes: lock my apps for 1 hour",
+    noPhoneQuest: "Yes: no phone for 1 hour (turn on app blocking to lock it)",
     section: "Morning",
     sectionSub: "Small wins to start the day, a daily challenge, and the morning check-in.",
     pickSub: "Pick what starts your day. They show up every morning; on days without time, the check-in shortens them.",

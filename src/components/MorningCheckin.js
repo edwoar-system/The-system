@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { saveCheckin } from "../lib/day";
+import { authorized, lockNow, screenTimeAvailable } from "../lib/blocking";
 import { logSleep } from "../lib/habits";
 import { bedFrom, morningItems } from "../game/morning";
 import { dayTimes } from "../game/profile";
@@ -49,6 +50,11 @@ export default function MorningCheckin({ user, player }) {
   const [goals, setGoals] = useState([""]);
   const [busy, setBusy] = useState(false);
   const [gone, setGone] = useState(false);
+  // Phone-free first hour: on when you committed last night; your apps lock for an hour (no way out),
+  // except Phone, Messages, Maps and your always-allowed apps.
+  const committed = player.commit?.date === todayKey() && !!player.commit.nophone;
+  const canLock = screenTimeAvailable() && authorized();
+  const [noPhone, setNoPhone] = useState(committed);
   if (gone) return null;
   const items = morningItems(player);
 
@@ -56,7 +62,8 @@ export default function MorningCheckin({ user, player }) {
     setBusy(true);
     try {
       if (!skip && quality) await logSleep(user.uid, bedFrom(Math.round(wakeGuess * 4) / 4, hours), Math.round(wakeGuess * 4) / 4, quality).catch(() => null);
-      await saveCheckin(user.uid, skip ? { skipped: true } : { quality, hours, kind, time: time ?? "all", feel, note: note.trim().slice(0, 200), goals });
+      await saveCheckin(user.uid, skip ? { skipped: true } : { quality, hours, kind, time: time ?? "all", feel, note: note.trim().slice(0, 200), goals, nophone: noPhone });
+      if (!skip && noPhone && canLock) await lockNow(user.uid, player, { until: Date.now() + 60 * 60000, apps: "all", strength: "none", why: "nophone" }).catch(() => null);
       setGone(true);
     } catch {
       setBusy(false);
@@ -110,6 +117,12 @@ export default function MorningCheckin({ user, player }) {
                 onChangeText={(v) => setGoals((list) => { const next = list.map((x, j) => (j === i ? v : x)); return v && i === next.length - 1 && next.length < 5 ? [...next, ""] : next; })}
                 style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
             ))}
+
+            <H>{t.morning.qNoPhone}</H>
+            <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{committed ? t.morning.noPhoneCommitted : t.morning.noPhoneSub}</Text>
+            <View style={{ gap: 6 }}>
+              <Pick wide on={noPhone} text={canLock ? t.morning.noPhoneLock : t.morning.noPhoneQuest} onPress={() => setNoPhone(!noPhone)} />
+            </View>
 
             <Pressable accessibilityRole="button" disabled={busy} onPress={() => save(false)}
               style={({ pressed }) => ({ marginTop: 8, minHeight: 50, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.22)" : "rgba(159,203,255,0.12)" })}>

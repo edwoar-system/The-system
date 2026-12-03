@@ -3,9 +3,10 @@ import { boardKey } from "../game/penalty";
 import { useEffect, useState } from "react";
 import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { TINY_FACTOR, completeQuest, currentDay, getQuest, rewardPreview, swapMain, undoLastQuest } from "../lib/day";
+import { TINY_FACTOR, completeQuest, currentDay, getQuest, rewardPreview, swapMain, undoLastQuest, dropSkill } from "../lib/day";
 import { undoState } from "../game/undo";
 import { skillById } from "../game/guild";
+import { interestSkills } from "../game/profile";
 import { RANKS } from "../game/ladders";
 import { skillView } from "../game/skills";
 import { Coins, Frame, Label, SysButton } from "./sys";
@@ -99,6 +100,15 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const q = questId ? getQuest(questId) : null;
+  // Why this quest is here (so a skill you never meant to pick can be dropped).
+  const skillName = q?.skill ? skillById[q.skill]?.name ?? q.skill : "";
+  const isMain = slot === "main" || slot === "guild";
+  const why = !q?.skill || done ? null : questId.startsWith("cb:") ? t.sheet.whyComeback
+    : slot === "side" ? t.sheet.whySide
+    : goalFor(player?.profile, q.skill) ? null
+    : interestSkills(player?.profile).has(q.skill) ? fill(t.sheet.whyPicked, { skill: skillName })
+    : isMain ? t.sheet.whyWiden : null;
+  const canDrop = !done && isMain && !!q?.skill && interestSkills(player?.profile).has(q.skill) && questId.startsWith("g:");
   const need = q?.trial?.need ?? null;
   const [typedMin, setTypedMin] = useState("");
   const [wordOpen, setWordOpen] = useState(false); // "how long", typed instead of using the timer
@@ -228,6 +238,7 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
 
             {q.skill && gearOf(q.skill) && hasGear(player?.profile, q.skill) === undefined ? <GearAsk user={user} player={player} skill={q.skill} boxed /> : null}
             {q.skill && goalFor(player?.profile, q.skill) ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, lineHeight: 18, color: color.gold }}>{fill(t.tune.forGoal, { goal: goalFor(player.profile, q.skill).text })}</Text> : null}
+            {why ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{why}</Text> : null}
             {q.skill === "newwords" ? (
               <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
                 <WordCard w={wordOfDay(user.uid, todayKey())} />
@@ -321,6 +332,16 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
             {error ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.dangerSoft }}>{error}</Text> : null}
             {done ? (
               <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.frame, textAlign: "center" }}>{t.sheet.done}</Text>
+            ) : null}
+            {canDrop ? (
+              <Pressable accessibilityRole="button" disabled={busy} onPress={async () => {
+                setBusy(true);
+                try { await dropSkill(user.uid, questId); tapFeel(); onClose(); }
+                catch { setError(t.quests.error); }
+                finally { setBusy(false); }
+              }} style={{ minHeight: 40, alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{fill(t.sheet.notForMe, { skill: skillName })}</Text>
+              </Pressable>
             ) : null}
             {done && undoState(player, questId).ok ? (
               <Pressable accessibilityRole="button" disabled={busy} onPress={async () => {

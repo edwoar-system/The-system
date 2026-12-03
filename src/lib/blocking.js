@@ -354,9 +354,9 @@ export async function unlockFor(uid, minutes, pick = null) {
 }
 
 // Lock in now (or the Wind down sleep lock): apps "all" | "pick", strength, until (ms).
-export async function lockNow(uid, player, { until, apps, strength }) {
+export async function lockNow(uid, player, { until, apps, strength, why = null }) {
   const now = Date.now();
-  const lock = { from: now, until, apps, strength };
+  const lock = { from: now, until, apps, strength, ...(why ? { why } : {}) };
   const plan = makePlan({ ...(player.blocking ?? {}), lockNow: lock }, player.profile, now);
   if (planMonitors(plan, now).error) throw new Error("full");
   await saveBlocking(uid, { lockNow: lock });
