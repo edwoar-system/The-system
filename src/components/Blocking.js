@@ -9,8 +9,9 @@ import TimeInput, { fmtTime } from "./TimeInput";
 import NumberField from "./NumberField";
 import Unlock from "./Unlock";
 import { Frame, Glow, Label, SysButton } from "./sys";
-import { ALLOWED_SEL, PickerSheet, authorize, authorized, endLock, endLockPrice, lockNow, pickSize, saveBlocking, saveRules, savePickCounts, screenTimeAvailable, setBlockingOn, syncPhone, unlockFor } from "../lib/blocking";
-import { ALL_DAYS, DEFAULT_LIMITS, LOCK_SEL, RECOMMENDED_PRICING, RULE_SLOTS, STRENGTHS, UNLOCK_STEPS, WEEKDAYS, blockedNow, limitsLooser, changeBlocked, lockActive, makePlan, makeRule, monitorCount, preset, resolveRule, selOf, unlockActive, unlockPrice, unlockQuote, windowAt } from "../game/blocking";
+import { ALLOWED_SEL, PickerSheet, addListTo, authorize, authorized, cancelPending, cancelSel, commitPick, commitSave, endLock, endLockPrice, listSel, lockNow, pendingSels, pickSize, queueSel, restoreSel, saveBlocking, savePickCounts, screenTimeAvailable, selLooser, selToken, syncPhone, unlockFor } from "../lib/blocking";
+import { COMMIT_CHOICES, COMMIT_MODES, commitGate, commitOf, committed, loosens } from "../game/commit";
+import { ALL_DAYS, DEFAULT_LIMITS, LOCK_SEL, RECOMMENDED_PRICING, RULE_SLOTS, STRENGTHS, UNLOCK_STEPS, WEEKDAYS, blockedNow, limitsLooser, changeBlocked, lockActive, offBlocked, makePlan, makeRule, monitorCount, preset, resolveRule, selOf, unlockActive, unlockPrice, unlockQuote, windowAt } from "../game/blocking";
 import { dayTimes } from "../game/profile";
 import { isHard } from "../game/hard";
 import { todayKey } from "../game/quests";
@@ -70,6 +71,11 @@ export default function Blocking({ user, player, onClose }) {
   const [lockApps, setLockApps] = useState("all");
   const [lockStrength, setLockStrength] = useState("coins");
   const [seal, setSeal] = useState(null); // { minutes, cost, kind, words } while the unlock seal is open
+  const [ask, setAsk] = useState(null); // commitment question: { text, yes, onYes, onNo }
+  const [pickBefore, setPickBefore] = useState(null); // the apps before the picker opened (committed rules)
+  const [listName, setListName] = useState("");
+  const lists = b.lists ?? [];
+  const pledge = commitOf(b);
 
   const blocked = blockedNow(plan, now);
   const quote = blocked ? unlockQuote(plan, b, now, todayKey(), player?.profile) : null;
@@ -88,7 +94,7 @@ export default function Blocking({ user, player, onClose }) {
   // Limits are saved as you type; Hard mode refuses anything looser.
   function saveLimits(patch) {
     if (hard && limitsLooser(b, { ...b, ...patch })) { say(t.blocking.errHard, "limits"); return; }
-    run(() => saveBlocking(user.uid, patch), "limits");
+    guard(patch, "limits");
   }
   // A rule that can't change now: say until when (its own window end).
   const ruleEnd = (rule) => { const w = rule ? windowAt(resolveRule(rule, player.profile), Date.now()) : null; return w ? clock(w[1]) : ""; };
@@ -97,6 +103,63 @@ export default function Blocking({ user, player, onClose }) {
     hard: t.blocking.errHard, coins: t.blocking.unlockNoCoins, full: t.blocking.full, none: fill(t.blocking.noWayOut, { time: blocked ? clock(blocked.until) : "" }),
     limit: fill(t.blocking.unlockLimit, { n: limits.maxUnlocks }), off: t.blocking.errOff,
   }[code] ?? t.blocking.errSave);
+
+  // Commitment: a loosening change asks first (wait / coins / once); tightening saves straight away.
+  const dateText = (ms) => new Date(ms).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  const when = (ms) => { const d = new Date(ms); return `${dateText(ms)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  const gateWords = (g) => ({ text: fill(t.pledge.ask[g.mode], { n: g.mode === "wait" ? g.hours : g.mode === "coins" ? g.coins : g.days, time: g.at ? when(g.at) : "" }), yes: fill(t.pledge.yes[g.mode], { n: g.coins }) });
+  function guard(patch, w, after) {
+    const save = () => run(async () => {
+      const r = await commitSave(user.uid, patch);
+      after?.();
+      if (r.queued) say(fill(t.pledge.queued, { time: when(r.at) }), w);
+      else if (r.paid) say(fill(t.pledge.paid, { n: r.paid }), w);
+    }, w);
+    if (!committed(b) || !loosens(b, patch).length) return save();
+    const g = commitGate(b);
+    if (!g.ok) { say(fill(t.pledge.onceUsed, { date: dateText(g.nextAt) }), w); return null; }
+    setAsk({ ...gateWords(g), onYes: save });
+    return null;
+  }
+  // Picked apps of a committed rule (or the always-allowed list): fewer blocked / more allowed asks too.
+  const committedSel = (sel) => committed(b) && (sel === ALLOWED_SEL || (b.rules ?? []).some((r) => r.on && selOf(r.id) === sel));
+  function openPicker(sel) {
+    if (!native) return;
+    setPickBefore(committedSel(sel) ? { sel, token: selToken(sel) } : null);
+    setPicker(sel);
+  }
+  function pickerClosed(sel) {
+    const before = pickBefore?.sel === sel ? pickBefore.token : null;
+    setPickBefore(null);
+    if (!before || !selLooser(sel, before)) { syncPhone(makePlan(player?.blocking, player?.profile)); return; }
+    const g = commitGate(b);
+    const name = sel === ALLOWED_SEL ? t.blocking.allowed : ((b.rules ?? []).find((r) => selOf(r.id) === sel)?.name || t.blocking.rules);
+    if (!g.ok) { restoreSel(sel, before); bump((n) => n + 1); say(`${fill(t.pledge.onceUsed, { date: dateText(g.nextAt) })} ${t.pledge.appsBack}`, "rules"); return; }
+    if (g.mode === "wait") {
+      queueSel(sel, selToken(sel), g.at);
+      restoreSel(sel, before);
+      bump((n) => n + 1);
+      say(fill(t.pledge.queued, { time: when(g.at) }), "rules");
+      return;
+    }
+    setAsk({ ...gateWords(g), sub: name, onYes: () => run(async () => { await commitPick(user.uid); syncPhone(makePlan(player?.blocking, player?.profile)); }, "rules"),
+      onNo: () => { restoreSel(sel, before); bump((n) => n + 1); } });
+  }
+  const pendingLabel = (p) => {
+    if (p.kind === "rule") { const r = (b.rules ?? []).find((x) => x.id === p.ruleId); const name = r?.name || t.blocking.kinds[r?.kind] || ""; return fill(p.rule && p.rule.on ? t.pledge.pending.rule : t.pledge.pending.ruleOff, { name }); }
+    if ("on" in (p.patch ?? {})) return t.pledge.pending.off;
+    if ("commit" in (p.patch ?? {})) return t.pledge.pending.commit;
+    return t.pledge.pending.limits;
+  };
+  const localPending = native ? Object.entries(pendingSels()) : [];
+  const ListChips = ({ sel }) => (lists.length ? (
+    <View style={{ gap: 6 }}>
+      <Small>{t.appLists.addFrom}</Small>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        {lists.map((l) => <Chip key={l.id} label={`+ ${l.name}`} onPress={() => { const ok = native && addListTo(sel, l.id); bump((n) => n + 1); say(fill(ok ? t.appLists.added : t.appLists.addFailed, { name: l.name }), edit ? "edit" : "now"); }} />)}
+      </View>
+    </View>
+  ) : null);
 
   const Chip = ({ on, label, onPress, disabled }) => (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on, disabled: !!disabled }} onPress={onPress} disabled={disabled}
@@ -125,19 +188,19 @@ export default function Blocking({ user, player, onClose }) {
     if (!resolveRule(rule, player.profile).valid) { say(t.blocking.invalid, "edit"); return; }
     const rules = isNew ? [...(b.rules ?? []), rule] : (b.rules ?? []).map((r) => (r.id === rule.id ? rule : r));
     if (monitorCount(makePlan({ ...b, rules }, player.profile), now) > RULE_SLOTS) { say(t.blocking.tooMany, "edit"); return; }
-    await run(async () => { await saveRules(user.uid, rules); setEdit(null); }, "edit");
+    guard({ rules }, "edit", () => setEdit(null));
   }
   async function removeRule() {
     const old = (b.rules ?? []).find((r) => r.id === edit.id);
     const why = old ? changeBlocked(plan, resolveRule(old, player.profile), null, { hard }) : null;
     if (why) { say(errText(why, old), "edit"); return; }
-    await run(async () => { await saveRules(user.uid, (b.rules ?? []).filter((r) => r.id !== edit.id)); setEdit(null); }, "edit");
+    guard({ rules: (b.rules ?? []).filter((r) => r.id !== edit.id) }, "edit", () => setEdit(null));
   }
   async function toggleRule(rule) {
     const next = { ...rule, on: !rule.on };
     const why = changeBlocked(plan, resolveRule(rule, player.profile), resolveRule(next, player.profile), { hard });
     if (why) { say(errText(why, rule), "rules"); return; }
-    await run(() => saveRules(user.uid, (b.rules ?? []).map((r) => (r.id === rule.id ? next : r))), "rules");
+    guard({ rules: (b.rules ?? []).map((r) => (r.id === rule.id ? next : r)) }, "rules");
   }
   async function addPreset(name) {
     const rules = [...(b.rules ?? []), ...preset(name)];
@@ -177,7 +240,7 @@ export default function Blocking({ user, player, onClose }) {
                 <Text style={{ flex: 1, fontFamily: font.bold, fontSize: 18, color: "#FFFFFF" }}>
                   {blocked ? fill(t.blocking.nowBlocked, { time: clock(blocked.until) }) : unlockedUntil ? fill(t.blocking.nowUnlocked, { time: clock(unlockedUntil) }) : t.blocking.nowFree}
                 </Text>
-                <Chip on={b.on} label={b.on ? t.blocking.on : t.blocking.off} onPress={() => run(() => setBlockingOn(user.uid, player, !b.on, hard).catch((e) => { throw new Error(e.message === "lockedNow" || e.message === "hard" ? "off" : e.message); }))} />
+                <Chip on={b.on} label={b.on ? t.blocking.on : t.blocking.off} onPress={() => (b.on ? (offBlocked(plan, { hard }) ? say(errText("off"), "now") : guard({ on: false }, "now")) : run(() => saveBlocking(user.uid, { on: true })))} />
               </View>
               {blocked && unlockedUntil ? <Small>{fill(t.blocking.nowUnlocked, { time: clock(unlockedUntil) })} · {t.blocking.stillBlocked}</Small> : null}
               {blocked ? <Small>{fill(t.blocking.nowBlockedBy, { names: [...blocked.rules.map(({ rule }) => rule.name || t.blocking.kinds[rule.kind]), ...(blocked.lock ? [t.blocking.lockName] : [])].join(", ") })}</Small> : null}
@@ -197,37 +260,6 @@ export default function Blocking({ user, player, onClose }) {
               ) : blocked && quote?.reason === "none" ? <Small tone={color.gold}>{fill(t.blocking.noWayOut, { time: clock(blocked.until) })}</Small>
                 : blocked && quote?.reason === "limit" ? <Small tone={color.gold}>{fill(t.blocking.unlockLimit, { n: limits.maxUnlocks })}</Small> : null}
               {msg && where === "now" ? <Small tone={color.gold}>{msg}</Small> : null}
-            </Frame>
-
-            {/* Lock in now */}
-            <Frame cut={12} contentStyle={{ padding: 16, gap: 10 }}>
-              <Label tone={color.hi}>{t.blocking.lockTitle}</Label>
-              {lockOn ? (
-                <>
-                  <Text style={{ fontFamily: font.bold, fontSize: 16, color: "#FFFFFF" }}>{fill(t.blocking.locked, { time: clock(b.lockNow.until) })}</Text>
-                  {endQ?.ok ? <SysButton disabled={busy} label={endQ.price ? fill(t.blocking.endLockCoins, { c: endQ.price }) : t.blocking.endLock} onPress={() => run(() => endLock(user.uid))} />
-                    : <Small tone={color.gold}>{fill(t.blocking.endLockNone, { time: clock(b.lockNow.until) })}</Small>}
-                </>
-              ) : (
-                <>
-                  <Small>{t.blocking.lockSub}</Small>
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                    {[30, 60, 120, 180].map((m) => <Chip key={m} on={lockMin === m} label={m < 60 ? `${m} min` : `${m / 60} h`} onPress={() => setLockMin(m)} />)}
-                    <Chip on={lockMin === "wake"} label={fill(t.blocking.lockUntil, { time: fmtTime(wake) })} onPress={() => setLockMin("wake")} />
-                  </View>
-                  <NumberField label={t.blocking.orType} value={lockMin === "wake" ? null : lockMin} unit="min" min={1} max={1440} decimals={1} onCommit={setLockMin} />
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                    <Chip on={lockApps === "all"} label={t.blocking.appsAll} onPress={() => setLockApps("all")} />
-                    <Chip on={lockApps === "pick"} label={t.blocking.appsPick} onPress={() => setLockApps("pick")} />
-                  </View>
-                  {lockApps === "pick" ? <Link label={pickLabel(LOCK_SEL)} onPress={() => native && setPicker(LOCK_SEL)} /> : null}
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                    {STRENGTHS.map((s) => <Chip key={s} on={lockStrength === s} label={t.blocking.strengths[s]} onPress={() => setLockStrength(s)} />)}
-                  </View>
-                  <Small>{t.blocking.strengthSubs[lockStrength]}</Small>
-                  <SysButton disabled={busy} label={t.blocking.lockBtn} onPress={() => run(() => lockNow(user.uid, player, { until: lockMin === "wake" ? lockUntilWake : Date.now() + lockMin * 60000, apps: lockApps, strength: lockStrength }))} />
-                </>
-              )}
             </Frame>
 
             {/* Rules */}
@@ -287,7 +319,8 @@ export default function Blocking({ user, player, onClose }) {
                     <Chip on={edit.apps === "pick"} label={t.blocking.appsPick} onPress={() => setEdit({ ...edit, apps: "pick" })} />
                     <Chip on={edit.apps === "all"} label={t.blocking.appsAll} onPress={() => setEdit({ ...edit, apps: "all" })} />
                   </View>
-                  {edit.apps === "pick" ? <Link label={pickLabel(selOf(edit.id))} onPress={() => native && setPicker(selOf(edit.id))} /> : <Small>{t.blocking.appsAllSub}</Small>}
+                  {edit.apps === "pick" ? <Link label={pickLabel(selOf(edit.id))} onPress={() => openPicker(selOf(edit.id))} /> : <Small>{t.blocking.appsAllSub}</Small>}
+                  {edit.apps === "pick" ? <ListChips sel={selOf(edit.id)} /> : null}
                   {edit.kind === "window" ? (
                     <>
                       <Small>{t.blocking.until}</Small>
@@ -324,11 +357,101 @@ export default function Blocking({ user, player, onClose }) {
               <Small>{fill(t.blocking.slots, { n: usedSlots, max: RULE_SLOTS })}</Small>
             </View>
 
+            {/* Lock in now */}
+            <Frame cut={12} contentStyle={{ padding: 16, gap: 10 }}>
+              <Label tone={color.hi}>{t.blocking.lockTitle}</Label>
+              {lockOn ? (
+                <>
+                  <Text style={{ fontFamily: font.bold, fontSize: 16, color: "#FFFFFF" }}>{fill(t.blocking.locked, { time: clock(b.lockNow.until) })}</Text>
+                  {endQ?.ok ? <SysButton disabled={busy} label={endQ.price ? fill(t.blocking.endLockCoins, { c: endQ.price }) : t.blocking.endLock} onPress={() => run(() => endLock(user.uid))} />
+                    : <Small tone={color.gold}>{fill(t.blocking.endLockNone, { time: clock(b.lockNow.until) })}</Small>}
+                </>
+              ) : (
+                <>
+                  <Small>{t.blocking.lockSub}</Small>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {[30, 60, 120, 180].map((m) => <Chip key={m} on={lockMin === m} label={m < 60 ? `${m} min` : `${m / 60} h`} onPress={() => setLockMin(m)} />)}
+                    <Chip on={lockMin === "wake"} label={fill(t.blocking.lockUntil, { time: fmtTime(wake) })} onPress={() => setLockMin("wake")} />
+                  </View>
+                  <NumberField label={t.blocking.orType} value={lockMin === "wake" ? null : lockMin} unit="min" min={1} max={1440} decimals={1} onCommit={setLockMin} />
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    <Chip on={lockApps === "all"} label={t.blocking.appsAll} onPress={() => setLockApps("all")} />
+                    <Chip on={lockApps === "pick"} label={t.blocking.appsPick} onPress={() => setLockApps("pick")} />
+                  </View>
+                  {lockApps === "pick" ? <Link label={pickLabel(LOCK_SEL)} onPress={() => openPicker(LOCK_SEL)} /> : null}
+                  {lockApps === "pick" ? <ListChips sel={LOCK_SEL} /> : null}
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {STRENGTHS.map((s) => <Chip key={s} on={lockStrength === s} label={t.blocking.strengths[s]} onPress={() => setLockStrength(s)} />)}
+                  </View>
+                  <Small>{t.blocking.strengthSubs[lockStrength]}</Small>
+                  <SysButton disabled={busy} label={t.blocking.lockBtn} onPress={() => run(() => lockNow(user.uid, player, { until: lockMin === "wake" ? lockUntilWake : Date.now() + lockMin * 60000, apps: lockApps, strength: lockStrength }))} />
+                </>
+              )}
+            </Frame>
+
+            {/* Saved app lists: picked once, added to any rule or lock. */}
+            <Frame cut={12} contentStyle={{ padding: 16, gap: 8 }}>
+              <Label tone={color.hi}>{t.appLists.title}</Label>
+              <Small>{t.appLists.sub}</Small>
+              {lists.map((l) => (
+                <View key={l.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 40, borderBottomWidth: 1, borderBottomColor: color.line }}>
+                  <Text style={{ flex: 1, fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{l.name}</Text>
+                  <Link label={native ? (pickSize(listSel(l.id)) ? fill(t.blocking.picked, { n: pickSize(listSel(l.id)) }) : t.appLists.apps) : t.appLists.empty} onPress={() => openPicker(listSel(l.id))} />
+                  <Link label={t.appLists.remove} onPress={() => run(() => saveBlocking(user.uid, { lists: lists.filter((x) => x.id !== l.id) }), "now")} />
+                </View>
+              ))}
+              <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+                <TextInput value={listName} onChangeText={setListName} placeholder={t.appLists.namePh} placeholderTextColor={color.muted} accessibilityLabel={t.appLists.namePh} maxLength={24}
+                  style={{ flex: 1, minHeight: 44, borderWidth: 1, borderColor: color.line, paddingHorizontal: 10, color: "#FFFFFF", fontFamily: font.body, fontSize: 14 }} />
+                <Chip label={t.appLists.add} disabled={!listName.trim() || busy} onPress={() => { const id = Date.now().toString(36); run(async () => { await saveBlocking(user.uid, { lists: [...lists, { id, name: listName.trim() }] }); setListName(""); openPicker(listSel(id)); }, "now"); }} />
+              </View>
+              <View style={{ marginTop: 4, padding: 10, borderWidth: 1, borderColor: color.line, gap: 4 }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: "#FFFFFF" }}>{t.appLists.tipTitle}</Text>
+                <Small>{t.appLists.tip}</Small>
+              </View>
+            </Frame>
+
             {/* Always allowed */}
             <Frame cut={12} contentStyle={{ padding: 16, gap: 6 }}>
               <Label tone={color.hi}>{t.blocking.allowed}</Label>
               <Small>{t.blocking.allowedSub}</Small>
-              <Link label={pickLabel(ALLOWED_SEL)} onPress={() => native && setPicker(ALLOWED_SEL)} />
+              <Link label={pickLabel(ALLOWED_SEL)} onPress={() => openPicker(ALLOWED_SEL)} />
+            </Frame>
+
+            {/* Commitment: loosening waits, costs coins, or happens once a week. */}
+            <Frame cut={12} contentStyle={{ padding: 16, gap: 10 }}>
+              <Label tone={color.hi}>{t.pledge.title}</Label>
+              <Small>{t.pledge.sub}</Small>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {COMMIT_MODES.map((m) => <Chip key={m} on={pledge.mode === m} label={t.pledge.modes[m]} onPress={() => guard({ commit: { ...pledge, mode: m } }, "pledge")} />)}
+              </View>
+              {pledge.mode !== "off" ? (
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                  {(pledge.mode === "wait" ? COMMIT_CHOICES.hours : pledge.mode === "coins" ? COMMIT_CHOICES.coins : COMMIT_CHOICES.days).map((n) => {
+                    const key = pledge.mode === "wait" ? "hours" : pledge.mode === "coins" ? "coins" : "days";
+                    return <Chip key={n} on={pledge[key] === n} label={fill(t.pledge[key], { n })} onPress={() => guard({ commit: { ...pledge, [key]: n } }, "pledge")} />;
+                  })}
+                </View>
+              ) : null}
+              <Small tone={color.text}>{fill(t.pledge.modeSubs[pledge.mode], { n: pledge.mode === "wait" ? pledge.hours : pledge.mode === "coins" ? pledge.coins : pledge.days })}</Small>
+              {(b.pending ?? []).length || localPending.length ? (
+                <View style={{ gap: 6, marginTop: 4 }}>
+                  <Label tone={color.hi}>{t.pledge.pendingTitle}</Label>
+                  {(b.pending ?? []).map((x) => (
+                    <View key={x.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                      <Small tone={color.text}>{`${pendingLabel(x)} · ${fill(t.pledge.pendingAt, { time: when(x.at) })}`}</Small>
+                      <Link label={t.pledge.cancel} onPress={() => run(() => cancelPending(user.uid, player, x.id), "pledge")} />
+                    </View>
+                  ))}
+                  {localPending.map(([sel, x]) => (
+                    <View key={sel} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                      <Small tone={color.text}>{`${fill(t.pledge.pending.apps, { name: sel === ALLOWED_SEL ? t.blocking.allowed : ((b.rules ?? []).find((r) => selOf(r.id) === sel)?.name || t.blocking.rules) })} · ${fill(t.pledge.pendingAt, { time: when(x.at) })}`}</Small>
+                      <Link label={t.pledge.cancel} onPress={() => { cancelSel(sel); bump((n) => n + 1); }} />
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+              {msg && where === "pledge" ? <Small tone={color.gold}>{msg}</Small> : null}
             </Frame>
 
             {/* Limits: everything can be typed; in Hard mode only stricter. */}
@@ -375,6 +498,21 @@ export default function Blocking({ user, player, onClose }) {
           </ScrollView>
         </KeyboardAvoidingView>
       </SwipeBack>
+      {ask ? (
+        <Modal transparent animationType="fade" visible onRequestClose={() => { ask.onNo?.(); setAsk(null); }}>
+          <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.7)", justifyContent: "center", padding: 20 }}>
+            <Frame cut={12} contentStyle={{ padding: 18, gap: 12 }}>
+              <Label tone={color.gold}>{t.pledge.askTitle}</Label>
+              {ask.sub ? <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{ask.sub}</Text> : null}
+              <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>{ask.text}</Text>
+              <SysButton label={t.pledge.no} onPress={() => { ask.onNo?.(); setAsk(null); }} />
+              <Pressable accessibilityRole="button" onPress={() => { const a = ask; setAsk(null); a.onYes(); }} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.muted }}>{ask.yes}</Text>
+              </Pressable>
+            </Frame>
+          </View>
+        </Modal>
+      ) : null}
       {seal ? (
         <Unlock kind={seal.kind} minutes={mins(seal.minutes)} cost={seal.cost} question={seal.words.question} quote={seal.words.quote} pause={limits.pause ?? 5}
           note={t.blocking.sealNote} errorText={(code) => errText(code)}
@@ -383,7 +521,7 @@ export default function Blocking({ user, player, onClose }) {
       {picker ? (
         <PickerSheet familyActivitySelectionId={picker} includeEntireCategory={picker === ALLOWED_SEL}
           onSelectionChange={(e) => { savePickCounts(picker, e.nativeEvent); bump((n) => n + 1); }}
-          onDismissRequest={() => { setPicker(null); syncPhone(makePlan(player?.blocking, player?.profile)); }} />
+          onDismissRequest={() => { const sel = picker; setPicker(null); pickerClosed(sel); }} />
       ) : null}
     </Modal>
   );

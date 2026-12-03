@@ -9,6 +9,7 @@ import { db } from "./firebase";
 import { currentDay } from "./day";
 import { DEFAULT_LIMITS, LOCK_SEL, priceFactor, actionsFor, blockedNow, exemptionsDue, lockActive, makePlan, offBlocked, planMonitors, selOf, stateAt, syncPlan, unlockPrice, unlockQuote } from "../game/blocking";
 import { todayKey } from "../game/quests";
+import { commitGate, duePatch, loosens, splitPatch } from "../game/commit";
 import { MORNING_DEFAULT } from "../game/morning";
 import { QUOTES } from "../game/quotes";
 import { t } from "../i18n";
@@ -54,6 +55,61 @@ export function savePickCounts(sel, meta) {
   safe(() => m.userDefaultsSet(COUNTS_KEY, counts), null);
 }
 export const pickSize = (sel) => { const c = pickCounts()[sel]; return c ? c.apps + c.cats + c.sites : hasPick(sel) ? 1 : 0; };
+// Saved app lists (`blocking.lists` = [{ id, name }]): the apps stay on this phone as selection `list_<id>`.
+export const listSel = (id) => `list_${id}`;
+// Add a list's apps to a rule's (or the lock's) apps: a union, so it only ever blocks more.
+export function addListTo(sel, listId) {
+  const m = RNDA();
+  if (!m || !hasPick(listSel(listId))) return false;
+  const r = safe(() => m.union({ activitySelectionId: sel }, { activitySelectionId: listSel(listId) }, { persistAsActivitySelectionId: sel }), null)
+    ?? safe(() => (hasPick(sel) ? null : m.union({ activitySelectionId: listSel(listId) }, { activitySelectionId: listSel(listId) }, { persistAsActivitySelectionId: sel })), null);
+  if (r) savePickCounts(sel, r);
+  return !!r;
+}
+// Before the picker opens on a committed selection: remember it, so a looser pick can be put back.
+export const selToken = (sel) => safe(() => RNDA()?.getFamilyActivitySelectionId(sel), null);
+// Looser = apps taken out of a block list, or apps added to the always-allowed list.
+export function selLooser(sel, before) {
+  const m = RNDA();
+  if (!m || !before) return false;
+  const old = { activitySelectionToken: before };
+  const now = { activitySelectionId: sel };
+  return safe(() => (sel === ALLOWED_SEL ? !m.isSubsetOf(now, old) : !m.isSubsetOf(old, now)), false);
+}
+export function restoreSel(sel, before) {
+  const m = RNDA();
+  if (!m || !before) return;
+  safe(() => m.setFamilyActivitySelectionId({ id: sel, familyActivitySelection: before }), null);
+  const meta = safe(() => m.activitySelectionMetadata({ activitySelectionToken: before }), null);
+  if (meta) savePickCounts(sel, meta);
+}
+// Wait mode for picked apps: the looser pick is kept on this phone and applied when its time comes.
+const PENDING_SEL = "system_pending_sel";
+export const pendingSels = () => safe(() => RNDA()?.userDefaultsGet(PENDING_SEL), {}) ?? {};
+export function queueSel(sel, token, at) {
+  const m = RNDA();
+  if (!m) return;
+  safe(() => m.userDefaultsSet(PENDING_SEL, { ...pendingSels(), [sel]: { token, at } }), null);
+}
+export function cancelSel(sel) {
+  const m = RNDA();
+  if (!m) return;
+  const next = { ...pendingSels() };
+  delete next[sel];
+  safe(() => m.userDefaultsSet(PENDING_SEL, next), null);
+}
+function applyDueSels(m, now) {
+  const list = pendingSels();
+  let changed = false;
+  for (const [sel, p] of Object.entries(list)) {
+    if (p.at > now) continue;
+    restoreSel(sel, p.token);
+    delete list[sel];
+    changed = true;
+  }
+  if (changed) safe(() => m.userDefaultsSet(PENDING_SEL, list), null);
+}
+
 export const PickerSheet = (props) => {
   const m = RNDA();
   if (!m?.DeviceActivitySelectionSheetViewPersisted) return null;
@@ -163,6 +219,7 @@ export function syncPhone(plan, now = Date.now()) {
   const m = RNDA();
   if (!m || !authorized()) return null;
   timers.splice(0).forEach(clearTimeout);
+  applyDueSels(m, now);
   if (!iconReady) ensureShieldIcon(m).then((ok) => { if (ok) writeShields(m, plan); });
   // Picked apps only: a rule whose apps weren't picked on this phone blocks nothing (the screen says so).
   writeShields(m, plan);
@@ -188,6 +245,7 @@ export function useBlockingSync(uid, player) {
     if (!uid || !player || !screenTimeAvailable()) return;
     const now = Date.now();
     const plan = makePlan(player.blocking, player.profile, now);
+    if (applyDuePending(uid, player)) return;
     const due = exemptionsDue(plan, { morningDone, questsDone }, now);
     if (Object.keys(due).length) { saveBlocking(uid, { exempt: { ...(player.blocking?.exempt ?? {}), ...due } }).catch(() => {}); return; }
     syncPhone(plan, now);
@@ -197,6 +255,7 @@ export function useBlockingSync(uid, player) {
     const sub = AppState.addEventListener("change", (s) => {
       const p = live.current;
       if (!p || !screenTimeAvailable()) return;
+      if (s === "active" && applyDuePending(uid, p)) return; // the sync runs again when the saved change comes back
       if (s === "active" || s === "background") syncPhone(makePlan(p.blocking, p.profile, Date.now()));
     });
     return () => sub.remove();
@@ -215,6 +274,53 @@ export const saveBlocking = (uid, patch) => setDoc(ref(uid), { blocking: patch, 
 
 // Rules are saved whole (a list can't be merged), and only if they still fit Apple's 20 schedules.
 export const saveRules = (uid, rules) => saveBlocking(uid, { rules });
+
+// Save a change to your blocking through your commitment (game/commit.js). Tightening saves now;
+// loosening waits (queued), costs coins, or uses this period's one change. Returns { queued, paid }.
+export async function commitSave(uid, patch) {
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref(uid));
+    const p = snap.data() ?? {};
+    const b = p.blocking ?? {};
+    const now = Date.now();
+    if (!loosens(b, patch).length) { tx.set(ref(uid), { blocking: patch, updatedAt: serverTimestamp() }, { merge: true }); return { queued: 0, paid: 0 }; }
+    const gate = commitGate(b, now);
+    if (!gate.ok) throw new Error("once");
+    if (gate.mode === "wait") {
+      const { now: soon, queued } = splitPatch(b, patch, gate.at);
+      tx.set(ref(uid), { blocking: { ...soon, pending: [...(b.pending ?? []), ...queued] }, updatedAt: serverTimestamp() }, { merge: true });
+      return { queued: queued.length, paid: 0, at: gate.at };
+    }
+    if (gate.mode === "coins") {
+      if ((p.coins ?? 0) < gate.coins) throw new Error("coins");
+      tx.set(ref(uid), { blocking: patch, coins: p.coins - gate.coins, coinsSpent: (p.coinsSpent ?? 0) + gate.coins, updatedAt: serverTimestamp() }, { merge: true });
+      return { queued: 0, paid: gate.coins };
+    }
+    tx.set(ref(uid), { blocking: { ...patch, ...(gate.mode === "once" ? { lastLoosen: now } : {}) }, updatedAt: serverTimestamp() }, { merge: true });
+    return { queued: 0, paid: 0 };
+  });
+}
+// A looser app pick on a committed rule (coins / once): pay for it or use the change. Wait mode queues it on the phone.
+export async function commitPick(uid) {
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref(uid));
+    const p = snap.data() ?? {};
+    const b = p.blocking ?? {};
+    const gate = commitGate(b, Date.now());
+    if (!gate.ok) throw new Error("once");
+    if (gate.mode === "coins") {
+      if ((p.coins ?? 0) < gate.coins) throw new Error("coins");
+      tx.set(ref(uid), { coins: p.coins - gate.coins, coinsSpent: (p.coinsSpent ?? 0) + gate.coins, updatedAt: serverTimestamp() }, { merge: true });
+    } else if (gate.mode === "once") tx.set(ref(uid), { blocking: { lastLoosen: Date.now() }, updatedAt: serverTimestamp() }, { merge: true });
+    return gate;
+  });
+}
+export const cancelPending = (uid, player, id) => saveBlocking(uid, { pending: (player.blocking?.pending ?? []).filter((x) => x.id !== id) });
+// Queued changes whose wait is over: applied when the app opens.
+export function applyDuePending(uid, player) {
+  const patch = duePatch(player?.blocking, Date.now());
+  return patch ? saveBlocking(uid, patch) : null;
+}
 
 // Unlock for `minutes`: checks the strength, limits and coins again inside a transaction.
 export async function unlockFor(uid, minutes) {
@@ -278,7 +384,7 @@ export async function endLock(uid) {
 export async function setBlockingOn(uid, player, on, hard) {
   const plan = makePlan(player.blocking, player.profile, Date.now());
   if (!on) { const why = offBlocked(plan, { hard }); if (why) throw new Error(why); }
-  await saveBlocking(uid, { on });
+  return commitSave(uid, { on });
 }
 
 export { blockedNow, lockActive };
