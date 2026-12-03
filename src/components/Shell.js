@@ -19,11 +19,10 @@ import { trollById, trollQueue, trollTitleFor } from "../game/social";
 import { SKINS, activeAppTime } from "../game/shop";
 import { leftText } from "./Shop";
 import { ensureDay, setQuestCache } from "../lib/day";
-import { todayKey } from "../game/quests";
 import { setFeel, tapFeel } from "../lib/haptics";
 import { skillById } from "../game/guild";
 
-import { isInPenalty } from "../game/penalty";
+import { isInPenalty, boardKey } from "../game/penalty";
 import { useTheme, SkinProvider } from "../theme";
 import { t } from "../i18n";
 import { useSituation } from "../lib/location";
@@ -200,7 +199,7 @@ function ShellBody({ user, state }) {
   setQuestCache(player);
   const dayDate = player?.day?.date;
   useEffect(() => {
-    if (player && dayDate !== todayKey()) ensureDay(user.uid).catch(() => {});
+    if (player && dayDate !== boardKey(player)) ensureDay(user.uid).catch(() => {});
   }, [player, dayDate, user.uid]);
 
   // Troll quests: a banner on every tab while one is open; and your sent ones pay your title's coins back.

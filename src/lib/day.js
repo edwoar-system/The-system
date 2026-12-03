@@ -18,7 +18,7 @@ import { hitsTired, questLoad, tiredSet } from "../game/muscles";
 import { MAX_SHIELDS, swapPrice } from "../game/shop";
 import { rollLoot } from "../game/loot";
 import { gymToday, splitQuest } from "../game/gym";
-import { EXTRA_STEP, deadlineOf, extraPrice, penaltyDue } from "../game/penalty";
+import { EXTRA_STEP, deadlineOf, extraPrice, penaltyDue, boardKey } from "../game/penalty";
 import { needsFirst } from "../game/firstQuests";
 import { isHard } from "../game/hard";
 import { liveStreak, nextStreak, shieldCover } from "../game/streak";
@@ -168,7 +168,7 @@ export async function refreshOpenMains(uid) {
   const ref = doc(db, "players", uid);
   return runTransaction(db, async (tx) => {
     const player = (await tx.get(ref)).data() ?? {};
-    const day = player.day?.date === todayKey() ? player.day : null;
+    const day = player.day?.date === boardKey(player) ? player.day : null;
     if (!day) return { changed: 0 };
     const fresh = newDay(player, uid);
     const keep = (m) => m.done || m.id.startsWith("p:") || m.id.startsWith("d:") || m.id.startsWith("gs:") || m.id.startsWith("cb:");
@@ -193,7 +193,7 @@ export function currentStreak(player) {
 }
 
 export function currentDay(player, uid) {
-  const day = player?.day?.date === todayKey() ? player.day : newDay(player, uid);
+  const day = player?.day?.date === boardKey(player) ? player.day : newDay(player, uid);
   return day.guild ? day : { ...day, guild: [] };
 }
 
@@ -205,7 +205,7 @@ export async function ensureDay(uid) {
     const snap = await tx.get(ref);
     if (!snap.exists()) return;
     const player = snap.data();
-    if (player.day?.date === todayKey()) return;
+    if (player.day?.date === boardKey(player)) return;
     // Yesterday's board still waiting for the penalty check: leave it, the check runs first.
     if (player.day && penaltyDue(player.day, player)) return;
     // Streak shield: covers one missed day more than the rules allow (game/streak.js).
@@ -223,7 +223,7 @@ export async function swapMain(uid, questId) {
   const ref = doc(db, "players", uid);
   return runTransaction(db, async (tx) => {
     const player = (await tx.get(ref)).data() ?? {};
-    const day = player.day?.date === todayKey() ? player.day : newDay(player, uid);
+    const day = player.day?.date === boardKey(player) ? player.day : newDay(player, uid);
     if (isHard(player)) throw new Error("hard");
     const i = day.mains.findIndex((m) => m.id === questId);
     if (i < 0 || day.mains[i].done) throw new Error("not-open");
@@ -251,7 +251,7 @@ export async function swapToFit(uid, questId, situation, outdoorOk = true) {
   const ref = doc(db, "players", uid);
   return runTransaction(db, async (tx) => {
     const player = (await tx.get(ref)).data() ?? {};
-    const day = player.day?.date === todayKey() ? player.day : newDay(player, uid);
+    const day = player.day?.date === boardKey(player) ? player.day : newDay(player, uid);
     const used = day.fitSwaps ?? 0;
     if (used >= FREE_FIT_SWAPS) throw new Error("no-free");
     const i = day.mains.findIndex((m) => m.id === questId && !m.done);
@@ -275,7 +275,7 @@ export async function buyExtraTime(uid, title) {
   const logRef = doc(collection(db, "players", uid, "log"));
   return runTransaction(db, async (tx) => {
     const player = (await tx.get(ref)).data() ?? {};
-    const day = player.day?.date === todayKey() ? player.day : newDay(player, uid);
+    const day = player.day?.date === boardKey(player) ? player.day : newDay(player, uid);
     if (Date.now() >= deadlineOf(day.date, player.profile, day.extraMin ?? 0)) throw new Error("too-late");
     const cost = extraPrice(day, isHard(player));
     if (cost == null) throw new Error("max");
@@ -294,7 +294,7 @@ export async function tickStart(uid, part, which = "start") {
   const key = which === "end" ? "endTicks" : "startTicks";
   return runTransaction(db, async (tx) => {
     const player = (await tx.get(ref)).data() ?? {};
-    const day = player.day?.date === todayKey() ? player.day : newDay(player, uid);
+    const day = player.day?.date === boardKey(player) ? player.day : newDay(player, uid);
     const ticks = { ...(day[key] ?? {}), [part]: true };
     tx.set(ref, { day: asReplace(player.day, { ...day, [key]: ticks }), updatedAt: serverTimestamp() }, { merge: true });
     return ticks;
@@ -306,7 +306,7 @@ export async function saveCheckin(uid, checkin) {
   const ref = doc(db, "players", uid);
   return runTransaction(db, async (tx) => {
     const player = (await tx.get(ref)).data() ?? {};
-    const day = player.day?.date === todayKey() ? player.day : newDay(player, uid);
+    const day = player.day?.date === boardKey(player) ? player.day : newDay(player, uid);
     // Goals typed in the morning go to today's goals (day.goals), next to any added earlier.
     const { goals: goalTexts, ...rest } = checkin;
     const goals = [...(day.goals ?? []), ...cleanGoals(goalTexts)].slice(0, GOALS_MAX);
@@ -319,7 +319,7 @@ export async function doChallenge(uid) {
   const ref = doc(db, "players", uid);
   return runTransaction(db, async (tx) => {
     const player = (await tx.get(ref)).data() ?? {};
-    const day = player.day?.date === todayKey() ? player.day : newDay(player, uid);
+    const day = player.day?.date === boardKey(player) ? player.day : newDay(player, uid);
     if (day.challengeDone) throw new Error("already-done");
     tx.set(ref, { day: asReplace(player.day, { ...day, challengeDone: true }), coins: (player.coins ?? 0) + CHALLENGE_COINS, xp: (player.xp ?? 0) + CHALLENGE_XP, updatedAt: serverTimestamp() }, { merge: true });
     return { coins: CHALLENGE_COINS, xp: CHALLENGE_XP };

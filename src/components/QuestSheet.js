@@ -1,4 +1,5 @@
 // Quest details: what counts, the reward, and an optional log (a rep counter or a timer) before you complete it.
+import { boardKey } from "../game/penalty";
 import { useEffect, useState } from "react";
 import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -136,7 +137,7 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
   }
 
   // Swap this main quest for another of the same stat: the first swap of the day is free.
-  const swapCost = swapPrice(player.day?.date === todayKey() ? player.day.swaps ?? 0 : 0);
+  const swapCost = swapPrice(player.day?.date === boardKey(player) ? player.day.swaps ?? 0 : 0);
   async function swap() {
     setBusy(true);
     setError(null);

@@ -93,11 +93,13 @@ export function windowAt(rule, t) {
 // The plan the engine works on: the stored blocking settings with every rule resolved.
 export function makePlan(blocking, profile, now = Date.now()) {
   const b = blocking ?? {};
+  // The Penalty Zone seals everything like a lock that can't be ended (only your always-allowed apps stay open).
+  const pen = b.penaltyLock?.until > now ? { ...b.penaltyLock, apps: "all", strength: "none", penalty: true } : null;
   return {
     on: !!b.on,
     rules: (b.rules ?? []).map((r) => resolveRule(r, profile, now)),
     unlock: b.unlock ?? null,
-    lockNow: b.lockNow ?? null,
+    lockNow: pen ?? b.lockNow ?? null,
     exempt: b.exempt ?? {},
   };
 }

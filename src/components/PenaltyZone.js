@@ -7,6 +7,7 @@ import { REDEMPTIONS, redemptionById, redemptionMinutes, redemptionReadyAt, rede
 import { questById } from "../game/quests";
 import { changeRedemption, chooseRedemption, finishRedemption, markPenaltySeen } from "../lib/penalty";
 import { pickProof } from "../lib/proof";
+import { authorized, screenTimeAvailable } from "../lib/blocking";
 import { Label, SysButton, hexPoints } from "./sys";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
@@ -111,7 +112,7 @@ export default function PenaltyZone({ user, player, onClose, intro }) {
                 <Animated.View style={{ marginTop: 14, opacity: at(3.4, 3.8), borderTopWidth: 1, borderTopColor: "rgba(255,90,107,0.25)" }}>
                   {[
                     [t.penalty.reason, p.missed?.length === 1 ? questById[p.missed[0]]?.title : `${p.missed?.length} main quests`],
-                    [t.penalty.unlocks, t.penalty.sealedSoon],
+                    [t.penalty.unlocks, screenTimeAvailable() && authorized() ? t.penalty.sealed : t.penalty.sealedSoon],
                     [t.penalty.normal, t.penalty.normalValue],
                   ].map(([k, v]) => (
                     <View key={k} style={{ flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "rgba(255,90,107,0.12)" }}>

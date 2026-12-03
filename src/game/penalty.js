@@ -1,12 +1,14 @@
 // Penalty Zone rules (see the rules doc): a missed main quest at the deadline sends you in, unless a shield is used.
-// Inside: apps sealed (with app blocking), no EXP loss, shop open. Out: a redemption quest, or wait until the morning.
+// Inside: apps sealed (with app blocking), no EXP loss, shop open. Out: a redemption quest, or wait 24 hours.
 
 import { needsFirst } from "./firstQuests";
 import { dayTimes } from "./profile";
 import { sickOn } from "./sick";
+import { todayKey } from "./quests";
 
 export const PENALTY = {
-  deadlineHour: 21,
+  deadlineHour: 24, // midnight
+  hours: 24, // how long the zone lasts if you don't redeem yourself
   morningHour: 7,
   defaultSeverity: "normal",
 };
@@ -42,29 +44,38 @@ const at = (dateKey, hour, addDays = 0) => {
   return new Date(y, m - 1, d + addDays, hour, 0, 0, 0).getTime();
 };
 
-// The day ends an hour before your bedtime (between 20:00 and 23:00): that's the deadline for your main quests.
+// Your evening starts an hour before your bedtime (between 20:00 and 23:00): the bedtime quest shows up, app time costs more.
 export function dayEndHour(profile) {
   return Math.min(23, Math.max(20, dayTimes(profile).bed - 1));
 }
-// extraMin: minutes bought for today (pay coins for more time, up to your bedtime).
-export const deadlineOf = (dateKey, profile = null, extraMin = 0) => {
-  const h = dayEndHour(profile);
-  return at(dateKey, Math.floor(h)) + (Math.round((h % 1) * 60) + extraMin) * 60000;
-};
+// The deadline for your main quests is midnight. extraMin: time you gave yourself (past midnight, up to 02:00).
+export const deadlineHour = (day) => PENALTY.deadlineHour + (day?.extraMin ?? 0) / 60;
+export const deadlineOf = (dateKey, profile = null, extraMin = 0) => at(dateKey, PENALTY.deadlineHour) + extraMin * 60000;
 
-// More time: 30 minutes at a time, twice at most (so up to your bedtime). 15 coins, then 30; double in Hard mode.
+// More time: 30 minutes at a time, four times at most (so until 02:00). Not recommended, so it costs a little:
+// 10 coins, then 20, 30, 40; double in Hard mode.
 export const EXTRA_STEP = 30;
-export const EXTRA_PRICES = [15, 30];
+export const EXTRA_PRICES = [10, 20, 30, 40];
 export const extraBought = (day) => Math.round((day?.extraMin ?? 0) / EXTRA_STEP);
 export const extraPrice = (day, hard = false) => {
   const p = EXTRA_PRICES[extraBought(day)];
   return p == null ? null : p * (hard ? 2 : 1);
 };
 
-// When the penalty for a missed day ends.
-export function penaltyUntil(dateKey, severity = PENALTY.defaultSeverity) {
-  if (severity === "light") return at(dateKey, 0, 1); // midnight
-  return at(dateKey, PENALTY.morningHour, 1); // next morning
+// The board you're playing on: after midnight, yesterday's board stays open while the extra time you gave yourself runs.
+export function boardKey(player, now = Date.now()) {
+  const today = todayKey(new Date(now));
+  const d = player?.day;
+  if (d?.date && d.date < today && d.extraMin && !d.penaltyChecked && now < deadlineOf(d.date, null, d.extraMin)) return d.date;
+  return today;
+}
+
+// When the penalty for a missed day ends: 24 hours after the deadline (Light: when you wake up).
+// Finishing a redemption quest ends it earlier.
+export function penaltyUntil(dateKey, severity = PENALTY.defaultSeverity, profile = null, extraMin = 0) {
+  const start = deadlineOf(dateKey, profile, extraMin);
+  if (severity === "light") return Math.max(start + 3600000, at(dateKey, 0, 1) + Math.round(dayTimes(profile).wake * 60) * 60000);
+  return start + PENALTY.hours * 3600000;
 }
 
 // Does this day's board earn a penalty right now? Returns "penalty", "shield" or null.
@@ -73,7 +84,7 @@ export function penaltyDue(day, player, now = Date.now()) {
   if (!Array.isArray(day.mains) || day.mains.every((m) => m.done)) return null;
   if (now < deadlineOf(day.date, player?.profile, day.extraMin ?? 0)) return null;
   if (!penaltyOn(player, day.date)) return null;
-  if (now >= penaltyUntil(day.date, severityFor(player, day.date))) return null; // already over (app wasn't opened)
+  if (now >= penaltyUntil(day.date, severityFor(player, day.date), player?.profile, day.extraMin ?? 0)) return null; // already over (app wasn't opened)
   return (player.shields ?? 0) > 0 ? "shield" : "penalty";
 }
 

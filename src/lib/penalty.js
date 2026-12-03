@@ -17,7 +17,7 @@ export async function checkPenalty(uid) {
     const p = player.penalty;
 
     if (p?.status === "active" && now >= p.until) {
-      tx.set(ref(uid), { penalty: { ...p, status: "served" } }, { merge: true });
+      tx.set(ref(uid), { penalty: { ...p, status: "served" }, blocking: { penaltyLock: null } }, { merge: true });
       return "served";
     }
     if (p?.status === "active") return null;
@@ -38,9 +38,13 @@ export async function checkPenalty(uid) {
         return "shield";
       }
       const missed = day.mains.filter((m) => !m.done).map((m) => m.id);
+      const severity = severityFor(player, day.date);
+      const until = penaltyUntil(day.date, severity, player.profile, day.extraMin ?? 0);
       tx.set(ref(uid), {
         ...write,
-        penalty: { status: "active", date: day.date, missed, severity: severityFor(player, day.date), until: penaltyUntil(day.date, severityFor(player, day.date)), seen: false, redemption: null, at: now },
+        penalty: { status: "active", date: day.date, missed, severity, until, seen: false, redemption: null, at: now },
+        // Seals every app on the phone (except your always-allowed ones) until it ends or you redeem yourself.
+        blocking: { penaltyLock: { from: now, until } },
       }, { merge: true });
       return "penalty";
     }
@@ -82,7 +86,7 @@ export async function finishRedemption(uid, photo = null) {
     const r = redemptionById[p.penalty.redemption];
     if (Date.now() < (redemptionReadyAt(p.penalty) ?? 0)) throw new Error("too-soon");
     if (r?.photo && !photo) throw new Error("needs-photo");
-    return { penalty: { ...p.penalty, status: "redeemed", redeemedAt: Date.now() }, redemptions: (p.redemptions ?? 0) + 1, lastQuestAt: Date.now() };
+    return { penalty: { ...p.penalty, status: "redeemed", redeemedAt: Date.now() }, blocking: { penaltyLock: null }, redemptions: (p.redemptions ?? 0) + 1, lastQuestAt: Date.now() };
   });
   const log = await addDoc(collection(db, "players", uid, "log"), { questId: "redemption", slot: "penalty", title: "Redemption quest", coins: 0, xp: 0, date: todayKey(), at: serverTimestamp() }).catch(() => null);
   if (log && photo) saveProof(uid, log.id, photo).catch(() => {});

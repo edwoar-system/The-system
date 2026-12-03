@@ -1,10 +1,10 @@
 // Today's goals (day.goals): things you'd be glad to get to today, not chores. Set in the morning check-in
 // or any time on the quest board; tick one when it happens (a small EXP thank-you for the first few).
 // They don't roll over: tomorrow starts fresh. To-dos (lib/todos.js) are the things you have to do.
+import { boardKey } from "../game/penalty";
 import { doc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase";
 import { asReplace, newDay } from "./day";
-import { todayKey } from "../game/quests";
 
 export const GOALS_MAX = 8;
 export const GOAL_XP = 5;
@@ -15,7 +15,7 @@ const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slic
 function change(uid, fn) {
   return runTransaction(db, async (tx) => {
     const p = (await tx.get(ref(uid))).data() ?? {};
-    const day = p.day?.date === todayKey() ? p.day : newDay(p, uid);
+    const day = p.day?.date === boardKey(p) ? p.day : newDay(p, uid);
     const { goals, extra, result } = fn(p, day.goals ?? []);
     tx.set(ref(uid), { day: asReplace(p.day, { ...day, goals }), ...(extra ?? {}), updatedAt: serverTimestamp() }, { merge: true });
     return result ?? null;

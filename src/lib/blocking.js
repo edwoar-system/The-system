@@ -95,11 +95,11 @@ async function ensureShieldIcon(m) {
   return iconReady;
 }
 
-function shieldFor(strength, name, until) {
+function shieldFor(strength, name, until, own = null) {
   const seed = Math.floor(Date.now() / 3600000);
   const question = t.blocking.questions[seed % t.blocking.questions.length];
   const q = SHORT_QUOTES[seed % SHORT_QUOTES.length];
-  const line = fill(strength === "none" ? t.blocking.shieldNone : strength === "coins" ? t.blocking.shieldCoins : t.blocking.shieldFree, { name, until });
+  const line = own ? fill(own, { until }) : fill(strength === "none" ? t.blocking.shieldNone : strength === "coins" ? t.blocking.shieldCoins : t.blocking.shieldFree, { name, until });
   const subtitle = `${line}\n\n${question}${q ? `\n\n“${q.text}” ${q.who}` : ""}`;
   const icon = iconReady ? { iconAppGroupRelativePath: "seal-shield.png" } : { iconSystemName: strength === "none" ? "lock.fill" : "lock.shield" };
   const config = { ...C, title: t.blocking.shieldTitle, subtitle, ...icon, primaryButtonLabel: strength === "none" ? t.blocking.shieldOk : t.blocking.shieldOpen };
@@ -118,7 +118,7 @@ function writeShields(m, plan) {
   }
   if (plan.lockNow) {
     const until = new Date(plan.lockNow.until);
-    const { config, actions } = shieldFor(plan.lockNow.strength, t.blocking.lockName, hhmm(until.getHours() + until.getMinutes() / 60));
+    const { config, actions } = shieldFor(plan.lockNow.strength, t.blocking.lockName, hhmm(until.getHours() + until.getMinutes() / 60), plan.lockNow.penalty ? t.penalty.shieldLine : null);
     m.updateShieldWithId(config, actions, "lock");
     m.userDefaultsSet(`shieldConfigurationForSelection_${LOCK_SEL}`, config);
     m.userDefaultsSet(`shieldActionsForSelection_${LOCK_SEL}`, actions);

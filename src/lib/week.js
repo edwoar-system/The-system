@@ -1,11 +1,11 @@
 // "This week" items and choosing your own side quest (game/week.js).
+import { boardKey } from "../game/penalty";
 import { doc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase";
 import { WEEK_COINS, WEEK_MAX, mondayKey, weekDone, weekItems } from "../game/week";
 import { guildQuest } from "../game/guild";
 import { skillView } from "../game/skills";
 import { tierForRank } from "../game/tiers";
-import { todayKey } from "../game/quests";
 
 const ref = (uid) => doc(db, "players", uid);
 
@@ -43,7 +43,7 @@ export function skillQuestId(player, skill) {
 export function setSide(uid, questId) {
   return runTransaction(db, async (tx) => {
     const p = (await tx.get(ref(uid))).data() ?? {};
-    if (p.day?.date !== todayKey()) throw new Error("no-day");
+    if (p.day?.date !== boardKey(p)) throw new Error("no-day");
     if (p.day.side?.done) throw new Error("side-done");
     tx.update(ref(uid), { "day.side": { id: questId, done: false, chosen: true }, updatedAt: serverTimestamp() });
   });

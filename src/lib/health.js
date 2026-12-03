@@ -1,6 +1,7 @@
 // Apple Health steps and exercise minutes (build 1.9.0; sleep is in lib/alarms.js). Read only, on the phone.
 // Only today's step count and whether you reached your goal are saved (day.steps), never the raw Health data.
 // players.health = { sleep, steps, stepGoal }
+import { boardKey } from "../game/penalty";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { doc, runTransaction, serverTimestamp, setDoc } from "firebase/firestore";
@@ -11,7 +12,6 @@ import { recordHealthNight } from "./alarms";
 import { showSystem } from "./popup";
 import { t } from "../i18n";
 import { levelFromXp } from "../game/economy";
-import { todayKey } from "../game/quests";
 
 export const DEFAULT_STEP_GOAL = 8000;
 export const STEP_GOAL_COINS = 3;
@@ -52,7 +52,7 @@ async function refresh(force = false) {
 export function useSteps(uid, player) {
   const on = stepsOn(player);
   const goal = stepGoal(player);
-  const claimed = player?.day?.date === todayKey() && !!player?.day?.steps?.goal;
+  const claimed = player?.day?.date === boardKey(player) && !!player?.day?.steps?.goal;
   const [data, setData] = useState(on ? cache : null);
   useEffect(() => {
     if (!on) { setData(null); return undefined; }
@@ -75,7 +75,7 @@ export function useSteps(uid, player) {
 export function claimStepGoal(uid, steps, goal) {
   return runTransaction(db, async (tx) => {
     const p = (await tx.get(ref(uid))).data() ?? {};
-    const day = p.day?.date === todayKey() ? p.day : newDay(p, uid);
+    const day = p.day?.date === boardKey(p) ? p.day : newDay(p, uid);
     if (day.steps?.goal) return null;
     const xp = (p.xp ?? 0) + STEP_GOAL_XP;
     tx.set(ref(uid), {
