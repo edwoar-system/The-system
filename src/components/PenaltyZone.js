@@ -3,9 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Image, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import Svg, { Path, Polygon, Rect, Line } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { REDEMPTIONS, redemptionById, redemptionMinutes, redemptionReadyAt, redemptionTitle } from "../game/penalty";
+import { REDEMPTIONS, camProved, redemptionById, redemptionMinutes, redemptionReadyAt, redemptionReps, redemptionTitle } from "../game/penalty";
 import { questById } from "../game/quests";
-import { changeRedemption, chooseRedemption, finishRedemption, markPenaltySeen } from "../lib/penalty";
+import { addCamReps, changeRedemption, chooseRedemption, finishRedemption, markPenaltySeen } from "../lib/penalty";
+import RepCamera from "./RepCamera";
+import { cameraCounts } from "../lib/repCamera";
 import { pickProof } from "../lib/proof";
 import { authorized, screenTimeAvailable } from "../lib/blocking";
 import { Label, SysButton, hexPoints } from "./sys";
@@ -45,6 +47,8 @@ export default function PenaltyZone({ user, player, onClose, intro }) {
   const a = useRef(new Animated.Value(intro ? 0 : 1)).current;
   const [busy, setBusy] = useState(false);
   const [freed, setFreed] = useState(false);
+  const [cam, setCam] = useState(false);
+  const [camNote, setCamNote] = useState(null);
   const [photo, setPhoto] = useState(null);
   const p = player.penalty;
 
@@ -65,7 +69,9 @@ export default function PenaltyZone({ user, player, onClose, intro }) {
   const u = new Date(p.until);
   const untilText = `${String(u.getHours()).padStart(2, "0")}:${String(u.getMinutes()).padStart(2, "0")}`;
   const chosen = p.redemption ? redemptionById[p.redemption] : null;
-  const readyIn = chosen ? Math.max(0, (redemptionReadyAt(p) ?? 0) - now) : 0;
+  const proved = camProved(p);
+  const readyIn = chosen && !proved ? Math.max(0, (redemptionReadyAt(p) ?? 0) - now) : 0;
+  const needReps = redemptionReps(chosen, p.severity);
   const act = async (fn, after) => { setBusy(true); try { await fn(); after?.(); } catch (e) { /* stays as is */ } finally { setBusy(false); } };
 
   return (
@@ -146,6 +152,21 @@ export default function PenaltyZone({ user, player, onClose, intro }) {
                             ))}
                           </View>
                         </View>
+                      ) : null}
+                      {chosen.cam ? (
+                        <View style={{ gap: 6 }}>
+                          <Pressable accessibilityRole="button" disabled={busy || proved} onPress={() => { if (cameraCounts()) setCam(true); else setCamNote(t.repCam.needBuild); }}
+                            style={{ minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(255,90,107,0.4)", opacity: proved ? 0.5 : 1 }}>
+                            <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: "#F4E9EA" }}>{t.camCount.go}</Text>
+                          </Pressable>
+                          <Text style={{ fontFamily: font.body, fontSize: 12, color: proved ? "#FFD0D5" : "#A28C90" }}>
+                            {camNote ?? fill(proved ? t.penalty.camDone : t.penalty.camHint, { n: p.camReps ?? 0, need: needReps })}
+                          </Text>
+                        </View>
+                      ) : null}
+                      {cam ? (
+                        <RepCamera ex={chosen.cam} mode="attempt" limitSec={30 * 60} target={Math.max(1, needReps - (p.camReps ?? 0))} title={redemptionTitle(chosen, p.severity)}
+                          onClose={() => setCam(false)} onDone={(r) => { setCam(false); addCamReps(user.uid, r.reps ?? 0).catch(() => {}); }} />
                       ) : null}
                       <Pressable accessibilityRole="button" disabled={busy || readyIn > 0 || (chosen.photo && !photo)} onPress={() => act(() => finishRedemption(user.uid, photo), () => setFreed(true))}
                         style={({ pressed }) => ({ minHeight: 50, alignItems: "center", justifyContent: "center", backgroundColor: "#B3142E", borderWidth: 1, borderColor: "#FF5A6B", opacity: busy || readyIn > 0 || (chosen.photo && !photo) ? 0.4 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>

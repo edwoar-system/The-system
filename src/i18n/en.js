@@ -206,6 +206,8 @@ export default {
     finished: "I FINISHED IT",
     noReward: "No reward, only freedom. Shields: {n}.",
     essentials: "Phone, Messages, Maps and your always-allowed apps stay open.",
+    camHint: "Counted by the camera: {n} / {need}. Count them all and you can finish right away.",
+    camDone: "Counted by the camera: {n} / {need}. Proof done.",
     shieldLine: "Penalty Zone until {until}. Finish a redemption quest in The System to get out early.",
     bar: "PENALTY ZONE",
     barOpen: "Open",
@@ -1161,6 +1163,13 @@ export default {
     yours: "Your moves",
     none: "No moves logged yet. Log one with \"I did something\".",
     lastOn: "last {d}",
+  },
+  camCount: {
+    go: "COUNT WITH THE CAMERA",
+    sub: "Your phone counts your reps. Your best set becomes your max.",
+    max: "Your camera max: {n} in one set.",
+    done: "{n} reps in {sets} sets. Best set: {best}.",
+    doneNew: "{n} reps in {sets} sets. Best set: {best}, a new max!",
   },
   repCam: {
     title: "Counting {what}",

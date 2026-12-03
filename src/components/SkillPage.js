@@ -27,6 +27,7 @@ import { patchProfile, setWeekPlan } from "../lib/player";
 import GearAsk from "./GearAsk";
 import Guide from "./Guide";
 import DidIt from "./DidIt";
+import CamCount from "./CamCount";
 import Routine from "./Routine";
 import { routineMinutes, routinesFor } from "../game/routines";
 import { guideFor } from "../game/guides";
@@ -341,6 +342,7 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
           </View>
         ) : null}
         <View style={{ marginTop: 14 }}><SysButton label={t.routine.logIt} onPress={() => setLogOpen(true)} /></View>
+        <CamCount user={user} player={player} skill={id} />
         {routinesFor(id).length ? (
           <View style={{ marginTop: 14, gap: 8 }}>
             <Label tone={color.hi}>{t.routine.title}</Label>

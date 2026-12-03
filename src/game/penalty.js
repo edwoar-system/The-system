@@ -21,8 +21,8 @@ export const SEVERITIES = ["off", "light", "normal", "harsh"];
 // when you chose it), and the ones you can show need a photo (a screenshot of your run, your clean room).
 // minutes: [normal, harsh]. photo: proof needed to finish.
 export const REDEMPTIONS = [
-  { id: "pushups", normal: "150 push-ups, any sets", harsh: "225 push-ups, any sets", minutes: [12, 18], stat: "STR" },
-  { id: "squats", normal: "200 squats, any sets", harsh: "300 squats, any sets", minutes: [12, 18], stat: "STR" },
+  { id: "pushups", normal: "150 push-ups, any sets", harsh: "225 push-ups, any sets", minutes: [12, 18], stat: "STR", cam: "pushup", reps: [150, 225] },
+  { id: "squats", normal: "200 squats, any sets", harsh: "300 squats, any sets", minutes: [12, 18], stat: "STR", cam: "squat", reps: [200, 300] },
   { id: "run", normal: "Run 3 km", harsh: "Run 5 km", minutes: [15, 25], photo: true, stat: "AGI" },
   { id: "cycle", normal: "Cycle 45 min", harsh: "Cycle 70 min", minutes: [45, 70], photo: true, stat: "AGI" },
   { id: "tidy", normal: "Clean your room, 20 min", harsh: "Clean your room, 40 min", minutes: [20, 40], photo: true, stat: "VIT" },
@@ -31,6 +31,12 @@ export const REDEMPTIONS = [
   { id: "read", normal: "Read 30 min", harsh: "Read 45 min", minutes: [30, 45], stat: "INT" },
 ];
 export const redemptionMinutes = (r, severity) => r.minutes[severity === "harsh" ? 1 : 0];
+// Push-ups and squats can be counted by the camera (build 1.9.0): all reps counted = proof, no minimum time.
+export const redemptionReps = (r, severity) => (r?.reps ? r.reps[severity === "harsh" ? 1 : 0] : null);
+export const camProved = (penalty) => {
+  const need = redemptionReps(redemptionById[penalty?.redemption], penalty?.severity);
+  return !!need && (penalty?.camReps ?? 0) >= need;
+};
 // When FINISHED unlocks (ms timestamp), counted from the moment you chose it.
 export const redemptionReadyAt = (penalty) => {
   const r = redemptionById[penalty?.redemption];
