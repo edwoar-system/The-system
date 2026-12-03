@@ -2734,6 +2734,8 @@ export default {
     presets: "Start from",
     presetRecommended: "Recommended",
     presetRecommendedSub: "Picked apps blocked in the morning until your routine is done, and all apps from an hour before bed. Both unlock with coins.",
+    presetMorning: "Productive morning",
+    presetMorningSub: "From when you wake until 12:00, every app is blocked except your Always allowed list. Opening something costs 15 coins per 15 minutes, +50% each time. First put what you need in Always allowed: The System itself, music, messages, maps. Websites count too: tick the sites you need there, everything else stays blocked even in Safari.",
     presetTiers: "Almost everything, with prices",
     presetTiersSub: "All day: social apps cost the most and get dearer every time you open them, manhwa/anime/games cost less, everything else is cheap. You pick the apps for each. Put what you really need (school, WhatsApp, Maps, music) in Always allowed. No daily unlock limit: the price is the limit.",
     presetAdded: "Already added. Change those rules above.",

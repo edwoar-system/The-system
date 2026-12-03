@@ -411,11 +411,17 @@ export function offBlocked(plan, { hard = false, now = Date.now() } = {}) {
 }
 
 // Presets (from the decided design): nothing blocked by default; these only fill in rules.
-export function preset(name, names = {}) {
+export function preset(name, names = {}, profile = null) {
   if (name === "recommended") return [
     makeRule({ kind: "morning", name: "", apps: "pick", to: 10, until: "morning", strength: "coins" }),
     makeRule({ kind: "bedtime", name: "", apps: "all", before: 60, strength: "coins" }),
   ];
+  // Productive morning: every app except your always-allowed ones, from when you wake until noon. Opening something
+  // costs 15 coins per 15 minutes and gets dearer each time (+50%).
+  if (name === "morningFocus") {
+    const wake = Math.round((dayTimes(profile).wake ?? 7) * 12) / 12;
+    return [makeRule({ kind: "window", name: names.morning ?? "Productive morning", apps: "all", from: Math.min(wake, 11), to: 12, strength: "coins", price: 15, rise: 50 })];
+  }
   // Almost everything, with prices (tiers): you pick the apps of the first two; the last blocks all other apps.
   if (name === "tiers") return [
     makeRule({ kind: "window", name: names.social ?? "Social", apps: "pick", from: 0, to: 23 + 59 / 60, strength: "coins", price: 20, rise: 50 }),

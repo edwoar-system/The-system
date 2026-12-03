@@ -206,7 +206,7 @@ export default function Blocking({ user, player, onClose }) {
     guard({ rules: (b.rules ?? []).map((r) => (r.id === rule.id ? next : r)) }, "rules");
   }
   const hasApps = (r) => native && pickSize(selOf(r.id)) > 0;
-  const presetRules = (name) => preset(name, { social: t.blocking.tierSocial, fun: t.blocking.tierFun, rest: t.blocking.tierRest }).map((r) => ({ ...r, preset: name }));
+  const presetRules = (name) => preset(name, { social: t.blocking.tierSocial, fun: t.blocking.tierFun, rest: t.blocking.tierRest, morning: t.blocking.presetMorning }, player?.profile).map((r) => ({ ...r, preset: name }));
   // A preset counts as added when its rules are there (marked, or the same settings from before the mark).
   const presetAdded = (name) => (b.rules ?? []).some((r) => r.preset === name)
     || presetRules(name).every((p) => (b.rules ?? []).some((r) => ruleKey({ ...r, name: "" }) === ruleKey({ ...p, name: "" })));
@@ -401,12 +401,12 @@ export default function Blocking({ user, player, onClose }) {
                 <>
                   <SysButton label={t.blocking.add} onPress={() => { setMsg(null); setEdit({ ...makeRule({ name: "" }), isNew: true }); }} />
                   <Small>{t.blocking.presets}</Small>
-                  {["recommended", "strict", "tiers"].map((p) => {
+                  {["morningFocus", "recommended", "strict", "tiers"].map((p) => {
                     const added = presetAdded(p);
                     return (
                       <Pressable key={p} accessibilityRole="button" accessibilityState={{ disabled: added }} onPress={() => addPreset(p)} style={{ borderWidth: 1, borderColor: color.line, padding: 12, gap: 4, opacity: added ? 0.5 : 1 }}>
-                        <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{p === "strict" ? t.blocking.presetStrict : p === "tiers" ? t.blocking.presetTiers : t.blocking.presetRecommended}{added ? ` · ${t.blocking.presetAddedShort}` : ""}</Text>
-                        <Small>{p === "strict" ? t.blocking.presetStrictSub : p === "tiers" ? t.blocking.presetTiersSub : t.blocking.presetRecommendedSub}</Small>
+                        <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{p === "strict" ? t.blocking.presetStrict : p === "tiers" ? t.blocking.presetTiers : p === "morningFocus" ? t.blocking.presetMorning : t.blocking.presetRecommended}{added ? ` · ${t.blocking.presetAddedShort}` : ""}</Text>
+                        <Small>{p === "strict" ? t.blocking.presetStrictSub : p === "tiers" ? t.blocking.presetTiersSub : p === "morningFocus" ? t.blocking.presetMorningSub : t.blocking.presetRecommendedSub}</Small>
                       </Pressable>
                     );
                   })}
