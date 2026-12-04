@@ -45,6 +45,16 @@ jobs:
           for x in g:
             print("group", x["attributes"]["name"], "internal" if x["attributes"].get("isInternalGroup") else "external",
                   "autoAddNewBuilds" if x["attributes"].get("hasAccessToAllBuilds") else "picked builds only")
+          # External groups: make sure the public TestFlight link is on (anyone with it can join), and print it.
+          for x in g:
+            if x["attributes"].get("isInternalGroup"):
+              continue
+            if not x["attributes"].get("publicLinkEnabled"):
+              p = requests.patch(f"{B}/betaGroups/{x['id']}", headers=H, json={"data": {"type": "betaGroups", "id": x["id"],
+                                 "attributes": {"publicLinkEnabled": True, "publicLinkLimitEnabled": False}}})
+              print("public link on for", x["attributes"]["name"], p.status_code, p.text[:300] if p.status_code >= 300 else "")
+              x = requests.get(f"{B}/betaGroups/{x['id']}", headers=H).json().get("data", x)
+            print("PUBLIC LINK", x["attributes"]["name"], x["attributes"].get("publicLink"), "limit", x["attributes"].get("publicLinkLimit") if x["attributes"].get("publicLinkLimitEnabled") else "none")
           # Answer the export question (the app only uses standard HTTPS) and add valid builds to the internal groups.
           for b in builds:
             a = b["attributes"]
