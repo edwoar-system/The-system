@@ -1550,7 +1550,7 @@ export default {
     setTitle: "SET {n} OF {of}",
     steps: { learn: "Learn", write: "Write", quiz: "Quiz", test: "Test" },
     cardOf: "{n} / {of}",
-    listen: "▶ LISTEN",
+    listen: "LISTEN",
     next: "NEXT",
     toWrite: "NOW WRITE THEM",
     toQuiz: "START THE QUIZ",

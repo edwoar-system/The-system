@@ -16,6 +16,7 @@ import WritePad from "./WritePad";
 import { Frame, Label, SysButton } from "./sys";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
+import Svg, { Path } from "react-native-svg";
 import SwipeBack from "./SwipeBack";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -32,7 +33,14 @@ function Big({ item, onSay, course }) {
       {onSay && canSpeak() && course.speech !== "none" ? (
         <Pressable accessibilityRole="button" accessibilityLabel={t.course.listen} onPress={() => say(item.say ?? item.front, course.speech)} hitSlop={8}
           style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: pressed ? "rgba(159,203,255,0.15)" : "transparent" })}>
-          <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.text }}>{t.course.listen}</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={color.text} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <Path d="M4 9v6h4l5 4V5L8 9H4z" />
+              <Path d="M16.5 8.5a5 5 0 0 1 0 7" />
+              <Path d="M19 6a8.5 8.5 0 0 1 0 12" />
+            </Svg>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 12, letterSpacing: 1, color: color.text }}>{t.course.listen}</Text>
+          </View>
         </Pressable>
       ) : null}
     </View>
