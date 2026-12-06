@@ -7,7 +7,7 @@ import { AppState, Platform } from "react-native";
 import { doc, runTransaction, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { currentDay } from "./day";
-import { DEFAULT_LIMITS, LOCK_SEL, priceFactor, actionsFor, blockedNow, exemptionsDue, lockActive, makePlan, offBlocked, planMonitors, selOf, stateAt, syncPlan, unlockPrice, unlockQuote } from "../game/blocking";
+import { DEFAULT_LIMITS, LOCK_SEL, priceFactor, rulePrice, actionsFor, blockedNow, exemptionsDue, lockActive, makePlan, offBlocked, planMonitors, selOf, stateAt, syncPlan, unlockPrice, unlockQuote } from "../game/blocking";
 import { todayKey } from "../game/quests";
 import { commitGate, duePatch, loosens, splitPatch } from "../game/commit";
 import { PASS_MIN, passState } from "../game/pass";
@@ -120,12 +120,15 @@ export const PickerSheet = (props) => {
 
 // ---------- Shields (the screen you see when you open a blocked app) ----------
 
+// Apple always blurs the background: the dark blur (UIBlurEffect.Style.dark = 2) over near-black keeps it black
+// instead of the default grey material.
 const C = {
-  backgroundColor: { red: 4, green: 8, blue: 18 },
+  backgroundBlurStyle: 2,
+  backgroundColor: { red: 2, green: 4, blue: 10 },
   titleColor: { red: 230, green: 240, blue: 255 },
   subtitleColor: { red: 159, green: 203, blue: 255 },
-  primaryButtonBackgroundColor: { red: 159, green: 203, blue: 255 },
-  primaryButtonLabelColor: { red: 4, green: 8, blue: 18 },
+  primaryButtonBackgroundColor: { red: 37, green: 79, blue: 140 },
+  primaryButtonLabelColor: { red: 240, green: 246, blue: 255 },
   secondaryButtonLabelColor: { red: 159, green: 203, blue: 255 },
   iconTint: { red: 159, green: 203, blue: 255 },
 };
@@ -152,14 +155,26 @@ async function ensureShieldIcon(m) {
   return iconReady;
 }
 
-function shieldFor(strength, name, until, own = null) {
-  const seed = Math.floor(Date.now() / 3600000);
+// What the shield can show of you (written whenever the app syncs, also when it goes to the background):
+// your coins, how many main quests are left, and your prices.
+let shieldInfo = null;
+function shieldFor(strength, name, until, own = null, rule = null) {
+  const now = Date.now();
+  const seed = Math.floor(now / 3600000);
   const question = t.blocking.questions[seed % t.blocking.questions.length];
   const q = SHORT_QUOTES[seed % SHORT_QUOTES.length];
   const line = own ? fill(own, { until }) : fill(strength === "none" ? t.blocking.shieldNone : strength === "coins" ? t.blocking.shieldCoins : t.blocking.shieldFree, { name, until });
-  const subtitle = `${line}\n\n${question}${q ? `\n\n“${q.text}” ${q.who}` : ""}`;
+  const info = shieldInfo;
+  const extra = [];
+  if (info && strength === "coins" && rule) {
+    const date = todayKey();
+    const price = Math.max(1, Math.ceil(rulePrice(rule, info.limits, date) * priceFactor(info.limits, info.profile, now, date).factor));
+    extra.push(fill(t.blocking.shieldPrice, { price, coins: info.coins }));
+  }
+  if (info?.left > 0) extra.push(fill(info.left === 1 ? t.blocking.shieldLeftOne : t.blocking.shieldLeft, { n: info.left }));
+  const subtitle = `${line}${extra.length ? `\n${extra.join("\n")}` : ""}\n\n${question}${q ? `\n\n“${q.text}” ${q.who}` : ""}`;
   const icon = iconReady ? { iconAppGroupRelativePath: "seal-shield.png" } : { iconSystemName: strength === "none" ? "lock.fill" : "lock.shield" };
-  const config = { ...C, title: t.blocking.shieldTitle, subtitle, ...icon, primaryButtonLabel: strength === "none" ? t.blocking.shieldOk : t.blocking.shieldOpen };
+  const config = { ...C, title: t.blocking.shieldTitle, subtitle, ...icon, primaryButtonLabel: strength === "none" ? t.blocking.shieldClose : strength === "coins" ? t.blocking.shieldBreak : t.blocking.shieldOpen };
   if (strength !== "none") config.secondaryButtonLabel = t.blocking.shieldOk;
   const actions = strength === "none"
     ? { primary: { behavior: "close" } }
@@ -169,7 +184,7 @@ function shieldFor(strength, name, until, own = null) {
 
 function writeShields(m, plan) {
   for (const r of plan.rules) {
-    const { config, actions } = shieldFor(r.strength, r.name || t.blocking.kinds[r.kind], hhmm(r.to));
+    const { config, actions } = shieldFor(r.strength, r.name || t.blocking.kinds[r.kind], hhmm(r.to), null, r);
     m.updateShieldWithId(config, actions, `r_${r.id}`);
     if (r.apps !== "all") { m.userDefaultsSet(`shieldConfigurationForSelection_${selOf(r.id)}`, config); m.userDefaultsSet(`shieldActionsForSelection_${selOf(r.id)}`, actions); }
   }
@@ -217,7 +232,8 @@ function runNow(m, actions) {
 
 // Make the phone follow the plan now (and a few times more, in case a restarted monitor fires late).
 const timers = [];
-export function syncPhone(plan, now = Date.now()) {
+export function syncPhone(plan, now = Date.now(), info = undefined) {
+  if (info !== undefined) shieldInfo = info;
   const m = RNDA();
   if (!m || !authorized()) return null;
   timers.splice(0).forEach(clearTimeout);
@@ -250,7 +266,7 @@ export function useBlockingSync(uid, player) {
     if (applyDuePending(uid, player)) return;
     const due = exemptionsDue(plan, { morningDone, questsDone }, now);
     if (Object.keys(due).length) { saveBlocking(uid, { exempt: { ...(player.blocking?.exempt ?? {}), ...due } }).catch(() => {}); return; }
-    syncPhone(plan, now);
+    syncPhone(plan, now, infoOf(player, day));
   }, [key, uid]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!uid) return undefined;
@@ -258,11 +274,13 @@ export function useBlockingSync(uid, player) {
       const p = live.current;
       if (!p || !screenTimeAvailable()) return;
       if (s === "active" && applyDuePending(uid, p)) return; // the sync runs again when the saved change comes back
-      if (s === "active" || s === "background") syncPhone(makePlan(p.blocking, p.profile, Date.now()));
+      if (s === "active" || s === "background") syncPhone(makePlan(p.blocking, p.profile, Date.now()), Date.now(), infoOf(p, currentDay(p, uid)));
     });
     return () => sub.remove();
   }, [uid]);
 }
+
+const infoOf = (p, day) => ({ coins: p?.coins ?? 0, limits: p?.blocking ?? null, profile: p?.profile ?? null, left: (day?.mains ?? []).filter((x) => !x.done).length });
 
 export function morningComplete(player, day) {
   const items = player?.morning?.items ?? MORNING_DEFAULT;
