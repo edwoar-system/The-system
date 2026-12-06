@@ -13,6 +13,7 @@ import { doneFeel } from "../lib/haptics";
 import { Frame, Label, SysButton } from "./sys";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
+import KeyboardFit from "./KeyboardFit";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
@@ -78,7 +79,7 @@ export default function TrollDo({ user, player, troll, onClose, onDone }) {
             : fill(t.troll.placeNo, { place: t.troll.places[x.place] });
 
   return (
-    <Modal transparent animationType="slide" visible onRequestClose={onClose}>
+    <Modal transparent animationType="slide" visible onRequestClose={onClose}><KeyboardFit>
       <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.7)", justifyContent: "flex-end" }}>
         <View style={{ maxHeight: "90%", backgroundColor: color.bg, borderTopWidth: 1, borderTopColor: "#F6B45A" }}>
           <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 18, gap: 14, maxWidth: 520, width: "100%", alignSelf: "center" }}>
@@ -144,6 +145,6 @@ export default function TrollDo({ user, player, troll, onClose, onDone }) {
         <RepCamera ex={x.cam} mode="attempt" limitSec={900} target={trollAmount(x, player)} title={trollTitleFor(x, player)} onClose={() => setCam(false)}
           onDone={(r) => { setCam(false); setCamReps(r.reps ?? 0); }} />
       ) : null}
-    </Modal>
+    </KeyboardFit></Modal>
   );
 }

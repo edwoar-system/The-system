@@ -7,6 +7,7 @@ import { db } from "../lib/firebase";
 import { setPlayerName } from "../lib/player";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
+import KeyboardFit from "./KeyboardFit";
 
 // New players only: the tip wasn't seen yet and hardly anything is trained.
 export const needsWelcome = (player) => !player?.tips?.welcome && Object.keys(player?.skills ?? {}).length < 3;
@@ -49,7 +50,7 @@ export default function Welcome({ user, player, onDone }) {
     onDone?.();
   };
   return (
-    <Modal transparent animationType="fade" visible onRequestClose={close}>
+    <Modal transparent animationType="fade" visible onRequestClose={close}><KeyboardFit>
       <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.78)", justifyContent: "center", padding: 18 }}>
         <View style={{ maxWidth: 440, width: "100%", alignSelf: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(4,10,24,0.98)", padding: 18, gap: 14,
           shadowColor: color.accent, shadowOpacity: 0.6, shadowRadius: 24, shadowOffset: { width: 0, height: 0 } }}>
@@ -67,6 +68,6 @@ export default function Welcome({ user, player, onDone }) {
           <Btn main label={t.welcome.go} onPress={close} />
         </View>
       </View>
-    </Modal>
+    </KeyboardFit></Modal>
   );
 }

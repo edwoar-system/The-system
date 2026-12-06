@@ -13,6 +13,7 @@ import { Frame, Glow, Label, SysButton, hexPoints } from "./sys";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 import SwipeBack from "./SwipeBack";
+import KeyboardFit from "./KeyboardFit";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const AMBER = "#F6B45A";
@@ -110,7 +111,7 @@ export default function GymSession({ user, player, questId, slot, onClose, onRes
 
   if (prs) {
     return (
-      <Modal transparent animationType="fade" visible onRequestClose={() => leave(prs.result)}>
+      <Modal transparent animationType="fade" visible onRequestClose={() => leave(prs.result)}><KeyboardFit>
         <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.95)", justifyContent: "center", padding: 20 }}>
           <Frame kind="premium" cut={16} style={{ width: "100%", maxWidth: 420, alignSelf: "center" }} contentStyle={{ padding: 18, gap: 12 }}>
             <Label tone={color.hi}>{t.gym.prTitle}</Label>
@@ -123,7 +124,7 @@ export default function GymSession({ user, player, questId, slot, onClose, onRes
             <SysButton label={t.gym.continue} onPress={() => leave(prs.result)} />
           </Frame>
         </View>
-      </Modal>
+      </KeyboardFit></Modal>
     );
   }
 

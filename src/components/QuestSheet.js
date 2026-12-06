@@ -27,6 +27,7 @@ import GearAsk from "./GearAsk";
 import WordOfDay, { WordCard } from "./WordOfDay";
 import { wordOfDay } from "../game/words";
 import { goalFor } from "../game/goals";
+import KeyboardFit from "./KeyboardFit";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const ROMAN = ["I", "II", "III"];
@@ -185,7 +186,7 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
   }
 
   return (
-    <Modal transparent animationType="slide" visible onRequestClose={onClose}>
+    <Modal transparent animationType="slide" visible onRequestClose={onClose}><KeyboardFit>
       <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.7)", justifyContent: "flex-end" }}>
         <Pressable accessibilityLabel={t.sheet.close} onPress={onClose} style={{ flex: 1 }} />
         <View style={{ maxHeight: "88%", backgroundColor: color.bg, borderTopWidth: 1, borderTopColor: "rgba(159,203,255,0.35)" }}>
@@ -368,6 +369,6 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
           </ScrollView>
         </View>
       </View>
-    </Modal>
+    </KeyboardFit></Modal>
   );
 }

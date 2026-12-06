@@ -17,6 +17,7 @@ import { hasMoves, moveName } from "../game/moves";
 import { showSystem } from "../lib/popup";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
+import KeyboardFit from "./KeyboardFit";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
@@ -96,7 +97,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
   }
 
   return (
-    <Modal transparent animationType="slide" visible onRequestClose={onClose}>
+    <Modal transparent animationType="slide" visible onRequestClose={onClose}><KeyboardFit>
       <Pressable accessibilityLabel={t.did.close} onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.6)" }} />
       <View style={{ maxHeight: "86%", backgroundColor: color.bg, borderTopWidth: 1, borderColor: color.frame }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 20, gap: 12, maxWidth: 520, width: "100%", alignSelf: "center" }}>
@@ -217,6 +218,6 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
           )}
         </ScrollView>
       </View>
-    </Modal>
+    </KeyboardFit></Modal>
   );
 }

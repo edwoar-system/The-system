@@ -19,6 +19,7 @@ import { todayKey } from "../game/quests";
 import { QUOTES } from "../game/quotes";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
+import KeyboardFit from "./KeyboardFit";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const clock = (ms) => {
@@ -641,7 +642,7 @@ export default function Blocking({ user, player, onClose }) {
         </KeyboardAvoidingView>
       </SwipeBack>
       {ask ? (
-        <Modal transparent animationType="fade" visible onRequestClose={() => { ask.onNo?.(); setAsk(null); }}>
+        <Modal transparent animationType="fade" visible onRequestClose={() => { ask.onNo?.(); setAsk(null); }}><KeyboardFit>
           <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.7)", justifyContent: "center", padding: 20 }}>
             <Frame cut={12} contentStyle={{ padding: 18, gap: 12 }}>
               <Label tone={color.gold}>{t.pledge.askTitle}</Label>
@@ -656,7 +657,7 @@ export default function Blocking({ user, player, onClose }) {
               )}
             </Frame>
           </View>
-        </Modal>
+        </KeyboardFit></Modal>
       ) : null}
       {seal ? (
         <Unlock kind={seal.kind} minutes={mins(seal.minutes)} cost={seal.cost} question={seal.words.question} quote={seal.words.quote} pause={limits.pause ?? 5}

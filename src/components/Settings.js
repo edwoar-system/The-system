@@ -49,6 +49,7 @@ import { askWebNotifications } from "../lib/reminders";
 import { FULL_MORNING, FULL_MORNING_COINS, FULL_MORNING_XP, MORNING_DEFAULT, MORNING_ITEMS, MORNING_MAX, hasFullMorning } from "../game/morning";
 import { deleteAccount } from "../lib/account";
 import SwipeBack from "./SwipeBack";
+import KeyboardFit from "./KeyboardFit";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
@@ -622,14 +623,14 @@ function ProofView({ uid, logId, onClose }) {
   const [img, setImg] = useState(undefined);
   useEffect(() => { loadProof(uid, logId).then(setImg).catch(() => setImg(null)); }, [uid, logId]);
   return (
-    <Modal transparent animationType="fade" visible onRequestClose={onClose}>
+    <Modal transparent animationType="fade" visible onRequestClose={onClose}><KeyboardFit>
       <Pressable accessibilityRole="button" accessibilityLabel={t.proof.close} onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.95)", alignItems: "center", justifyContent: "center", padding: 16 }}>
         {img ? <Image source={{ uri: img }} resizeMode="contain" style={{ width: "100%", height: "80%" }} /> : (
           <Text style={{ fontFamily: font.body, fontSize: 14, color: color.muted }}>{img === null ? t.proof.missing : t.settings.loading}</Text>
         )}
         <Text style={{ marginTop: 14, fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{t.proof.close}</Text>
       </Pressable>
-    </Modal>
+    </KeyboardFit></Modal>
   );
 }
 

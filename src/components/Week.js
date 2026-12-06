@@ -16,6 +16,7 @@ import { Frame, HexCheck, Label, SysButton } from "./sys";
 import SwipeBack from "./SwipeBack";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
+import KeyboardFit from "./KeyboardFit";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const nameOf = (x) => (x.skill ? skillById[x.skill]?.name ?? x.skill : x.text);
@@ -114,7 +115,7 @@ export function SidePicker({ user, player, onClose }) {
     </Pressable>
   );
   return (
-    <Modal transparent animationType="slide" visible onRequestClose={onClose}>
+    <Modal transparent animationType="slide" visible onRequestClose={onClose}><KeyboardFit>
       <Pressable accessibilityLabel={t.week.close} onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.6)" }} />
       <View style={{ maxHeight: "75%", backgroundColor: color.bg, borderTopWidth: 1, borderColor: color.frame }}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 8, maxWidth: 520, width: "100%", alignSelf: "center" }}>
@@ -128,7 +129,7 @@ export function SidePicker({ user, player, onClose }) {
           {mine.map((id) => row(`s${id}`, skillById[id].name, null, skillQuestId(player, id)))}
         </ScrollView>
       </View>
-    </Modal>
+    </KeyboardFit></Modal>
   );
 }
 
