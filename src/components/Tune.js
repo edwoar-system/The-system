@@ -5,7 +5,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { patchProfile } from "../lib/player";
 import { bedTonight, bedWeeksLeft, DRIVES, DUTIES, dutyById, dutyDay, ENERGY, INTERESTS, interestSkills, LEVELS, MOUNTAIN_LEVELS, MOUNTAINS, PARTS, partsDone, pickedGroups, rawTimes, wakeTonight } from "../game/profile";
 import { SCHOOL_NAMES } from "../game/quotes";
-import { skillById } from "../game/guild";
+import { byName, skillById } from "../game/guild";
 import { useTrack } from "./saved";
 import { HelpDot } from "./Explain";
 import { isHard } from "../game/hard";
@@ -129,7 +129,7 @@ function InterestsForm({ draft, set, user, player }) {
   const row = { flexDirection: "row", flexWrap: "wrap", gap: 6 };
   return (
     <View style={{ gap: 12 }}>
-      {INTERESTS.map((g) => {
+      {[...INTERESTS].sort(byName).map((g) => {
         const n = g.skills.filter((s) => picked.includes(s)).length;
         const open = openId === g.id;
         return (
@@ -142,7 +142,7 @@ function InterestsForm({ draft, set, user, player }) {
             </Pressable>
             {open ? (
               <View style={row}>
-                {g.skills.filter((id) => skillById[id]).map((id) => (
+                {g.skills.filter((id) => skillById[id]).sort((a, b) => byName(skillById[a], skillById[b])).map((id) => (
                   <Chip key={id} label={skillById[id].name} on={picked.includes(id)} onPress={() => set({ picked: toggle(picked, id) })} />
                 ))}
               </View>

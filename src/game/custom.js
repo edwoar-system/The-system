@@ -1,7 +1,7 @@
 // Skills you add yourself, when the Guild doesn't have yours yet.
 // The System builds the skill from a few answers (name, stat, kind, minutes) using a general ladder,
 // then adds it to the Guild lists so it works everywhere: quests, ranks, the skill page, friends.
-import { GUILD, skillById } from "./guild";
+import { GUILD, byName, skillById } from "./guild";
 import { LADDERS, ladderById } from "./ladders";
 
 export const CUSTOM_KINDS = ["sport", "knowledge", "craft", "habit"];
@@ -58,6 +58,7 @@ export function registerCustomSkills(custom = {}) {
       continue;
     }
     GUILD[c.stat].push(sk);
+    GUILD[c.stat].sort(byName);
     skillById[id] = sk;
     LADDERS.push(ladder);
     ladderById[id] = ladder;

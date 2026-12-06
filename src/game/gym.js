@@ -67,10 +67,11 @@ const GYM_CAT = {
 };
 // Bodyweight ones you can do at home (or a park bar).
 const HOME_OK = new Set(["dips", "pushup", "pullup", "chinup", "lunge", "bulgarian", "hangingRaise", "abWheel", "backExt"]);
+// A to Z, so every exercise list is easy to scan.
 export const EXERCISES = [
   ...GYM_EXERCISES.map((e) => ({ ...e, cat: GYM_CAT[e.id] ?? "push", place: HOME_OK.has(e.id) ? "home" : "gym", unit: "reps", how: GYM_HOW[e.id] ?? "" })),
   ...MORE_EXERCISES,
-];
+].sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
 export const exerciseById = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));
 
 // Templates: one entry per day of the split.

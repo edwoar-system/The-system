@@ -130,10 +130,12 @@ const RAW = {
 // You request them, or plan them on fixed days (weekly plan).
 export const OUTING = new Set(["gym", "boulder", "golf", "swim", "ski", "snowboard", "surf", "windsurf", "tennis", "kettlebell", "hike", "volunteer", "martial", "volleyball"]);
 
+// Every list a player browses is A to Z, so a skill is easy to find.
+export const byName = (a, b) => String(a?.name ?? "").localeCompare(String(b?.name ?? ""), "en", { sensitivity: "base" });
 export const GUILD = Object.fromEntries(
   Object.entries(RAW).map(([stat, list]) => [
     stat,
-    list.map(([id, name, quest, counts, minutes, difficulty, type, kind]) => ({ id, stat, name, quest, counts, minutes, difficulty, type, kind: kind ?? "simple" })),
+    list.map(([id, name, quest, counts, minutes, difficulty, type, kind]) => ({ id, stat, name, quest, counts, minutes, difficulty, type, kind: kind ?? "simple" })).sort(byName),
   ])
 );
 export const skillById = Object.fromEntries(Object.values(GUILD).flat().map((s) => [s.id, s]));

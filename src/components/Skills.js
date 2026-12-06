@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { GUILD, skillById } from "../game/guild";
+import { GUILD, byName, skillById } from "../game/guild";
 import { STATS } from "../game/quests";
 import { dayNum, skillView } from "../game/skills";
 import Guild from "./Guild";
@@ -85,7 +85,7 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
   const today = dayNum();
   const view = (id) => skillView(id, player.skills?.[id], today);
   const yours = Object.keys(skillById).map(view).filter((v) => v.trained)
-    .sort((a, b) => a.since - b.since || b.rank - a.rank);
+    .sort((a, b) => byName(skillById[a.id], skillById[b.id]));
 
   // Browsing: search by name, filter by state, fold per stat.
   const liked = interestSkills(player.profile);

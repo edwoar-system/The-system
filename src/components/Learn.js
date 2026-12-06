@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { QUOTES } from "../game/quotes";
-import { GUILD, PHILOSOPHY, skillById } from "../game/guild";
+import { GUILD, PHILOSOPHY, byName, skillById } from "../game/guild";
 import { HIRAGANA, KATAKANA, LANGUAGES, languageById } from "../game/learn";
 import { STATS } from "../game/quests";
 import { TERMS, Glossary } from "./Explain";
@@ -342,7 +342,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
       {page?.kind === "courseList" ? (
         <Page title={t.learn.shelves.courses.title} sub={t.learn.shelves.courses.sub} onClose={() => setPage(null)}>
           <Frame cut={12} contentStyle={{ paddingHorizontal: 14, paddingVertical: 4 }}>
-            {COURSES.map((c, i) => <CourseRow key={c.id} first={i === 0} user={user} course={c} onPress={() => setCourse(c.id)} />)}
+            {[...COURSES].sort(byName).map((c, i) => <CourseRow key={c.id} first={i === 0} user={user} course={c} onPress={() => setCourse(c.id)} />)}
           </Frame>
         </Page>
       ) : null}
@@ -360,7 +360,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
       {page?.kind === "workouts" ? (
         <Page title={t.learn.shelves.workouts.title} sub={t.learn.shelves.workouts.sub} onClose={() => setPage(null)}>
           <Frame cut={12} contentStyle={{ paddingHorizontal: 14, paddingVertical: 4 }}>
-            {ROUTINES.map((r, i) => <Row key={r.id} first={i === 0} title={r.name} sub={`${skillById[r.skill]?.name ?? r.skill}. ${fill(r.rounds > 1 ? t.routine.metaRounds : t.routine.meta, { level: r.level, min: routineMinutes(r), rounds: r.rounds })}`} onPress={() => setRoutine(r)} />)}
+            {[...ROUTINES].sort(byName).map((r, i) => <Row key={r.id} first={i === 0} title={r.name} sub={`${skillById[r.skill]?.name ?? r.skill}. ${fill(r.rounds > 1 ? t.routine.metaRounds : t.routine.meta, { level: r.level, min: routineMinutes(r), rounds: r.rounds })}`} onPress={() => setRoutine(r)} />)}
           </Frame>
         </Page>
       ) : null}

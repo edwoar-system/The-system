@@ -7,7 +7,7 @@ import { EVERYDAY, activityById, searchDid } from "../game/activities";
 import { skillAliases } from "../game/custom";
 import { EXERCISES, exerciseById } from "../game/gym";
 import { exercisesFor, setsMinutes, setsMuscles } from "../game/routines";
-import { skillById } from "../game/guild";
+import { byName, skillById } from "../game/guild";
 import { questCoins, questXp } from "../game/economy";
 import { completeQuest, currentDay, getQuest } from "../lib/day";
 import { doneFeel, tapFeel } from "../lib/haptics";
@@ -117,11 +117,11 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
                 <>
                   <Label tone={color.hi}>{t.did.everyday}</Label>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                    {EVERYDAY.map((id) => activityById[id]).filter(Boolean).map((a) => <Chip key={a.id} label={a.name} onPress={() => pick({ kind: "act", id: a.id })} />)}
+                    {EVERYDAY.map((id) => activityById[id]).filter(Boolean).sort(byName).map((a) => <Chip key={a.id} label={a.name} onPress={() => pick({ kind: "act", id: a.id })} />)}
                   </View>
                   {mine.length ? <Label tone={color.hi}>{t.did.yours}</Label> : null}
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                    {mine.slice(0, 15).map((id) => <Chip key={id} label={skillById[id].name} onPress={() => pick({ kind: "skill", id, skill: id })} />)}
+                    {mine.slice(0, 15).sort((a, b) => byName(skillById[a], skillById[b])).map((id) => <Chip key={id} label={skillById[id].name} onPress={() => pick({ kind: "skill", id, skill: id })} />)}
                   </View>
                 </>
               )}
