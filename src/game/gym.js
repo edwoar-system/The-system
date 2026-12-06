@@ -3,6 +3,7 @@
 // is that day of the split; in the gym you only log weight and reps.
 
 import { GYM_HOW, MORE_EXERCISES } from "./exercises";
+import { GYM_MORE } from "./exercisesGym";
 
 // Muscles per exercise: real muscle ids (see muscles.js), 1 = main muscle.
 // bw: bodyweight exercise (weight is extra weight, may be 0).
@@ -71,6 +72,7 @@ const HOME_OK = new Set(["dips", "pushup", "pullup", "chinup", "lunge", "bulgari
 export const EXERCISES = [
   ...GYM_EXERCISES.map((e) => ({ ...e, cat: GYM_CAT[e.id] ?? "push", place: HOME_OK.has(e.id) ? "home" : "gym", unit: "reps", how: GYM_HOW[e.id] ?? "" })),
   ...MORE_EXERCISES,
+  ...GYM_MORE,
 ].sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
 export const exerciseById = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));
 
@@ -158,13 +160,25 @@ export function splitQuest(id, gym) {
 
 // Today's split day, if today is a gym day: the next day in the cycle, or the first one
 // whose main muscles aren't tired (tiredHit(muscles) says if a day leans on tired muscles).
+// Days without exercises yet (a split of your own, half made) are skipped.
 export function gymToday(gym, dateKey, tiredHit = () => false) {
   if (!gym?.days?.length || !gym.weekdays?.includes(weekdayOf(dateKey))) return null;
   const n = gym.days.length;
-  const planned = (gym.next ?? 0) % n;
+  const first = nextFilledDay(gym);
+  if (first == null) return null;
   for (let k = 0; k < n; k++) {
-    const i = (planned + k) % n;
-    if (!tiredHit(dayMuscles(gym.days[i].ex))) return { index: i, planned, swapped: i !== planned };
+    const i = (first + k) % n;
+    if (!gym.days[i].ex?.length) continue;
+    if (!tiredHit(dayMuscles(gym.days[i].ex))) return { index: i, planned: first, swapped: i !== first };
   }
-  return { index: planned, planned, swapped: false, allTired: true };
+  return { index: first, planned: first, swapped: false, allTired: true };
+}
+// The next day of the split that has exercises, from where the cycle is (null: none has any yet).
+export function nextFilledDay(gym) {
+  const n = gym?.days?.length ?? 0;
+  for (let k = 0; k < n; k++) {
+    const i = ((gym.next ?? 0) + k) % n;
+    if (gym.days[i].ex?.length) return i;
+  }
+  return null;
 }

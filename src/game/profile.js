@@ -19,7 +19,7 @@ export const INTERESTS = [
   { id: "strength", name: "Strength training", skills: ["gym", "pushups", "pullups", "pistol", "iso", "core", "grip", "dips", "kettlebell", "handstand", "planche", "frontlever"] },
   { id: "climbing", name: "Climbing", skills: ["boulder", "fingers"] },
   { id: "endurance", name: "Running and endurance", skills: ["running", "rope", "sprints", "swim", "cycle", "zone2", "walk", "hike", "rowing"] },
-  { id: "sport", name: "Sports and moves", skills: ["skate", "golf", "windsurf", "footwork", "boxing", "breakdance", "snowboard", "ski", "surf", "tennis", "football", "basketball", "juggling", "dance", "martial", "volleyball", "tabletennis", "parkour"] },
+  { id: "sport", name: "Sports and moves", skills: ["skate", "golf", "windsurf", "footwork", "boxing", "breakdance", "snowboard", "ski", "surf", "tennis", "football", "hockey", "basketball", "juggling", "dance", "martial", "volleyball", "tabletennis", "parkour"] },
   { id: "mobility", name: "Mobility and balance", skills: ["toes", "stretch", "balance", "posture", "yoga"] },
   { id: "health", name: "Health and sleep", skills: ["sleep", "winddown", "water", "cook", "light", "coldshower", "cold", "tidy", "chores", "outside", "garden"] },
   { id: "study", name: "Study and maths", skills: ["study", "maths", "memory", "newwords", "docu", "typing", "deepwork", "firstaid"] },

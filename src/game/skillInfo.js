@@ -180,6 +180,13 @@ T: Watch the ball onto the strings; split-step when the opponent hits.
 W: Teamwork, endurance and skill; the world's game.
 S: Join a team or a weekly pick-up game; practise touches alone too.
 T: Train your weaker foot on purpose.
+% hockey
+W: Fast, tactical and very social: a team sport of speed, skill and teamwork, played by all ages.
+S: Join a club's beginner team or a training for newcomers; borrow a stick at first. Practise dribbling and pushes against a wall at home.
+T: Keep your hands apart on the stick and stay low; you see more of the field.
+T: Train the reverse side on purpose: most players only trust their forehand.
+M: Standing up straight and watching the ball the whole time. Head up, ball in the corner of your eye.
+!: Wear shin guards and a mouthguard; in ice hockey, full gear.
 % basketball
 W: Explosive, social, and you can practise alone at any hoop.
 S: Free throws, lay-ups and dribbling, then pick-up games.

@@ -32,16 +32,19 @@ function Chip({ label, on, onPress, wide, sub }) {
   );
 }
 
-export default function DidIt({ user, player, onClose, onDone, initialSkill = null, initialMoves = {} }) {
+export default function DidIt({ user, player, onClose, onDone, initialSkill = null, initialMoves = {}, initialAct = null }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
-  const [skill, setSkill] = useState(initialSkill);
-  const [act, setAct] = useState(null); // an everyday activity (game/activities.js) that names the entry
+  // Opened on an activity (the gym's sports): it brings its skill, usual level and length, like picking it here.
+  const a0 = initialAct ? activityById[initialAct] ?? null : null;
+  const a0Chip = a0 && DID_LEVELS[a0.level].minutes.includes(a0.minutes);
+  const [skill, setSkill] = useState(a0?.skill ?? initialSkill);
+  const [act, setAct] = useState(a0); // an everyday activity (game/activities.js) that names the entry
   const [ex, setEx] = useState({}); // exercise id → { sets, reps } (reps = seconds for holds)
   const [allEx, setAllEx] = useState(false);
-  const [level, setLevel] = useState("play");
-  const [chipMin, setChipMin] = useState(null); // null = not chosen: estimated from the sets, or the level's default
-  const [typedMin, setTypedMin] = useState("");
+  const [level, setLevel] = useState(a0?.level ?? "play");
+  const [chipMin, setChipMin] = useState(a0Chip ? a0.minutes : null); // null = not chosen: estimated from the sets, or the level's default
+  const [typedMin, setTypedMin] = useState(a0 && !a0Chip ? String(a0.minutes) : "");
   const [moves, setMoves] = useState(initialMoves); // { moveId: { min, stage? } }
   const movesMin = Object.values(moves).reduce((n, v) => n + (Number(v.min) || 0), 0);
   const picked = Object.entries(ex).filter(([, v]) => v.sets > 0);

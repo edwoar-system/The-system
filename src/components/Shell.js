@@ -101,6 +101,7 @@ function AppTimeBanner({ appTime }) {
 function BackPill({ place, onPress }) {
   const { color, font } = useTheme();
   const label = place.focus ? t.back.quest
+    : place.gym ? fill(t.back.to, { place: t.gymPlus.title })
     : place.skillFocus ? fill(t.back.to, { place: skillById[place.skillFocus]?.name ?? t.tabs.skills })
     : fill(t.back.to, { place: t.tabs[place.tab] });
   return (
@@ -136,6 +137,7 @@ function ShellBody({ user, state }) {
   const [skillFocus, setSkillFocus] = useState(null); // a skill page to open in the Skills tab
   const [courseFocus, setCourseFocus] = useState(null); // a course to open in the Learn tab
   const [assessFocus, setAssessFocus] = useState(false); // open the rank assessment in the Skills tab
+  const [gymFocus, setGymFocus] = useState(false); // open the gym in the Skills tab
   // Where Back returns to after you got sent somewhere (a quest's skill page, a guild quest on the board...).
   const [trail, setTrail] = useState([]); // [{ tab, focus?, skillFocus? }]
   const checking = useRef(false);
@@ -173,6 +175,7 @@ function ShellBody({ user, state }) {
     if (place.skillFocus) setSkillFocus(place.skillFocus);
     if (place.course) setCourseFocus(place.course);
     if (place.assess) setAssessFocus(true);
+    if (place.gym) setGymFocus(true);
   };
   // from: the exact place you're leaving (defaults to the current tab).
   const goTo = (place, from) => { setTrail((tr) => [...tr, from ?? { tab }].slice(-8)); open(place); };
@@ -251,6 +254,8 @@ function ShellBody({ user, state }) {
           onOpenAssess={() => goTo({ tab: "skills", assess: true })} /> : <Status user={user} {...state} />) : null}
         {tab === "skills" ? (state.player ? <Skills user={user} player={state.player} focusSkill={skillFocus} onFocusDone={() => setSkillFocus(null)}
           openAssess={assessFocus} onAssessDone={() => setAssessFocus(false)}
+          openGym={gymFocus} onGymDone={() => setGymFocus(false)}
+          onGymQuest={(f) => goTo({ tab: "quests", focus: f }, { tab: "skills", gym: true })}
           onOpenCourse={(id, fromSkill) => goTo({ tab: "learn", course: id }, { tab: "skills", skillFocus: fromSkill ?? undefined })}
           onGoToQuest={(f, fromSkill) => goTo({ tab: "quests", focus: f }, { tab: "skills", skillFocus: fromSkill ?? undefined })} /> : <Status user={user} {...state} />) : null}
         {tab === "learn" ? (state.player ? <Learn user={user} player={state.player}

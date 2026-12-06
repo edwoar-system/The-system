@@ -77,7 +77,7 @@ const ALIASES = {
   music: "guitar piano drums singing sing instrument violin bass ukulele", crafts: "draw drawing art paint painting sketch", coding: "code programming python javascript app",
   writing: "write essay story blog", maths: "math mathematics algebra", spanish: "espanol", mandarin: "chinese", cook: "cooking baking", breath: "breathing breathwork",
   speaking: "presentation speech talk", docu: "documentary lecture podcast", gratitude: "thankful",
-  martial: "martial arts judo bjj jiu jitsu karate taekwondo kickboxing muay thai mma wrestling", volleyball: "volleyball beach volley", tabletennis: "table tennis ping pong",
+  martial: "martial arts judo bjj jiu jitsu karate taekwondo kickboxing muay thai mma wrestling", volleyball: "volleyball beach volley", hockey: "hockey field hockey ice hockey stick", tabletennis: "table tennis ping pong",
   parkour: "parkour freerunning vault", rowing: "rowing row erg boat", deepwork: "deep work focus concentrate lock in", firstaid: "first aid cpr ehbo", debate: "debate debating argument argue",
   russian: "russian russia cyrillic",
   chores: "housework household cleaning clean dishes laundry vacuum hoover mop chore", outside: "outdoors outdoor nature park fresh air sun sunlight sat sit",

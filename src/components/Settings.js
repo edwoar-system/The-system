@@ -750,7 +750,7 @@ export default function Settings({ user, player, synced }) {
       </Section>
       <Section title={t.gym.section} sub={t.gym.sectionSub} {...fold("s7")}>
         <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, color: color.text }}>
-          {player.gym ? fill(t.gym.summary, { name: TEMPLATES[player.gym.template]?.name ?? "", days: player.gym.weekdays.map((d) => t.gym.weekdays[d]).join(" ") || t.gym.noDays }) : t.gym.none}
+          {player.gym ? fill(t.gym.summary, { name: TEMPLATES[player.gym.template]?.name ?? t.gymPlus.ownSplit, days: player.gym.mode === "free" ? fill(t.gymPlus.perWeekShort, { n: player.gym.perWeek ?? 3 }) : player.gym.weekdays.map((d) => t.gym.weekdays[d]).join(" ") || t.gym.noDays }) : t.gym.none}
         </Text>
         <SysButton label={player.gym ? t.gym.edit : t.gym.setUp} onPress={() => setGymOpen(true)} />
       </Section>

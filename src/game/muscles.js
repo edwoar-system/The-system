@@ -109,6 +109,7 @@ const SKILL_MUSCLES = {
   tennis: { shoulders: 0.6, obliques: 0.6, forearms: 0.5, quads: 0.5, calves: 0.5 },
   football: { quads: 0.7, hamstrings: 0.6, calves: 0.6, glutes: 0.5, hipFlexors: 0.5, adductors: 0.4 },
   basketball: { calves: 0.7, quads: 0.6, glutes: 0.5, shoulders: 0.4, forearms: 0.3 },
+  hockey: { quads: 0.7, glutes: 0.6, hamstrings: 0.5, lowerBack: 0.5, calves: 0.5, forearms: 0.4, obliques: 0.4 },
   yoga: { abs: 0.4, shoulders: 0.4, hamstrings: 0.4, glutes: 0.3, lowerBack: 0.3 },
   footwork: { calves: 0.8, quads: 0.5, glutes: 0.3 },
   balance: { calves: 0.5, abs: 0.4, gluteMed: 0.6, tibialis: 0.4 },

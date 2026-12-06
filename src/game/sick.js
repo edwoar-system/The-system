@@ -24,14 +24,14 @@ const PART_MUSCLES = {
 };
 // Skills that load a body part even when the muscle map doesn't show it (push-ups on the wrists, running on the knees).
 const PART_SKILLS = {
-  wrist: ["pushups", "handstand", "planche", "dips", "boulder", "fingers", "grip", "breakdance", "yoga", "kettlebell", "boxing", "martial", "frontlever", "pullups", "volleyball", "parkour", "tennis", "golf", "tabletennis", "basketball", "gym"],
+  wrist: ["pushups", "handstand", "planche", "dips", "boulder", "fingers", "grip", "breakdance", "yoga", "kettlebell", "boxing", "martial", "frontlever", "pullups", "volleyball", "parkour", "tennis", "golf", "tabletennis", "basketball", "gym", "hockey"],
   elbow: ["pushups", "pullups", "dips", "handstand", "planche", "frontlever", "boulder", "tennis", "golf", "boxing", "gym", "kettlebell", "rowing"],
   shoulder: ["pushups", "pullups", "dips", "handstand", "planche", "frontlever", "boulder", "swim", "tennis", "volleyball", "boxing", "martial", "breakdance", "rowing", "kettlebell", "gym", "basketball"],
   neck: ["breakdance", "martial", "boxing", "handstand", "yoga", "football"],
-  back: ["gym", "kettlebell", "rowing", "boulder", "golf", "breakdance", "frontlever", "planche", "martial", "ski", "snowboard"],
-  hip: ["running", "sprints", "pistol", "football", "dance", "martial", "breakdance", "hike", "parkour", "rowing", "stretch", "ski", "snowboard"],
-  knee: ["running", "sprints", "pistol", "football", "basketball", "ski", "snowboard", "skate", "dance", "hike", "parkour", "volleyball", "tennis", "martial", "breakdance", "rope", "cycle"],
-  ankle: ["running", "sprints", "pistol", "football", "basketball", "ski", "snowboard", "skate", "dance", "hike", "parkour", "volleyball", "tennis", "martial", "breakdance", "rope", "walk", "toes", "balance"],
+  back: ["gym", "kettlebell", "rowing", "boulder", "golf", "breakdance", "frontlever", "planche", "martial", "ski", "snowboard", "hockey"],
+  hip: ["running", "sprints", "pistol", "football", "dance", "martial", "breakdance", "hike", "parkour", "rowing", "stretch", "ski", "snowboard", "hockey"],
+  knee: ["running", "sprints", "pistol", "football", "basketball", "ski", "snowboard", "skate", "dance", "hike", "parkour", "volleyball", "tennis", "martial", "breakdance", "rope", "cycle", "hockey"],
+  ankle: ["running", "sprints", "pistol", "football", "basketball", "ski", "snowboard", "skate", "dance", "hike", "parkour", "volleyball", "tennis", "martial", "breakdance", "rope", "walk", "toes", "balance", "hockey"],
 };
 export const injuredMuscles = (where = []) => {
   const set = new Set(where.flatMap((p) => PART_MUSCLES[p] ?? []));

@@ -24,6 +24,7 @@ import AddSkill from "./AddSkill";
 import Assess from "./Assess";
 import SwipeBack from "./SwipeBack";
 import { ChallengeSheet } from "./Challenges";
+import GymHub, { GymCard } from "./GymHub";
 import { challengeDay, daysDone } from "../game/challenges";
 const FILTERS = ["all", "new", "trained", "rust", "liked"];
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -46,7 +47,7 @@ function Row({ v, name, onPress }) {
   );
 }
 
-export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusDone, onOpenCourse, openAssess, onAssessDone }) {
+export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusDone, onOpenCourse, openAssess, onAssessDone, openGym, onGymDone, onGymQuest }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   // Opened from somewhere else (a quest or the body report): start on that skill's page.
@@ -54,6 +55,13 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
   const focusTimer = useRef(null);
   const [open, setOpen] = useState(null);
   const [challengesOpen, setChallengesOpen] = useState(false);
+  const [gymOpen, setGymOpen] = useState(false);
+  // Sent to the gym (a link, or Back from a gym quest on the board): open it once the last window has closed.
+  useEffect(() => {
+    if (!openGym) return;
+    onGymDone?.();
+    focusTimer.current = setTimeout(() => { setOpen(null); setGymOpen(true); }, 600);
+  }, [openGym, onGymDone]);
   useEffect(() => {
     if (!focusSkill) return;
     const f = focusSkill;
@@ -84,7 +92,8 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
   if (guildFor) return <SwipeBack onBack={() => setGuildFor(null)}><Guild user={user} player={player} initialSkill={guildFor} onClose={() => setGuildFor(null)} onAccepted={(id) => { const from = guildFor; setGuildFor(null); onGoToQuest?.({ id, slot: "guild" }, from); }} /></SwipeBack>;
   if (open) return <SwipeBack onBack={() => { setOpen(null); setPlaceAt(null); }}><SkillPage key={`${open}-${placeAt?.rank ?? ""}`} user={user} player={player} id={open} onBack={() => { setOpen(null); setPlaceAt(null); }} onRequest={() => setGuildFor(open)}
     initialPlacement={placeAt?.id === open && placeAt.rank > (skillView(open, player.skills?.[open]).rank + 1) ? placeAt.rank : null}
-    onOpenCourse={onOpenCourse ? (cid) => onOpenCourse(cid, open) : null} onOpenSkill={(s) => { setOpen(s); setPlaceAt(null); }} /></SwipeBack>;
+    onOpenCourse={onOpenCourse ? (cid) => onOpenCourse(cid, open) : null} onOpenSkill={(s) => { setOpen(s); setPlaceAt(null); }}
+    onOpenGym={() => { setOpen(null); setPlaceAt(null); setGymOpen(true); }} /></SwipeBack>;
 
   const today = dayNum();
   const view = (id) => skillView(id, player.skills?.[id], today);
@@ -131,6 +140,10 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
           <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 26, letterSpacing: 1, color: "#FFFFFF" }}>{t.skills.title}</Text>
           <Text style={{ fontFamily: font.body, fontSize: 14, color: color.muted, textAlign: "center" }}>{t.skills.sub}</Text>
         </View>
+
+        {/* The gym: today's session, your workouts, the exercise bank (components/GymHub.js). */}
+        <GymCard user={user} player={player} onPress={() => { tapFeel(); setGymOpen(true); }} />
+        {gymOpen ? <GymHub user={user} player={player} onClose={() => setGymOpen(false)} onGymQuest={onGymQuest ? (f) => { setGymOpen(false); onGymQuest(f); } : null} /> : null}
 
         <View style={{ marginTop: 18 }}><ProgramsSection user={user} player={player} /></View>
         {/* Challenges: a few things every day for a set number of days (game/challenges.js). */}

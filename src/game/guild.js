@@ -47,6 +47,7 @@ const RAW = {
     ["surf", "Surfing", "A surf session, or 20 min pop-up and paddle drills", "Dry pop-ups count: 30 clean ones, chest to feet in one move.", 30, "normal", "sport"],
     ["tennis", "Tennis", "45 min hitting, or 20 min wall practice", "Rallies with a plan: one stroke at a time.", 45, "normal", "sport"],
     ["football", "Football", "30 min ball work, or a match", "Touches, passing against a wall, keepy-ups.", 30, "normal", "sport"],
+    ["hockey", "Hockey", "30 min stick work, or a training or match", "Field or ice. Dribbling, pushes and receiving, both sides of the stick.", 30, "normal", "sport"],
     ["basketball", "Basketball", "30 min shooting and handles", "Count your makes; both hands for the handles.", 30, "normal", "sport"],
     ["yoga", "Yoga", "20 min flow", "Follow the breath; hold each pose 5 breaths.", 20, "easy", "mobility"],
     ["dance", "Dancing", "20 min dancing to music", "Any style. Keep moving for the whole song, then the next one.", 20, "normal", "sport"],
@@ -128,7 +129,7 @@ const RAW = {
 
 // Skills you have to go somewhere for (or need gear for): never handed out on their own as a daily quest.
 // You request them, or plan them on fixed days (weekly plan).
-export const OUTING = new Set(["gym", "boulder", "golf", "swim", "ski", "snowboard", "surf", "windsurf", "tennis", "kettlebell", "hike", "volunteer", "martial", "volleyball"]);
+export const OUTING = new Set(["gym", "boulder", "golf", "swim", "ski", "snowboard", "surf", "windsurf", "tennis", "kettlebell", "hike", "volunteer", "martial", "volleyball", "hockey"]);
 
 // Every list a player browses is A to Z, so a skill is easy to find.
 export const byName = (a, b) => String(a?.name ?? "").localeCompare(String(b?.name ?? ""), "en", { sensitivity: "base" });

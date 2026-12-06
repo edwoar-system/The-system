@@ -1,0 +1,61 @@
+// More gym exercises (machines, cables, free weights), same shape as gym.js: real muscle ids (muscles.js),
+// 1 = main muscle; `equip` = free (barbell, dumbbell, kettlebell) | machine | cable | body | band.
+const g = (id, name, cat, equip, sets, reps, muscles, how, more = {}) => ({ id, name, cat, equip, place: "gym", unit: "reps", sets, reps, muscles, how, ...more });
+
+export const GYM_MORE = [
+  // Chest
+  g("machinePress", "Machine chest press", "push", "machine", 3, 10, { lowerChest: 1, upperChest: 0.6, frontDelt: 0.5, tricepsLateral: 0.5 }, "Handles at mid-chest, shoulder blades back against the pad. Press out, slow back."),
+  g("inclineMachine", "Incline machine press", "push", "machine", 3, 10, { upperChest: 1, frontDelt: 0.7, tricepsLateral: 0.5 }, "Seat so the handles start at your upper chest. Press up and out, don't lock hard."),
+  g("pecDeck", "Pec deck", "push", "machine", 3, 12, { lowerChest: 1, upperChest: 0.7, frontDelt: 0.3 }, "Slight bend in the elbows, squeeze the pads together in front of your chest, open slowly."),
+  g("cableCross", "Cable crossover", "push", "cable", 3, 12, { lowerChest: 1, upperChest: 0.6, frontDelt: 0.3 }, "Step forward, arms wide, bring your hands together in a hugging arc. Feel the stretch on the way back."),
+  g("declineBench", "Decline bench press", "push", "free", 3, 8, { lowerChest: 1, tricepsLateral: 0.7, frontDelt: 0.4 }, "Feet locked in, bar to the lower chest, press up over the shoulders."),
+  g("closeGrip", "Close-grip bench press", "push", "free", 3, 8, { tricepsLateral: 1, tricepsLong: 0.7, lowerChest: 0.7, frontDelt: 0.5 }, "Hands shoulder-width, elbows close to your body. Bar to the lower chest."),
+  g("dbFly", "Dumbbell fly", "push", "free", 3, 12, { lowerChest: 1, upperChest: 0.6, frontDelt: 0.3 }, "Arms open wide with a soft bend in the elbows, then bring the dumbbells together over your chest."),
+  // Shoulders
+  g("machineShoulder", "Machine shoulder press", "push", "machine", 3, 10, { frontDelt: 1, sideDelt: 0.6, tricepsLateral: 0.5 }, "Back flat against the pad, press straight up, lower to ear height."),
+  g("arnold", "Arnold press", "push", "free", 3, 10, { frontDelt: 1, sideDelt: 0.7, tricepsLateral: 0.5 }, "Start with palms facing you, turn them out as you press up. Reverse on the way down."),
+  g("cableLateral", "Cable lateral raise", "push", "cable", 3, 15, { sideDelt: 1, upperTraps: 0.3 }, "Cable low and across your body, raise the arm out to the side to shoulder height."),
+  g("frontRaise", "Front raise", "push", "free", 3, 12, { frontDelt: 1, upperChest: 0.3 }, "Arms nearly straight, lift the weight in front of you to eye height, lower slowly."),
+  g("uprightRow", "Upright row (wide grip)", "pull", "free", 3, 12, { sideDelt: 1, upperTraps: 0.8, biceps: 0.3 }, "Wide grip, pull the bar to chest height with elbows leading. Stop if your shoulders pinch."),
+  g("reversePec", "Reverse pec deck", "pull", "machine", 3, 15, { rearDelt: 1, rhomboids: 0.6, midTraps: 0.6 }, "Face the pad, arms straight out, open them wide behind you."),
+  g("landmine", "Landmine press", "push", "free", 3, 10, { upperChest: 0.8, frontDelt: 1, tricepsLateral: 0.5, serratus: 0.5 }, "One end of the bar in a corner, press the other end up and forward with one arm."),
+  // Back
+  g("tbarRow", "T-bar row", "pull", "free", 3, 10, { rhomboids: 1, midTraps: 0.8, lats: 0.9, rearDelt: 0.5, biceps: 0.5, lowerBack: 0.4 }, "Chest up, back flat, pull the handle to your chest."),
+  g("chestRow", "Chest-supported row", "pull", "machine", 3, 10, { rhomboids: 1, midTraps: 0.9, lats: 0.8, rearDelt: 0.6, biceps: 0.5 }, "Chest on the pad so your lower back rests. Pull the elbows back, squeeze the shoulder blades."),
+  g("singleCableRow", "One-arm cable row", "pull", "cable", 3, 12, { lats: 1, rhomboids: 0.7, rearDelt: 0.4, biceps: 0.5 }, "Pull the handle to your hip, let the arm reach far forward on the way back."),
+  g("straightPulldown", "Straight-arm pulldown", "pull", "cable", 3, 12, { lats: 1, lowerTraps: 0.4, tricepsLong: 0.3 }, "Arms straight, push the bar down to your thighs in an arc using your lats."),
+  g("closePulldown", "Close-grip pulldown", "pull", "cable", 3, 10, { lats: 1, biceps: 0.7, brachialis: 0.5, rhomboids: 0.5 }, "V-handle, pull to the top of your chest, elbows down and back."),
+  g("pullover", "Dumbbell pullover", "pull", "free", 3, 12, { lats: 1, lowerChest: 0.5, tricepsLong: 0.4, serratus: 0.5 }, "Lying across a bench, lower one dumbbell behind your head with almost straight arms, pull it back over."),
+  g("rackPull", "Rack pull", "pull", "free", 3, 5, { lowerBack: 1, upperTraps: 0.9, gluteMax: 0.7, hamstringOuter: 0.5, forearmFlexors: 0.7 }, "A deadlift from just below the knees. Back flat, lock out with the hips."),
+  g("goodMorning", "Good morning", "legs", "free", 3, 10, { hamstringOuter: 1, hamstringInner: 1, lowerBack: 0.9, gluteMax: 0.7 }, "Bar on your back, soft knees, hinge at the hips until your back is near level, stand up."),
+  // Arms
+  g("preacher", "Preacher curl", "pull", "free", 3, 10, { biceps: 1, brachialis: 0.7 }, "Upper arm flat on the pad, curl up, lower all the way down slowly."),
+  g("cableCurl", "Cable curl", "pull", "cable", 3, 12, { biceps: 1, brachialis: 0.5, forearmFlexors: 0.3 }, "Elbows still at your sides, curl the bar up and squeeze."),
+  g("inclineCurl", "Incline dumbbell curl", "pull", "free", 3, 10, { biceps: 1, brachialis: 0.5 }, "Lean back on an incline bench, arms hanging, curl without moving the elbows forward."),
+  g("concentrationCurl", "Concentration curl", "pull", "free", 3, 12, { biceps: 1, brachialis: 0.6 }, "Seated, elbow against your inner thigh, curl one dumbbell up slowly."),
+  g("reverseCurl", "Reverse curl", "pull", "free", 3, 12, { brachialis: 1, forearmExtensors: 0.9, biceps: 0.5 }, "Palms facing down, curl the bar up with your elbows still."),
+  g("ropePushdown", "Rope pushdown", "push", "cable", 3, 12, { tricepsLateral: 1, tricepsLong: 0.6 }, "Elbows by your sides, push the rope down and spread it at the bottom."),
+  g("cableOverhead", "Cable overhead extension", "push", "cable", 3, 12, { tricepsLong: 1, tricepsLateral: 0.5 }, "Face away from the cable, rope behind your head, straighten the arms forward and up."),
+  g("dipMachine", "Assisted dip machine", "push", "machine", 3, 10, { tricepsLateral: 1, tricepsLong: 0.7, lowerChest: 0.7, frontDelt: 0.5 }, "The more weight you set, the more it helps. Lower to 90° at the elbow, push up."),
+  g("wristRoller", "Wrist roller", "grip", "free", 3, 2, { forearmFlexors: 1, forearmExtensors: 0.8 }, "Arms out in front, roll the weight up by turning your wrists, then down again slowly."),
+  g("farmer", "Farmer's carry", "grip", "free", 3, 40, { forearmFlexors: 1, upperTraps: 0.8, obliques: 0.5, gluteMed: 0.3 }, "Heavy dumbbells at your sides, walk tall with small steps. Reps = metres.", { unit: "reps" }),
+  // Legs
+  g("hackSquat", "Hack squat", "legs", "machine", 3, 10, { rectusFemoris: 1, vastusLateralis: 1, vastusMedialis: 1, gluteMax: 0.6 }, "Back against the pad, feet mid-platform, go down until your thighs are about level."),
+  g("smithSquat", "Smith machine squat", "legs", "machine", 3, 10, { rectusFemoris: 1, vastusLateralis: 0.9, vastusMedialis: 0.9, gluteMax: 0.8 }, "Feet a little in front of the bar, sit down between your knees, stand up."),
+  g("gobletSquat", "Goblet squat", "legs", "free", 3, 12, { rectusFemoris: 1, vastusMedialis: 0.9, gluteMax: 0.8, adductors: 0.5, upperAbs: 0.3 }, "Hold one dumbbell at your chest, elbows inside the knees at the bottom."),
+  g("sumoDeadlift", "Sumo deadlift", "legs", "free", 3, 5, { gluteMax: 1, adductors: 0.9, rectusFemoris: 0.6, lowerBack: 0.7, hamstringInner: 0.6, upperTraps: 0.5, forearmFlexors: 0.6 }, "Wide stance, toes out, hands inside the knees. Push the floor away, hips through at the top."),
+  g("trapBar", "Trap-bar deadlift", "legs", "free", 3, 5, { gluteMax: 1, rectusFemoris: 0.8, vastusLateralis: 0.7, lowerBack: 0.7, hamstringOuter: 0.6, upperTraps: 0.6, forearmFlexors: 0.6 }, "Stand inside the bar, chest up, drive up with the legs and stand tall."),
+  g("seatedLegCurl", "Seated leg curl", "legs", "machine", 3, 12, { hamstringInner: 1, hamstringOuter: 1 }, "Pad above your heels, curl down and back, slow on the way up."),
+  g("stepUpDb", "Dumbbell step-ups", "legs", "free", 3, 10, { gluteMax: 1, rectusFemoris: 0.8, vastusMedialis: 0.7, gluteMed: 0.5 }, "Whole foot on a box, push through that heel to stand up, step down slowly.", { side: true }),
+  g("reverseLunge", "Reverse lunge", "legs", "free", 3, 10, { gluteMax: 1, rectusFemoris: 0.8, vastusLateralis: 0.7, adductors: 0.5 }, "Step back, lower the back knee close to the floor, push up through the front heel.", { side: true }),
+  g("cableKickback", "Cable glute kickback", "legs", "cable", 3, 12, { gluteMax: 1, gluteMed: 0.4, hamstringOuter: 0.3 }, "Ankle strap, kick the leg straight back without arching your back.", { side: true }),
+  g("standingCalf", "Standing calf machine", "legs", "machine", 4, 12, { gastrocnemius: 1, soleus: 0.6 }, "Full stretch at the bottom, pause, all the way up on your toes."),
+  g("legPressCalf", "Calf press on the leg press", "legs", "machine", 3, 15, { gastrocnemius: 1, soleus: 0.7 }, "Balls of your feet on the bottom edge, push with your toes, legs almost straight."),
+  g("kbSwing", "Kettlebell swing", "legs", "free", 3, 15, { gluteMax: 1, hamstringOuter: 0.8, lowerBack: 0.6, forearmFlexors: 0.4, upperAbs: 0.3 }, "Hinge, hike the bell back between your legs, snap the hips forward so it floats to chest height."),
+  // Core
+  g("pallof", "Pallof press", "core", "cable", 3, 10, { obliques: 1, upperAbs: 0.6, lowerAbs: 0.5 }, "Stand side-on to the cable, press the handle straight out and hold it there without twisting.", { side: true }),
+  g("declineSitup", "Decline sit-up", "core", "body", 3, 12, { upperAbs: 1, lowerAbs: 0.6, hipFlexors: 0.6 }, "On the decline bench, curl up one vertebra at a time, lower slowly.", { bw: true }),
+  g("hangingKnee", "Hanging knee raise", "core", "body", 3, 12, { lowerAbs: 1, hipFlexors: 0.8, upperAbs: 0.5, forearmFlexors: 0.4 }, "From a hang, pull the knees to your chest without swinging.", { bw: true }),
+  g("bandPullApart", "Band pull-apart", "pull", "band", 3, 20, { rearDelt: 1, rhomboids: 0.7, midTraps: 0.6 }, "Arms straight in front, pull the band apart to your chest, slow back.", { place: "home" }),
+  g("bandFacePull", "Band face pull", "pull", "band", 3, 15, { rearDelt: 1, rotatorCuff: 0.8, midTraps: 0.5 }, "Band anchored at face height, pull it to your eyes with the elbows high.", { place: "home" }),
+];

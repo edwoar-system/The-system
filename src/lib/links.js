@@ -2,6 +2,7 @@
 //   water            one glass of water
 //   todo?text=...    a to-do for today (&when=tomorrow for tomorrow)
 //   quests | skills | learn | friends | status   open that tab
+//   gym              the gym (Skills tab)
 // The route (app/do/[action].js) only queues the action; Shell runs it once you're logged in.
 import { useEffect, useState } from "react";
 import { quickLog } from "./quick";
@@ -31,6 +32,8 @@ async function run(uid, { action, params }, goTo) {
     require("./blocking").openGate();
   } else if (action === "blocking") {
     require("./blocking").openBlocking();
+  } else if (action === "gym") {
+    goTo({ tab: "skills", gym: true });
   } else if (TABS.includes(action)) {
     goTo({ tab: action });
   }

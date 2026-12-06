@@ -1,13 +1,17 @@
-// In the gym: today's split day. Weight and reps are filled in from last time, so most sets are one tap.
-// Log every set, or one line per exercise (Gym split settings). Closing keeps your sets until you finish.
+// In the gym: today's split day, or one of your own workouts (`workout`). Weight and reps are filled in from last
+// time, so most sets are one tap. Log every set, or one line per exercise (Gym split settings). Closing keeps
+// your sets until you finish. A rest timer starts after every set; each exercise says what to aim for today
+// (game/gymPlus.js suggestNext: more weight, keep going, or a swap when it's stuck); deload weeks go lighter.
 import { useEffect, useState } from "react";
 import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Svg, { Path, Polygon } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { exerciseById } from "../game/gym";
+import { DELOAD_LOAD, DELOAD_SETS, deloadDue, deloadNow, suggestNext } from "../game/gymPlus";
+import { todayKey } from "../game/quests";
 import { fatigueNow, muscleById, recoveryState } from "../game/muscles";
 import { getQuest } from "../lib/day";
-import { finishGym } from "../lib/gym";
+import { finishGym, setRest, startDeload } from "../lib/gym";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Frame, Glow, Label, SysButton, hexPoints } from "./sys";
 import { useTheme } from "../theme";
@@ -23,19 +27,17 @@ const mmss = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${M
 // Sessions in progress, kept while the app is open (per quest id).
 const drafts = {};
 
-function newDraft(q, day, player) {
-  return {
-    started: Date.now(),
-    exercises: day.ex.map((x) => {
-      const last = player.gymLast?.[x.id] ?? [];
-      return {
-        id: x.id,
-        target: { sets: x.sets, reps: x.reps },
-        // One row per planned set: pre-filled from last time (or the plan), done when ticked.
-        rows: Array.from({ length: x.sets }, (_, i) => ({ w: last[i]?.w ?? last[last.length - 1]?.w ?? "", r: last[i]?.r ?? x.reps, done: false })),
-      };
-    }),
-  };
+const roundW = (w) => Math.round(w / 2.5) * 2.5;
+function exDraft(x, player, light) {
+  const last = player.gymLast?.[x.id] ?? [];
+  const sets = light ? Math.min(DELOAD_SETS, x.sets) : x.sets;
+  const w = (i) => { const v = last[i]?.w ?? last[last.length - 1]?.w; return v == null || v === "" ? "" : light ? roundW(v * DELOAD_LOAD) : v; };
+  // One row per planned set: pre-filled from last time (or the plan), done when ticked.
+  return { id: x.id, target: { sets: x.sets, reps: x.reps }, rows: Array.from({ length: sets }, (_, i) => ({ w: w(i), r: last[i]?.r ?? x.reps, done: false })) };
+}
+function newDraft(day, player) {
+  const light = deloadNow(player, todayKey());
+  return { started: Date.now(), light, exercises: day.ex.map((x) => exDraft(x, player, light)) };
 }
 
 function Check({ done, onPress, label }) {
@@ -59,27 +61,32 @@ function Field({ value, onChange, label, width = 64, placeholder }) {
   );
 }
 
-export default function GymSession({ user, player, questId, slot, onClose, onResult }) {
+export default function GymSession({ user, player, questId, slot, workout = null, onClose, onResult }) {
   // Close first: the clear window opens once this screen is gone (an iPhone sheet would cover it).
   const leave = (r) => { onClose(); setTimeout(() => onResult?.(r), Platform.OS === "web" ? 0 : 380); };
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
-  const q = getQuest(questId, player);
-  const day = q ? player.gym?.days?.[q.gymDay] : null;
-  const [draft, setDraft] = useState(() => drafts[questId] ?? (day ? newDraft(q, day, player) : null));
+  const q = workout ? { id: null, muscles: {} } : getQuest(questId, player);
+  const day = workout ?? (q ? player.gym?.days?.[q.gymDay] : null);
+  const key = questId ?? `w:${workout?.id ?? workout?.name}`;
+  const [draft, setDraft] = useState(() => drafts[key] ?? (day ? newDraft(day, player) : null));
+  const rest = player.gym?.rest ?? 90;
+  const [restUntil, setRestUntil] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [prs, setPrs] = useState(null);
   const mode = player.gym?.log ?? "sets";
 
-  useEffect(() => { drafts[questId] = draft; }, [questId, draft]);
+  useEffect(() => { drafts[key] = draft; }, [key, draft]);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
+  // The rest timer ends with a buzz.
+  useEffect(() => { if (restUntil && now >= restUntil) { doneFeel(); setRestUntil(0); } }, [now, restUntil]);
 
   if (!q || !day || !draft) return null;
   const board = player.day?.gym;
   const fat = fatigueNow(player.fatigue);
-  const tiredHere = Object.entries(q.muscles).filter(([m, k]) => k >= 0.7 && recoveryState(fat[m] ?? 0) === "tired").map(([m]) => muscleById[m]?.name);
+  const tiredHere = Object.entries(q.muscles ?? {}).filter(([m, k]) => k >= 0.7 && recoveryState(fat[m] ?? 0) === "tired").map(([m]) => muscleById[m]?.name);
   const doneSets = draft.exercises.reduce((n, e) => n + e.rows.filter((r) => r.done).length, 0);
   const totalSets = draft.exercises.reduce((n, e) => n + e.rows.length, 0);
 
@@ -90,15 +97,17 @@ export default function GymSession({ user, player, questId, slot, onClose, onRes
     const rows = Array.from({ length: Math.max(1, Math.min(10, n)) }, (_, j) => e.rows[j] ?? { ...e.rows[e.rows.length - 1], done: false });
     return { ...e, rows };
   }) }));
+  const swapEx = (ei, id) => setDraft((d) => ({ ...d, exercises: d.exercises.map((e, i) => (i !== ei ? e : exDraft({ id, sets: e.target.sets, reps: e.target.reps }, player, d.light))) }));
+  const tick = (ei, ri, wasDone) => { if (!wasDone) { tapFeel(); setRestUntil(Date.now() + rest * 1000); } setRow(ei, ri, { done: !wasDone }); };
   const addSet = (ei) => setDraft((d) => ({ ...d, exercises: d.exercises.map((e, i) => (i !== ei ? e : { ...e, rows: [...e.rows, { ...e.rows[e.rows.length - 1], done: false }] })) }));
 
   async function finish() {
     setBusy(true);
     setError(null);
     try {
-      const session = { questId, slot, exercises: draft.exercises.map((e) => ({ id: e.id, sets: e.rows.filter((r) => r.done).map((r) => ({ w: num(r.w), r: Math.max(0, Math.round(num(r.r))) })) })) };
+      const session = { questId: questId ?? null, slot, splitDay: workout?.splitDay ?? null, exercises: draft.exercises.map((e) => ({ id: e.id, sets: e.rows.filter((r) => r.done).map((r) => ({ w: num(r.w), r: Math.max(0, Math.round(num(r.r))) })) })) };
       const r = await finishGym(user.uid, player, session);
-      delete drafts[questId];
+      delete drafts[key];
       doneFeel();
       if (r.prs?.length) setPrs({ list: r.prs, result: r });
       else leave(r);
@@ -142,13 +151,23 @@ export default function GymSession({ user, player, questId, slot, onClose, onRes
           </View>
           <View style={{ gap: 4 }}>
             <Label tone={color.hi}>{t.gym.session}</Label>
-            <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 28, color: "#FFFFFF" }}>{fill(t.gym.dayTitle, { name: day.name })}</Text>
+            <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 28, color: "#FFFFFF" }}>{workout ? day.name : fill(t.gym.dayTitle, { name: day.name })}</Text>
             <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{fill(t.gym.progress, { a: doneSets, b: totalSets })}</Text>
           </View>
-          {board?.swapped ? (
+          {draft.light ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.purple }}>{t.gymPlus.deloadOn}</Text>
+            : deloadDue(player, todayKey()) ? (
+              <View style={{ gap: 6, padding: 12, borderWidth: 1, borderColor: "rgba(168,126,255,0.4)" }}>
+                <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, lineHeight: 19, color: color.text }}>{t.gymPlus.deloadDue}</Text>
+                <Pressable accessibilityRole="button" onPress={() => { startDeload(user.uid).catch(() => {}); setDraft({ started: draft.started, light: true, exercises: day.ex.map((x) => exDraft(x, player, true)) }); }}
+                  style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.gymPlus.deloadStart}</Text>
+                </Pressable>
+              </View>
+            ) : null}
+          {board?.swapped && !workout ? (
             <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: AMBER }}>{fill(t.gym.swapped, { planned: player.gym.days[board.planned]?.name ?? "", today: day.name })}</Text>
           ) : null}
-          {board?.allTired || tiredHere.length ? (
+          {!workout && (board?.allTired || tiredHere.length) ? (
             <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: AMBER }}>{fill(t.gym.tired, { list: tiredHere.join(", ") || t.gym.mostMuscles })}</Text>
           ) : null}
 
@@ -163,6 +182,22 @@ export default function GymSession({ user, player, questId, slot, onClose, onRes
                   <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.gym.target, { s: e.target.sets, r: e.target.reps })}</Text>
                 </View>
                 {best ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.gym.best, { b: best.w ? `${best.w} kg × ${best.r}` : `${best.r}` })}</Text> : null}
+                {(() => {
+                  const tip = draft.light ? null : suggestNext(e.id, player.gymHist?.[e.id], e.target);
+                  if (!tip || tip.kind === "same") return null;
+                  if (tip.kind === "add") return <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, lineHeight: 17, color: color.accent }}>{tip.w != null ? fill(t.gymPlus.addW, { w: tip.w }) : fill(t.gymPlus.addR, { r: tip.reps })}</Text>;
+                  const alt = tip.alt ? exerciseById[tip.alt] : null;
+                  return (
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <Text style={{ flex: 1, fontFamily: font.body, fontSize: 12, lineHeight: 17, color: AMBER }}>{alt ? fill(t.gymPlus.stuck, { name: alt.name }) : t.gymPlus.stuckNone}</Text>
+                      {alt ? (
+                        <Pressable accessibilityRole="button" onPress={() => swapEx(ei, alt.id)} style={{ minHeight: 34, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: "rgba(246,180,90,0.5)" }}>
+                          <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: AMBER }}>{t.gymPlus.swap}</Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  );
+                })()}
                 {mode === "sets" ? (
                   <>
                     <View style={{ flexDirection: "row", gap: 8, paddingLeft: 30 }}>
@@ -175,7 +210,7 @@ export default function GymSession({ user, player, questId, slot, onClose, onRes
                         <Field value={r.w} onChange={(v) => setRow(ei, ri, { w: v })} label={fill(t.gym.kgOf, { n: ri + 1 })} placeholder={ex?.bw ? "0" : "–"} />
                         <Field value={r.r} onChange={(v) => setRow(ei, ri, { r: v })} label={fill(t.gym.repsOf, { n: ri + 1 })} width={56} />
                         <View style={{ flex: 1 }} />
-                        <Check done={r.done} label={fill(t.gym.setDone, { n: ri + 1 })} onPress={() => { if (!r.done) tapFeel(); setRow(ei, ri, { done: !r.done }); }} />
+                        <Check done={r.done} label={fill(t.gym.setDone, { n: ri + 1 })} onPress={() => tick(ei, ri, r.done)} />
                       </View>
                     ))}
                     <Pressable accessibilityRole="button" onPress={() => addSet(ei)} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
@@ -209,7 +244,28 @@ export default function GymSession({ user, player, questId, slot, onClose, onRes
         <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 12), backgroundColor: "rgba(3,6,13,0.96)", borderTopWidth: 1, borderTopColor: color.line }}>
           <View style={{ maxWidth: 520, width: "100%", alignSelf: "center", gap: 6 }}>
             {error ? <Text style={{ fontFamily: font.body, fontSize: 13, color: AMBER }}>{error}</Text> : null}
-            <SysButton label={fill(t.gym.finish, { n: doneSets })} disabled={busy || doneSets === 0} onPress={finish} />
+            {restUntil > now ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <Text accessibilityLiveRegion="polite" style={{ flex: 1, fontFamily: font.num, fontSize: 20, color: color.purple }}>{fill(t.gymPlus.rest, { t: mmss(restUntil - now) })}</Text>
+                <Pressable accessibilityRole="button" onPress={() => setRestUntil(restUntil + 30000)} style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: color.line }}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.text }}>+30 s</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" onPress={() => setRestUntil(0)} style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: color.line }}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.text }}>{t.gymPlus.skipRest}</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.gymPlus.restLabel}</Text>
+                {[60, 90, 120, 180].map((x) => (
+                  <Pressable key={x} accessibilityRole="button" accessibilityState={{ selected: rest === x }} onPress={() => setRest(user.uid, x).catch(() => {})}
+                    style={{ minHeight: 32, paddingHorizontal: 8, justifyContent: "center", borderWidth: 1, borderColor: rest === x ? color.frame : color.line }}>
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 11, color: rest === x ? "#FFFFFF" : color.muted }}>{x < 120 ? `${x} s` : `${x / 60} min`}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+            <SysButton label={doneSets === 1 ? t.gym.finishOne : fill(t.gym.finish, { n: doneSets })} disabled={busy || doneSets === 0} onPress={finish} />
           </View>
         </View>
       </View>

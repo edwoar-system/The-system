@@ -202,7 +202,7 @@ function WeekPlan({ user, player, id }) {
   );
 }
 
-export default function SkillPage({ user, player, id, onBack, onRequest, onOpenCourse, onOpenSkill, initialPlacement = null }) {
+export default function SkillPage({ user, player, id, onBack, onRequest, onOpenCourse, onOpenSkill, onOpenGym = null, initialPlacement = null }) {
   const [guideOpen, setGuideOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [routine, setRoutine] = useState(null);
@@ -500,6 +500,7 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
         <SysButton label={t.skills.request} onPress={onRequest} style={{ marginTop: 18 }} />
         <MyWay key={id} user={user} player={player} id={id} />
         <WeekPlan user={user} player={player} id={id} />
+        {id === "gym" && onOpenGym ? <SysButton label={t.gymPlus.openGym} onPress={onOpenGym} style={{ marginTop: 12 }} /> : null}
         {id === "gym" ? (
           <Pressable accessibilityRole="button" onPress={() => setGymOpen(true)} style={{ minHeight: 44, alignItems: "center", justifyContent: "center", marginTop: 6 }}>
             <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{player.gym ? t.gym.edit : t.gym.setUp}</Text>

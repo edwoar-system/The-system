@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EXERCISES, LOG_MODES, TEMPLATES, TEMPLATE_IDS, WEEKDAYS, dayMinutes, exerciseById, splitFrom } from "../game/gym";
 import { REGIONS, muscleById } from "../game/muscles";
 import { saveSplit } from "../lib/gym";
+import { emptySplit, equipOf } from "../game/gymPlus";
 import { SavedStamp, useSavedStamp } from "./saved";
 import { Frame, Glow, Label, SysButton } from "./sys";
 import { useTheme } from "../theme";
@@ -46,12 +47,13 @@ function Step({ value, onChange, min, max, label }) {
   );
 }
 
-// The list of all exercises to add one, grouped by body region, with a search.
-function ExercisePicker({ onPick, onClose, have }) {
+// The list of all exercises to add one, grouped by body region, with a search and an equipment filter.
+export function ExercisePicker({ onPick, onClose, have }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState("");
-  const match = (e) => !q.trim() || `${e.name} ${mainMuscles(e).join(" ")}`.toLowerCase().includes(q.trim().toLowerCase());
+  const [equip, setEquip] = useState(null);
+  const match = (e) => (!equip || equipOf(e) === equip) && (!q.trim() || `${e.name} ${mainMuscles(e).join(" ")}`.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
       <SwipeBack onBack={onClose}>
@@ -63,6 +65,10 @@ function ExercisePicker({ onPick, onClose, have }) {
           <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 24, color: "#FFFFFF" }}>{t.gym.addTitle}</Text>
           <TextInput value={q} onChangeText={setQ} placeholder={t.gym.search} placeholderTextColor="#4A5A7A" accessibilityLabel={t.gym.search}
             style={{ minHeight: 46, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            <Chip small label={t.gymPlus.all} on={!equip} onPress={() => setEquip(null)} />
+            {["free", "machine", "cable", "body", "band"].map((k) => <Chip key={k} small label={t.gymPlus.equip[k]} on={equip === k} onPress={() => setEquip(equip === k ? null : k)} />)}
+          </View>
           {REGIONS.map((r) => {
             const list = EXERCISES.filter((e) => regionOf(e) === r && match(e));
             if (!list.length) return null;
@@ -114,7 +120,7 @@ export default function GymSetup({ user, player, onClose }) {
   const editDay = (i, fn) => change({ ...gym, days: gym.days.map((d, k) => (k === i ? fn(d) : d)) });
 
   function pickTemplate(id) {
-    const next = { ...splitFrom(id, gym?.weekdays ?? [0, 2, 4]), log: gym?.log ?? "sets" };
+    const next = id === "own" ? { ...emptySplit(gym?.weekdays ?? [0, 2, 4], fill(t.gymPlus.dayN, { n: 1 })), log: gym?.log ?? "sets" } : { ...splitFrom(id, gym?.weekdays ?? [0, 2, 4]), log: gym?.log ?? "sets" };
     change(next);
     setChoosing(false);
     setOpenDay(0);
@@ -137,6 +143,13 @@ export default function GymSetup({ user, player, onClose }) {
               <View style={{ gap: 10 }}>
                 <Label tone={color.hi} style={{ marginTop: 6 }}>{t.gym.pickTemplate}</Label>
                 {gym ? <Text style={{ fontFamily: font.body, fontSize: 13, color: "#F6B45A" }}>{t.gym.replaceWarn}</Text> : null}
+                {/* Your own split: your own days and names, exercises from the bank. */}
+                <Pressable accessibilityRole="button" onPress={() => pickTemplate("own")} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+                  <Frame cut={12} kind="premium" contentStyle={{ padding: 14, gap: 4 }}>
+                    <Text style={{ fontFamily: font.bold, fontSize: 17, color: "#FFFFFF" }}>{t.gymPlus.ownSplit}</Text>
+                    <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.gymPlus.ownSplitSub}</Text>
+                  </Frame>
+                </Pressable>
                 {TEMPLATE_IDS.map((id) => (
                   <Pressable key={id} accessibilityRole="button" onPress={() => pickTemplate(id)} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
                     <Frame cut={12} contentStyle={{ padding: 14, gap: 4 }}>
@@ -152,13 +165,25 @@ export default function GymSetup({ user, player, onClose }) {
               <>
                 <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
                   <Label tone={color.hi}>{t.gym.days}</Label>
-                  <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{t.gym.daysSub}</Text>
-                  <View style={{ flexDirection: "row", gap: 4 }}>
+                  <View style={{ flexDirection: "row", gap: 6 }}>
+                    <Chip flex label={t.gymPlus.modeDays} on={(gym.mode ?? "days") === "days"} onPress={() => change({ ...gym, mode: "days" })} />
+                    <Chip flex label={t.gymPlus.modeFree} on={gym.mode === "free"} onPress={() => change({ ...gym, mode: "free", perWeek: gym.perWeek ?? Math.max(1, gym.weekdays.length || 3) })} />
+                  </View>
+                  {gym.mode === "free" ? (
+                    <>
+                      <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{t.gymPlus.modeFreeSub}</Text>
+                      <View style={{ flexDirection: "row", gap: 4 }}>
+                        {[1, 2, 3, 4, 5, 6].map((n) => <Chip key={n} flex small label={`${n}×`} on={(gym.perWeek ?? 3) === n} onPress={() => change({ ...gym, perWeek: n })} />)}
+                      </View>
+                    </>
+                  ) : null}
+                  {gym.mode === "free" ? null : <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{t.gym.daysSub}</Text>}
+                  {gym.mode === "free" ? null : <View style={{ flexDirection: "row", gap: 4 }}>
                     {WEEKDAYS.map((d) => {
                       const on = gym.weekdays.includes(d);
                       return <Chip key={d} flex small label={t.gym.weekdays[d]} on={on} onPress={() => change({ ...gym, weekdays: on ? gym.weekdays.filter((x) => x !== d) : [...gym.weekdays, d].sort() })} />;
                     })}
-                  </View>
+                  </View>}
                 </Frame>
 
                 <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
@@ -169,7 +194,7 @@ export default function GymSetup({ user, player, onClose }) {
                   <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.gym.logSub[gym.log]}</Text>
                 </Frame>
 
-                <Label tone={color.hi} style={{ marginTop: 6 }}>{fill(t.gym.split, { name: TEMPLATES[gym.template]?.name ?? "" })}</Label>
+                <Label tone={color.hi} style={{ marginTop: 6 }}>{fill(t.gym.split, { name: TEMPLATES[gym.template]?.name ?? t.gymPlus.ownSplit })}</Label>
                 {gym.days.map((d, i) => {
                   const open = openDay === i;
                   return (
@@ -177,8 +202,11 @@ export default function GymSetup({ user, player, onClose }) {
                       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpenDay(open ? null : i)}
                         style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 }}>
                         <View style={{ flex: 1, gap: 2 }}>
-                          <Text style={{ fontFamily: font.bold, fontSize: 17, color: "#FFFFFF" }}>{d.name}</Text>
-                          <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.gym.dayLine, { n: d.ex.length, min: dayMinutes(d) })}{(gym.next ?? 0) % gym.days.length === i ? `  ·  ${t.gym.nextUp}` : ""}</Text>
+                          {open ? (
+                            <TextInput value={d.name} onChangeText={(v) => editDay(i, (dd) => ({ ...dd, name: v.slice(0, 30) }))} accessibilityLabel={t.gymPlus.dayName} placeholder={t.gymPlus.dayName} placeholderTextColor="#4A5A7A"
+                              style={{ minHeight: 40, paddingHorizontal: 8, fontFamily: font.bold, fontSize: 17, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.25)" }} />
+                          ) : <Text style={{ fontFamily: font.bold, fontSize: 17, color: "#FFFFFF" }}>{d.name}</Text>}
+                          <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{d.ex.length ? fill(d.ex.length === 1 ? t.gym.dayLineOne : t.gym.dayLine, { n: d.ex.length, min: dayMinutes(d) }) : t.gym.dayEmpty}{(gym.next ?? 0) % gym.days.length === i ? `  ·  ${t.gym.nextUp}` : ""}</Text>
                         </View>
                         <Text style={{ fontFamily: font.bold, fontSize: 18, color: color.muted }}>{open ? "−" : "+"}</Text>
                       </Pressable>
@@ -208,11 +236,19 @@ export default function GymSetup({ user, player, onClose }) {
                             );
                           })}
                           <SysButton label={t.gym.addExercise} onPress={() => setAdding(i)} style={{ marginTop: 8 }} />
+                          {gym.days.length > 1 ? (
+                            <Pressable accessibilityRole="button" onPress={() => { change({ ...gym, days: gym.days.filter((_, k) => k !== i), next: 0 }); setOpenDay(null); }} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
+                              <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.muted }}>{t.gymPlus.removeDay}</Text>
+                            </Pressable>
+                          ) : null}
                         </View>
                       ) : null}
                     </Frame>
                   );
                 })}
+                {gym.days.length < 7 ? (
+                  <SysButton label={t.gymPlus.addDay} tone={color.line} onPress={() => { change({ ...gym, days: [...gym.days, { name: fill(t.gymPlus.dayN, { n: gym.days.length + 1 }), ex: [] }] }); setOpenDay(gym.days.length); }} />
+                ) : null}
                 <Pressable accessibilityRole="button" onPress={() => setChoosing(true)} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{t.gym.otherTemplate}</Text>
                 </Pressable>

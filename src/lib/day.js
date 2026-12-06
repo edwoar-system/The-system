@@ -17,7 +17,8 @@ import { dutiesDue, dutyQuest, interestOfSkill, interestSkills, mountainFactor, 
 import { hitsTired, questLoad, tiredSet } from "../game/muscles";
 import { MAX_SHIELDS, swapPrice } from "../game/shop";
 import { rollLoot } from "../game/loot";
-import { gymToday, splitQuest } from "../game/gym";
+import { gymToday, nextFilledDay, splitQuest } from "../game/gym";
+import { mondayOf } from "../game/gymPlus";
 import { EXTRA_STEP, deadlineOf, extraPrice, penaltyDue, boardKey } from "../game/penalty";
 import { needsFirst } from "../game/firstQuests";
 import { isHard } from "../game/hard";
@@ -121,7 +122,9 @@ export function newDay(player, uid) {
     return guildQuest(tier ? `g:${id}:${tier}` : `g:${id}`) ?? guildQuest(`g:${id}`);
   }).filter(Boolean);
   const mains = pickMainQuests({ date, uid, lastDoneByStat: player?.lastDoneByStat ?? {}, mainSlots: slots, liked, tired, outside, extra, goal: new Set([...goalSkills(player?.profile), ...(player ? behindSkills(player, date) : [])]) });
-  const gym = gymToday(player?.gym, date, (muscles) => Object.entries(muscles).some(([m, k]) => k >= 0.7 && tired.has(m)));
+  // Fixed gym days: that day of the split replaces your strength quest. "Times a week" (gym.mode free): it's on the
+  // board as an extra (planned) quest until you've been the number of times you chose this week.
+  const gym = player?.gym?.mode === "free" ? null : gymToday(player?.gym, date, (muscles) => Object.entries(muscles).some(([m, k]) => k >= 0.7 && tired.has(m)));
   if (gym) {
     const at = mains.findIndex((id) => !id.startsWith("p:") && getQuest(id, player)?.stat === "STR");
     let free = -1;
@@ -146,6 +149,9 @@ export function newDay(player, uid) {
     const tier = Math.max(0, Math.min(2, byRank));
     return tier && guildQuest(`g:${skill}:${tier}`) ? `g:${skill}:${tier}` : `g:${skill}`;
   }).filter((id) => guildQuest(id));
+  const gymWeekN = player?.gymWeek?.key === mondayOf(date) ? player.gymWeek.n ?? 0 : 0;
+  const freeDay = player?.gym?.mode === "free" ? nextFilledDay(player.gym) : null;
+  if (freeDay != null && gymWeekN < (player.gym.perWeek ?? 3)) plannedGuild.push(`gs:${freeDay}`);
   const sideRaw = sickNow(player) ? null : weekText ? `wk:${weekText.id}` : liked.size ? pickSideQuest({ date, uid, liked, tired, avoid: mains }) : null;
   // The board's rules (game/boardRules.js): sick, injuries, a challenge, the easy start, small quests.
   const ruled = applyBoardRules({ mains, side: sideRaw, guild: plannedGuild, programs }, { player, date, getQuest });

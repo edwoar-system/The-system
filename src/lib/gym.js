@@ -1,8 +1,11 @@
 // Gym split and gym sessions in Firestore.
-import { doc, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
+import { doc, runTransaction, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { completeQuest } from "./day";
 import { dayMuscles, exerciseById } from "../game/gym";
+import { MAX_WORKOUTS, WEEKLY_COINS, WEEKLY_XP, afterSession, mondayOf, weeklyChallenge } from "../game/gymPlus";
+import { todayKey } from "../game/quests";
+import { levelFromXp } from "../game/economy";
 
 // Saves the whole split (template, days, gym days, log mode). The position in the cycle is kept.
 export function saveSplit(uid, gym) {
@@ -17,13 +20,15 @@ const topSet = (sets) => sets.reduce((b, s) => (!b || (s.w ?? 0) > (b.w ?? 0) ||
 
 // Finishes a session: completes the gym quest with the muscles of the sets you actually did, then saves
 // the sets as "last time" (to pre-fill next time), your bests and the details in the quest log.
-// session: { questId, slot, exercises: [{ id, sets: [{ w, r }] }] } (only finished sets).
+// session: { questId, slot, exercises: [{ id, sets: [{ w, r }] }] } (only finished sets). A workout of your own
+// (no quest) is logged as "I did something": gym, train, its minutes.
 export async function finishGym(uid, player, session) {
   const done = session.exercises.filter((e) => e.sets.length);
   const muscles = dayMuscles(done.map((e) => ({ id: e.id, sets: e.sets.length })));
   // About 2.5 minutes per finished set (warm-up included), at least 10.
   const minutes = Math.max(10, Math.round(done.reduce((n, e) => n + e.sets.length, 0) * 2.5));
-  const r = await completeQuest(uid, session.questId, session.slot, null, { gym: { muscles, minutes } });
+  const questId = session.questId ?? `did:gym:train:${minutes}`;
+  const r = await completeQuest(uid, questId, session.questId ? session.slot : "did", null, { gym: { muscles, minutes } });
   const last = {};
   const best = {};
   const prs = [];
@@ -36,9 +41,39 @@ export async function finishGym(uid, player, session) {
       if (old) prs.push({ id: e.id, name: exerciseById[e.id]?.name ?? e.id, w: top.w ?? 0, r: top.r });
     }
   });
-  await setDoc(doc(db, "players", uid), { gymLast: last, ...(Object.keys(best).length ? { gymBest: best } : {}), updatedAt: serverTimestamp() }, { merge: true });
+  // History per exercise (progression), this week's totals (weekly challenge) and trained weeks (deloads).
+  const more = afterSession(player, done, todayKey(), prs.length);
+  // A day of your split trained outside its quest ("Train Push now" on a rest day): the split moves on, as if
+  // it had been the quest.
+  const days = player.gym?.days?.length ?? 0;
+  const next = !session.questId && session.splitDay != null && days ? { gym: { next: (session.splitDay + 1) % days } } : {};
+  await setDoc(doc(db, "players", uid), { gymLast: last, ...(Object.keys(best).length ? { gymBest: best } : {}), ...more, ...next, updatedAt: serverTimestamp() }, { merge: true });
   if (r.logId) {
     setDoc(doc(db, "players", uid, "log", r.logId), { gym: done.map((e) => ({ id: e.id, sets: e.sets })) }, { merge: true }).catch(() => {});
   }
   return { ...r, prs };
+}
+
+// Your own workouts (game/gymPlus.js): saved as a whole list.
+export function saveWorkouts(uid, workouts) {
+  return updateDoc(doc(db, "players", uid), { workouts: (workouts ?? []).slice(0, MAX_WORKOUTS), updatedAt: serverTimestamp() });
+}
+// A lighter week: from today's Monday, sessions start at about 60% of the weight and 2 sets.
+export function startDeload(uid) {
+  return updateDoc(doc(db, "players", uid), { "gym.deloadAt": mondayOf(todayKey()), updatedAt: serverTimestamp() });
+}
+export function setRest(uid, seconds) {
+  return updateDoc(doc(db, "players", uid), { "gym.rest": seconds, updatedAt: serverTimestamp() });
+}
+// The weekly challenge's reward, once, when it's done.
+export function claimWeekly(uid) {
+  const ref = doc(db, "players", uid);
+  return runTransaction(db, async (tx) => {
+    const p = (await tx.get(ref)).data() ?? {};
+    const c = weeklyChallenge(p, todayKey());
+    if (!c.done || c.claimed) throw new Error("not-ready");
+    const xp = (p.xp ?? 0) + WEEKLY_XP;
+    tx.set(ref, { coins: (p.coins ?? 0) + WEEKLY_COINS, xp, level: levelFromXp(xp).level, gym: { ...(p.gym ?? {}), weekly: { key: c.key, claimed: true } }, updatedAt: serverTimestamp() }, { merge: true });
+    return { coins: WEEKLY_COINS, xp: WEEKLY_XP };
+  });
 }
