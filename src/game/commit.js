@@ -8,6 +8,7 @@
 // blocking.commit = { mode, hours, coins, days }; blocking.lastLoosen = ms;
 // blocking.pending = [{ id, at, kind: rule (ruleId, rule|null) | set (patch) }]
 import { DEFAULT_LIMITS, RANK, limitsLooser } from "./blocking";
+import { allowLooser } from "./allowance";
 
 export const COMMIT_MODES = ["off", "timer", "wait", "coins", "once"];
 export const COMMIT_DEFAULTS = { seconds: 60, hours: 24, coins: 50, days: 7 };
@@ -15,7 +16,7 @@ export const COMMIT_CHOICES = { seconds: [30, 60, 180, 600], hours: [1, 12, 24, 
 export const COMMIT_KEY = { timer: "seconds", wait: "hours", coins: "coins", once: "days" };
 export const EDIT_OPEN_MIN = 5; // after the timer: this long to make your changes
 export const GRACE_MIN = 10; // a commitment you just set can be changed freely for this long (a mis-tap)
-export const LIMIT_KEYS = ["price", "maxUnlocks", "unlockMax", "pause", "surge", "peak"];
+export const LIMIT_KEYS = ["price", "maxUnlocks", "unlockMax", "pause", "surge", "peak", "deal", "earn", "read", "adult"];
 
 export const commitOf = (b) => ({ mode: "off", ...COMMIT_DEFAULTS, ...(b?.commit ?? {}) });
 export const committed = (b) => commitOf(b).mode !== "off";
@@ -26,6 +27,7 @@ export function ruleLooser(o, n) {
   if (!n || !n.on) return true;
   if (RANK[n.strength] < RANK[o.strength]) return true;
   if ((n.price ?? 0) < (o.price ?? 0) || (n.rise ?? 0) < (o.rise ?? 0)) return true; // cheaper to unlock
+  if (allowLooser(o, n)) return true; // more free opens, a free cycle, the cap later or gone
   if ((o.sites ?? []).some((d) => !(n.sites ?? []).includes(d))) return true; // a website taken out
   if (o.apps === "all" && n.apps !== "all") return true;
   if ((o.days ?? []).some((d) => !(n.days ?? []).includes(d))) return true;

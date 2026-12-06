@@ -7,8 +7,9 @@ import { AppState, Platform } from "react-native";
 import { doc, runTransaction, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { currentDay } from "./day";
-import { DEFAULT_LIMITS, LOCK_SEL, priceFactor, actionsFor, blockedNow, exemptionsDue, lockActive, makePlan, offBlocked, planMonitors, selOf, stateAt, syncPlan, unlockPrice, unlockQuote } from "../game/blocking";
+import { DEFAULT_LIMITS, LOCK_SEL, priceFactor, howMax, waysOf, actionsFor, blockedNow, exemptionsDue, lockActive, makePlan, offBlocked, planMonitors, selOf, stateAt, syncPlan, unlockPrice, unlockQuote } from "../game/blocking";
 import { todayKey } from "../game/quests";
+import { bonusOf, bookUnlock, usageOf } from "../game/allowance";
 import { commitGate, duePatch, loosens, splitPatch } from "../game/commit";
 import { PASS_MIN, passState } from "../game/pass";
 import { MORNING_DEFAULT } from "../game/morning";
@@ -353,34 +354,48 @@ export function applyDuePending(uid, player) {
   return patch ? saveBlocking(uid, patch) : null;
 }
 
-// Unlock for `minutes`: checks the strength, limits and coins again inside a transaction.
-export async function unlockFor(uid, minutes, pick = null) {
+// Today's main quests, for the quest deal (game/allowance.js).
+export function questCtx(player, uid) {
+  const day = player ? currentDay(player, uid) : null;
+  const mains = day?.mains ?? [];
+  return { mainsDone: mains.filter((m) => m.done).length, mainsAll: mains.length };
+}
+
+// Unlock for `minutes`: checks the strength, limits, allowances and coins again inside a transaction.
+// how: pay | read | free | quests | earn (UnlockSheet). proof: { readMs } for read, { reps } for earn.
+export async function unlockFor(uid, minutes, pick = null, how = "pay", proof = {}) {
   return runTransaction(db, async (tx) => {
     const snap = await tx.get(ref(uid));
     const p = snap.data() ?? {};
     const now = Date.now();
     const date = todayKey();
     const plan = makePlan(p.blocking, p.profile, now);
-    const quote = unlockQuote(plan, p.blocking, now, date, p.profile, pick);
+    const quote = unlockQuote(plan, p.blocking, now, date, p.profile, pick, questCtx(p, uid));
     if (!quote.ok) throw new Error(quote.reason);
-    const m = Math.max(1, Math.min(Number(minutes) || 0, quote.max));
-    const price = unlockPrice(quote, m);
+    if (!waysOf(quote).includes(how)) throw new Error(how === "pay" || how === "read" ? "limit" : "gone");
+    if (how === "read" && (proof.readMs ?? 0) < (quote.read?.min ?? 0) * 60000 - 1500) throw new Error("read");
+    if (how === "earn" && (proof.reps ?? 0) < (quote.earn?.reps ?? 0)) throw new Error("earn");
+    const m = Math.max(1, Math.min(Number(minutes) || 0, howMax(quote, how)));
+    const price = unlockPrice(quote, m, how);
     if ((p.coins ?? 0) < price) throw new Error("coins");
+    const paid = quote.coins && (how === "pay" || how === "read");
     const used = p.blocking?.unlocks?.date === date ? p.blocking.unlocks.n ?? 0 : 0;
     const usedMin = p.blocking?.used?.date === date ? p.blocking.used.min ?? 0 : 0;
-    const counts = p.blocking?.ruleUnlocks?.date === date ? { ...(p.blocking.ruleUnlocks.n ?? {}) } : {};
-    quote.ruleIds.forEach((id) => { counts[id] = (counts[id] ?? 0) + 1; });
+    const until = now + Math.round(m * 60000);
+    const rules = (p.blocking?.rules ?? []).filter((r) => quote.ruleIds.includes(r.id));
+    const booked = bookUnlock(usageOf(p.blocking, date), bonusOf(p.blocking, date), { rules, how: quote.coins ? how : "pay", minutes: m, freeHow: quote.freeHow, now, until });
     const everything = quote.chosen === "all" || quote.options.length === 1;
     const blocking = {
       ...(p.blocking ?? {}),
-      unlock: { from: now, until: now + Math.round(m * 60000), date, ...(everything ? {} : { rules: quote.ruleIds }) },
-      unlocks: quote.coins ? { date, n: used + 1 } : p.blocking?.unlocks ?? { date, n: used },
-      ruleUnlocks: { date, n: counts }, // each rule gets dearer with every unlock today (rule.rise)
+      unlock: { from: now, until, date, how, ...(everything ? {} : { rules: quote.ruleIds }) },
+      unlocks: paid ? { date, n: used + 1 } : p.blocking?.unlocks ?? { date, n: used },
+      ruleUnlocks: booked.usage, // rise per paid unlock, free opens, minutes towards the cap, cooldowns
+      bonus: booked.bonus, // the all-quests gift and earn-it uses today
       used: { date, min: usedMin + m }, // unlocked minutes today (for the "more you use, the dearer" surcharge)
     };
     if (planMonitors(makePlan(blocking, p.profile, now), now).error) throw new Error("full");
     tx.set(ref(uid), { blocking, coins: (p.coins ?? 0) - price, updatedAt: serverTimestamp() }, { merge: true });
-    return { price, until: blocking.unlock.until };
+    return { price, until, how, minutes: m };
   });
 }
 
@@ -443,3 +458,7 @@ export { blockedNow, lockActive };
 const openers = new Set();
 export const onOpenBlocking = (fn) => { openers.add(fn); return () => openers.delete(fn); };
 export const openBlocking = () => openers.forEach((fn) => fn());
+// The unlock screen (UnlockSheet), from the block screen's notification, the shop and thesystem://do/unlock.
+const gateOpeners = new Set();
+export const onOpenGate = (fn) => { gateOpeners.add(fn); return () => gateOpeners.delete(fn); };
+export const openGate = (pick = null) => gateOpeners.forEach((fn) => fn(pick));

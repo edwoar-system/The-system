@@ -25,6 +25,7 @@
 // overlapping rules, midnight and the order of wake-ups can't leave apps open by mistake. Repeating monitors only
 // know the rules; temporary things (unlock, lock now, a lifted rule) get one-off monitors of their own.
 import { dayTimes } from "./profile";
+import { allowLooser, bonusOf, bonusesLooser, earnNow, optionAllow, questDeal, readOf, usageOf } from "./allowance";
 
 export const MAX_MONITORS = 20; // Apple's limit per app
 export const RULE_SLOTS = 15; // the rules may use 15; 5 stay free for unlocks, lock-nows and lifted rules
@@ -104,6 +105,8 @@ export function makePlan(blocking, profile, now = Date.now()) {
     unlock: b.unlock ?? null,
     lockNow: pen ?? b.lockNow ?? null,
     exempt: b.exempt ?? {},
+    // Apple's adult-website filter (Safari and other browsers), kept on all day while blocking is on.
+    adult: !!b.on && !!b.adult,
   };
 }
 
@@ -149,10 +152,10 @@ export function stateAt(plan, t) {
   const allShield = !all ? null : lock?.apps === "all" ? "lock" : shieldOf(strictest(allRules).rule.id);
   // Typed websites (rule.sites) go to Apple's web filter: blocked in Safari and other browsers while the rule blocks.
   const sites = [...new Set(active.flatMap(({ rule }) => rule.sites ?? []))].sort().slice(0, MAX_SITES);
-  return { all, sels, allShield, sites, ruleIds: active.map(({ rule }) => rule.id).sort(), lock: !!lock };
+  return { all, sels, allShield, sites, adult: !!plan.adult, ruleIds: active.map(({ rule }) => rule.id).sort(), lock: !!lock };
 }
 
-export const stateKey = (s) => `${s.all ? `ALL:${s.allShield}` : "-"}|${s.sels.map((x) => `${x.sel}:${x.shield}`).join(",")}|W:${(s.sites ?? []).join(",")}`;
+export const stateKey = (s) => `${s.all ? `ALL:${s.allShield}` : "-"}|${s.sels.map((x) => `${x.sel}:${x.shield}`).join(",")}|W:${s.adult ? "A:" : ""}${(s.sites ?? []).join(",")}`;
 
 // Websites you type yourself (Apple's web filter takes at most 50): "https://www.Example.com/read/1" → "example.com".
 export const MAX_SITES = 50;
@@ -167,7 +170,9 @@ export function actionsFor(state) {
   const list = [{ type: "resetBlocks" }, { type: "disableBlockAllMode" }];
   for (const { sel, shield } of state.sels) list.push({ type: "blockSelection", familyActivitySelectionId: sel, shieldId: shield });
   if (state.all) list.push({ type: "enableBlockAllMode", shieldId: state.allShield });
-  list.push((state.sites ?? []).length ? { type: "setWebContentFilterPolicy", policy: { type: "specific", domains: state.sites } } : { type: "clearWebContentFilterPolicy" });
+  // One web policy at a time: the adult filter ("auto") also blocks the typed websites that block right now.
+  if (state.adult) list.push({ type: "setWebContentFilterPolicy", policy: { type: "auto", domains: state.sites ?? [] } });
+  else list.push((state.sites ?? []).length ? { type: "setWebContentFilterPolicy", policy: { type: "specific", domains: state.sites } } : { type: "clearWebContentFilterPolicy" });
   return list;
 }
 
@@ -359,31 +364,77 @@ export function rulePrice(rule, limits, date) {
 
 // What you can unlock right now: one option per rule that blocks (cheapest first). Opening a rule's apps also
 // lifts the rules that block all apps (they'd still block them); "all" lifts everything that can be lifted.
-// Returns { ok, options: [{ id, ruleIds, per15, coins }], coins, pricePer15, factor, parts, max, stillBlocked, left }
-// with the chosen option's numbers on top (`pick` = an option id; default: the cheapest).
-export function unlockQuote(plan, limits, t = Date.now(), date, profile, pick = null) {
+// ctx = { mainsDone, mainsAll } (today's main quests, for the quest deal; game/allowance.js).
+// Returns { ok, options, chosen, ruleIds, coins, pricePer15, factor, parts, max, stillBlocked, left, free, freeHow,
+// deal, earn, read, paidOk, cool } — or { ok: false, reason: none | limit | cooling, until? }.
+//   options: [{ id, ruleIds, per15, coins, free, cool, capLeft }] (free = minutes a free open gives now)
+//   free/freeHow: the chosen option's free open · deal: { pct, free, done, all } · earn: { ok, left, reps, min }
+//   paidOk: false when today's paid unlocks are used up (free ways can still be open)
+export function unlockQuote(plan, limits, t = Date.now(), date, profile, pick = null, ctx = {}) {
   const s = stateAt(plan, t);
   const active = rulesAt(plan, t).filter(({ rule }) => s.ruleIds.includes(rule.id));
   const liftable = active.filter(({ rule }) => rule.strength !== "none").map(({ rule }) => rule);
   if (!liftable.length) return { ok: false, reason: active.length || s.lock ? "none" : "nothing" };
   const l = { ...DEFAULT_LIMITS, ...(limits ?? {}) };
   const used = limits?.unlocks?.date === date ? limits.unlocks.n ?? 0 : 0;
+  const usage = usageOf(limits, date);
+  const bonus = bonusOf(limits, date);
   const alls = liftable.filter((r) => r.apps === "all");
   const sum = (rules) => Math.round(rules.reduce((a, r) => a + rulePrice(r, limits, date), 0) * 10) / 10;
-  const option = (id, rules) => ({ id, ruleIds: rules.map((r) => r.id), per15: sum(rules), coins: rules.some((r) => r.strength === "coins") });
+  const option = (id, rules) => {
+    const a = optionAllow(rules, usage, t);
+    return { id, ruleIds: rules.map((r) => r.id), per15: sum(rules), coins: rules.some((r) => r.strength === "coins"),
+      free: a.free, freeHow: a.freeHow, cool: a.cool > t ? a.cool : 0, capLeft: a.capLeft, nextFree: a.nextFree };
+  };
   const options = [];
   if (alls.length) options.push(option("rest", alls));
   for (const r of liftable.filter((x) => x.apps !== "all")) options.push(option(r.id, [r, ...alls]));
   if (options.length > 1) options.push(option("all", liftable));
-  options.sort((a, b) => a.per15 - b.per15 || a.ruleIds.length - b.ruleIds.length);
-  const chosen = options.find((o) => o.id === pick) ?? options[0]; // default: the cheapest
-  if (chosen.coins && l.maxUnlocks > 0 && used >= l.maxUnlocks) return { ok: false, reason: "limit", max: l.maxUnlocks };
+  // Open ones first, then the ones with a free open, then the cheapest.
+  options.sort((a, b) => (a.cool ? 1 : 0) - (b.cool ? 1 : 0) || (b.free > 0) - (a.free > 0) || a.per15 - b.per15 || a.ruleIds.length - b.ruleIds.length);
+  const open = options.filter((o) => !o.cool);
+  if (!open.length) return { ok: false, reason: "cooling", until: Math.min(...options.map((o) => o.cool)), options };
+  const chosen = open.find((o) => o.id === pick) ?? open[0]; // default: the best open one
+  const paidOk = !(chosen.coins && l.maxUnlocks > 0 && used >= l.maxUnlocks);
+  const deal = chosen.coins ? questDeal(limits, ctx, bonus) : null;
+  const earn = chosen.coins ? earnNow(limits, bonus) : null;
+  const read = chosen.coins ? readOf(limits) : null;
+  const anyFree = chosen.free > 0 || (deal?.free ?? 0) > 0 || earn?.ok;
+  if (!paidOk && !anyFree) return { ok: false, reason: "limit", max: l.maxUnlocks, options };
   const stillBlocked = active.length > chosen.ruleIds.length || s.lock;
   const f = chosen.coins ? priceFactor(limits, profile, t, date) : { factor: 1, parts: [] };
-  return { ok: true, options, chosen: chosen.id, ruleIds: chosen.ruleIds, coins: chosen.coins, pricePer15: chosen.per15, factor: f.factor, parts: f.parts, max: l.unlockMax, stillBlocked, left: l.maxUnlocks > 0 ? l.maxUnlocks - used : null };
+  return { ok: true, options, chosen: chosen.id, ruleIds: chosen.ruleIds, coins: chosen.coins, pricePer15: chosen.per15, factor: f.factor, parts: f.parts,
+    max: Math.max(1, Math.min(l.unlockMax, chosen.capLeft)), capLeft: chosen.capLeft, stillBlocked, left: l.maxUnlocks > 0 ? l.maxUnlocks - used : null,
+    free: chosen.free, freeHow: chosen.freeHow, nextFree: chosen.nextFree, deal, earn, read, paidOk };
 }
-// Coins for `minutes` (any number, 8.5 too): the price per 15 minutes, pro rata, times the surcharges.
-export const unlockPrice = (quote, minutes) => (quote?.coins ? Math.ceil((minutes / 15) * quote.pricePer15 * (quote.factor ?? 1)) : 0);
+// Coins for `minutes` (any number, 8.5 too): the price per 15 minutes, pro rata, times the surcharges, minus the
+// quest deal. how: pay (default) | read (read first: read.pct% off) | free | quests | earn (no coins).
+export function unlockPrice(quote, minutes, how = "pay") {
+  if (!quote?.coins || how === "free" || how === "quests" || how === "earn") return 0;
+  const deal = 1 - (quote.deal?.pct ?? 0) / 100;
+  const read = how === "read" ? 1 - (quote.read?.pct ?? 0) / 100 : 1;
+  return Math.ceil((minutes / 15) * quote.pricePer15 * (quote.factor ?? 1) * deal * read - 1e-9);
+}
+// The longest unlock each way allows (minutes).
+export function howMax(quote, how) {
+  if (!quote?.ok) return 0;
+  if (how === "free") return Math.min(quote.max, quote.free ?? 0);
+  if (how === "quests") return Math.min(quote.max, quote.deal?.free ?? 0);
+  if (how === "earn") return Math.min(quote.max, quote.earn?.min ?? 0);
+  return quote.max;
+}
+// Which ways are open now, in the order the unlock screen shows them.
+export function waysOf(quote) {
+  if (!quote?.ok) return [];
+  if (!quote.coins) return ["pay"]; // a free-strength rule: opening it costs nothing anyway
+  const out = [];
+  if (quote.free > 0) out.push("free");
+  if ((quote.deal?.free ?? 0) > 0) out.push("quests");
+  if (quote.earn?.ok) out.push("earn");
+  if (quote.paidOk && quote.read?.on) out.push("read");
+  if (quote.paidOk) out.push("pay");
+  return out;
+}
 
 // In Hard mode limits only get stricter: a dearer price, fewer unlocks, shorter unlocks, surcharges kept.
 export function limitsLooser(old = {}, next = {}) {
@@ -397,6 +448,8 @@ export function limitsLooser(old = {}, next = {}) {
   if (o.surge?.on && (!n.surge?.on || (n.surge.pct ?? 0) < (o.surge.pct ?? 0) || (n.surge.afterMin ?? 60) > (o.surge.afterMin ?? 60))) return true;
   if (o.peak?.on && (!n.peak?.on || (n.peak.morningPct ?? 0) < (o.peak.morningPct ?? 0) || (n.peak.eveningPct ?? 0) < (o.peak.eveningPct ?? 0)
     || (n.peak.morningH ?? 0) < (o.peak.morningH ?? 0) || (n.peak.eveningH ?? 0) < (o.peak.eveningH ?? 0))) return true;
+  if (bonusesLooser(old, next)) return true; // the quest deal, earn it, read first: more generous
+  if (old.adult && !next.adult) return true; // the adult filter turned off
   return false;
 }
 
@@ -410,6 +463,7 @@ export function changeBlocked(plan, oldRule, newRule, { hard = false, now = Date
     if (!newRule || !newRule.on) return "hard";
     if (RANK[newRule.strength] < RANK[oldRule.strength]) return "hard";
     if ((newRule.price ?? 0) < (oldRule.price ?? 0) || (newRule.rise ?? 0) < (oldRule.rise ?? 0)) return "hard";
+    if (allowLooser(oldRule, newRule)) return "hard";
     if ((oldRule.sites ?? []).some((d) => !(newRule.sites ?? []).includes(d))) return "hard";
     if (newRule.apps !== oldRule.apps && oldRule.apps === "all") return "hard";
     if ((oldRule.days ?? []).some((d) => !(newRule.days ?? []).includes(d))) return "hard";
@@ -442,6 +496,17 @@ export function preset(name, names = {}, profile = null) {
     makeRule({ kind: "window", name: names.social ?? "Social", apps: "pick", from: 0, to: 23 + 59 / 60, strength: "coins", price: 20, rise: 50 }),
     makeRule({ kind: "window", name: names.fun ?? "Fun", apps: "pick", from: 0, to: 23 + 59 / 60, strength: "coins", price: 10, rise: 25 }),
     makeRule({ kind: "window", name: names.rest ?? "Everything else", apps: "all", from: 0, to: 23 + 59 / 60, strength: "coins", price: 3, rise: 0 }),
+  ];
+  // A few free opens, then coins that rise, then a break (game/allowance.js): "3 × 5 min free, then pay, and after
+  // an hour it seals for two". You pick the apps (Instagram, TikTok…).
+  if (name === "socialFree") return [
+    makeRule({ kind: "window", name: names.socialFree ?? "Social, a few free opens", apps: "pick", from: 0, to: 23 + 59 / 60, strength: "coins", price: 20, rise: 50,
+      free: { n: 3, min: 5 }, cap: { after: 60, cool: 120 } }),
+  ];
+  // Short breaks: the picked apps open for free for 5 minutes every 35 minutes; in between they cost coins.
+  if (name === "breaks") return [
+    makeRule({ kind: "window", name: names.breaks ?? "Short breaks", apps: "pick", from: 0, to: 23 + 59 / 60, strength: "coins", price: 10, rise: 25,
+      cycle: { min: 5, every: 35 } }),
   ];
   if (name === "strict") return [
     makeRule({ kind: "morning", name: "", apps: "all", to: 10, until: "morning", strength: "coins" }),
@@ -489,7 +554,7 @@ export function syncPlan(io, plan, now = Date.now()) {
   return { ...res, errors };
 }
 
-export const ruleKey = (r) => JSON.stringify([r.kind, r.apps, r.from, r.to, r.before ?? 60, r.until ?? null, r.strength, [...(r.days ?? [])].sort(), r.price ?? null, r.rise ?? 0, r.on, [...(r.sites ?? [])].sort()]);
+export const ruleKey = (r) => JSON.stringify([r.kind, r.apps, r.from, r.to, r.before ?? 60, r.until ?? null, r.strength, [...(r.days ?? [])].sort(), r.price ?? null, r.rise ?? 0, r.on, [...(r.sites ?? [])].sort(), r.free ?? null, r.cycle ?? null, r.cap ?? null]);
 // The same rule twice (same times, days, apps kind, strength, price): returns the ids of the extra copies.
 // Picked-apps copies keep the one that has apps (`hasApps(rule)`), else the first.
 export function duplicateRules(rules, hasApps = () => false) {

@@ -1,0 +1,367 @@
+// The unlock screen: what seals your apps right now and every way to open them, in one place.
+// Opened from the block screen's notification, App blocking, the shop and thesystem://do/unlock.
+// Ways (game/allowance.js, game/blocking.js waysOf): a free open (the rule's free opens or "free every"), the
+// quest gift (all main quests done), Earn it (push-ups), Read first (a short lesson, then cheaper) and Break the
+// seal (coins). Each ends in the seal you hold (Unlock.js), so opening an app is always a moment to think.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Image, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import SwipeBack from "./SwipeBack";
+import Unlock from "./Unlock";
+import RepCamera from "./RepCamera";
+import { Coins, Frame, Glow, Label, SysButton } from "./sys";
+import { cameraCounts } from "../lib/repCamera";
+import { questCtx, spendPass, unlockFor } from "../lib/blocking";
+import { DEFAULT_LIMITS, UNLOCK_STEPS, blockedNow, howMax, makePlan, unlockActive, unlockPrice, unlockQuote, waysOf } from "../game/blocking";
+import { allowOf, ruleAllow, usageOf } from "../game/allowance";
+import { PASS_DAYS, PASS_MIN, passState } from "../game/pass";
+import { todayKey } from "../game/quests";
+import { QUOTES } from "../game/quotes";
+import { SCHOOLS } from "../game/philo";
+import { doneFeel, tapFeel } from "../lib/haptics";
+import { useTheme } from "../theme";
+import { t } from "../i18n";
+
+const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
+const hm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const mins = (m) => (Number.isInteger(m) ? String(m) : String(Math.round(m * 10) / 10));
+const SHORT_QUOTES = QUOTES.filter((q) => q.text.length <= 90);
+const LESSONS = SCHOOLS.flatMap((s) => s.lessons.map((l, idx) => ({ ...l, school: s.name, schoolId: s.id, idx })));
+const SEAL = require("../../assets/seal-shield.png");
+
+// A lesson for "Read first": one you haven't read yet if there is one, different from unlock to unlock.
+function lessonFor(player, seed) {
+  const read = player?.philoRead ?? {};
+  const unread = LESSONS.filter((l) => !(read[l.schoolId] ?? []).includes(l.idx));
+  const pool = unread.length ? unread : LESSONS;
+  return pool[Math.abs(seed) % pool.length];
+}
+
+// Corner brackets around the ways card, like the System's windows.
+function Brackets({ children, color }) {
+  const c = { position: "absolute", width: 14, height: 14, borderColor: color };
+  return (
+    <View style={{ borderWidth: 1, borderColor: "rgba(159,203,255,0.28)", backgroundColor: "rgba(6,12,28,0.7)" }}>
+      <View style={[c, { top: -1, left: -1, borderTopWidth: 2, borderLeftWidth: 2 }]} />
+      <View style={[c, { bottom: -1, right: -1, borderBottomWidth: 2, borderRightWidth: 2 }]} />
+      {children}
+    </View>
+  );
+}
+
+export default function UnlockSheet({ user, player, initialPick = null, onClose, onOpenBlocking, onQuests }) {
+  const { color, font } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(id); }, []);
+  const [pick, setPick] = useState(initialPick);
+  const [minutes, setMinutes] = useState(15);
+  const [step, setStep] = useState(null); // null | "read" | "earn"
+  const [seal, setSeal] = useState(null); // { how, minutes, cost, proof }
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const granted = useRef(false);
+
+  const b = player?.blocking ?? {};
+  const limits = { ...DEFAULT_LIMITS, ...b };
+  const date = todayKey();
+  const plan = makePlan(b, player?.profile, now);
+  const blocked = blockedNow(plan, now);
+  const ctx = questCtx(player, user.uid);
+  const quote = blocked ? unlockQuote(plan, b, now, date, player?.profile, pick, ctx) : null;
+  const ways = waysOf(quote);
+  // Free opens, the quest gift and earn it give their own length; paying and read-first take the length you pick.
+  const minsFor = (h) => (h === "free" || h === "quests" || h === "earn" ? howMax(quote, h) : Math.min(minutes, howMax(quote, h)));
+  const timed = ways.includes("pay") || ways.includes("read");
+  const coins = player?.coins ?? 0;
+  const usage = usageOf(b, date);
+  const seed = Math.floor(now / 60000);
+  const words = { question: t.blocking.questions[seed % t.blocking.questions.length], quote: SHORT_QUOTES[(seed * 7) % SHORT_QUOTES.length] };
+
+  const ruleById = Object.fromEntries((b.rules ?? []).map((r) => [r.id, r]));
+  const nameOf = (id) => { const r = ruleById[id]; return r ? r.name || t.blocking.kinds[r.kind] : ""; };
+  const optName = (o) => (o.id === "all" ? t.blocking.optAll : o.id === "rest" ? t.blocking.optRest : nameOf(o.id));
+  const sealedNames = blocked ? [...blocked.rules.map(({ rule }) => rule.name || t.blocking.kinds[rule.kind]), ...(blocked.lock ? [t.blocking.lockName] : [])] : [];
+  const chosenRules = (quote?.ruleIds ?? []).map((id) => ruleById[id]).filter(Boolean);
+  const opens = chosenRules.reduce((n, r) => n + (usage.n[r.id] ?? 0) + (usage.free[r.id] ?? 0), 0);
+  const capRule = chosenRules.find((r) => allowOf(r).cap);
+  const remain = Math.max(0, ctx.mainsAll - ctx.mainsDone);
+  const camera = cameraCounts();
+
+  const errText = (code) => t.gate.errors[code] ?? t.gate.errors.failed;
+  async function usePass() {
+    setBusy(true);
+    try { await spendPass(user.uid); doneFeel(); setMsg(fill(t.pass.used, { min: PASS_MIN })); } catch (e) { setMsg(errText(e?.message)); } finally { setBusy(false); }
+  }
+  // The last step of every way: the seal you hold.
+  const openSeal = (h, proof = {}) => { setMsg(null); const x = minsFor(h); setSeal({ how: h, minutes: x, cost: unlockPrice(quote, x, h), proof }); };
+  const choose = (h) => {
+    tapFeel();
+    if (h === "read") setStep("read");
+    else if (h === "earn") setStep("earn");
+    else openSeal(h);
+  };
+
+  // ---- Rows ----
+  const Row = ({ id, title, sub, right, rightTone }) => (
+    <Pressable accessibilityRole="button" disabled={busy} onPress={() => choose(id)}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 14,
+        borderTopWidth: 1, borderTopColor: "rgba(159,203,255,0.12)", backgroundColor: pressed ? "rgba(159,203,255,0.08)" : "transparent" })}>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text style={{ fontFamily: font.bold, fontSize: 16, color: "#FFFFFF" }}>{title}</Text>
+        {sub ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{sub}</Text> : null}
+      </View>
+      {typeof right === "number" ? <Coins value={right} size={18} /> : <Text style={{ fontFamily: font.bold, fontSize: 15, letterSpacing: 1, color: rightTone ?? color.accent }}>{right}</Text>}
+    </Pressable>
+  );
+  const freeSub = () => {
+    const r = chosenRules.find((x) => x.strength === "coins");
+    if (!r) return null;
+    const a = ruleAllow(r, usage, now);
+    return a.freeHow === "cycle" ? fill(t.gate.subFreeCycle, { every: a.cycle.every }) : a.free ? fill(t.gate.subFreeOpens, { left: a.freeLeft, n: a.free.n }) : null;
+  };
+  const rows = quote?.ok ? ways.map((h) => {
+    const x = minsFor(h);
+    if (h === "free") return <Row key={h} id={h} title={`${t.gate.ways.free} · ${mins(x)} min`} sub={freeSub()} right={t.gate.free} />;
+    if (h === "quests") return <Row key={h} id={h} title={`${t.gate.ways.quests} · ${mins(x)} min`} sub={fill(t.gate.subQuests, { m: quote.deal.free })} right={t.gate.free} />;
+    if (h === "earn") return <Row key={h} id={h} title={`${t.gate.ways.earn} · ${fill(t.gate.reps, { n: quote.earn.reps })}`} sub={fill(camera ? t.gate.subEarnCam : t.gate.subEarn, { left: quote.earn.left })} right={fill(t.gate.freeMin, { m: mins(x) })} />;
+    if (h === "read") return <Row key={h} id={h} title={`${t.gate.ways.read} · ${mins(x)} min`} sub={fill(t.gate.subRead, { m: quote.read.min, pct: quote.read.pct })} right={unlockPrice(quote, x, "read")} />;
+    const price = quote.coins ? unlockPrice(quote, x, "pay") : 0;
+    return <Row key={h} id={h} title={`${t.gate.ways.pay} · ${mins(x)} min`} sub={quote.coins ? fill(t.gate.subPay, { n: Math.max(0, coins - price) }) : t.gate.subPayFree} right={quote.coins ? price : t.gate.free} />;
+  }) : null;
+
+  // ---- Read first: one lesson, a few minutes ----
+  if (step === "read" && quote?.ok) {
+    return (
+      <ReadFirst player={player} minutes={quote.read.min} pct={quote.read.pct} seed={opens + Math.floor(now / 86400000)}
+        onSkip={() => setStep(null)} onDone={(readMs) => { setStep(null); openSeal("read", { readMs }); }} onClose={onClose} />
+    );
+  }
+
+  return (
+    <Modal animationType="slide" visible onRequestClose={onClose}>
+      <SwipeBack onBack={onClose}>
+        <View style={{ flex: 1, backgroundColor: color.bg }}>
+          <ScrollView contentContainerStyle={{ paddingTop: insets.top + 6, paddingBottom: insets.bottom + 30, paddingHorizontal: 16, maxWidth: 520, width: "100%", alignSelf: "center", gap: 14 }}>
+            <Glow height={460} at={0.24} />
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <Pressable accessibilityRole="button" onPress={onClose} style={{ minHeight: 44, justifyContent: "center" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{`‹ ${t.gate.back}`}</Text>
+              </Pressable>
+              <Coins value={coins} size={20} />
+            </View>
+
+            {/* NOTICE */}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 4 }}>
+              <View style={{ flex: 1, height: 1, backgroundColor: color.frame, opacity: 0.6 }} />
+              <View style={{ borderWidth: 1, borderColor: color.frame, paddingHorizontal: 18, paddingVertical: 6 }}>
+                <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 15, letterSpacing: 6, color: "#FFFFFF" }}>{t.gate.notice}</Text>
+              </View>
+              <View style={{ flex: 1, height: 1, backgroundColor: color.frame, opacity: 0.6 }} />
+            </View>
+
+            <View style={{ alignItems: "center", gap: 8 }}>
+              <Image source={SEAL} accessibilityIgnoresInvertColors style={{ width: 132, height: 132 }} />
+              <Text style={{ textAlign: "center", fontFamily: font.bold, fontSize: 22, color: "#FFFFFF" }}>
+                {blocked ? fill(sealedNames.length > 1 ? t.gate.sealedMany : t.gate.sealedOne, { name: sealedNames[0], names: sealedNames.join(", ") })
+                  : unlockActive(plan, now) ? fill(t.gate.open, { time: hm(b.unlock.until) }) : t.gate.nothing}
+              </Text>
+              {blocked ? (
+                <Text style={{ textAlign: "center", fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>
+                  {[fill(t.gate.until, { time: hm(blocked.until) }), opens ? fill(t.gate.opened, { n: opens }) : null,
+                    capRule ? fill(t.gate.capUse, { used: Math.round(usage.min[capRule.id] ?? 0), after: allowOf(capRule).cap.after, cool: allowOf(capRule).cap.cool }) : null].filter(Boolean).join(" · ")}
+                </Text>
+              ) : <Text style={{ textAlign: "center", fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{t.gate.nothingSub}</Text>}
+            </View>
+
+            {msg ? <Text accessibilityLiveRegion="polite" style={{ textAlign: "center", fontFamily: font.bodyBold, fontSize: 13, color: color.gold }}>{msg}</Text> : null}
+
+            {blocked && quote && !quote.ok ? (
+              <Frame cut={12} contentStyle={{ padding: 16, gap: 6 }}>
+                <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>
+                  {quote.reason === "cooling" ? fill(t.gate.cooling, { time: hm(quote.until) }) : quote.reason === "limit" ? t.gate.limit : fill(t.gate.none, { time: hm(blocked.until) })}
+                </Text>
+              </Frame>
+            ) : null}
+
+            {quote?.ok ? (
+              <Brackets color={color.frame}>
+                {quote.options.length > 1 ? (
+                  <View style={{ padding: 14, gap: 8 }}>
+                    <Label tone={color.hi}>{t.gate.which}</Label>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                      {quote.options.map((o) => {
+                        const on = quote.chosen === o.id;
+                        return (
+                          <Pressable key={o.id} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !!o.cool }} disabled={!!o.cool} onPress={() => setPick(o.id)}
+                            style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent", opacity: o.cool ? 0.4 : 1 }}>
+                            <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.muted }}>
+                              {o.cool ? fill(t.gate.optCool, { name: optName(o), time: hm(o.cool) }) : o.free ? fill(t.gate.optFree, { name: optName(o) }) : fill(t.gate.optPrice, { name: optName(o), n: o.per15 })}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                ) : null}
+                {timed ? (
+                  <View style={{ paddingHorizontal: 14, paddingTop: quote.options.length > 1 ? 0 : 14, paddingBottom: 12, gap: 8 }}>
+                    <Label tone={color.hi}>{t.gate.howLong}</Label>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                      {[...new Set([5, ...UNLOCK_STEPS])].filter((x) => x <= quote.max).map((x) => {
+                        const on = Math.min(minutes, quote.max) === x;
+                        return (
+                          <Pressable key={x} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setMinutes(x)}
+                            style={{ minHeight: 40, minWidth: 56, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                            <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{`${x} min`}</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                ) : null}
+                {rows}
+              </Brackets>
+            ) : null}
+
+            {quote?.ok ? (
+              <View style={{ gap: 4 }}>
+                {quote.deal && quote.deal.all > 0 ? (
+                  <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: quote.deal.pct ? color.gold : color.muted }}>
+                    {quote.deal.pct ? fill(t.gate.deal, { done: quote.deal.done, all: quote.deal.all, pct: quote.deal.pct }) : fill(t.gate.dealNone, { pct: (b.deal?.pct ?? 10), max: (b.deal?.max ?? 50) })}
+                  </Text>
+                ) : null}
+                {quote.coins && quote.parts?.length ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.gold }}>{quote.parts.map((x) => fill(t.blocking.surcharge[x.kind], { pct: x.pct, used: x.used })).join(" · ")}</Text> : null}
+                {quote.coins && !quote.free && Number.isFinite(quote.nextFree) && quote.nextFree > now ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.gate.nextFree, { time: hm(quote.nextFree) })}</Text> : null}
+                {quote.left != null && quote.coins ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.blocking.unlocksLeft, { n: quote.left })}</Text> : null}
+                {quote.stillBlocked ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.gate.stillBlocked}</Text> : null}
+              </View>
+            ) : null}
+
+            {/* Emergency pass: opens everything for 30 minutes, once a week. */}
+            {blocked && (player?.passes ?? 0) > 0 ? (() => {
+              const ps = passState(player);
+              return (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderWidth: 1, borderColor: "rgba(246,180,90,0.45)" }}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.gold }}>{fill(t.pass.have, { n: player.passes })}</Text>
+                    <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{ps.ok ? fill(t.pass.sub, { min: PASS_MIN }) : fill(t.gate.passWait, { days: PASS_DAYS })}</Text>
+                  </View>
+                  <SysButton label={t.pass.use} disabled={!ps.ok || busy} onPress={usePass} style={{ minHeight: 44, minWidth: 90 }} />
+                </View>
+              );
+            })() : null}
+
+            <Text style={{ textAlign: "center", fontFamily: font.body, fontSize: 13, color: color.text, marginTop: 6 }}>
+              {ctx.mainsAll ? (remain === 0 ? t.gate.allDone : remain === 1 ? t.gate.remainOne : fill(t.gate.remain, { n: remain })) : ""}
+            </Text>
+            {onQuests ? <SysButton label={t.gate.toQuests} onPress={() => { onClose(); onQuests(); }} /> : null}
+            {onOpenBlocking ? (
+              <Pressable accessibilityRole="button" onPress={() => { onClose(); onOpenBlocking(); }} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.gate.settings}</Text>
+              </Pressable>
+            ) : null}
+          </ScrollView>
+        </View>
+      </SwipeBack>
+
+      {step === "earn" && quote?.ok ? (
+        <EarnIt reps={quote.earn.reps} minutes={howMax(quote, "earn")} camera={camera}
+          onBack={() => setStep(null)} onDone={(reps) => { setStep(null); openSeal("earn", { reps }); }} />
+      ) : null}
+      {seal ? (
+        <Unlock kind={chosenRules.map((r) => r.name || t.blocking.kinds[r.kind]).join(", ") || sealedNames.join(", ")} minutes={mins(seal.minutes)} cost={seal.cost}
+          question={words.question} quote={words.quote} pause={limits.pause ?? 5} errorText={errText}
+          note={seal.how === "pay" || seal.how === "read" ? null : t.gate.ways[seal.how]}
+          onConfirm={async () => { await unlockFor(user.uid, seal.minutes, quote?.chosen ?? null, seal.how, seal.proof); granted.current = true; }}
+          onClose={() => { setSeal(null); if (granted.current) onClose(); }} />
+      ) : null}
+    </Modal>
+  );
+}
+
+// Read first: a lesson for a few minutes (the button opens when the time is up). Then the seal is cheaper.
+function ReadFirst({ player, minutes, pct, seed, onSkip, onDone, onClose }) {
+  const { color, font } = useTheme();
+  const insets = useSafeAreaInsets();
+  const lesson = useMemo(() => lessonFor(player, seed), [player, seed]);
+  const start = useRef(Date.now());
+  const [left, setLeft] = useState(minutes * 60);
+  useEffect(() => {
+    const id = setInterval(() => setLeft(Math.max(0, Math.ceil((start.current + minutes * 60000 - Date.now()) / 1000))), 500);
+    return () => clearInterval(id);
+  }, [minutes]);
+  const mmss = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  return (
+    <Modal animationType="fade" visible onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: color.bg }}>
+        <ScrollView contentContainerStyle={{ paddingTop: insets.top + 10, paddingBottom: insets.bottom + 30, paddingHorizontal: 18, maxWidth: 560, width: "100%", alignSelf: "center", gap: 14 }}>
+          <Glow height={360} at={0.2} />
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <Pressable accessibilityRole="button" onPress={onSkip} style={{ minHeight: 44, justifyContent: "center" }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{`‹ ${t.gate.skip}`}</Text>
+            </Pressable>
+            <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.num, fontSize: 18, color: left ? "#FFFFFF" : color.accent }}>{left ? fill(t.gate.readLeft, { t: mmss }) : "0:00"}</Text>
+          </View>
+          <Label tone={color.hi}>{t.gate.readTitle}</Label>
+          <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{fill(t.gate.readSub, { m: minutes, pct })}</Text>
+          <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 24, color: "#FFFFFF" }}>{lesson.title}</Text>
+          <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{`${lesson.school} · ${lesson.source}`}</Text>
+          {lesson.summary ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 16, lineHeight: 25, color: color.text }}>{lesson.summary}</Text> : null}
+          {(lesson.text ?? []).map((p, i) => <Text key={i} style={{ fontFamily: font.body, fontSize: 16, lineHeight: 26, color: "#E6F0FF" }}>{p}</Text>)}
+          {lesson.practice ? (
+            <Frame cut={10} contentStyle={{ padding: 14, gap: 6 }}>
+              <Label tone={color.gold}>{t.gate.useIt}</Label>
+              <Text style={{ fontFamily: font.body, fontSize: 15, lineHeight: 22, color: color.text }}>{Array.isArray(lesson.practice) ? lesson.practice.join(" ") : lesson.practice}</Text>
+            </Frame>
+          ) : null}
+          <SysButton label={left ? t.gate.readWait : t.gate.readDone} disabled={left > 0} onPress={() => onDone(Date.now() - start.current)} />
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+// Earn it: push-ups, counted by the camera where the build has it, or tapped one by one (at least a second each).
+function EarnIt({ reps, minutes, camera, onBack, onDone }) {
+  const { color, font } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [cam, setCam] = useState(false);
+  const [n, setN] = useState(0);
+  const [msg, setMsg] = useState(null);
+  const first = useRef(0);
+  const [, tick] = useState(0);
+  const tap = () => { tapFeel(); if (!first.current) first.current = Date.now(); setN((x) => x + 1); };
+  // Tapped them all very fast: the button opens once at least a second per push-up has gone by.
+  useEffect(() => {
+    if (n < reps) return undefined;
+    const id = setInterval(() => tick((x) => x + 1), 500);
+    return () => clearInterval(id);
+  }, [n, reps]);
+  const longEnough = first.current && Date.now() - first.current >= (reps - 1) * 1000;
+  const ready = n >= reps && longEnough;
+  return (
+    <Modal animationType="fade" visible onRequestClose={onBack}>
+      <View style={{ flex: 1, backgroundColor: color.bg, paddingTop: insets.top + 10, paddingBottom: insets.bottom + 20, paddingHorizontal: 18, gap: 14 }}>
+        <Glow height={360} at={0.2} />
+        <Pressable accessibilityRole="button" onPress={onBack} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{`‹ ${t.gate.back}`}</Text>
+        </Pressable>
+        <Label tone={color.hi}>{t.gate.earnTitle}</Label>
+        <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>{fill(t.gate.earnSub, { reps, m: minutes })}</Text>
+        {msg ? <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.gold }}>{msg}</Text> : null}
+        {camera ? <SysButton label={t.gate.earnCam} onPress={() => setCam(true)} /> : null}
+        <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.gate.earnTap}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={fill(t.gate.earnCount, { n, reps })} onPress={tap}
+          style={({ pressed }) => ({ flex: 1, minHeight: 200, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.14)" : "rgba(159,203,255,0.04)" })}>
+          <Text style={{ fontFamily: font.num, fontSize: 64, color: n >= reps ? color.accent : "#FFFFFF" }}>{fill(t.gate.earnCount, { n, reps })}</Text>
+        </Pressable>
+        <SysButton label={fill(t.gate.earnDone, { m: minutes })} disabled={!ready} onPress={() => { doneFeel(); onDone(n); }} />
+      </View>
+      {cam ? (
+        <RepCamera ex="pushup" mode="attempt" limitSec={600} target={reps} title={fill(t.gate.earnSub, { reps, m: minutes })} onClose={() => setCam(false)}
+          onDone={(r) => { setCam(false); if ((r.reps ?? 0) >= reps) { doneFeel(); onDone(r.reps); } else setMsg(fill(t.gate.earnShort, { n: r.reps ?? 0, reps })); }} />
+      ) : null}
+    </Modal>
+  );
+}

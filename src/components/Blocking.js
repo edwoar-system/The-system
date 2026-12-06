@@ -7,16 +7,15 @@ import Svg, { Path } from "react-native-svg";
 import SwipeBack from "./SwipeBack";
 import TimeInput, { fmtTime } from "./TimeInput";
 import NumberField from "./NumberField";
-import Unlock from "./Unlock";
-import { Frame, Glow, Label, SysButton } from "./sys";
-import { ALLOWED_SEL, PickerSheet, addListTo, authorize, authorized, cancelPending, cancelSel, commitPick, commitSave, spendPass, endLock, endLockPrice, listSel, lockNow, pendingSels, pickSize, queueSel, restoreSel, saveBlocking, savePickCounts, screenTimeAvailable, selLooser, selToken, syncPhone, unlockFor } from "../lib/blocking";
-import { PASS_DAYS, PASS_MIN, passState } from "../game/pass";
+import UnlockSheet from "./UnlockSheet";
+import { Coins, Frame, Glow, Label, SysButton } from "./sys";
+import { ALLOWED_SEL, PickerSheet, addListTo, authorize, authorized, cancelPending, cancelSel, commitPick, commitSave, endLock, endLockPrice, listSel, lockNow, pendingSels, pickSize, queueSel, restoreSel, saveBlocking, savePickCounts, screenTimeAvailable, selLooser, selToken, syncPhone, questCtx } from "../lib/blocking";
+import { CAP_AFTER, CAP_COOL, CYCLE_EVERY, CYCLE_MIN, EARN_MIN, EARN_REPS, FREE_MIN, FREE_N, allowLine, allowOf, dealOf, earnOf, readOf } from "../game/allowance";
 import { COMMIT_CHOICES, COMMIT_KEY, COMMIT_MODES, EDIT_OPEN_MIN, commitGate, commitOf, commitLooser, committed, loosens } from "../game/commit";
-import { ALL_DAYS, DEFAULT_LIMITS, LOCK_SEL, RECOMMENDED_PRICING, RULE_SLOTS, STRENGTHS, UNLOCK_STEPS, WEEKDAYS, blockedNow, limitsLooser, changeBlocked, lockActive, offBlocked, duplicateRules, rulePrice, ruleKey, MAX_SITES, parseSites, makePlan, makeRule, monitorCount, preset, resolveRule, selOf, unlockActive, unlockPrice, unlockQuote, windowAt } from "../game/blocking";
+import { ALL_DAYS, DEFAULT_LIMITS, LOCK_SEL, RECOMMENDED_PRICING, RULE_SLOTS, STRENGTHS, WEEKDAYS, blockedNow, limitsLooser, changeBlocked, lockActive, offBlocked, duplicateRules, rulePrice, ruleKey, MAX_SITES, parseSites, makePlan, makeRule, monitorCount, preset, resolveRule, selOf, unlockActive, unlockQuote, waysOf, windowAt } from "../game/blocking";
 import { dayTimes } from "../game/profile";
 import { isHard } from "../game/hard";
 import { todayKey } from "../game/quests";
-import { QUOTES } from "../game/quotes";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 import KeyboardFit from "./KeyboardFit";
@@ -27,13 +26,6 @@ const clock = (ms) => {
   const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   return d.toDateString() === new Date().toDateString() ? hm : fill(t.blocking.tomorrowAt, { time: hm });
 };
-const mins = (m) => (Number.isInteger(m) ? String(m) : String(Math.round(m * 10) / 10));
-// A moment to think before unlocking: a question and a short line of old wisdom, different each time.
-const SHORT_QUOTES = QUOTES.filter((q) => q.text.length <= 90);
-function pauseWords(seed) {
-  const qs = t.blocking.questions;
-  return { question: qs[seed % qs.length], quote: SHORT_QUOTES[(seed * 7) % SHORT_QUOTES.length] };
-}
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const SHOW_DAYS = [2, 3, 4, 5, 6, 7, 1];
 
@@ -74,7 +66,7 @@ function WaitTimer({ seconds, onYes }) {
   );
 }
 
-export default function Blocking({ user, player, onClose }) {
+export default function Blocking({ user, player, onClose, onQuests }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const b = player?.blocking ?? {};
@@ -89,11 +81,10 @@ export default function Blocking({ user, player, onClose }) {
   const [edit, setEdit] = useState(null); // a rule being edited (copy) + { isNew }
   const [picker, setPicker] = useState(null); // selection id being picked
   const [, bump] = useState(0);
-  const [unlockMin, setUnlockMin] = useState(15);
   const [lockMin, setLockMin] = useState(60);
   const [lockApps, setLockApps] = useState("all");
   const [lockStrength, setLockStrength] = useState("coins");
-  const [seal, setSeal] = useState(null); // { minutes, cost, kind, words } while the unlock seal is open
+  const [gate, setGate] = useState(null); // the unlock screen: { pick } while open
   const [ask, setAsk] = useState(null); // commitment question: { text, yes, onYes, onNo, timer }
   const [editOpen, setEditOpen] = useState(0); // timer mode: loosening allowed until this time (after waiting)
   const [draft, setDraft] = useState(null); // the commitment you're choosing, saved only on "Save"
@@ -104,10 +95,7 @@ export default function Blocking({ user, player, onClose }) {
   const pledge = commitOf(b);
 
   const blocked = blockedNow(plan, now);
-  const [unlockPick, setUnlockPick] = useState(null);
-  const quote = blocked ? unlockQuote(plan, b, now, todayKey(), player?.profile, unlockPick) : null;
-  const ruleName = (id) => { const r = (b.rules ?? []).find((x) => x.id === id); return r ? r.name || t.blocking.kinds[r.kind] : ""; };
-  const optName = (o) => (o.id === "all" ? t.blocking.optAll : o.id === "rest" ? t.blocking.optRest : (quote?.options ?? []).some((x) => x.id === "rest") ? fill(t.blocking.optWith, { name: ruleName(o.id) }) : ruleName(o.id));
+  const quote = blocked ? unlockQuote(plan, b, now, todayKey(), player?.profile, null, questCtx(player, user.uid)) : null;
   const unlockedUntil = unlockActive(plan, now) ? b.unlock.until : null;
   const lockOn = lockActive(plan, now);
   const endQ = lockOn ? endLockPrice(player, now) : null;
@@ -244,7 +232,7 @@ export default function Blocking({ user, player, onClose }) {
     guard({ rules: (b.rules ?? []).map((r) => (r.id === rule.id ? next : r)) }, "rules");
   }
   const hasApps = (r) => native && pickSize(selOf(r.id)) > 0;
-  const presetRules = (name) => preset(name, { social: t.blocking.tierSocial, fun: t.blocking.tierFun, rest: t.blocking.tierRest, morning: t.blocking.presetMorning }, player?.profile).map((r) => ({ ...r, preset: name }));
+  const presetRules = (name) => preset(name, { social: t.blocking.tierSocial, fun: t.blocking.tierFun, rest: t.blocking.tierRest, morning: t.blocking.presetMorning, socialFree: t.blocking.presetNames.socialFree.name, breaks: t.blocking.presetNames.breaks.name }, player?.profile).map((r) => ({ ...r, preset: name }));
   // A preset counts as added when its rules are there (marked, or the same settings from before the mark).
   const presetAdded = (name) => (b.rules ?? []).some((r) => r.preset === name)
     || presetRules(name).every((p) => (b.rules ?? []).some((r) => ruleKey({ ...r, name: "" }) === ruleKey({ ...p, name: "" })));
@@ -276,10 +264,13 @@ export default function Blocking({ user, player, onClose }) {
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: color.bg }}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 30, paddingHorizontal: 14, gap: 14, maxWidth: 560, width: "100%", alignSelf: "center" }}>
             <Glow height={360} at={0.2} />
-            <Pressable accessibilityRole="button" onPress={onClose} hitSlop={8} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M15 5l-7 7 7 7" fill="none" stroke={color.muted} strokeWidth={1.8} /></Svg>
-              <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.muted }}>{t.blocking.back}</Text>
-            </Pressable>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <Pressable accessibilityRole="button" onPress={onClose} hitSlop={8} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M15 5l-7 7 7 7" fill="none" stroke={color.muted} strokeWidth={1.8} /></Svg>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.muted }}>{t.blocking.back}</Text>
+              </Pressable>
+              <Coins value={player?.coins ?? 0} size={18} />
+            </View>
             <View style={{ gap: 6 }}>
               <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 26, color: "#FFFFFF" }}>{t.blocking.title}</Text>
               <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>{t.blocking.lead}</Text>
@@ -303,42 +294,17 @@ export default function Blocking({ user, player, onClose }) {
               </View>
               {blocked && unlockedUntil ? <Small>{fill(t.blocking.nowUnlocked, { time: clock(unlockedUntil) })} · {t.blocking.stillBlocked}</Small> : null}
               {blocked ? <Small>{fill(t.blocking.nowBlockedBy, { names: [...blocked.rules.map(({ rule }) => rule.name || t.blocking.kinds[rule.kind]), ...(blocked.lock ? [t.blocking.lockName] : [])].join(", ") })}</Small> : null}
-              {/* Emergency pass: opens everything (no-way-out rules and locks too) for 30 minutes, once a week. */}
-              {blocked && (player?.passes ?? 0) > 0 ? (() => {
-                const ps = passState(player);
-                return (
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderWidth: 1, borderColor: "rgba(246,180,90,0.45)" }}>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.gold }}>{fill(t.pass.have, { n: player.passes })}</Text>
-                      <Small>{ps.ok ? fill(t.pass.sub, { min: PASS_MIN }) : fill(t.pass.week, { date: when(ps.nextAt) })}</Small>
-                    </View>
-                    <Chip label={t.pass.use} disabled={!ps.ok || busy} onPress={() => setAsk({ text: fill(t.pass.ask, { min: PASS_MIN, days: PASS_DAYS }), yes: t.pass.yes, onYes: () => run(async () => { await spendPass(user.uid); say(fill(t.pass.used, { min: PASS_MIN }), "now"); }, "now") })} />
-                  </View>
-                );
-              })() : null}
-              {blocked && quote?.ok ? (
+              {/* Opening something: one screen with every way (free opens, the quest gift, earn it, read first, coins). */}
+              {blocked ? (
                 <View style={{ gap: 8 }}>
-                  <Label tone={color.hi}>{t.blocking.unlockTitle}</Label>
-                  {quote.options.length > 1 ? (
-                    <View style={{ gap: 6 }}>
-                      <Small>{t.blocking.unlockWhat}</Small>
-                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                        {quote.options.map((o) => <Chip key={o.id} on={quote.chosen === o.id} label={`${optName(o)} · ${fill(t.blocking.per15, { n: o.per15 })}`} onPress={() => setUnlockPick(o.id)} />)}
-                      </View>
-                    </View>
-                  ) : null}
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                    {UNLOCK_STEPS.filter((m) => m <= quote.max).map((m) => <Chip key={m} on={unlockMin === m} label={`${m} min`} onPress={() => setUnlockMin(m)} />)}
-                  </View>
-                  <NumberField label={t.blocking.orType} value={unlockMin} unit="min" min={1} max={quote.max} decimals={1} onCommit={setUnlockMin} />
-                  {quote.coins && quote.parts?.length ? <Small tone={color.gold}>{quote.parts.map((x) => fill(t.blocking.surcharge[x.kind], { pct: x.pct, used: x.used })).join(" · ")}</Small> : null}
-                  {quote.left != null && quote.coins ? <Small>{fill(t.blocking.unlocksLeft, { n: quote.left })}</Small> : null}
-                  <SysButton disabled={busy} label={quote.coins ? fill(t.blocking.unlockBtnCoins, { m: mins(unlockMin), c: unlockPrice(quote, unlockMin) }) : fill(t.blocking.unlockBtn, { m: mins(unlockMin) })}
-                    onPress={() => { setMsg(null); setSeal({ minutes: unlockMin, cost: unlockPrice(quote, unlockMin), kind: quote.ruleIds.map(ruleName).join(", "), pick: quote.chosen, words: pauseWords(Math.floor(Date.now() / 60000)) }); }} />
-                  {quote.stillBlocked ? <Small>{t.blocking.stillBlocked}</Small> : null}
+                  {quote?.ok ? (
+                    <Small tone={color.text}>{waysOf(quote).map((h) => t.gate.ways[h]).join(" · ")}</Small>
+                  ) : quote?.reason === "cooling" ? <Small tone={color.gold}>{fill(t.gate.cooling, { time: clock(quote.until) })}</Small>
+                    : quote?.reason === "limit" ? <Small tone={color.gold}>{fill(t.blocking.unlockLimit, { n: limits.maxUnlocks })}</Small>
+                    : <Small tone={color.gold}>{fill(t.blocking.noWayOut, { time: clock(blocked.until) })}</Small>}
+                  <SysButton label={t.blocking.openGate} onPress={() => { setMsg(null); setGate({ pick: null }); }} />
                 </View>
-              ) : blocked && quote?.reason === "none" ? <Small tone={color.gold}>{fill(t.blocking.noWayOut, { time: clock(blocked.until) })}</Small>
-                : blocked && quote?.reason === "limit" ? <Small tone={color.gold}>{fill(t.blocking.unlockLimit, { n: limits.maxUnlocks })}</Small> : null}
+              ) : null}
               {msg && where === "now" ? <Small tone={color.gold}>{msg}</Small> : null}
             </Frame>
 
@@ -356,10 +322,14 @@ export default function Blocking({ user, player, onClose }) {
                       <Small>{r.apps === "all" ? t.blocking.appsAll : native ? (pickSize(selOf(r.id)) ? fill(t.blocking.picked, { n: pickSize(selOf(r.id)) }) : t.blocking.notPicked) : t.blocking.appsPick} · {t.blocking.strengths[r.strength]}</Small>
                       {r.until ? <Small>{fill(t.blocking.untilLine, { what: r.until === "morning" ? t.blocking.untilMorning : t.blocking.untilQuests })}</Small> : null}
                       {(r.sites ?? []).length ? <Small>{fill(t.blocking.sitesLine, { n: r.sites.length })}</Small> : null}
+                      {allowLine(r, t.blocking.allowance, fill) ? <Small tone={color.text}>{allowLine(r, t.blocking.allowance, fill)}</Small> : null}
                       {r.strength === "coins" ? <Small tone={color.gold}>{[fill(t.blocking.priceLine, { n: r.price ?? limits.price }), r.rise ? fill(t.blocking.riseLine, { n: r.rise }) : null, rulePrice(r, b, todayKey()) !== (r.price ?? limits.price) ? fill(t.blocking.nowPrice, { n: rulePrice(r, b, todayKey()) }) : null].filter(Boolean).join(" · ")}</Small> : null}
                     </Pressable>
                     <View style={{ alignItems: "flex-end", gap: 6 }}>
                       <Chip on={r.on} label={r.on ? t.blocking.ruleOn : t.blocking.ruleOff} onPress={() => toggleRule(r)} />
+                      {blocked?.rules.some(({ rule }) => rule.id === r.id) && r.strength !== "none" ? (
+                        <Chip label={t.blocking.allowance.unlock} onPress={() => { setMsg(null); setGate({ pick: r.apps === "all" ? null : r.id }); }} />
+                      ) : null}
                       <Pressable accessibilityRole="button" accessibilityLabel={`${t.blocking.deleteRule} ${r.name || t.blocking.kinds[r.kind]}`} onPress={() => deleteRule(r)} hitSlop={8} style={{ minHeight: 32, justifyContent: "center" }}>
                         <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{t.blocking.deleteRule}</Text>
                       </Pressable>
@@ -457,6 +427,36 @@ export default function Blocking({ user, player, onClose }) {
                       </View>
                     </View>
                   ) : null}
+                  {/* Free opens and limits (game/allowance.js): free opens a day, free every N minutes, sealed after N minutes. */}
+                  {edit.strength !== "none" ? (() => {
+                    const a = allowOf(edit);
+                    const row = (list, cur, label, onPick, offLabel) => (
+                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                        {offLabel ? <Chip on={!cur} label={offLabel} onPress={() => onPick(null)} /> : null}
+                        {list.map((n) => <Chip key={n} on={cur === n} label={fill(label, { n })} onPress={() => onPick(n)} />)}
+                      </View>
+                    );
+                    return (
+                      <View style={{ gap: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: color.line }}>
+                        <Label tone={color.hi}>{t.blocking.allowance.title}</Label>
+                        <Small>{t.blocking.allowance.sub}</Small>
+                        {edit.strength === "coins" ? (
+                          <>
+                            <Small tone={color.text}>{t.blocking.allowance.freeTitle}</Small>
+                            {row(FREE_N, a.free?.n ?? null, t.blocking.allowance.times, (n) => setEdit({ ...edit, free: n ? { n, min: a.free?.min ?? 5 } : null }), t.blocking.allowance.off)}
+                            {a.free ? row(FREE_MIN, a.free.min, t.blocking.allowance.minEach, (n) => setEdit({ ...edit, free: { n: a.free.n, min: n } })) : null}
+                            <Small tone={color.text}>{t.blocking.allowance.cycleTitle}</Small>
+                            {row(CYCLE_EVERY, a.cycle?.every ?? null, t.blocking.allowance.every, (n) => setEdit({ ...edit, cycle: n ? { every: n, min: Math.min(a.cycle?.min ?? 5, n) } : null }), t.blocking.allowance.off)}
+                            {a.cycle ? row(CYCLE_MIN.filter((x) => x <= a.cycle.every), a.cycle.min, t.blocking.allowance.minFor, (n) => setEdit({ ...edit, cycle: { every: a.cycle.every, min: n } })) : null}
+                          </>
+                        ) : null}
+                        <Small tone={color.text}>{t.blocking.allowance.capTitle}</Small>
+                        {row(CAP_AFTER, a.cap?.after ?? null, t.blocking.allowance.after, (n) => setEdit({ ...edit, cap: n ? { after: n, cool: a.cap?.cool ?? 120 } : null }), t.blocking.allowance.off)}
+                        {a.cap ? row(CAP_COOL, a.cap.cool, t.blocking.allowance.coolFor, (n) => setEdit({ ...edit, cap: { after: a.cap.after, cool: n } })) : null}
+                        {allowLine(edit, t.blocking.allowance, fill) ? <Small tone={color.gold}>{allowLine(edit, t.blocking.allowance, fill)}</Small> : null}
+                      </View>
+                    );
+                  })() : null}
                   <View style={{ flexDirection: "row", gap: 10 }}>
                     <SysButton label={t.blocking.save} onPress={saveEdit} disabled={busy || !edit.days.length} style={{ flex: 1 }} />
                     <SysButton label={t.blocking.cancel} tone={color.line} onPress={() => { setEdit(null); setMsg(null); }} style={{ flex: 1 }} />
@@ -467,12 +467,13 @@ export default function Blocking({ user, player, onClose }) {
                 <>
                   <SysButton label={t.blocking.add} onPress={() => { setMsg(null); setEdit({ ...makeRule({ name: "" }), isNew: true }); }} />
                   <Small>{t.blocking.presets}</Small>
-                  {["morningFocus", "recommended", "strict", "tiers"].map((p) => {
+                  {["socialFree", "breaks", "morningFocus", "recommended", "strict", "tiers"].map((p) => {
                     const added = presetAdded(p);
+                    const words = t.blocking.presetNames[p];
                     return (
                       <Pressable key={p} accessibilityRole="button" accessibilityState={{ disabled: added }} onPress={() => addPreset(p)} style={{ borderWidth: 1, borderColor: color.line, padding: 12, gap: 4, opacity: added ? 0.5 : 1 }}>
-                        <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{p === "strict" ? t.blocking.presetStrict : p === "tiers" ? t.blocking.presetTiers : p === "morningFocus" ? t.blocking.presetMorning : t.blocking.presetRecommended}{added ? ` · ${t.blocking.presetAddedShort}` : ""}</Text>
-                        <Small>{p === "strict" ? t.blocking.presetStrictSub : p === "tiers" ? t.blocking.presetTiersSub : p === "morningFocus" ? t.blocking.presetMorningSub : t.blocking.presetRecommendedSub}</Small>
+                        <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{words.name}{added ? ` · ${t.blocking.presetAddedShort}` : ""}</Text>
+                        <Small>{words.sub}</Small>
                       </Pressable>
                     );
                   })}
@@ -638,6 +639,65 @@ export default function Blocking({ user, player, onClose }) {
               <Small>{t.blocking.recommendedSub}</Small>
               {msg && where === "limits" ? <Small tone={color.gold}>{msg}</Small> : null}
             </Frame>
+
+            {/* Cheaper or free for doing things: the quest deal, earn it (push-ups), read first. */}
+            {(() => {
+              const deal = dealOf(b);
+              const earn = earnOf(b);
+              const read = readOf(b);
+              const toggle = (label, on, flip) => (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                  <Text style={{ flex: 1, fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{label}</Text>
+                  <Chip on={on} label={on ? t.blocking.on : t.blocking.off} onPress={flip} />
+                </View>
+              );
+              const chips = (list, cur, label, onPick) => (
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                  {list.map((n) => <Chip key={n} on={cur === n} label={fill(label, { n })} onPress={() => onPick(n)} />)}
+                </View>
+              );
+              return (
+                <Frame cut={12} contentStyle={{ padding: 16, gap: 10 }}>
+                  <Label tone={color.hi}>{t.blocking.bonus.title}</Label>
+                  <Small>{t.blocking.bonus.sub}</Small>
+                  {toggle(t.blocking.bonus.deal, deal.on, () => saveLimits({ deal: { ...deal, on: !deal.on } }))}
+                  {deal.on ? (
+                    <>
+                      <Small>{fill(t.blocking.bonus.dealSub, { pct: deal.pct, max: deal.max, free: deal.free })}</Small>
+                      {chips([5, 10, 15], deal.pct, t.blocking.bonus.pctEach, (n) => saveLimits({ deal: { ...deal, pct: n } }))}
+                      {chips([0, 10, 15, 30], deal.free, t.blocking.bonus.giftMin, (n) => saveLimits({ deal: { ...deal, free: n } }))}
+                    </>
+                  ) : null}
+                  {toggle(t.blocking.bonus.earn, earn.on, () => saveLimits({ earn: { ...earn, on: !earn.on } }))}
+                  {earn.on ? (
+                    <>
+                      <Small>{fill(t.blocking.bonus.earnSub, { reps: earn.reps, min: earn.min, n: earn.perDay })}</Small>
+                      {chips(EARN_REPS, earn.reps, t.blocking.bonus.reps, (n) => saveLimits({ earn: { ...earn, reps: n } }))}
+                      {chips(EARN_MIN, earn.min, t.blocking.bonus.minFree, (n) => saveLimits({ earn: { ...earn, min: n } }))}
+                      {chips([1, 2, 3, 5], earn.perDay, t.blocking.bonus.perDay, (n) => saveLimits({ earn: { ...earn, perDay: n } }))}
+                    </>
+                  ) : null}
+                  {toggle(t.blocking.bonus.read, read.on, () => saveLimits({ read: { ...read, on: !read.on } }))}
+                  {read.on ? (
+                    <>
+                      <Small>{fill(t.blocking.bonus.readSub, { min: read.min, pct: read.pct })}</Small>
+                      {chips([2, 3, 5], read.min, t.blocking.bonus.readMin, (n) => saveLimits({ read: { ...read, min: n } }))}
+                      {chips([25, 50, 75], read.pct, t.blocking.bonus.pctOff, (n) => saveLimits({ read: { ...read, pct: n } }))}
+                    </>
+                  ) : null}
+                </Frame>
+              );
+            })()}
+
+            {/* Apple's adult-website filter: on all day while blocking is on (Safari and other browsers). */}
+            <Frame cut={12} contentStyle={{ padding: 16, gap: 8 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <Label tone={color.hi} style={{ flex: 1 }}>{t.blocking.adult.title}</Label>
+                <Chip on={!!b.adult} label={b.adult ? t.blocking.on : t.blocking.off} onPress={() => (b.adult ? saveLimits({ adult: false }) : run(() => saveBlocking(user.uid, { adult: true, on: true }), "limits"))} />
+              </View>
+              <Small>{t.blocking.adult.sub}</Small>
+              {b.adult && !b.on ? <Small tone={color.gold}>{t.blocking.adult.needOn}</Small> : null}
+            </Frame>
           </ScrollView>
         </KeyboardAvoidingView>
       </SwipeBack>
@@ -659,11 +719,7 @@ export default function Blocking({ user, player, onClose }) {
           </View>
         </KeyboardFit></Modal>
       ) : null}
-      {seal ? (
-        <Unlock kind={seal.kind} minutes={mins(seal.minutes)} cost={seal.cost} question={seal.words.question} quote={seal.words.quote} pause={limits.pause ?? 5}
-          note={t.blocking.sealNote} errorText={(code) => errText(code)}
-          onConfirm={async () => { await unlockFor(user.uid, seal.minutes, seal.pick); }} onClose={() => setSeal(null)} />
-      ) : null}
+      {gate ? <UnlockSheet user={user} player={player} initialPick={gate.pick} onClose={() => setGate(null)} onQuests={onQuests} /> : null}
       {picker ? (
         <PickerSheet familyActivitySelectionId={picker} includeEntireCategory={picker === ALLOWED_SEL}
           onSelectionChange={(e) => { savePickCounts(picker, e.nativeEvent); bump((n) => n + 1); }}

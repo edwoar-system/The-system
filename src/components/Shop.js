@@ -11,6 +11,10 @@ import { sendTroll, useFriends, useTrolls } from "../lib/social";
 import { TrollPicker } from "./Friends";
 import NameText from "./NameText";
 import Unlock from "./Unlock";
+import UnlockSheet from "./UnlockSheet";
+import { openBlocking, screenTimeAvailable } from "../lib/blocking";
+import { blockedNow, makePlan, rulePrice } from "../game/blocking";
+import { allowLine } from "../game/allowance";
 import { doneFeel } from "../lib/haptics";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
 import { SkinProvider, useTheme } from "../theme";
@@ -107,6 +111,44 @@ function Themes({ player, coins, busy, onPick }) {
   );
 }
 
+// App time when App blocking is on: your rules ARE the app time. Each rule with its price now and its free opens;
+// the ones sealing right now open the unlock screen (the same one as App blocking and the block screen).
+function RuleTime({ player, now, onUnlock, onRules }) {
+  const { color, font } = useTheme();
+  const b = player.blocking ?? {};
+  const plan = makePlan(b, player.profile, now);
+  const blocked = blockedNow(plan, now);
+  const sealing = new Set((blocked?.rules ?? []).map(({ rule }) => rule.id));
+  const rules = (b.rules ?? []).filter((r) => r.on);
+  const date = todayKey();
+  return (
+    <Frame cut={12} contentStyle={{ padding: 16, gap: 10 }}>
+      <View style={{ gap: 4 }}>
+        <Label tone={color.hi}>{t.shop.appTitle}</Label>
+        <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{t.shop.rulesSub}</Text>
+      </View>
+      {blocked ? <SysButton label={t.shop.unlockNow} onPress={() => onUnlock(null)} /> : <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, color: color.text }}>{t.shop.nothingSealed}</Text>}
+      {rules.map((r) => {
+        const on = sealing.has(r.id);
+        const line = allowLine(r, t.blocking.allowance, fill);
+        return (
+          <View key={r.id} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: color.line }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{r.name || t.blocking.kinds[r.kind]}</Text>
+              <Text style={{ fontFamily: font.body, fontSize: 12, color: on ? color.gold : color.muted }}>{on ? t.shop.sealedNow : t.shop.openNow} · {r.strength === "coins" ? fill(t.shop.per15, { n: rulePrice(r, b, date) }) : t.blocking.strengths[r.strength]}</Text>
+              {line ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.text }}>{line}</Text> : null}
+            </View>
+            {on && r.strength !== "none" ? <SysButton label={t.shop.unlock} onPress={() => onUnlock(r.apps === "all" ? null : r.id)} style={{ minHeight: 44, minWidth: 96 }} /> : null}
+          </View>
+        );
+      })}
+      <Pressable accessibilityRole="button" onPress={onRules} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
+        <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.shop.editRules}</Text>
+      </Pressable>
+    </Frame>
+  );
+}
+
 export default function Shop({ user, player, onClose }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
@@ -118,6 +160,9 @@ export default function Shop({ user, player, onClose }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(id); }, []);
   const trollQ = trollQueue(useTrolls(user.uid));
+  const [gate, setGate] = useState(null); // the unlock screen: { pick }
+  // With App blocking on (and the phone able to block), app time is your blocking rules.
+  const realBlocking = !!player.blocking?.on && (player.blocking?.rules ?? []).some((r) => r.on) && screenTimeAvailable();
   const locked = trollQ.active.length > 0;
   const coins = player.coins ?? 0;
   const active = activeAppTime(player, now);
@@ -182,6 +227,8 @@ export default function Shop({ user, player, onClose }) {
               <Label tone="#F6B45A">{t.shop.locked}</Label>
               <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>{t.shop.lockedText}</Text>
             </Frame>
+          ) : realBlocking ? (
+            <RuleTime player={player} now={now} onUnlock={(pick) => setGate({ pick })} onRules={() => { onClose(); openBlocking(); }} />
           ) : (
             <Frame cut={12} contentStyle={{ padding: 16, gap: 12 }}>
               <View style={{ gap: 4 }}>
@@ -219,6 +266,9 @@ export default function Shop({ user, player, onClose }) {
                 );
               })}
               <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.shop.honest}</Text>
+              <Pressable accessibilityRole="button" onPress={() => { onClose(); openBlocking(); }} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.shop.realBlocking}</Text>
+              </Pressable>
             </Frame>
           )}
 
@@ -295,6 +345,7 @@ export default function Shop({ user, player, onClose }) {
         <Unlock kind={t.shop.kinds[kind]} minutes={unlock.minutes} cost={unlock.cost} onClose={() => setUnlock(null)}
           onConfirm={() => buyAppTime(user.uid, kind, unlock.minutes, fill(t.shop.logTitle, { kind: t.shop.kinds[kind], min: unlock.minutes }))} />
       ) : null}
+      {gate ? <UnlockSheet user={user} player={player} initialPick={gate.pick} onClose={() => setGate(null)} onOpenBlocking={() => { setGate(null); onClose(); openBlocking(); }} /> : null}
       {trollFor ? <TrollPicker name={trollFor.card?.name ?? trollFor.name} card={trollFor.card} coins={coins} onPick={pickTroll} onClose={() => setTrollFor(null)} /> : null}
           </SwipeBack>
     </Modal>
