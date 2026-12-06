@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Image, Modal, Pressable, ScrollView, Share, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { acceptRequest, declineRequest, findByCode, myCode, removeFriend, sendRequest, sendTroll, useFriends, useRequests, useSentTrolls } from "../lib/social";
-import { activeAgo, cleanCode, MAX_FRIENDS, TROLLS, TROLL_LEVELS, nextTrollTitle, trollById, trollTitle, trollTitleForSender } from "../game/social";
+import { activeAgo, cleanCode, MAX_FRIENDS, TROLLS, TROLL_DAYS, TROLL_LEVELS, nextTrollTitle, trollAllowed, trollById, trollTitle, trollTitleForSender } from "../game/social";
 import { RANKS } from "../game/ladders";
 import { skillById } from "../game/guild";
 import { doneFeel, lockFeel, tapFeel } from "../lib/haptics";
@@ -70,13 +70,14 @@ function HoldButton({ label, onDone, tone }) {
 }
 
 // Pick a troll quest to send: choose how hard (you pay its coins), then one of that level or a surprise.
-export function TrollPicker({ name, coins, onPick, onClose }) {
+export function TrollPicker({ name, card, coins, onPick, onClose }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const [level, setLevel] = useState("easy");
   const cost = TROLL_LEVELS[level];
   const can = coins >= cost;
-  const list = TROLLS.filter((x) => x.level === level && !x.legacy);
+  const all = TROLLS.filter((x) => x.level === level && !x.legacy);
+  const list = all.filter((x) => trollAllowed(x, card));
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
       <SwipeBack onBack={onClose}>
@@ -111,11 +112,12 @@ export function TrollPicker({ name, coins, onPick, onClose }) {
                 <Text style={{ width: 34, fontFamily: font.bold, fontSize: 11, letterSpacing: 1, color: color.accent }}>{x.stat}</Text>
                 <View style={{ flex: 1, gap: 2, paddingVertical: 6 }}>
                   <Text style={{ fontFamily: font.bodyMedium, fontSize: 15, color: "#FFFFFF" }}>{trollTitleForSender(x)}</Text>
-                  {x.level === "hard" ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{x.place ? fill(t.troll.proofPlace, { place: t.troll.places[x.place] }) : t.troll.proofPhoto}</Text> : null}
+                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.troll.proofLine, { proof: x.proof })}</Text>
                 </View>
               </Pressable>
             ))}
           </Frame>
+          {all.length > list.length ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.troll.hidden, { n: all.length - list.length, name })}</Text> : null}
         </ScrollView>
       </View>
           </SwipeBack>
@@ -138,17 +140,17 @@ function TrollSection({ me, myName, myCoins, trollsDone, friend }) {
     try { await sendTroll(me, myName, friend.uid, name, id); doneFeel(); } catch (e) { setError(e.message === "no-coins" ? t.troll.noCoins : t.troll.failed); }
   }
   return (
-    <Section title={t.troll.title} sub={fill(t.troll.sub, { name })}>
+    <Section title={t.troll.title} sub={fill(t.troll.sub, { name, days: TROLL_DAYS })}>
       <SysButton label={t.troll.send} onPress={() => setPicking(true)} />
       {error ? <Text style={{ fontFamily: font.body, fontSize: 13, color: "#F6B45A" }}>{error}</Text> : null}
       {sent.map((x) => (
         <View key={x.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: color.line }}>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, color: "#FFFFFF" }}>{x.title ?? trollTitleForSender(trollById[x.troll]) ?? x.troll}</Text>
-            <Text style={{ fontFamily: font.body, fontSize: 12, color: x.status === "done" ? color.accent : color.muted }}>{t.troll.status[x.status] ?? t.troll.status.new}</Text>
-            {x.hasPhoto || x.place ? (
+            <Text style={{ fontFamily: font.body, fontSize: 12, color: x.status === "done" || x.status === "expired" ? color.accent : color.muted }}>{t.troll.status[x.status] ?? t.troll.status.new}</Text>
+            {x.hasPhoto || x.place || x.note || x.camReps ? (
               <Text style={{ fontFamily: font.body, fontSize: 12, color: color.accent }}>
-                {[x.hasPhoto ? t.troll.gotPhoto : null, x.place?.ok ? fill(t.troll.gotPlace, { place: x.place.name ?? t.troll.places[x.place.kind] }) : x.place?.skipped ? t.troll.placeSkipped : null].filter(Boolean).join("  ·  ")}
+                {[x.hasPhoto ? t.troll.gotPhoto : null, x.camReps ? fill(t.troll.gotCam, { n: x.camReps }) : null, x.note ? fill(t.troll.gotNote, { note: x.note }) : null, x.place?.ok ? fill(t.troll.gotPlace, { place: x.place.name ?? t.troll.places[x.place.kind] }) : x.place?.skipped ? t.troll.placeSkipped : null].filter(Boolean).join("  ·  ")}
               </Text>
             ) : null}
           </View>
@@ -160,7 +162,7 @@ function TrollSection({ me, myName, myCoins, trollsDone, friend }) {
         {title ? fill(t.troll.titleHave, { title: title.name, pct: Math.round(title.back * 100) }) : ""}
         {next ? `${title ? " " : ""}${fill(t.troll.titleNext, { title: next.name, n: next.at - trollsDone, pct: Math.round(next.back * 100) })}` : ""}
       </Text>
-      {picking ? <TrollPicker name={name} coins={myCoins} onPick={pick} onClose={() => setPicking(false)} /> : null}
+      {picking ? <TrollPicker name={name} card={friend.card} coins={myCoins} onPick={pick} onClose={() => setPicking(false)} /> : null}
     </Section>
   );
 }

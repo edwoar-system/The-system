@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { collection, doc, getDoc, getDocs, onSnapshot, query, runTransaction, serverTimestamp, setDoc, where, writeBatch } from "firebase/firestore";
 import { db } from "./firebase";
-import { TROLL_LEVELS, cardSignature, cleanCode, friendCode, publicCard, trollById, trollNeedsProof, trollTitle, trollTitleFor, trollXp } from "../game/social";
+import { NOTE_MAX, TROLL_LEVELS, cardSignature, cleanCode, friendCode, publicCard, trollById, trollExpired, trollProofOk, trollTitle, trollTitleFor, trollXp } from "../game/social";
 import { levelFromXp } from "../game/economy";
 import { todayKey } from "../game/quests";
 import { currentDay, currentStreak } from "./day";
@@ -155,7 +155,10 @@ export function useSentTrolls(me, friendUid) {
   }, [key, friendUid]);
   return sent.map((x) => {
     const d = status[x.id];
-    return { ...x, status: x.settled ? "done" : d?.status ?? "new", title: x.title ?? d?.title ?? null, photo: d?.photo ?? null, hasPhoto: x.hasPhoto ?? !!d?.photo, place: x.place ?? d?.place ?? null };
+    const live = x.settled ? x.result ?? "done" : d?.status ?? "new";
+    const st = live === "new" && trollExpired({ atMs: x.atMs, status: "new" }) ? "expired" : live;
+    return { ...x, status: st, title: x.title ?? d?.title ?? null, photo: d?.photo ?? null, hasPhoto: x.hasPhoto ?? !!d?.photo, place: x.place ?? d?.place ?? null,
+      note: x.note ?? d?.note ?? null, camReps: x.camReps ?? d?.camReps ?? null };
   });
 }
 
@@ -171,11 +174,13 @@ export function useTrolls(uid) {
 }
 
 // Done: a little EXP and stat EXP, no coins. The sender sees it straight away, with what you did and your proof.
-// proof: { photo (data URI), place: { kind, ok, name } } — needed for hard troll quests.
+// proof: { photo (data URI), camReps, note, place: { kind, ok, name } }; every troll quest needs one (game/social: trollProofOk).
 export async function completeTroll(uid, troll, player, proof = null) {
   const x = trollById[troll.troll];
   if (!x) return null;
-  if (trollNeedsProof(x) && !proof?.photo) throw new Error("need-proof");
+  if (trollExpired(troll)) throw new Error("expired");
+  if (!trollProofOk(x, player, proof)) throw new Error("need-proof");
+  const note = proof?.note ? String(proof.note).trim().slice(0, NOTE_MAX) : null;
   if (x.place && !proof?.place?.ok && !proof?.place?.skipped) throw new Error("need-place");
   const xp = trollXp(x);
   const playerRef = doc(db, "players", uid);
@@ -186,14 +191,18 @@ export async function completeTroll(uid, troll, player, proof = null) {
     const p = (await tx.get(playerRef)).data() ?? {};
     const tr = await tx.get(trollRef);
     if (!tr.exists() || tr.data().status === "done") return null;
+    if (trollExpired(tr.data())) throw new Error("expired");
     const total = (p.xp ?? 0) + xp;
     tx.set(playerRef, { xp: total, level: levelFromXp(total).level, statXp: { ...(p.statXp ?? {}), [x.stat]: (p.statXp?.[x.stat] ?? 0) + xp }, updatedAt: serverTimestamp() }, { merge: true });
     tx.update(trollRef, {
       status: "done", doneAtMs: Date.now(), title,
       ...(proof?.photo ? { photo: proof.photo } : {}),
+      ...(proof?.camReps ? { camReps: proof.camReps } : {}),
+      ...(note ? { note } : {}),
       ...(proof?.place ? { place: { kind: proof.place.kind, ok: !!proof.place.ok, skipped: !!proof.place.skipped, name: proof.place.name ?? null } } : {}),
     });
-    tx.set(logRef, { questId: `troll:${x.id}`, title, coins: 0, xp, stat: x.stat, slot: "troll", date: todayKey(), at: serverTimestamp(), ...(proof?.photo ? { proof: "photo" } : {}) });
+    tx.set(logRef, { questId: `troll:${x.id}`, title, coins: 0, xp, stat: x.stat, slot: "troll", date: todayKey(), at: serverTimestamp(),
+      ...(proof?.photo ? { proof: "photo" } : proof?.camReps ? { proof: "camera", camReps: proof.camReps } : note ? { proof: "note", note } : {}) });
     return { xp, stat: x.stat, levelUp: levelFromXp(total).level > levelFromXp(p.xp ?? 0).level ? levelFromXp(total).level : null };
   });
   // The photo also goes with the entry in your quest log.
@@ -202,7 +211,7 @@ export async function completeTroll(uid, troll, player, proof = null) {
 }
 
 // For the sender: counts finished troll quests toward your title and pays your title's share back.
-// Runs when the app opens. Returns the coins paid back (0 if none).
+// One that ran out (TROLL_DAYS, not done) pays all its coins back. Runs when the app opens. Returns the coins paid back.
 export async function settleTrolls(me) {
   const snap = await getDocs(query(collection(db, "players", me, "sent"), where("settled", "==", false)));
   let back = 0;
@@ -214,9 +223,13 @@ export async function settleTrolls(me) {
       const tr = await getDoc(doc(db, "public", s.friend, "trolls", d.id));
       status = tr.exists() ? tr.data().status : "gone";
       // Keep what they did and their proof check with your own list (the photo stays on their troll quest).
-      if (tr.exists()) info = { title: tr.data().title ?? null, place: tr.data().place ?? null, hasPhoto: !!tr.data().photo };
+      if (tr.exists()) {
+        const v = tr.data();
+        info = { title: v.title ?? null, place: v.place ?? null, hasPhoto: !!v.photo, note: v.note ?? null, camReps: v.camReps ?? null };
+        if (status === "new" && trollExpired(v)) status = "expired";
+      }
     } catch { continue; }
-    if (status !== "done" && status !== "gone") continue;
+    if (status !== "done" && status !== "gone" && status !== "expired") continue;
     back += await runTransaction(db, async (tx) => {
       const meRef = doc(db, "players", me);
       const p = (await tx.get(meRef)).data() ?? {};
@@ -225,7 +238,7 @@ export async function settleTrolls(me) {
       if (!cur || cur.settled) return 0;
       const done = status === "done" ? (p.trollsDone ?? 0) + 1 : p.trollsDone ?? 0;
       const title = trollTitle(done);
-      const coins = status === "done" && title ? Math.round(s.cost * title.back) : 0;
+      const coins = status === "expired" ? s.cost : status === "done" && title ? Math.round(s.cost * title.back) : 0;
       tx.update(sentRef, { settled: true, result: status, ...info });
       tx.set(meRef, { trollsDone: done, coins: (p.coins ?? 0) + coins, updatedAt: serverTimestamp() }, { merge: true });
       return coins;

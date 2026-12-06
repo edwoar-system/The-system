@@ -54,7 +54,7 @@ import { dayNum, trialQuestId, trialState, weekNum } from "../game/skills";
 import { dutiesToday, dutyDay } from "../game/profile";
 import { ASK_SLOTS, needsProof } from "../game/proof";
 import { useTrolls } from "../lib/social";
-import { trollById, trollNeedsProof, trollQueue, trollTitleFor, trollXp } from "../game/social";
+import { TROLL_DAYS, trollById, trollNeedsProof, trollQueue, trollTitleFor, trollXp } from "../game/social";
 import TrollDo from "./TrollDo";
 import { RANKS, ladderById as ladders } from "../game/ladders";
 import { skillById } from "../game/guild";
@@ -772,7 +772,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
             <Frame cut={12}>
               <View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: color.line, gap: 2 }}>
                 <Label tone={color.hi}>{t.troll.board}</Label>
-                <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.troll.boardSub}</Text>
+                <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{fill(t.troll.boardSub, { days: TROLL_DAYS })}</Text>
               </View>
               {trollQ.active.map((tr, i) => {
                 const x = trollById[tr.troll];
@@ -785,7 +785,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
                     <View style={{ flex: 1, gap: 4 }}>
                       <Text style={{ fontFamily: font.bold, fontSize: 15, lineHeight: 20, color: "#FFFFFF" }}>{title}</Text>
                       <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.troll.from, { name: tr.fromName, xp: trollXp(x), level: t.troll.levels[x.level] })}</Text>
-                      {trollNeedsProof(x) ? <Text style={{ fontFamily: font.body, fontSize: 12, color: "#F6B45A" }}>{x.place ? fill(t.troll.proofPlace, { place: t.troll.places[x.place] }) : t.troll.proofPhoto}</Text> : null}
+                      {trollNeedsProof(x) ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.troll.proofLine, { proof: x.proof })}</Text> : null}
                     </View>
                     <Text style={{ fontFamily: font.bold, fontSize: 18, color: color.muted }}>›</Text>
                   </Pressable>

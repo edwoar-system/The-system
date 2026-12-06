@@ -295,7 +295,7 @@ export default function Shop({ user, player, onClose }) {
         <Unlock kind={t.shop.kinds[kind]} minutes={unlock.minutes} cost={unlock.cost} onClose={() => setUnlock(null)}
           onConfirm={() => buyAppTime(user.uid, kind, unlock.minutes, fill(t.shop.logTitle, { kind: t.shop.kinds[kind], min: unlock.minutes }))} />
       ) : null}
-      {trollFor ? <TrollPicker name={trollFor.card?.name ?? trollFor.name} coins={coins} onPick={pickTroll} onClose={() => setTrollFor(null)} /> : null}
+      {trollFor ? <TrollPicker name={trollFor.card?.name ?? trollFor.name} card={trollFor.card} coins={coins} onPick={pickTroll} onClose={() => setTrollFor(null)} /> : null}
           </SwipeBack>
     </Modal>
   );

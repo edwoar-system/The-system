@@ -14,8 +14,7 @@ import PenaltyZone, { PenaltyBar, ShieldNotice } from "./PenaltyZone";
 import { checkPenalty, dismissNotice } from "../lib/penalty";
 import { onNotificationTap, setupNotifications, syncNotifications } from "../lib/notify";
 import { offerNotifiedUrgent } from "../lib/urgent";
-import { settleTrolls, syncPublic, useTrolls } from "../lib/social";
-import { trollById, trollQueue, trollTitleFor } from "../game/social";
+import { settleTrolls, syncPublic } from "../lib/social";
 import { SKINS, activeAppTime } from "../game/shop";
 import { leftText } from "./Shop";
 import { ensureDay, setQuestCache } from "../lib/day";
@@ -76,24 +75,6 @@ function TabIcon({ id, active, c }) {
         </>
       ) : null}
     </Svg>
-  );
-}
-
-// An open troll quest: shown on every tab until it's done (with app blocking, your apps stay locked too).
-function TrollBanner({ troll, player, more, onPress }) {
-  const { font } = useTheme();
-  const insets = useSafeAreaInsets();
-  const x = trollById[troll.troll];
-  return (
-    <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, top: 0, paddingTop: insets.top }}>
-      <Pressable accessibilityRole="button" onPress={onPress}
-        style={({ pressed }) => ({ marginHorizontal: 10, marginTop: 4, paddingHorizontal: 14, paddingVertical: 10, gap: 2, borderWidth: 1, borderColor: "#F6B45A", backgroundColor: pressed ? "rgba(40,28,10,0.98)" : "rgba(20,14,6,0.97)" })}>
-        <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 2, color: "#F6B45A" }}>{t.troll.bannerKicker}</Text>
-        <Text numberOfLines={1} style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>
-          {fill(t.troll.banner, { title: trollTitleFor(x, player), name: troll.fromName })}{more > 0 ? `  ${fill(t.troll.bannerMore, { n: more })}` : ""}
-        </Text>
-      </Pressable>
-    </View>
   );
 }
 
@@ -202,8 +183,7 @@ function ShellBody({ user, state }) {
     if (player && dayDate !== boardKey(player)) ensureDay(user.uid).catch(() => {});
   }, [player, dayDate, user.uid]);
 
-  // Troll quests: a banner on every tab while one is open; and your sent ones pay your title's coins back.
-  const trollQ = trollQueue(useTrolls(user.uid));
+  // Troll quests you sent: pay your title's coins back (or all of them when one ran out).
   useEffect(() => { settleTrolls(user.uid).catch(() => {}); }, [user.uid]);
 
   // Your sound and vibration choice for every vibration and sound in the app.
@@ -273,8 +253,7 @@ function ShellBody({ user, state }) {
         {tab === "friends" ? (state.player ? <Friends user={user} player={state.player} /> : <Status user={user} {...state} />) : null}
         {tab === "settings" ? (state.player ? <Settings user={user} player={state.player} synced={state.synced} /> : <Status user={user} {...state} />) : null}
         </ErrorCatcher>
-        {!trollQ.active.length && activeAppTime(player) && !penaltyView ? <AppTimeBanner appTime={player.appTime} /> : null}
-        {trollQ.active.length && tab !== "quests" && !penaltyView ? <TrollBanner troll={trollQ.active[0]} player={player} more={trollQ.active.length + trollQ.waiting.length - 1} onPress={() => goTo({ tab: "quests" })} /> : null}
+        {activeAppTime(player) && !penaltyView ? <AppTimeBanner appTime={player.appTime} /> : null}
         {trail.length > 0 && !penaltyView ? <BackPill place={trail[trail.length - 1]} onPress={goBack} /> : null}
         {/* The first-start tip, on whichever tab a new player opens. */}
         {state.player ? <Welcome user={user} player={state.player} onDone={() => { setTrail([]); setTab("quests"); }} /> : null}
