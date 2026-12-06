@@ -16,7 +16,7 @@ import AsksSection from "./Asks";
 import { RankHex } from "./skillParts";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
 import { useTheme } from "../theme";
-import { SPONSOR_AMOUNTS, observerName, sponsorFriend, useObservers, watchFriend } from "../lib/observers";
+import { REACTIONS, SPONSOR_AMOUNTS, eventLine, observerName, reactFriend, sponsorFriend, useObservers, watchFriend } from "../lib/observers";
 import { shownTitle } from "../game/titles";
 import { showSystem } from "../lib/popup";
 import { t } from "../i18n";
@@ -167,6 +167,35 @@ function TrollSection({ me, myName, myCoins, trollsDone, friend }) {
   );
 }
 
+// React to a friend (once a day): an emotion they see under your title, like a Constellation's message.
+function ReactSection({ me, myTitle, friend }) {
+  const { color, font } = useTheme();
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(null);
+  async function send(emotion) {
+    setBusy(true);
+    try {
+      await reactFriend(me, myTitle, friend.uid, emotion);
+      tapFeel();
+      setSent(fill(t.observers.reacted, { line: eventLine({ kind: "react", emotion, title: myTitle }) }));
+    } catch (e) { setSent(e.message === "already" ? t.observers.reactedAlready : t.observers.reactFailed); } finally { setBusy(false); }
+  }
+  return (
+    <Section title={t.observers.reactTitle} sub={fill(t.observers.reactSub, { who: observerName(myTitle) })}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        {REACTIONS.map((r) => (
+          <Pressable key={r} accessibilityRole="button" disabled={busy || !!sent} onPress={() => send(r)}
+            style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: color.frame,
+              backgroundColor: pressed ? "rgba(255,255,255,0.12)" : "transparent", opacity: sent ? 0.4 : 1 })}>
+            <Text style={{ fontFamily: font.bold, fontSize: 13, color: "#FFFFFF" }}>{t.observers.reactNames[r]}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {sent ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.accent }}>{sent}</Text> : null}
+    </Section>
+  );
+}
+
 // Sponsor a friend: some of your coins, sent under your title.
 function SponsorSection({ me, myTitle, myCoins, friend }) {
   const { color } = useTheme();
@@ -212,7 +241,7 @@ function ObserverList({ uid, friends }) {
         <Pressable key={e.id} accessibilityRole="button" onPress={() => { tapFeel(); setShown((s) => ({ ...s, [e.id]: !s[e.id] })); }}
           style={{ minHeight: 48, justifyContent: "center", gap: 2, paddingTop: 8, borderTopWidth: 1, borderTopColor: color.line }}>
           <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, lineHeight: 18, color: color.text }}>
-            {`[${e.kind === "sponsor" ? fill(t.observers.sponsored, { who: observerName(e.title), n: e.amount }) : fill(t.observers.watching, { who: observerName(e.title) })}]`}
+            {`[${eventLine(e)}]`}
           </Text>
           <Text style={{ fontFamily: font.body, fontSize: 11, color: shown[e.id] ? color.accent : color.muted }}>
             {shown[e.id] ? fill(t.observers.itWas, { name: nameOf(e.from) }) : `${agoText(e.atMs)} · ${t.observers.tapToReveal}`}
@@ -293,6 +322,7 @@ export function FriendPage({ friend, me, myName, myTitle = null, myCoins = 0, tr
               <SysButton label={fill(t.duel.challenge, { name: friend.card?.name ?? friend.name ?? "" })} onPress={() => onChallenge(friend)} />
             </View>
           ) : null}
+          <ReactSection me={me} myTitle={myTitle} friend={friend} />
           <SponsorSection me={me} myTitle={myTitle} myCoins={myCoins} friend={friend} />
           <TrollSection me={me} myName={myName} myCoins={myCoins} trollsDone={trollsDone} friend={friend} />
           <View style={{ marginTop: 30, marginHorizontal: 14 }}>

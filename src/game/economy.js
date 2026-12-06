@@ -1,6 +1,6 @@
 // The coin and XP formula. Pure functions only, so the numbers are easy to test and tune.
 // Design: see the doc "The System — wat we willen" (Economie). Anchor (24 Nov): a good day, all main quests plus
-// 1–2 extra quests, ≈ 30 coins ≈ 30 minutes of a sealed app. Saving up over days buys longer sessions.
+// 1–2 extra quests, ≈ 40 coins (with the start bonus) ≈ 35 minutes of a sealed app. Saving up over days buys longer sessions.
 
 import { setupMinutes } from "./effort";
 
@@ -11,6 +11,9 @@ export const ECONOMY = {
   choiceMultiplier: 1.2,
   allMainsBonus: 0.2, // +20% of the day's main-quest coins when all mains are done
   repeatFalloff: [1, 0.7, 0.4, 0.2], // same quest type again on one day pays less
+  // Starting is the hardest part: every quest pays a start bonus on top, and never less than minCoins.
+  startCoins: 2,
+  minCoins: 3,
   xpPerEffortMinute: 1,
   dailyScreenTimeTarget: 30, // minutes; tune after 1–2 weeks of real data
 };
@@ -24,11 +27,11 @@ export function repeatFactor(timesAlreadyToday) {
 // mountain: your personal factor for this kind of quest (questionnaire): what's hard for you pays more.
 // minutes include the getting-ready time (game/effort.js) when the quest has a skill with setup.
 export function questCoins({ minutes, difficulty = "normal", urgent = false, choice = false, timesAlreadyToday = 0, mountain = 1, skill, setup }) {
-  let c = (minutes + setupMinutes({ skill, setup })) * ECONOMY.coinsPerEffortMinute * (ECONOMY.difficulty[difficulty] ?? 1) * mountain;
+  let c = ECONOMY.startCoins + (minutes + setupMinutes({ skill, setup })) * ECONOMY.coinsPerEffortMinute * (ECONOMY.difficulty[difficulty] ?? 1) * mountain;
   if (urgent) c *= ECONOMY.urgentMultiplier;
   if (choice) c *= ECONOMY.choiceMultiplier;
-  c *= repeatFactor(timesAlreadyToday);
-  return Math.max(1, Math.round(c));
+  const r = repeatFactor(timesAlreadyToday);
+  return Math.max(1, Math.round(ECONOMY.minCoins * r), Math.round(c * r));
 }
 
 export function questXp({ minutes, difficulty = "normal", timesAlreadyToday = 0, skill, setup }) {
