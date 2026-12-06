@@ -32,7 +32,7 @@ import Evening from "./Evening";
 import BestSelf from "./BestSelf";
 import { JOURNAL_FROM_HOUR, journaledToday, tomorrowNote } from "../game/journal";
 import Hud from "./Hud";
-import { courseForSkill } from "../game/courses";
+import { questPlace } from "../game/courses";
 import { needsWelcome } from "./Welcome";
 import FirstQuests from "./FirstQuests";
 import Todos from "./Todos";
@@ -447,7 +447,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   // Opens a quest. A quest done in a course (Japanese: the next set) goes straight to that course.
   function openQuest(x) {
     const q = getQuest(x.id);
-    const course = !x.done && q && !q.trial && !(q.tier > 0) ? courseForSkill(q.skill) : null;
+    const course = !x.done && q && !q.trial && !(q.tier > 0) && !q.school ? questPlace(q.skill) : null;
     if (course && onOpenCourse) { onOpenCourse(course.id, null); return; }
     setSheet(x);
   }

@@ -1775,6 +1775,7 @@ export default {
     start: "START THE COURSE",
     resume: "CONTINUE THE COURSE ({n} of {of} cards)",
     openCourse: "OPEN THE COURSE",
+    openPhilosophy: "OPEN PHILOSOPHY",
   },
   crash: {
     kicker: "[ SYSTEM ERROR ]",

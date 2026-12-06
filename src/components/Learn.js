@@ -237,7 +237,8 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
   useEffect(() => {
     if (!focusCourse) return;
     clearTimeout(focusTimer.current);
-    focusTimer.current = setTimeout(() => { setCourse(focusCourse); doneRef.current?.(); }, 600);
+    // "philosophy-home" = the Philosophy screen (a philosophy quest: read the next page), else a course.
+    focusTimer.current = setTimeout(() => { if (focusCourse === "philosophy-home") setPage({ kind: "philoList" }); else setCourse(focusCourse); doneRef.current?.(); }, 600);
   }, [focusCourse]);
   useEffect(() => () => clearTimeout(focusTimer.current), []);
   const [quote, setQuote] = useState(null);

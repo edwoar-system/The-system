@@ -943,6 +943,13 @@ COURSES.push({ id: "philosophy", name: "Philosophy: key words and thinkers", ski
 
 export const courseById = Object.fromEntries(COURSES.map((c) => [c.id, c]));
 export const courseForSkill = (skill) => COURSES.find((c) => c.skill === skill) ?? null;
+// Where a quest of this skill is done: the language courses ARE the quest ("learn the next set"); a philosophy
+// quest is a reading (the Philosophy screen, not the flashcards); coding quests are your own projects (no redirect).
+export function questPlace(skill) {
+  if (skill === "philosophy") return { id: "philosophy-home" };
+  if (skill === "coding") return null;
+  return courseForSkill(skill);
+}
 
 // ---- Progress rules ----
 // progress = { passed: { setId: dayNum }, cards: { itemId: [box, dueDay] } }

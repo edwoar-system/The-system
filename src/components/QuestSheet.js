@@ -14,7 +14,7 @@ import { Coins, Frame, Label, SysButton } from "./sys";
 import { swapPrice } from "../game/shop";
 import { isHard } from "../game/hard";
 import { setupMinutes } from "../game/effort";
-import { courseForSkill } from "../game/courses";
+import { questPlace } from "../game/courses";
 import { todayKey } from "../game/quests";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
@@ -217,8 +217,8 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
             </View>
 
             {/* A language with a course: the quest is done in the course (passing a set finishes it). */}
-            {!done && !q.trial && !(q.tier > 0) && onOpenCourse && courseForSkill(q.skill) ? (
-              <SysButton label={t.course.openCourse} onPress={() => onOpenCourse(courseForSkill(q.skill).id)} />
+            {!done && !q.trial && onOpenCourse && questPlace(q.skill) ? (
+              <SysButton label={q.skill === "philosophy" ? t.course.openPhilosophy : t.course.openCourse} onPress={() => onOpenCourse(questPlace(q.skill).id)} />
             ) : null}
 
             {/* What the quest does for you, and the 2-minute version for days without time or energy. */}
