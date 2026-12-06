@@ -34,7 +34,11 @@ import { applyMoves } from "../game/moves";
 import { UNDO_MIN, UNDO_SKIP, undoState } from "../game/undo";
 import { MAX_PASSES } from "../game/pass";
 import { behindSkills, recordActivity } from "../game/activity";
-import { backEasy, hurts, injuredMuscles, keepStreak, noSport, sickMains, sickNow } from "../game/sick";
+import { keepStreak, sickNow } from "../game/sick";
+import { applyBoardRules, easyStartOn, partsOf, smallOn } from "../game/boardRules";
+import { rehabQuest } from "../game/injury";
+import { challengeQuest, markDay } from "../game/challenges";
+import { t as words } from "../i18n";
 
 export const MAX_GUILD_QUESTS = 6;
 
@@ -53,6 +57,8 @@ export function getQuest(id, player = null) {
   if (id.startsWith("d:")) return dutyQuest(id);
   if (id.startsWith("cb:")) return comebackQuest(id);
   if (id.startsWith("did:")) return didQuest(id);
+  if (id.startsWith("rh:")) return rehabQuest(id, words.injury);
+  if (id.startsWith("ch:") || id.startsWith("chs:")) return challengeQuest(id, player ?? playerCache, words.challenge);
   // Your own side quests: something from "This week", or a to-do.
   if (id.startsWith("wk:")) {
     const x = ((player ?? playerCache)?.week?.items ?? []).find((i) => `wk:${i.id}` === id);
@@ -134,30 +140,28 @@ export function newDay(player, uid) {
   // Something you planned for today in "This week" (free text) takes its place.
   const weekNow = weekToday(player);
   const weekText = weekNow.find((x) => !x.skill);
-  // Sick mode (game/sick.js): recovery quests, or your normal board without what hurts and smaller;
-  // the first days back are smaller too.
-  const sick = sickNow(player) ? player.sick : null;
-  const recovery = sickMains(sick);
-  const injured = injuredMuscles(sick?.where);
-  const okSick = (id) => !hurts(getQuest(id, player), injured) && !(noSport(sick) && ["STR", "AGI"].includes(getQuest(id, player)?.stat));
-  const board = recovery ?? (sick || backEasy(player, date) ? (() => { const b = mains.filter(okSick).slice(0, 2); return b.length ? b : ["g:water"]; })() : mains);
-  const side = sick ? null : weekText ? `wk:${weekText.id}` : liked.size ? pickSideQuest({ date, uid, liked, tired, avoid: mains }) : null;
+  // Guild quests you planned for this weekday (weekly plan) or this week: on the board already.
+  const plannedGuild = [...new Set([...plannedOn(player, new Date()).map((x) => x.skill), ...weekNow.filter((x) => x.skill).map((x) => x.skill)])].map((skill) => {
+    const byRank = tierForRank(skillView(skill, player?.skills?.[skill]).rank);
+    const tier = Math.max(0, Math.min(2, byRank));
+    return tier && guildQuest(`g:${skill}:${tier}`) ? `g:${skill}:${tier}` : `g:${skill}`;
+  }).filter((id) => guildQuest(id));
+  const sideRaw = sickNow(player) ? null : weekText ? `wk:${weekText.id}` : liked.size ? pickSideQuest({ date, uid, liked, tired, avoid: mains }) : null;
+  // The board's rules (game/boardRules.js): sick, injuries, a challenge, the easy start, small quests.
+  const ruled = applyBoardRules({ mains, side: sideRaw, guild: plannedGuild, programs }, { player, date, getQuest });
+  const side = ruled.side;
   return {
     date,
     start: { id: "start", done: false },
     end: { id: "end", done: false },
-    mains: board.map((id) => ({ id, done: false })),
-    ...(sick ? { sick: true } : {}),
+    mains: ruled.mains.map((id) => ({ id, done: false })),
+    ...(sickNow(player) ? { sick: true } : {}),
+    ...(ruled.notes.length ? { rules: ruled.notes } : {}),
+    ...(ruled.small ? { small: true } : {}),
     ...(side ? { side: { id: side, done: false } } : {}),
     ...(gym ? { gym: { planned: gym.planned, index: gym.index, swapped: gym.swapped, allTired: !!gym.allTired } } : {}),
-    // Skills you planned for this weekday (weekly plan) are on the board already, like a quest you asked for.
-    guild: [...new Set([...plannedOn(player, new Date()).map((x) => x.skill), ...weekNow.filter((x) => x.skill).map((x) => x.skill)])].map((skill) => {
-      const byRank = tierForRank(skillView(skill, player?.skills?.[skill]).rank);
-      const tier = Math.max(0, Math.min(2, byRank));
-      const id = tier && guildQuest(`g:${skill}:${tier}`) ? `g:${skill}:${tier}` : `g:${skill}`;
-      return guildQuest(id) && !recovery && okSick(id) ? { id, done: false, planned: true } : null;
-    }).filter(Boolean),
-    programs: recovery || noSport(sick) ? [] : programs.map((id) => ({ id, done: false })),
+    guild: ruled.guild.map((id) => ({ id, done: false, planned: true })),
+    programs: ruled.programs.map((id) => ({ id, done: false })),
     typeCounts: {},
     mainCoins: 0,
     bonusPaid: false,
@@ -328,6 +332,20 @@ export async function tickStart(uid, part, which = "start") {
   });
 }
 
+// Long quests in parts (game/boardRules.js partsOf): one more part done. Returns { k, n } (k = parts done now).
+export async function markPart(uid, questId) {
+  const ref = doc(db, "players", uid);
+  return runTransaction(db, async (tx) => {
+    const player = (await tx.get(ref)).data() ?? {};
+    const day = player.day?.date === boardKey(player) ? player.day : null;
+    if (!day) throw new Error("no-day");
+    const n = partsOf(getQuest(questId, player));
+    const k = Math.min(n, (day.parts?.[questId] ?? 0) + 1);
+    tx.set(ref, { day: asReplace(player.day, { ...day, parts: { ...(day.parts ?? {}), [questId]: k } }), updatedAt: serverTimestamp() }, { merge: true });
+    return { k, n };
+  });
+}
+
 // The morning check-in: how you slept, what today is, whether there's time for the morning quests, your plan.
 export async function saveCheckin(uid, checkin) {
   const ref = doc(db, "players", uid);
@@ -340,7 +358,9 @@ export async function saveCheckin(uid, checkin) {
     // Phone-free first hour chosen now: it becomes a main quest (if last night's commitment didn't put it there).
     const { nophone, ...kept } = rest;
     const mains = nophone && !day.mains.some((m) => m.id === "nophone") ? [...day.mains, { id: "nophone", done: false }] : day.mains;
-    tx.set(ref, { day: asReplace(player.day, { ...day, mains, goals, checkin: { ...kept, ...(nophone ? { nophone: true } : {}), at: Date.now() } }), updatedAt: serverTimestamp() }, { merge: true });
+    // A rough morning (feeling 1 or 2 out of 5): today the quests start small (game/boardRules.js smallOn).
+    const rough = kept.feel != null && kept.feel <= 2;
+    tx.set(ref, { day: asReplace(player.day, { ...day, mains, goals, ...(rough ? { small: true, rough: true } : {}), checkin: { ...kept, ...(nophone ? { nophone: true } : {}), at: Date.now() } }), updatedAt: serverTimestamp() }, { merge: true });
   });
 }
 
@@ -364,6 +384,8 @@ export async function commitTomorrow(uid, on) {
 
 // The tiny version of a quest pays this share of the full reward.
 export const TINY_FACTOR = 0.3;
+// On a small day (easy start, "small quests", a rough morning) the small version IS the quest: it pays more.
+export const SMALL_FACTOR = 0.6;
 
 // Puts a guild quest on today's board.
 export async function acceptQuest(uid, questId) {
@@ -488,7 +510,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
     const times = day.typeCounts[q.type] ?? 0;
     // Trial parts pay EXP but no coins: the rank is the reward, and a high placement shouldn't flood you with coins.
     // The tiny version (2-minute rule) counts as done, so the habit and streak live, but pays less.
-    const tinyF = opts.tiny ? TINY_FACTOR : 1;
+    const tinyF = opts.tiny ? (smallOn(player, day) ? SMALL_FACTOR : TINY_FACTOR) : 1;
     const coins = slot === "trial" ? 0 : Math.round(questCoins({ ...q, timesAlreadyToday: times, mountain: mountainFactor(player.profile, q.type) }) * tinyF);
     // Status effects (hydrated, well-rested, bad sleep…) move EXP by up to 15%.
     const xp = Math.round(questXp({ ...q, timesAlreadyToday: times }) * effectFactor(player) * tinyF);
@@ -522,6 +544,14 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       // Streak = days in a row with every main quest done.
       streak = nextStreak(player, day.date);
       lastAllMainsDate = day.date;
+    }
+    // Easy start (game/boardRules.js): every full day brings the real quests closer.
+    const easyUp = lastAllMainsDate === day.date && (player.lastAllMainsDate ?? null) !== day.date && easyStartOn(player) ? { easyDays: (player.easyDays ?? 0) + 1 } : null;
+    // A challenge day counts when every challenge item on the board is done (game/challenges.js).
+    let challengeUp = null;
+    if (q.challenge && !q.support && player.challenge && !player.challenge.done?.[day.date]) {
+      const doneIds = new Set([...day.mains, ...(day.guild ?? [])].filter((x) => x.done).map((x) => x.id));
+      if (player.challenge.items.every((it) => doneIds.has(`ch:${it.id}`) || !day.mains.some((m) => m.id === `ch:${it.id}`))) challengeUp = { challenge: markDay(player.challenge, day.date) };
     }
 
     // Now and then a clear drops loot on top (game/loot.js); at most a few a day.
@@ -596,6 +626,8 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       ...(q.gymDay != null && player.gym?.days?.length ? { gym: { next: (q.gymDay + 1) % player.gym.days.length } } : {}),
       ...(duties ? { duties } : {}),
       ...(programs ? { programs } : {}),
+      ...(easyUp ?? {}),
+      ...(challengeUp ?? {}),
       ...(actUp ?? {}),
       ...(movesUp ? { moves: { ...(player.moves ?? {}), [q.skill]: movesUp.next } } : {}),
       ...(skillUp?.xp ? { skillBest: { ...(player.skillBest ?? {}), [q.skill]: skillUp.rank } } : {}),

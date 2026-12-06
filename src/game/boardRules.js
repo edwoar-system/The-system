@@ -1,0 +1,113 @@
+// The board's rules in one place: what a situation takes off today's board and what it puts on.
+// lib/day.js `newDay` picks the usual board (your skills, goals, gym day, duties, comeback…) and then runs it
+// through these, in this order. Each rule that changed something leaves a note (day.rules) so the board can
+// say why it looks the way it does.
+//   1. sick        recovery quests, or the board without what hurts and at most 2 (game/sick.js); a side quest
+//                  and programs only when you're not resting
+//   2. injuries    no quests that load an injured part; gentle mobility for it on top (game/injury.js);
+//                  a bad one keeps the rest to 2
+//   3. challenge   only the challenge, what supports it, your duties and rehab (game/challenges.js)
+//   4. easy start  new players: at most 3 quests, shown as their small 2-minute version first, no side quest,
+//                  until they've had EASY_DAYS days with every main quest done
+//   5. small       "Small quests" in Settings, or a rough morning (check-in 1–2): small versions first
+// Pure: `getQuest` comes in through ctx (lib/day.js), so nothing here touches the database.
+import { backEasy, hurts, injuredMuscles, noSport, sickMains, sickNow } from "./sick";
+import { activeInjuries } from "./injury";
+import { activeChallenge, challengeDay, challengeIds } from "./challenges";
+
+export const EASY_DAYS = 5; // full days (every main done) before the easy start ends
+export const EASY_MAINS = 3;
+// Taster quests in the easy start: with fewer than 3 skills picked, one quest a day is something new that fits
+// what the player wants (profile.aim, asked on the first quests). Liked it? "Allow quests" keeps it.
+export const AIM_SKILLS = {
+  school: ["study", "reading", "walk", "journal", "meditation", "stretch"],
+  health: ["walk", "stretch", "water", "sleep", "meditation", "cook"],
+  fit: ["pushups", "running", "core", "stretch", "walk", "pullups"],
+  skills: ["juggling", "cube", "chess", "japanese", "music", "cook"],
+  all: ["walk", "reading", "pushups", "juggling", "meditation", "cook"],
+};
+const hash = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+
+// New players start easy: profile.start = "easy" (set on the first quests), until EASY_DAYS full days.
+export const easyStartOn = (player) => player?.profile?.start === "easy" && (player?.easyDays ?? 0) < EASY_DAYS;
+export const smallOn = (player, day) => easyStartOn(player) || !!player?.profile?.small || !!day?.small;
+
+// board = { mains: [ids], side: id | null, guild: [ids], programs: [ids] } → the same, plus notes.
+export function applyBoardRules(board, { player, date, getQuest }) {
+  const q = (id) => getQuest(id, player);
+  const notes = [];
+  let { mains, side, guild, programs } = board;
+
+  // 1. Sick
+  const sick = sickNow(player) ? player.sick : null;
+  const recovery = sickMains(sick);
+  const sore = injuredMuscles(sick?.where);
+  const okSick = (id) => !hurts(q(id), sore) && !(noSport(sick) && ["STR", "AGI"].includes(q(id)?.stat));
+  if (recovery) { mains = recovery; notes.push({ id: "sick" }); }
+  else if (sick || backEasy(player, date)) {
+    const m = mains.filter(okSick).slice(0, 2);
+    mains = m.length ? m : ["g:water"];
+    notes.push({ id: sick ? "sick" : "back" });
+  }
+  if (sick) side = null;
+  guild = guild.filter((id) => !recovery && okSick(id));
+  if (recovery || noSport(sick)) programs = [];
+
+  // 2. Injuries (while not resting sick)
+  const inj = recovery ? [] : activeInjuries(player);
+  if (inj.length) {
+    const parts = [...new Set(inj.map((x) => x.part))];
+    const muscles = injuredMuscles(parts);
+    const ok = (id) => id.startsWith("rh:") || !hurts(q(id), muscles);
+    const kept = mains.filter(ok);
+    const removed = mains.length - kept.length;
+    const bad = inj.some((x) => x.level === "bad");
+    const rehab = parts.slice(0, 2).map((p) => `rh:${p}`).filter((id) => !kept.includes(id));
+    mains = [...rehab, ...(bad ? kept.slice(0, 2) : kept)];
+    if (side && !ok(side)) side = null;
+    guild = guild.filter(ok);
+    programs = programs.filter(ok);
+    notes.push({ id: "injury", parts, removed, bad });
+  }
+
+  // 3. Challenge
+  const ch = recovery ? null : activeChallenge(player, date);
+  if (ch) {
+    const muscles = injuredMuscles(inj.map((x) => x.part));
+    const items = challengeIds(ch).filter((id) => !hurts(q(id), muscles));
+    const keep = mains.filter((id) => id.startsWith("d:") || id.startsWith("rh:"));
+    mains = [...items, ...keep.filter((id) => !items.includes(id))];
+    side = null;
+    programs = [];
+    notes.push({ id: "challenge", name: ch.name, day: challengeDay(ch, date), of: ch.days });
+  }
+
+  // 4. Easy start (new players), 5. small quests (Settings)
+  const easy = !recovery && !ch && easyStartOn(player);
+  const small = !recovery && !ch && !easy && !!player?.profile?.small;
+  if (easy || small) {
+    mains = mains.slice(0, EASY_MAINS);
+    if (easy) side = null;
+    notes.push({ id: easy ? "easy" : "small", left: easy ? EASY_DAYS - (player?.easyDays ?? 0) : null });
+    const picked = player?.profile?.picked ?? [];
+    const pool = (AIM_SKILLS[player?.profile?.aim] ?? AIM_SKILLS.all).filter((k) => !picked.includes(k) && q(`g:${k}`) && !mains.includes(`g:${k}`));
+    if (easy && picked.length < 3 && pool.length) {
+      const taster = `g:${pool[hash(`${date}:${player?.easyDays ?? 0}`) % pool.length]}`;
+      mains = mains.length >= EASY_MAINS ? [...mains.slice(0, EASY_MAINS - 1), taster] : [...mains, taster];
+      notes.push({ id: "taster", quest: taster });
+    }
+  }
+
+  return { mains, side, guild, programs, notes, small: easy || small };
+}
+
+// Many small quests feel lighter than one big one: a quest of 30 minutes or more is done in parts of about
+// 15 minutes (at most 4), ticked one by one (day.parts[questId] = parts done); the last part completes it.
+// Not for timed tests, gym days, program sessions, challenges or anything you planned yourself.
+export function partsOf(q) {
+  if (!q || q.trial || q.own || q.type === "challenge" || q.support) return 1;
+  if (String(q.id ?? "").match(/^(gs|p|t|d|did|wk|todo|rh|ch|chs):/)) return 1;
+  const m = q.minutes ?? 0;
+  return m >= 30 ? Math.min(4, Math.round(m / 15)) : 1;
+}
+export const partMinutes = (q) => Math.round((q?.minutes ?? 0) / partsOf(q));

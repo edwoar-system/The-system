@@ -5,7 +5,7 @@ import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-nativ
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FIRST_COINS, FIRST_QUESTS, FIRST_TOTAL, firstCleared, firstToPay } from "../game/firstQuests";
 import { claimFirst, skipFirst } from "../lib/firstQuests";
-import { setPlayerName } from "../lib/player";
+import { setAim, setPlayerName } from "../lib/player";
 import { showSystem } from "../lib/popup";
 import { clearFeel, tapFeel } from "../lib/haptics";
 import Tune, { saveDayDefaults } from "./Tune";
@@ -117,6 +117,20 @@ export default function FirstQuests({ user, player, onOpenAssess }) {
         </StepPage>
       ) : null}
       {open === "busy" ? <Schedule user={user} player={player} onClose={() => setOpen(null)} /> : null}
+      {open === "aim" ? (
+        <StepPage title={t.aim.title} onClose={() => setOpen(null)}>
+          <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.muted }}>{t.aim.why}</Text>
+          {Object.keys(t.aim.options).map((k) => {
+            const on = player.profile?.aim === k;
+            return (
+              <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { tapFeel(); setAim(user.uid, k).catch(() => {}); }}
+                style={{ minHeight: 52, paddingHorizontal: 14, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.25)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: on ? "#FFFFFF" : color.text }}>{t.aim.options[k]}</Text>
+              </Pressable>
+            );
+          })}
+        </StepPage>
+      ) : null}
     </View>
   );
 }

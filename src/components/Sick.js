@@ -10,6 +10,7 @@ import { doneFeel, tapFeel } from "../lib/haptics";
 import { BODY_PARTS, DOCTOR_DAYS, SICK_KINDS, SICK_LEVELS, noSport, sickDays, sickNow } from "../game/sick";
 import { todayKey } from "../game/quests";
 import { useTheme } from "../theme";
+import { InjurySheet } from "./Injury";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -55,6 +56,7 @@ export function SickSheet({ user, player, onClose }) {
   const [where, setWhere] = useState(now?.where ?? []);
   const [level, setLevel] = useState(now?.level ?? null);
   const [busy, setBusy] = useState(false);
+  const [injuries, setInjuries] = useState(false);
   const ready = kind && level && (kind !== "injury" || where.length);
   const effects = kind && level ? [
     t.sick.fx.safe,
@@ -77,6 +79,9 @@ export function SickSheet({ user, player, onClose }) {
             </Pressable>
             <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 26, color: "#FFFFFF" }}>{now ? fill(t.sick.titleOn, { n: sickDays(player, todayKey()) }) : t.sick.title}</Text>
             <Text style={{ ...text, color: color.muted }}>{now ? t.sick.subOn : t.sick.sub}</Text>
+            <Pressable accessibilityRole="button" onPress={() => setInjuries(true)} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.injury.fromSick}</Text>
+            </Pressable>
             {now ? (
               <Frame cut={10} contentStyle={{ padding: 14, gap: 10 }}>
                 <SickNotes player={player} />
@@ -106,6 +111,7 @@ export function SickSheet({ user, player, onClose }) {
           </ScrollView>
         </View>
       </SwipeBack>
+      {injuries ? <InjurySheet user={user} player={player} onClose={() => setInjuries(false)} /> : null}
     </Modal>
   );
 }

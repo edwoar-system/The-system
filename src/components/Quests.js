@@ -42,6 +42,9 @@ import ActivityWeek from "./ActivityWeek";
 import PhiloMorning from "./PhiloMorning";
 import MorningCourse from "./MorningCourse";
 import { SickCard } from "./Sick";
+import { InjuryCard } from "./Injury";
+import { BoardWhy, ChallengeCard } from "./Challenges";
+import { partMinutes, partsOf } from "../game/boardRules";
 import WeekCard, { SidePicker } from "./Week";
 import { needsFirst } from "../game/firstQuests";
 import MorningCheckin from "./MorningCheckin";
@@ -140,7 +143,7 @@ function NowCard({ questId, time, nowHour, reward, quickItem, quick, notice, bus
         <Pressable accessibilityRole="button" accessibilityHint={t.board.openHint} onPress={onStart} style={({ pressed }) => ({ flex: 1, gap: 4, opacity: pressed ? 0.7 : 1 })}>
           <Text style={{ fontFamily: font.bold, fontSize: 19, lineHeight: 24, color: "#FFFFFF" }}>{q.title}</Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{`${t.quests.difficulty[q.difficulty]} · ${fill(t.now.minutes, { n: q.minutes })}`}</Text>
+            <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{`${t.quests.difficulty[q.difficulty]} · ${fill(t.now.minutes, { n: q.minutes })}${partsOf(q) > 1 ? ` · ${fill(t.parts.line, { n: partsOf(q), m: partMinutes(q) })}` : ""}`}</Text>
             <Coins value={reward.coins} sign="+" size={14} />
             <Text style={{ fontFamily: font.num, fontSize: 14, color: color.accent }}>{`+${reward.xp} ${t.status.exp}`}</Text>
           </View>
@@ -530,7 +533,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
             onStart={() => openQuest({ id: nowQuest.id, slot: "main", done: false })} onDone={() => complete(nowQuest.id, "main")} onQuick={() => nowQuick(nowQuest.id)} />
         ) : null}
 
-        <View style={{ marginHorizontal: 14, marginTop: 10, gap: 8 }}><DuelNotice user={user} player={player} /><SickCard user={user} player={player} /><PhiloMorning user={user} player={player} /><MorningCourse user={user} player={player} /><ActivityWeek user={user} player={player} /></View>
+        <View style={{ marginHorizontal: 14, marginTop: 10, gap: 8 }}><DuelNotice user={user} player={player} /><SickCard user={user} player={player} /><InjuryCard user={user} player={player} /><ChallengeCard user={user} player={player} /><PhiloMorning user={user} player={player} /><MorningCourse user={user} player={player} /><ActivityWeek user={user} player={player} /></View>
         <TodayGoals user={user} day={day} />
         {day.checkin?.plan && !(day.goals ?? []).length ? (
           <Text style={{ marginTop: 10, marginHorizontal: 18, fontFamily: font.bodyMedium, fontSize: 13, color: color.text }}>
@@ -574,6 +577,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
               {mainsDone}<Text style={{ fontSize: 14, color: color.muted }}> / {day.mains.length}</Text>
             </Text>
           </View>
+          {day.rules?.length ? <View style={{ paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: color.line }}><BoardWhy day={day} /></View> : null}
           {mainsDone < day.mains.length && askMore && extraCost != null ? (
             <View style={{ gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.line, backgroundColor: "rgba(255,90,107,0.07)" }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: "#FF8A97" }}>{t.board.moreTimeAsk}</Text>

@@ -4,7 +4,7 @@ import { Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View } from
 import Svg, { Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GUILD, byName, skillById } from "../game/guild";
-import { STATS } from "../game/quests";
+import { STATS, todayKey } from "../game/quests";
 import { dayNum, skillView } from "../game/skills";
 import Guild from "./Guild";
 import SkillPage from "./SkillPage";
@@ -23,6 +23,8 @@ import { searchText, similarSkills } from "../game/custom";
 import AddSkill from "./AddSkill";
 import Assess from "./Assess";
 import SwipeBack from "./SwipeBack";
+import { ChallengeSheet } from "./Challenges";
+import { challengeDay, daysDone } from "../game/challenges";
 const FILTERS = ["all", "new", "trained", "rust", "liked"];
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
@@ -51,6 +53,7 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
   // Opens a moment later, so the window you came from has closed first (two at once crashes the iPhone app).
   const focusTimer = useRef(null);
   const [open, setOpen] = useState(null);
+  const [challengesOpen, setChallengesOpen] = useState(false);
   useEffect(() => {
     if (!focusSkill) return;
     const f = focusSkill;
@@ -130,6 +133,14 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
         </View>
 
         <View style={{ marginTop: 18 }}><ProgramsSection user={user} player={player} /></View>
+        {/* Challenges: a few things every day for a set number of days (game/challenges.js). */}
+        <Pressable accessibilityRole="button" onPress={() => setChallengesOpen(true)} style={({ pressed }) => ({ marginTop: 14, opacity: pressed ? 0.8 : 1 })}>
+          <Frame cut={12} contentStyle={{ padding: 16, gap: 6 }}>
+            <Label tone={color.gold}>{t.challenge.title.toUpperCase()}</Label>
+            <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{player.challenge?.name ? fill(t.challenge.cardLine, { name: player.challenge.name, day: Math.min(player.challenge.days, challengeDay(player.challenge, todayKey())), of: player.challenge.days, done: daysDone(player.challenge) }) : t.challenge.sub}</Text>
+          </Frame>
+        </Pressable>
+        {challengesOpen ? <ChallengeSheet user={user} player={player} onClose={() => setChallengesOpen(false)} /> : null}
 
         <Pressable accessibilityRole="button" onPress={() => setAssessing(true)}
           style={({ pressed }) => ({ marginTop: 12, marginBottom: 10, minHeight: 52, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderColor: color.purple, backgroundColor: pressed ? "rgba(168,126,255,0.2)" : "rgba(168,126,255,0.08)" })}>

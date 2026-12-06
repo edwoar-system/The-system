@@ -6,6 +6,8 @@ import { partsDone } from "./profile";
 export const FIRST_COINS = 5;
 export const FIRST_QUESTS = [
   { id: "name", done: (p) => !!p?.name },
+  // What they want from it (school, feeling better, fitness, skills): sets the easy start and its taster quests.
+  { id: "aim", done: (p) => !!p?.profile?.aim },
   { id: "skills", done: (p) => partsDone(p?.profile).interests },
   { id: "activity", done: (p) => partsDone(p?.profile).activity },
   { id: "day", done: (p) => partsDone(p?.profile).day },

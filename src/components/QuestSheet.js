@@ -3,7 +3,8 @@ import { boardKey } from "../game/penalty";
 import { useEffect, useState } from "react";
 import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { TINY_FACTOR, completeQuest, currentDay, getQuest, rewardPreview, swapMain, undoLastQuest, dropSkill } from "../lib/day";
+import { SMALL_FACTOR, TINY_FACTOR, completeQuest, currentDay, getQuest, markPart, rewardPreview, swapMain, undoLastQuest, dropSkill } from "../lib/day";
+import { partMinutes, partsOf, smallOn } from "../game/boardRules";
 import { undoState } from "../game/undo";
 import { skillById } from "../game/guild";
 import { interestSkills } from "../game/profile";
@@ -28,6 +29,7 @@ import WordOfDay, { WordCard } from "./WordOfDay";
 import { wordOfDay } from "../game/words";
 import { goalFor } from "../game/goals";
 import KeyboardFit from "./KeyboardFit";
+import QuestsToggle from "./QuestsToggle";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const ROMAN = ["I", "II", "III"];
@@ -133,6 +135,17 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
   const typed = Number(String(typedMin).replace(",", "."));
   const seconds = typed > 0 ? Math.round(typed * 60) : timerSeconds;
   const day = currentDay(player, user.uid);
+  // Small days (easy start, "small quests", a rough morning): the small version comes first and pays more.
+  const small = smallOn(player, day) && slot === "main" && !!q?.tiny;
+  // Long quests in parts of about 15 minutes (game/boardRules.js): ticked one by one, the last one completes it.
+  const nParts = isMain && !done ? partsOf(q) : 1;
+  const partsDone = day?.parts?.[questId] ?? 0;
+  async function part() {
+    if (partsDone + 1 >= nParts) { complete(); return; }
+    setBusy(true);
+    setError(null);
+    try { await markPart(user.uid, questId); tapFeel(); } catch { setError(t.sheet.failed); } finally { setBusy(false); }
+  }
   const reward = rewardPreview(day, questId, player.profile);
   const skill = q.skill ? skillById[q.skill] : null;
   const v = q.skill && skill ? skillView(q.skill, player.skills?.[q.skill]) : null;
@@ -226,14 +239,32 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
             ); })() : null}
 
             {!done && q.tiny && slot === "main" ? (
-              <View style={{ gap: 8, padding: 12, borderWidth: 1, borderColor: "rgba(159,203,255,0.22)" }}>
-                <Label>{t.sheet.tinyTitle}</Label>
-                <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 20, color: "#FFFFFF" }}>{q.tiny}</Text>
-                <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{fill(t.sheet.tinySub, { p: Math.round(TINY_FACTOR * 100) })}</Text>
+              <View style={{ gap: 8, padding: 12, borderWidth: 1, borderColor: small ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: small ? "rgba(159,203,255,0.08)" : "transparent" }}>
+                <Label tone={small ? color.hi : undefined}>{small ? t.small.title : t.sheet.tinyTitle}</Label>
+                <Text style={{ fontFamily: font.bodyMedium, fontSize: small ? 16 : 14, lineHeight: small ? 23 : 20, color: "#FFFFFF" }}>{q.tiny}</Text>
+                <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{small ? `${day?.rough ? `${t.small.lowDay} ` : ""}${t.small.sub}` : fill(t.sheet.tinySub, { p: Math.round(TINY_FACTOR * 100) })}</Text>
                 <Pressable accessibilityRole="button" disabled={busy} onPress={() => complete(true)}
-                  style={({ pressed }) => ({ minHeight: 42, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.2)" : "transparent" })}>
-                  <Text style={{ fontFamily: font.bold, fontSize: 12, letterSpacing: 1.5, color: "#FFFFFF" }}>{t.sheet.tinyDone}</Text>
+                  style={({ pressed }) => ({ minHeight: small ? 48 : 42, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.2)" : small ? "rgba(159,203,255,0.12)" : "transparent" })}>
+                  <Text style={{ fontFamily: font.bold, fontSize: 12, letterSpacing: 1.5, color: "#FFFFFF" }}>{small ? t.small.do : t.sheet.tinyDone}</Text>
                 </Pressable>
+                {small ? <Text style={{ fontFamily: font.body, fontSize: 11, color: color.muted }}>{fill(t.sheet.tinySub, { p: Math.round(SMALL_FACTOR * 100) })}</Text> : null}
+              </View>
+            ) : null}
+            {!done && (day?.rules ?? []).some((n) => n.id === "taster" && n.quest === questId) && q.skill ? (
+              <View style={{ gap: 6, padding: 12, borderWidth: 1, borderColor: "rgba(240,196,92,0.4)" }}>
+                <Label tone={color.gold}>{t.small.tryTitle}</Label>
+                <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{t.small.tryLine}</Text>
+                <QuestsToggle user={user} player={player} skill={q.skill} />
+              </View>
+            ) : null}
+            {nParts > 1 ? (
+              <View style={{ gap: 8, padding: 12, borderWidth: 1, borderColor: "rgba(168,126,255,0.35)" }}>
+                <Label tone={color.purple}>{fill(t.parts.progress, { k: Math.min(nParts, partsDone + 1), n: nParts })}</Label>
+                <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{fill(t.parts.sub, { m: partMinutes(q) })}</Text>
+                <View style={{ flexDirection: "row", gap: 4 }}>
+                  {Array.from({ length: nParts }, (_, i) => <View key={i} style={{ flex: 1, height: 6, backgroundColor: i < partsDone ? color.purple : "rgba(168,126,255,0.16)" }} />)}
+                </View>
+                <SysButton label={partsDone + 1 >= nParts ? t.parts.last : fill(t.parts.done, { k: partsDone + 1 })} disabled={busy} onPress={part} />
               </View>
             ) : null}
 
@@ -354,8 +385,12 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.muted }}>{t.undo.button}</Text>
               </Pressable>
             ) : null}
-            {done ? null : (
-              <SysButton label={q.trial ? t.sheet.completeTrial : t.sheet.complete} onPress={complete} disabled={busy} />
+            {done ? null : small ? (
+              <Pressable accessibilityRole="button" disabled={busy} onPress={complete} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.small.full}</Text>
+              </Pressable>
+            ) : (
+              <SysButton label={q.trial ? t.sheet.completeTrial : nParts > 1 ? t.sheet.completeAll : t.sheet.complete} onPress={complete} disabled={busy} />
             )}
             {slot === "main" && !done && isHard(player) ? (
               <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted, textAlign: "center" }}>{t.hard.noSwap}</Text>

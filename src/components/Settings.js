@@ -6,7 +6,7 @@ import * as Updates from "expo-updates";
 import { signOut } from "firebase/auth";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { auth } from "../lib/firebase";
-import { setDifficulty, setSimple, setVoice, setFeelSetting, setMorning, setNotify, setPrivacy, setProof, setReminders } from "../lib/player";
+import { setDifficulty, setSimple, setSmallQuests, setVoice, setFeelSetting, setMorning, setNotify, setPrivacy, setProof, setReminders } from "../lib/player";
 import { difficultyOf } from "../game/difficulty";
 import { hhmm } from "../game/schedule";
 import { changeName } from "../lib/shop";
@@ -783,6 +783,18 @@ export default function Settings({ user, player, synced }) {
           </View>
           <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: player.simple ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: player.simple ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
             <View style={{ width: 18, height: 18, backgroundColor: player.simple ? "#FFFFFF" : color.muted, alignSelf: player.simple ? "flex-end" : "flex-start" }} />
+          </View>
+        </Pressable>
+        {/* Small quests: every quest starts as its 2-minute version, at most 3 a day (game/boardRules.js). */}
+        <Pressable accessibilityRole="switch" accessibilityState={{ checked: player.profile?.small === true }}
+          onPress={() => track(setSmallQuests(user.uid, player.profile?.small !== true)).catch(() => {})}
+          style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.smallSetting.title}</Text>
+            <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.smallSetting.sub}</Text>
+          </View>
+          <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: player.profile?.small ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: player.profile?.small ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
+            <View style={{ width: 18, height: 18, backgroundColor: player.profile?.small ? "#FFFFFF" : color.muted, alignSelf: player.profile?.small ? "flex-end" : "flex-start" }} />
           </View>
         </Pressable>
         <View style={{ gap: 8 }}>

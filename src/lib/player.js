@@ -126,6 +126,18 @@ export function setGear(uid, skill, has) {
   return updateDoc(doc(db, "players", uid), { [`profile.gear.${skill}`]: has, updatedAt: serverTimestamp() });
 }
 
+// What a new player wants from The System (first quests): it also starts them easy (game/boardRules.js).
+export function setAim(uid, aim) {
+  return updateDoc(doc(db, "players", uid), { "profile.aim": aim, "profile.start": "easy", updatedAt: serverTimestamp() });
+}
+
+// Small quests (game/boardRules.js): every quest starts as its 2-minute version, at most 3 a day. Rebuilds
+// today's open quests so it shows right away.
+export function setSmallQuests(uid, on) {
+  const { changeAndRebuild } = require("./board"); // lazily: board → day → player would be a loop
+  return changeAndRebuild(uid, (p) => ({ profile: { ...(p.profile ?? {}), small: !!on } }));
+}
+
 export function setSimple(uid, on) {
   return updateDoc(doc(db, "players", uid), { simple: !!on, updatedAt: serverTimestamp() });
 }
