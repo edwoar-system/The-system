@@ -94,3 +94,8 @@ export const changeName = (uid, name, title) => purchase(uid, (p) => ((p.nameCha
   if (n === p.name) throw new Error("same-name");
   return { name: n, nameChanges: (p.nameChanges ?? 0) + 1 };
 });
+
+// Opening the shop from anywhere: the coins at the top of every tab (components/CoinPill.js) call openShop().
+const shopOpeners = new Set();
+export const onOpenShop = (fn) => { shopOpeners.add(fn); return () => shopOpeners.delete(fn); };
+export const openShop = () => shopOpeners.forEach((fn) => fn());

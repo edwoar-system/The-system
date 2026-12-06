@@ -16,7 +16,7 @@ import { onNotificationTap, setupNotifications, syncNotifications } from "../lib
 import { offerNotifiedUrgent } from "../lib/urgent";
 import { settleTrolls, syncPublic } from "../lib/social";
 import { SKINS, activeAppTime } from "../game/shop";
-import { leftText } from "./Shop";
+import Shop, { leftText } from "./Shop";
 import { ensureDay, setQuestCache } from "../lib/day";
 import { setFeel, tapFeel } from "../lib/haptics";
 import { skillById } from "../game/guild";
@@ -40,6 +40,8 @@ import { useWidgetSync } from "../lib/widget";
 import { useNightSync } from "../lib/alarms";
 import { onOpenBlocking, onOpenGate, useBlockingSync } from "../lib/blocking";
 import UnlockSheet from "./UnlockSheet";
+import CoinPill from "./CoinPill";
+import { onOpenShop } from "../lib/shop";
 import Blocking from "./Blocking";
 import SwipeBack from "./SwipeBack";
 
@@ -153,6 +155,8 @@ function ShellBody({ user, state }) {
   const [blockingOpen, setBlockingOpen] = useState(false);
   useEffect(() => onOpenBlocking(() => setBlockingOpen(true)), []);
   const [gateOpen, setGateOpen] = useState(null); // the unlock screen: { pick }
+  const [shopOpen, setShopOpen] = useState(false);
+  useEffect(() => onOpenShop(() => setShopOpen(true)), []);
   useEffect(() => onOpenGate((pick) => setGateOpen({ pick })), []);
   // Website: the page behind the app and Safari's own bars take your skin's background, so no white edges.
   useEffect(() => {
@@ -256,6 +260,8 @@ function ShellBody({ user, state }) {
         {tab === "friends" ? (state.player ? <Friends user={user} player={state.player} /> : <Status user={user} {...state} />) : null}
         {tab === "settings" ? (state.player ? <Settings user={user} player={state.player} synced={state.synced} /> : <Status user={user} {...state} />) : null}
         </ErrorCatcher>
+        {/* Coins at the top right of every tab but Status (which has its own Shop button); tap = the shop. */}
+        {player && tab !== "status" && !penaltyView ? <CoinPill coins={player.coins ?? 0} top={insets.top + 10} /> : null}
         {activeAppTime(player) && !penaltyView ? <AppTimeBanner appTime={player.appTime} /> : null}
         {trail.length > 0 && !penaltyView ? <BackPill place={trail[trail.length - 1]} onPress={goBack} /> : null}
         {/* The first-start tip, on whichever tab a new player opens. */}
@@ -268,6 +274,7 @@ function ShellBody({ user, state }) {
       {player?.notice && !player.notice.seen && !penaltyView ? <ShieldNotice player={player} onClose={() => dismissNotice(user.uid)} /> : null}
       {inPenalty ? <PenaltyBar player={player} onOpen={() => setPenaltyView("manual")} /> : null}
       {player && blockingOpen ? <Blocking user={user} player={player} onClose={() => setBlockingOpen(false)} onQuests={() => { setBlockingOpen(false); goTo({ tab: "quests" }); }} /> : null}
+      {player && shopOpen ? <Shop user={user} player={player} onClose={() => setShopOpen(false)} /> : null}
       {player && gateOpen ? (
         <UnlockSheet user={user} player={player} initialPick={gateOpen.pick} onClose={() => setGateOpen(null)}
           onQuests={() => goTo({ tab: "quests" })} onOpenBlocking={() => setBlockingOpen(true)} />

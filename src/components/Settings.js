@@ -34,6 +34,7 @@ import { urgentPerDayOf } from "../game/urgent";
 import { severityFor } from "../game/penalty";
 import { todayKey } from "../game/quests";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
+import { COIN_PILL_W } from "./CoinPill";
 import { Button } from "./ui";
 import { DifficultyChips, SeverityChips, UrgentChips } from "./systemChoices";
 import Tune from "./Tune";
@@ -727,7 +728,7 @@ export default function Settings({ user, player, synced }) {
       <Glow height={380} at={0.18} />
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 4 }}>
         <Label tone={color.hi} style={{ letterSpacing: 5, fontSize: 12 }}>{t.status.system}</Label>
-        <Coins value={player.coins ?? 0} size={18} />
+        <View style={{ width: COIN_PILL_W, height: 32 }} />
       </View>
       <Text accessibilityRole="header" style={{ marginTop: 20, marginBottom: 6, textAlign: "center", fontFamily: font.bold, fontSize: 26, letterSpacing: 1, color: "#FFFFFF" }}>{t.settings.title}</Text>
 

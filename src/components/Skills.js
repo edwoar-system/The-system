@@ -8,7 +8,8 @@ import { STATS } from "../game/quests";
 import { dayNum, skillView } from "../game/skills";
 import Guild from "./Guild";
 import SkillPage from "./SkillPage";
-import { Coins, Frame, Glow, Label } from "./sys";
+import { Frame, Glow, Label } from "./sys";
+import { COIN_PILL_W } from "./CoinPill";
 import { AMBER, RankHex, StepBar, skillStatus } from "./skillParts";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
@@ -121,7 +122,7 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
         <Glow height={420} at={0.2} />
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 4 }}>
           <Label tone={color.hi} style={{ letterSpacing: 5, fontSize: 12 }}>{t.status.system}</Label>
-          <Coins value={player.coins ?? 0} size={18} />
+          <View style={{ width: COIN_PILL_W, height: 32 }} />
         </View>
         <View style={{ alignItems: "center", gap: 4, marginTop: 20, marginBottom: 18 }}>
           <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 26, letterSpacing: 1, color: "#FFFFFF" }}>{t.skills.title}</Text>

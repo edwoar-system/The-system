@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { levelFromXp } from "../game/economy";
 import { liveStreak, missedYesterday, streakOnTheLine } from "../game/streak";
 import { isHard } from "../game/hard";
-import { Coins } from "./sys";
+import { COIN_PILL_W } from "./CoinPill";
 import { HelpDot } from "./Explain";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
@@ -49,7 +49,7 @@ export default function Hud({ user, player }) {
             <View style={{ width: `${Math.min(100, (xpIntoLevel / xpForLevel) * 100)}%`, height: "100%", backgroundColor: color.purple }} />
           </View>
         </View>
-        <Coins value={player.coins ?? 0} size={18} />
+        <View style={{ width: COIN_PILL_W, height: 32 }} />
       </View>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
