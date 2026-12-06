@@ -7,7 +7,7 @@ import { AppState, Platform } from "react-native";
 import { doc, runTransaction, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { currentDay } from "./day";
-import { DEFAULT_LIMITS, LOCK_SEL, priceFactor, rulePrice, actionsFor, blockedNow, exemptionsDue, lockActive, makePlan, offBlocked, planMonitors, selOf, stateAt, syncPlan, unlockPrice, unlockQuote } from "../game/blocking";
+import { DEFAULT_LIMITS, LOCK_SEL, priceFactor, actionsFor, blockedNow, exemptionsDue, lockActive, makePlan, offBlocked, planMonitors, selOf, stateAt, syncPlan, unlockPrice, unlockQuote } from "../game/blocking";
 import { todayKey } from "../game/quests";
 import { commitGate, duePatch, loosens, splitPatch } from "../game/commit";
 import { PASS_MIN, passState } from "../game/pass";
@@ -120,15 +120,16 @@ export const PickerSheet = (props) => {
 
 // ---------- Shields (the screen you see when you open a blocked app) ----------
 
-// Apple always blurs the background: the dark blur (UIBlurEffect.Style.dark = 2) over near-black keeps it black
-// instead of the default grey material.
+// Apple always lays its own dark glass over the colour we pick, so pure black isn't possible (and no picture
+// behind it either). The dark blur (UIBlurEffect.Style.dark = 2) over black is the darkest neutral it gets
+// (measured on a phone: about #151618; with no blur style Apple uses a grey material, about #202123).
 const C = {
   backgroundBlurStyle: 2,
-  backgroundColor: { red: 2, green: 4, blue: 10 },
+  backgroundColor: { red: 0, green: 0, blue: 0 },
   titleColor: { red: 230, green: 240, blue: 255 },
   subtitleColor: { red: 159, green: 203, blue: 255 },
-  primaryButtonBackgroundColor: { red: 37, green: 79, blue: 140 },
-  primaryButtonLabelColor: { red: 240, green: 246, blue: 255 },
+  primaryButtonBackgroundColor: { red: 159, green: 203, blue: 255 },
+  primaryButtonLabelColor: { red: 4, green: 8, blue: 18 },
   secondaryButtonLabelColor: { red: 159, green: 203, blue: 255 },
   iconTint: { red: 159, green: 203, blue: 255 },
 };
@@ -140,41 +141,53 @@ const notifyUnlock = { title: t.blocking.shieldNoteTitle, body: t.blocking.shiel
 // so it carries the seal as its icon and a question + a short quote to stop and think. The seal you hold to
 // break is in The System's unlock screen, one tap away.
 const SHORT_QUOTES = QUOTES.filter((q) => q.text.length <= 90);
+
+// The seal icon has to be a file in the shared App Group folder. Once copied it stays there, so every session
+// first checks for it (copying it to a scratch file only works when it exists, and needs no waiting): the very
+// first shields of a session then already show the seal, not Apple's lock symbol.
+const ICON = "seal-shield.png";
 let iconReady = false;
-async function ensureShieldIcon(m) {
+const groupDir = (m) => { const d = safe(() => m.getAppGroupFileDirectory(), null); return d ? (d.endsWith("/") ? d : `${d}/`) : null; };
+function iconOnPhone(m) {
   if (iconReady) return true;
+  const dir = groupDir(m);
+  if (!dir) return false;
+  try { m.copyFile(`${dir}${ICON}`, `${dir}${ICON}.check`, true); iconReady = true; } catch { /* not copied yet */ }
+  return iconReady;
+}
+async function ensureShieldIcon(m) {
+  if (iconOnPhone(m)) return true;
   try {
     const { Asset } = require("expo-asset");
     const a = Asset.fromModule(require("../../assets/seal-shield.png"));
     await a.downloadAsync();
-    const dir = m.getAppGroupFileDirectory();
-    if (!a.localUri || !dir) return false;
-    m.copyFile(a.localUri, `${dir.endsWith("/") ? dir : `${dir}/`}seal-shield.png`, true);
+    const dir = groupDir(m);
+    const from = a.localUri ?? (String(a.uri ?? "").startsWith("file:") ? a.uri : null);
+    if (!from || !dir) throw new Error(from ? "no shared folder" : "the icon file isn't on the phone");
+    m.copyFile(from, `${dir}${ICON}`, true);
     iconReady = true;
-  } catch { iconReady = false; }
+    safe(() => m.userDefaultsSet("system_icon_error", ""), null);
+  } catch (e) {
+    iconReady = false;
+    safe(() => m.userDefaultsSet("system_icon_error", String(e?.message ?? e).slice(0, 200)), null);
+  }
   return iconReady;
 }
+// For System check: is the seal icon ready for the block screen, and if not, why.
+export function shieldIconState() {
+  const m = RNDA();
+  if (!m) return { ready: false, error: null };
+  return { ready: iconOnPhone(m), error: safe(() => m.userDefaultsGet("system_icon_error"), null) || null };
+}
 
-// What the shield can show of you (written whenever the app syncs, also when it goes to the background):
-// your coins, how many main quests are left, and your prices.
-let shieldInfo = null;
-function shieldFor(strength, name, until, own = null, rule = null) {
-  const now = Date.now();
-  const seed = Math.floor(now / 3600000);
+function shieldFor(strength, name, until, own = null) {
+  const seed = Math.floor(Date.now() / 3600000);
   const question = t.blocking.questions[seed % t.blocking.questions.length];
   const q = SHORT_QUOTES[seed % SHORT_QUOTES.length];
   const line = own ? fill(own, { until }) : fill(strength === "none" ? t.blocking.shieldNone : strength === "coins" ? t.blocking.shieldCoins : t.blocking.shieldFree, { name, until });
-  const info = shieldInfo;
-  const extra = [];
-  if (info && strength === "coins" && rule) {
-    const date = todayKey();
-    const price = Math.max(1, Math.ceil(rulePrice(rule, info.limits, date) * priceFactor(info.limits, info.profile, now, date).factor));
-    extra.push(fill(t.blocking.shieldPrice, { price, coins: info.coins }));
-  }
-  if (info?.left > 0) extra.push(fill(info.left === 1 ? t.blocking.shieldLeftOne : t.blocking.shieldLeft, { n: info.left }));
-  const subtitle = `${line}${extra.length ? `\n${extra.join("\n")}` : ""}\n\n${question}${q ? `\n\n“${q.text}” ${q.who}` : ""}`;
-  const icon = iconReady ? { iconAppGroupRelativePath: "seal-shield.png" } : { iconSystemName: strength === "none" ? "lock.fill" : "lock.shield" };
-  const config = { ...C, title: t.blocking.shieldTitle, subtitle, ...icon, primaryButtonLabel: strength === "none" ? t.blocking.shieldClose : strength === "coins" ? t.blocking.shieldBreak : t.blocking.shieldOpen };
+  const subtitle = `${line}\n\n${question}${q ? `\n\n“${q.text}” ${q.who}` : ""}`;
+  const icon = iconReady ? { iconAppGroupRelativePath: ICON } : { iconSystemName: strength === "none" ? "lock.fill" : "lock.shield" };
+  const config = { ...C, title: t.blocking.shieldTitle, subtitle, ...icon, primaryButtonLabel: strength === "none" ? t.blocking.shieldOk : t.blocking.shieldOpen };
   if (strength !== "none") config.secondaryButtonLabel = t.blocking.shieldOk;
   const actions = strength === "none"
     ? { primary: { behavior: "close" } }
@@ -184,7 +197,7 @@ function shieldFor(strength, name, until, own = null, rule = null) {
 
 function writeShields(m, plan) {
   for (const r of plan.rules) {
-    const { config, actions } = shieldFor(r.strength, r.name || t.blocking.kinds[r.kind], hhmm(r.to), null, r);
+    const { config, actions } = shieldFor(r.strength, r.name || t.blocking.kinds[r.kind], hhmm(r.to));
     m.updateShieldWithId(config, actions, `r_${r.id}`);
     if (r.apps !== "all") { m.userDefaultsSet(`shieldConfigurationForSelection_${selOf(r.id)}`, config); m.userDefaultsSet(`shieldActionsForSelection_${selOf(r.id)}`, actions); }
   }
@@ -232,13 +245,12 @@ function runNow(m, actions) {
 
 // Make the phone follow the plan now (and a few times more, in case a restarted monitor fires late).
 const timers = [];
-export function syncPhone(plan, now = Date.now(), info = undefined) {
-  if (info !== undefined) shieldInfo = info;
+export function syncPhone(plan, now = Date.now()) {
   const m = RNDA();
   if (!m || !authorized()) return null;
   timers.splice(0).forEach(clearTimeout);
   applyDueSels(m, now);
-  if (!iconReady) ensureShieldIcon(m).then((ok) => { if (ok) writeShields(m, plan); });
+  if (!iconOnPhone(m)) ensureShieldIcon(m).then((ok) => { if (ok) writeShields(m, plan); });
   // Picked apps only: a rule whose apps weren't picked on this phone blocks nothing (the screen says so).
   writeShields(m, plan);
   try {
@@ -266,7 +278,7 @@ export function useBlockingSync(uid, player) {
     if (applyDuePending(uid, player)) return;
     const due = exemptionsDue(plan, { morningDone, questsDone }, now);
     if (Object.keys(due).length) { saveBlocking(uid, { exempt: { ...(player.blocking?.exempt ?? {}), ...due } }).catch(() => {}); return; }
-    syncPhone(plan, now, infoOf(player, day));
+    syncPhone(plan, now);
   }, [key, uid]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!uid) return undefined;
@@ -274,13 +286,11 @@ export function useBlockingSync(uid, player) {
       const p = live.current;
       if (!p || !screenTimeAvailable()) return;
       if (s === "active" && applyDuePending(uid, p)) return; // the sync runs again when the saved change comes back
-      if (s === "active" || s === "background") syncPhone(makePlan(p.blocking, p.profile, Date.now()), Date.now(), infoOf(p, currentDay(p, uid)));
+      if (s === "active" || s === "background") syncPhone(makePlan(p.blocking, p.profile, Date.now()));
     });
     return () => sub.remove();
   }, [uid]);
 }
-
-const infoOf = (p, day) => ({ coins: p?.coins ?? 0, limits: p?.blocking ?? null, profile: p?.profile ?? null, left: (day?.mains ?? []).filter((x) => !x.done).length });
 
 export function morningComplete(player, day) {
   const items = player?.morning?.items ?? MORNING_DEFAULT;

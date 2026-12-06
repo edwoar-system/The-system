@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import RepCamera from "./RepCamera";
 import SwipeBack from "./SwipeBack";
 import { Frame, Label, SysButton } from "./sys";
-import { RNDA, authStatus, authorize, authorized, lockNow, openBlocking, screenTimeAvailable } from "../lib/blocking";
+import { RNDA, authStatus, authorize, authorized, lockNow, openBlocking, screenTimeAvailable, shieldIconState } from "../lib/blocking";
 import { alarmAuthState, alarmAuthorize, alarmsAvailable, healthAvailable, healthStepsAvailable, newAlarmId, repCameraAvailable, scheduleOnce, systemAlarmIds } from "../lib/systemNative";
 import { connectHealthAll, useSteps } from "../lib/health";
 import { blockedNow, makePlan, planMonitors } from "../game/blocking";
@@ -43,6 +43,7 @@ export default function SystemCheck({ user, player, onClose }) {
   const appAlarms = (player.alarms ?? []).filter((a) => a.on).length;
   const phoneAlarms = alarmOk ? (systemAlarmIds() ?? []).length : 0;
 
+  const icon = stOk ? shieldIconState() : { ready: false, error: null };
   const rows = [
     { group: t.check.blocking, items: [
       [t.check.stModule, stOk, stOk ? t.check.yes : t.check.needBuild18],
@@ -51,6 +52,7 @@ export default function SystemCheck({ user, player, onClose }) {
       [t.check.monitors, !!planned && !planned.error && (!player.blocking?.on || onPhone.length >= (planned.monitors?.length ?? 0)),
         planned ? fill(t.check.monitorsLine, { plan: planned.monitors?.length ?? 0, phone: onPhone.length }) + (planned.error ? ` · ${planned.error}` : "") : "–"],
       [t.check.blockedNow, true, now ? fill(t.check.blockedUntil, { t: hm(now.until) }) : t.check.nothingBlocked],
+      [t.check.shieldIcon, !stOk || icon.ready, stOk ? (icon.ready ? t.check.yes : icon.error ?? t.check.iconWaiting) : "–"],
     ] },
     { group: t.check.alarms, items: [
       [t.check.alarmKit, alarmOk, alarmOk ? t.check.yes : t.check.needIos26],
