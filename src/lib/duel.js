@@ -5,7 +5,7 @@ import { collection, deleteDoc, doc, onSnapshot, query, runTransaction, serverTi
 import { db } from "./firebase";
 import { authorized, lockNow } from "./blocking";
 import { levelFromXp } from "../game/economy";
-import { acceptDuel, duelMax, giveUp, newDuel, playTurn, settle } from "../game/duel";
+import { acceptDuel, choiceOf, duelMax, giveUp, newDuel, playTurn, settle, withMax } from "../game/duel";
 
 export const WIN_COINS = 15;
 export const WIN_XP = 40;
@@ -16,11 +16,10 @@ const playerRef = (uid) => doc(db, "players", uid);
 // Changed fields only (Firestore can't take undefined).
 const clean = (o) => JSON.parse(JSON.stringify(o));
 
-export async function createDuel(me, myName, friend, { kind, ex, answerH, pulls }, player) {
-  const maxA = kind === "reps" ? duelMax(player, ex) : null;
-  if (kind === "reps" && !maxA) throw new Error("no-max");
+// The challenge only says who, how fast and how many pulls: the friend picks what it is when they accept.
+export async function createDuel(me, myName, friend, { answerH, pulls }) {
   const ref = doc(collection(db, "duels"));
-  const d = newDuel({ kind, ex, a: me, b: friend.uid, names: { [me]: myName ?? "Player", [friend.uid]: friend.name ?? "Player" }, maxA, answerH, pulls });
+  const d = newDuel({ a: me, b: friend.uid, names: { [me]: myName ?? "Player", [friend.uid]: friend.name ?? "Player" }, answerH, pulls });
   await setDoc(ref, { ...clean(d), at: serverTimestamp() });
   return ref.id;
 }
@@ -36,11 +35,12 @@ function change(id, fn) {
   });
 }
 
-export function acceptInvite(me, id, player) {
+// choice: what the invited friend picked (pushup | squat | pullup | lockin); ignored for older duels that have one.
+export function acceptInvite(me, id, player, choice = null) {
   return change(id, (d) => {
-    const max = d.kind === "reps" ? duelMax(player, d.ex) : null;
-    if (d.kind === "reps" && !max) throw new Error("no-max");
-    return acceptDuel(d, me, max, Date.now());
+    const c = d.kind ? { kind: d.kind, ex: d.ex } : choiceOf(choice);
+    const max = c?.kind === "reps" ? duelMax(player, c.ex) : null;
+    return acceptDuel(d, me, max, Date.now(), choice);
   });
 }
 
@@ -52,7 +52,8 @@ export const declineInvite = (me, id) => change(id, (d) => {
 export const cancelDuel = (id) => deleteDoc(duelRef(id));
 
 // A reps turn (from the camera): total reps in the attempt, and the sets.
-export const repsTurn = (me, id, reps, sets) => change(id, (d) => playTurn(d, me, reps, Date.now(), sets));
+// The challenger's max of a picked duel is taken now, at their first turn.
+export const repsTurn = (me, id, reps, sets, player) => change(id, (d) => playTurn(withMax(d, me, duelMax(player, d.ex)), me, reps, Date.now(), sets));
 
 // A lock-in turn: the phone locks everything for that long (no way out), and the minutes count right away.
 export async function lockInTurn(me, player, id, minutes) {

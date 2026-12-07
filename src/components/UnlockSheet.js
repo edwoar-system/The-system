@@ -1,8 +1,8 @@
 // The unlock screen: what seals your apps right now and every way to open them, in one place.
 // Opened from the block screen's notification, App blocking, the shop and thesystem://do/unlock.
 // Ways (game/allowance.js, game/blocking.js waysOf): a free open (the rule's free opens or "free every"), the
-// quest gift (all main quests done), Earn it (push-ups), Read first (a short lesson, then cheaper) and Break the
-// seal (coins). Each ends in the seal you hold (Unlock.js), so opening an app is always a moment to think.
+// quest gift (all main quests done), Earn it (push-ups), Read first (a short lesson, then free minutes) and Break
+// the seal (coins). Each ends in the seal you hold (Unlock.js), so opening an app is always a moment to think.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Image, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,7 +11,7 @@ import Unlock from "./Unlock";
 import RepCamera from "./RepCamera";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
 import { cameraCounts } from "../lib/repCamera";
-import { questCtx, spendPass, unlockFor } from "../lib/blocking";
+import { spendPass, unlockCtx, unlockFor } from "../lib/blocking";
 import { DEFAULT_LIMITS, UNLOCK_STEPS, blockedNow, howMax, makePlan, unlockActive, unlockPrice, unlockQuote, waysOf } from "../game/blocking";
 import { allowOf, ruleAllow, usageOf } from "../game/allowance";
 import { PASS_DAYS, PASS_MIN, passState } from "../game/pass";
@@ -67,12 +67,12 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   const date = todayKey();
   const plan = makePlan(b, player?.profile, now);
   const blocked = blockedNow(plan, now);
-  const ctx = questCtx(player, user.uid);
+  const ctx = unlockCtx(player, user.uid);
   const quote = blocked ? unlockQuote(plan, b, now, date, player?.profile, pick, ctx) : null;
   const ways = waysOf(quote);
-  // Free opens, the quest gift and earn it give their own length; paying and read-first take the length you pick.
-  const minsFor = (h) => (h === "free" || h === "quests" || h === "earn" ? howMax(quote, h) : Math.min(minutes, howMax(quote, h)));
-  const timed = ways.includes("pay") || ways.includes("read");
+  // Free opens, the quest gift, earn it and read first give their own length; paying takes the length you pick.
+  const minsFor = (h) => (h === "pay" ? Math.min(minutes, howMax(quote, h)) : howMax(quote, h));
+  const timed = ways.includes("pay");
   const coins = player?.coins ?? 0;
   const usage = usageOf(b, date);
   const seed = Math.floor(now / 60000);
@@ -125,7 +125,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
     if (h === "free") return <Row key={h} id={h} title={`${t.gate.ways.free} · ${mins(x)} min`} sub={freeSub()} right={t.gate.free} />;
     if (h === "quests") return <Row key={h} id={h} title={`${t.gate.ways.quests} · ${mins(x)} min`} sub={fill(t.gate.subQuests, { m: quote.deal.free })} right={t.gate.free} />;
     if (h === "earn") return <Row key={h} id={h} title={`${t.gate.ways.earn} · ${fill(t.gate.reps, { n: quote.earn.reps })}`} sub={fill(camera ? t.gate.subEarnCam : t.gate.subEarn, { left: quote.earn.left })} right={fill(t.gate.freeMin, { m: mins(x) })} />;
-    if (h === "read") return <Row key={h} id={h} title={`${t.gate.ways.read} · ${mins(x)} min`} sub={fill(t.gate.subRead, { m: quote.read.min, pct: quote.read.pct })} right={unlockPrice(quote, x, "read")} />;
+    if (h === "read") return <Row key={h} id={h} title={`${t.gate.ways.read} · ${fill(t.gate.readMins, { m: quote.read.min })}`} sub={fill(t.gate.subRead, { m: quote.read.min, left: quote.read.left })} right={fill(t.gate.freeMin, { m: mins(x) })} />;
     const price = quote.coins ? unlockPrice(quote, x, "pay") : 0;
     return <Row key={h} id={h} title={`${t.gate.ways.pay} · ${mins(x)} min`} sub={quote.coins ? fill(t.gate.subPay, { n: Math.max(0, coins - price) }) : t.gate.subPayFree} right={quote.coins ? price : t.gate.free} />;
   }) : null;
@@ -133,7 +133,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   // ---- Read first: one lesson, a few minutes ----
   if (step === "read" && quote?.ok) {
     return (
-      <ReadFirst player={player} minutes={quote.read.min} pct={quote.read.pct} seed={opens + Math.floor(now / 86400000)}
+      <ReadFirst player={player} minutes={quote.read.min} free={howMax(quote, "read")} seed={opens + Math.floor(now / 86400000)}
         onSkip={() => setStep(null)} onDone={(readMs) => { setStep(null); openSeal("read", { readMs }); }} onClose={onClose} />
     );
   }
@@ -234,7 +234,8 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
                 {quote.coins && quote.parts?.length ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.gold }}>{quote.parts.map((x) => fill(t.blocking.surcharge[x.kind], { pct: x.pct, used: x.used })).join(" · ")}</Text> : null}
                 {quote.coins && !quote.free && Number.isFinite(quote.nextFree) && quote.nextFree > now ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.gate.nextFree, { time: hm(quote.nextFree) })}</Text> : null}
                 {quote.left != null && quote.coins ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.blocking.unlocksLeft, { n: quote.left })}</Text> : null}
-                {quote.stillBlocked ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.gate.stillBlocked}</Text> : null}
+                {quote.through ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{fill(t.gate.onlyThis, { name: optName({ id: quote.chosen }) })}</Text>
+                  : quote.stillBlocked ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.gate.stillBlocked}</Text> : null}
               </View>
             ) : null}
 
@@ -272,7 +273,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
       {seal ? (
         <Unlock kind={chosenRules.map((r) => r.name || t.blocking.kinds[r.kind]).join(", ") || sealedNames.join(", ")} minutes={mins(seal.minutes)} cost={seal.cost}
           question={words.question} quote={words.quote} pause={limits.pause ?? 5} errorText={errText}
-          note={seal.how === "pay" || seal.how === "read" ? null : t.gate.ways[seal.how]}
+          note={seal.how === "pay" ? null : t.gate.ways[seal.how]}
           onConfirm={async () => { await unlockFor(user.uid, seal.minutes, quote?.chosen ?? null, seal.how, seal.proof); granted.current = true; }}
           onClose={() => { setSeal(null); if (granted.current) onClose(); }} />
       ) : null}
@@ -280,8 +281,8 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   );
 }
 
-// Read first: a lesson for a few minutes (the button opens when the time is up). Then the seal is cheaper.
-function ReadFirst({ player, minutes, pct, seed, onSkip, onDone, onClose }) {
+// Read first: a lesson for a few minutes (the button opens when the time is up). Then `free` minutes open for free.
+function ReadFirst({ player, minutes, free, seed, onSkip, onDone, onClose }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const lesson = useMemo(() => lessonFor(player, seed), [player, seed]);
@@ -304,7 +305,7 @@ function ReadFirst({ player, minutes, pct, seed, onSkip, onDone, onClose }) {
             <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.num, fontSize: 18, color: left ? "#FFFFFF" : color.accent }}>{left ? fill(t.gate.readLeft, { t: mmss }) : "0:00"}</Text>
           </View>
           <Label tone={color.hi}>{t.gate.readTitle}</Label>
-          <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{fill(t.gate.readSub, { m: minutes, pct })}</Text>
+          <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{fill(t.gate.readSub, { m: minutes, f: free })}</Text>
           <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 24, color: "#FFFFFF" }}>{lesson.title}</Text>
           <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{`${lesson.school} · ${lesson.source}`}</Text>
           {lesson.summary ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 16, lineHeight: 25, color: color.text }}>{lesson.summary}</Text> : null}
@@ -359,8 +360,15 @@ function EarnIt({ reps, minutes, camera, onBack, onDone }) {
         <SysButton label={fill(t.gate.earnDone, { m: minutes })} disabled={!ready} onPress={() => { doneFeel(); onDone(n); }} />
       </View>
       {cam ? (
-        <RepCamera ex="pushup" mode="attempt" limitSec={600} target={reps} title={fill(t.gate.earnSub, { reps, m: minutes })} onClose={() => setCam(false)}
-          onDone={(r) => { setCam(false); if ((r.reps ?? 0) >= reps) { doneFeel(); onDone(r.reps); } else setMsg(fill(t.gate.earnShort, { n: r.reps ?? 0, reps })); }} />
+        <RepCamera ex="pushup" mode="attempt" limitSec={600} target={reps} fixable title={fill(t.gate.earnSub, { reps, m: minutes })} onClose={() => setCam(false)}
+          onDone={(r) => {
+            setCam(false);
+            const got = r.reps ?? 0;
+            if (got >= reps) { doneFeel(); onDone(got); return; }
+            // Short: what the camera saw carries over to the tap box, so you only tap the ones it missed.
+            if (got > 0) { setN((x) => Math.max(x, got)); if (!first.current) first.current = Date.now() - (r.seconds ?? 0) * 1000; }
+            setMsg(fill(t.gate.earnShort, { n: got, reps, left: Math.max(0, reps - Math.max(n, got)) }));
+          }} />
       ) : null}
     </Modal>
   );

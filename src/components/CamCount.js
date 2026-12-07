@@ -27,7 +27,7 @@ export default function CamCount({ user, player, skill }) {
         {line ?? (max ? fill(t.camCount.max, { n: max }) : t.camCount.sub)}
       </Text>
       {open ? (
-        <RepCamera ex={ex} mode="attempt" limitSec={600} title={fill(t.repCam.title, { what: t.duel.kinds[ex] })} onClose={() => setOpen(false)}
+        <RepCamera ex={ex} mode="attempt" limitSec={600} fixable title={fill(t.repCam.title, { what: t.duel.kinds[ex] })} onClose={() => setOpen(false)}
           onDone={async (r) => {
             setOpen(false);
             const best = r.best ?? 0;

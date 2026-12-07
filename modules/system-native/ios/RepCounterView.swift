@@ -1,8 +1,13 @@
-// Camera rep counter (build 1.9.0). Apple's Vision finds the body's joints in each camera frame, on the
-// phone; nothing is recorded or sent anywhere. A rep = the joint angle goes from straight to bent and back:
+// Camera rep counter (build 1.9.0; steadier from build 1.10.0). Apple's Vision finds the body's joints in each
+// camera frame, on the phone; nothing is recorded or sent anywhere. A rep = the joint angle goes from straight to
+// bent and back:
 //   pushup: elbow (shoulder–elbow–wrist), body kept straight (shoulder–hip–ankle)
 //   squat:  knee (hip–knee–ankle)
 //   pullup: elbow, from a dead hang to chin height and back down
+// Steadier (1.10.0): 30 checks a second, the median of the last three angles (no lag at the bottom of a fast rep),
+// one side of the body kept unless the other is clearly better, a joint missing for a moment filled in from the
+// last frame, a little more room on the thresholds, and a sagging body only rejects a rep when it's seen in
+// several frames.
 // Events: onRep { count }, onStatus { status } ("ready" | "nobody" | "partial" | "lower" | "hips" | "denied" | "nocamera"),
 //         onDepth { depth } (0 = straight, 1 = deep enough), about 10 a second.
 import AVFoundation
@@ -39,6 +44,11 @@ final class RepCounterView: ExpoView, AVCaptureVideoDataOutputSampleBufferDelega
   private var goodForm = true
   private var lastStatus = ""
   private var missing = 0
+  private var recent: [Double] = [] // the last raw angles, for the median
+  private var useLeft: Bool? = nil // the side of the body we follow
+  private var lastPts: [Joint: CGPoint] = [:] // last place of each joint, for a frame where one drops out
+  private var lastSeen: [Joint: CFTimeInterval] = [:]
+  private var sagFrames = 0
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -136,7 +146,7 @@ final class RepCounterView: ExpoView, AVCaptureVideoDataOutputSampleBufferDelega
 
   func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
     let now = CACurrentMediaTime()
-    if now - lastFrame < 1.0 / 15.0 { return } // 15 checks a second is plenty
+    if now - lastFrame < 1.0 / 30.0 { return } // 30 checks a second: the bottom of a fast rep isn't missed
     lastFrame = now
     guard let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
     let request = VNDetectHumanBodyPoseRequest()
@@ -155,6 +165,7 @@ final class RepCounterView: ExpoView, AVCaptureVideoDataOutputSampleBufferDelega
 
   private func resetCount() {
     count = 0; bent = false; smooth = nil; minAngle = 180; goodForm = true
+    recent = []; useLeft = nil; lastPts = [:]; lastSeen = [:]; sagFrames = 0
   }
 
   private func lost(_ s: String) {
@@ -171,20 +182,42 @@ final class RepCounterView: ExpoView, AVCaptureVideoDataOutputSampleBufferDelega
     return acos(max(-1, min(1, dot / len))) * 180 / .pi
   }
 
-  // The side of the body the camera sees best: three joints, all found.
-  private func side(_ p: [Joint: VNRecognizedPoint], _ left: [Joint], _ right: [Joint]) -> [CGPoint]? {
+  // One side of the body: three joints. A joint the camera loses for a moment (under 0.3 s) keeps its last place.
+  // The side we follow only changes when the other one is clearly better (or ours is gone), so the angle
+  // doesn't jump between the left and the right arm.
+  private func side(_ p: [Joint: VNRecognizedPoint], _ left: [Joint], _ right: [Joint], follow: Bool = false) -> [CGPoint]? {
+    let now = CACurrentMediaTime()
     func pick(_ js: [Joint]) -> (pts: [CGPoint], conf: Float)? {
       var pts: [CGPoint] = []
       var conf: Float = 0
+      var filled = 0
       for j in js {
-        guard let r = p[j], r.confidence > 0.3 else { return nil }
-        pts.append(r.location); conf += r.confidence
+        if let r = p[j], r.confidence > 0.2 {
+          pts.append(r.location); conf += r.confidence
+          lastPts[j] = r.location; lastSeen[j] = now
+        } else if let last = lastPts[j], let at = lastSeen[j], now - at < 0.3, filled == 0 {
+          pts.append(last); conf += 0.1; filled += 1
+        } else {
+          return nil
+        }
       }
       return (pts, conf)
     }
     let l = pick(left), r = pick(right)
-    if let l = l, let r = r { return l.conf >= r.conf ? l.pts : r.pts }
-    return l?.pts ?? r?.pts
+    guard follow else {
+      if let l = l, let r = r { return l.conf >= r.conf ? l.pts : r.pts }
+      return l?.pts ?? r?.pts
+    }
+    switch (l, r) {
+    case let (l?, r?):
+      if useLeft == nil { useLeft = l.conf >= r.conf }
+      else if useLeft == true && r.conf > l.conf + 0.45 { useLeft = false }
+      else if useLeft == false && l.conf > r.conf + 0.45 { useLeft = true }
+      return useLeft == true ? l.pts : r.pts
+    case let (l?, nil): useLeft = true; return l.pts
+    case let (nil, r?): useLeft = false; return r.pts
+    default: return nil
+    }
   }
 
   private func judge(_ p: [Joint: VNRecognizedPoint], _ now: CFTimeInterval) {
@@ -193,29 +226,36 @@ final class RepCounterView: ExpoView, AVCaptureVideoDataOutputSampleBufferDelega
     let joints: [CGPoint]?
     switch exercise {
     case "squat":
-      straightAt = 155; bentAt = 105
-      joints = side(p, [.leftHip, .leftKnee, .leftAnkle], [.rightHip, .rightKnee, .rightAnkle])
+      straightAt = 152; bentAt = 110
+      joints = side(p, [.leftHip, .leftKnee, .leftAnkle], [.rightHip, .rightKnee, .rightAnkle], follow: true)
     case "pullup":
-      straightAt = 145; bentAt = 75
-      joints = side(p, [.leftShoulder, .leftElbow, .leftWrist], [.rightShoulder, .rightElbow, .rightWrist])
+      straightAt = 140; bentAt = 80
+      joints = side(p, [.leftShoulder, .leftElbow, .leftWrist], [.rightShoulder, .rightElbow, .rightWrist], follow: true)
     default:
-      straightAt = 150; bentAt = 95
-      joints = side(p, [.leftShoulder, .leftElbow, .leftWrist], [.rightShoulder, .rightElbow, .rightWrist])
+      straightAt = 145; bentAt = 100
+      joints = side(p, [.leftShoulder, .leftElbow, .leftWrist], [.rightShoulder, .rightElbow, .rightWrist], follow: true)
     }
     guard let j = joints else { lost("partial"); return }
     missing = 0
     if lastStatus != "ready" && lastStatus != "lower" && lastStatus != "hips" { status("ready") }
 
+    // The median of the last three angles: one wild frame is ignored, and the lowest point isn't smoothed away.
     let raw = angle(j[0], j[1], j[2])
-    let a = smooth.map { $0 * 0.5 + raw * 0.5 } ?? raw
+    recent.append(raw)
+    if recent.count > 3 { recent.removeFirst() }
+    let a = recent.count < 3 ? raw : recent.sorted()[1]
     smooth = a
 
-    // Push-ups: the body has to stay in a line (shoulder–hip–ankle, or knee if the feet are out of view).
+    // Push-ups: the body has to stay in a line (shoulder–hip–ankle, or knee if the feet are out of view). One bad
+    // frame is often just a misplaced hip point: only four in a row count as sagging.
     if exercise == "pushup" && bent {
       if let line = side(p, [.leftShoulder, .leftHip, .leftAnkle], [.rightShoulder, .rightHip, .rightAnkle])
           ?? side(p, [.leftShoulder, .leftHip, .leftKnee], [.rightShoulder, .rightHip, .rightKnee]),
-         angle(line[0], line[1], line[2]) < 145 {
-        goodForm = false
+         angle(line[0], line[1], line[2]) < 140 {
+        sagFrames += 1
+        if sagFrames >= 4 { goodForm = false }
+      } else {
+        sagFrames = 0
       }
     }
 
@@ -227,7 +267,7 @@ final class RepCounterView: ExpoView, AVCaptureVideoDataOutputSampleBufferDelega
 
     if !bent {
       if a < straightAt - 15 { minAngle = min(minAngle, a) }
-      if a < bentAt { bent = true; self.bentAt = now; goodForm = true; minAngle = a }
+      if a < bentAt { bent = true; self.bentAt = now; goodForm = true; sagFrames = 0; minAngle = a }
       else if a > straightAt && minAngle < straightAt - 25 {
         // Went part of the way down and came back up: not a rep.
         status("lower"); minAngle = 180
@@ -239,7 +279,7 @@ final class RepCounterView: ExpoView, AVCaptureVideoDataOutputSampleBufferDelega
         minAngle = 180
         let held = now - self.bentAt
         // Too fast to be real (a jitter), or the body sagged: no rep.
-        if held < 0.12 || now - lastRepAt < 0.45 { return }
+        if held < 0.1 || now - lastRepAt < 0.35 { return }
         if !goodForm { status("hips"); return }
         lastRepAt = now
         count += 1

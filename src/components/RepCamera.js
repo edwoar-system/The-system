@@ -1,5 +1,7 @@
 // The camera counts your reps (build 1.9.0). mode "max": one set, ends after a 10-second pause (that set is your max).
 // mode "attempt": as many sets as you like until the time is up or you tap Done; reps add up.
+// `fixable` (your own logging, Earn it): a "+1, it missed one" button for reps the camera didn't see. Those count in
+// `reps` and `fixed`, never in `best` (the camera's own best set, which becomes your max for competitions).
 // Nothing is recorded: the phone only looks for your joints, frame by frame.
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
@@ -15,7 +17,10 @@ const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc
 const COUNTDOWN = 5;
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
 
-export default function RepCamera({ ex = "pushup", mode = "attempt", limitSec = 600, target = null, title, onDone, onClose }) {
+const LOST = new Set(["nobody", "partial"]);
+const TIP_AFTER = 4000; // ms without seeing you before the tip on where to put the phone
+
+export default function RepCamera({ ex = "pushup", mode = "attempt", limitSec = 600, target = null, title, fixable = false, onDone, onClose }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const Native = RepCounterNative();
@@ -24,11 +29,16 @@ export default function RepCamera({ ex = "pushup", mode = "attempt", limitSec = 
   const [front, setFront] = useState(true);
   const [resetKey, setResetKey] = useState(0);
   const [times, setTimes] = useState([]);
+  const [fixes, setFixes] = useState([]); // the times of reps you added yourself (+1)
   const [status, setStatus] = useState("nobody");
   const [depth, setDepth] = useState(0);
   const [startedAt, setStartedAt] = useState(null);
   const [now, setNow] = useState(Date.now());
   const finished = useRef(false);
+  const lostSince = useRef(null);
+  const lostNow = useRef(true);
+  useEffect(() => { lostNow.current = LOST.has(status); lostSince.current = lostNow.current ? lostSince.current ?? Date.now() : null; }, [status]);
+  const showTip = stage === "go" && lostSince.current != null && now - lostSince.current >= TIP_AFTER;
 
   const sets = splitSets(times);
   const total = times.length;
@@ -39,7 +49,7 @@ export default function RepCamera({ ex = "pushup", mode = "attempt", limitSec = 
   // Countdown, then counting starts from zero.
   useEffect(() => {
     if (stage !== "count") return undefined;
-    if (left <= 0) { setResetKey((k) => k + 1); setTimes([]); setStartedAt(Date.now()); setStage("go"); tapFeel(); return undefined; }
+    if (left <= 0) { setResetKey((k) => k + 1); setTimes([]); setFixes([]); lostSince.current = lostNow.current ? Date.now() : null; setStartedAt(Date.now()); setStage("go"); tapFeel(); return undefined; }
     const id = setTimeout(() => setLeft(left - 1), 1000);
     return () => clearTimeout(id);
   }, [stage, left]);
@@ -56,7 +66,9 @@ export default function RepCamera({ ex = "pushup", mode = "attempt", limitSec = 
     setStage("done");
     doneFeel();
     const s = splitSets(times);
-    onDone?.({ reps: mode === "max" ? (s[0] ?? 0) : times.length, sets: s, best: Math.max(0, ...s), seconds: elapsed });
+    const fixSet = new Set(fixes);
+    const seen = splitSets(times.filter((x) => !fixSet.has(x)));
+    onDone?.({ reps: mode === "max" ? (s[0] ?? 0) : times.length, sets: s, best: Math.max(0, ...seen), fixed: fixes.length, seconds: elapsed });
   }
 
   // Time up (attempt) or the first set is over (max).
@@ -86,6 +98,7 @@ export default function RepCamera({ ex = "pushup", mode = "attempt", limitSec = 
             {!Native ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.gold }}>{t.repCam.needBuild}</Text>
               : stage === "setup" ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{t.repCam.setup[ex] ?? t.repCam.setup.pushup}</Text>
               : <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: status === "ready" ? color.accent : color.gold }}>{t.repCam.status[status] ?? ""}</Text>}
+            {showTip ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{t.repCam.tip[ex] ?? t.repCam.tip.pushup}</Text> : null}
             {target ? <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: total >= target ? color.accent : "#FFFFFF" }}>{fill(t.repCam.target, { n: target })}</Text> : null}
           </View>
 
@@ -110,8 +123,15 @@ export default function RepCamera({ ex = "pushup", mode = "attempt", limitSec = 
                 <SysButton label={front ? t.repCam.useBack : t.repCam.useFront} tone={color.line} onPress={() => setFront(!front)} style={{ flex: 1 }} />
               </View>
             ) : stage === "go" ? (
-              <SysButton label={t.repCam.done} onPress={finish} />
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                {fixable ? (
+                  <SysButton label={t.repCam.missed} tone={color.line} style={{ flex: 1 }}
+                    onPress={() => { const at = Date.now(); setTimes((x) => [...x, at]); setFixes((x) => [...x, at]); tapFeel(); }} />
+                ) : null}
+                <SysButton label={t.repCam.done} onPress={finish} style={{ flex: 1 }} />
+              </View>
             ) : null}
+            {fixes.length ? <Text style={{ fontFamily: font.body, fontSize: 11, color: color.muted, textAlign: "center" }}>{fill(t.repCam.fixedLine, { n: fixes.length })}</Text> : null}
             {stage !== "go" ? (
               <Pressable accessibilityRole="button" onPress={onClose} style={{ minHeight: 40, alignItems: "center", justifyContent: "center" }}>
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.muted }}>{stage === "done" ? t.repCam.close : t.repCam.cancel}</Text>

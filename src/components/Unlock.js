@@ -1,11 +1,15 @@
 // Opening an app: hold the seal until it breaks, then the System grants access.
 // The purchase only happens when the seal breaks; letting go early cancels (the cracks close again).
 // While you hold: the ring fills, the rune ring wakes and turns, cracks run out from the centre one after another,
-// the seal tightens and trembles, and the buzzes come faster. At full charge it shatters: a flash, a shock ring,
-// twelve shards and sparks flying out, the lock springing open, then the System window glitches in.
+// the seal tightens and trembles, the words around it fade, and the buzzes come faster. At full charge the whole
+// screen breaks like glass (GlassShatter.js): a flash, light pouring in through the cracks, the pieces (the seal's
+// own among them) blowing out and falling away, a shock ring, sparks and the lock springing open; then the System
+// window glitches in. With "Reduce motion" on there's just the flash.
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Modal, Pressable, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, Easing, Modal, Pressable, Text, View, useWindowDimensions } from "react-native";
 import Svg, { Circle, Line, Path, Polygon } from "react-native-svg";
+import GlassShatter from "./GlassShatter";
+import { C, CIRC, CRACKS, HEX_PTS, INNER_PTS, R, S, lenOf, pathOf } from "./sealArt";
 import { doneFeel, lockFeel, tapFeel } from "../lib/haptics";
 import { Frame, Label, SysButton, nativeDriver } from "./sys";
 import { useTheme } from "../theme";
@@ -13,44 +17,13 @@ import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const HOLD_MS = 1500;
-const S = 200; // seal size
-const C = 100; // centre
-const R = 92; // charge ring radius
-const CIRC = 2 * Math.PI * R;
+const SHATTER_MS = 1700; // the glass falling
+const WINDOW_AT = 1150; // the System window comes in while the last pieces fall
 const ACircle = Animated.createAnimatedComponent(Circle);
 const APath = Animated.createAnimatedComponent(Path);
-// Buzzes while charging: further apart at first, then faster and faster.
+// Buzzes while charging: further apart at first, then faster and faster. After the break: glass landing.
 const TICKS = [250, 500, 700, 880, 1030, 1160, 1270, 1360, 1430];
-
-// The seal: a hexagon around the centre (pointy top).
-const HEX = [[100, 33], [159, 66.5], [159, 133.5], [100, 167], [41, 133.5], [41, 66.5]];
-const HEX_PTS = HEX.map((p) => p.join(",")).join(" ");
-// Cracks run out from the centre, each starting at its own point of the charge.
-const CRACKS = [
-  { pts: [[100, 100], [86, 80], [78, 58], [64, 44]], at: 0.18 },
-  { pts: [[100, 100], [118, 86], [140, 78], [158, 62]], at: 0.32 },
-  { pts: [[100, 100], [112, 122], [128, 140], [136, 162]], at: 0.45 },
-  { pts: [[100, 100], [82, 116], [62, 128], [44, 136]], at: 0.58 },
-  { pts: [[100, 100], [102, 76], [98, 54], [102, 34]], at: 0.7 },
-  { pts: [[100, 100], [124, 104], [146, 112], [160, 104]], at: 0.8 },
-  { pts: [[100, 100], [94, 126], [100, 148], [96, 166]], at: 0.88 },
-];
-const lenOf = (pts) => pts.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
-const pathOf = (pts) => `M${pts.map((p) => p.join(" ")).join(" L")}`;
-// Twelve shards: each sixth of the hexagon split at its edge's (slightly off) middle.
-const SHARDS = HEX.flatMap((v, i) => {
-  const w = HEX[(i + 1) % 6];
-  const k = i % 2 ? 0.42 : 0.58;
-  const m = [v[0] + (w[0] - v[0]) * k, v[1] + (w[1] - v[1]) * k];
-  const c = [C + (i % 3) - 1, C + ((i + 1) % 3) - 1];
-  return [[c, v, m], [c, m, w]];
-}).map((tri, j) => {
-  const cx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3;
-  const cy = (tri[0][1] + tri[1][1] + tri[2][1]) / 3;
-  const a = Math.atan2(cy - C, cx - C);
-  const d = 80 + ((j * 37) % 70); // how far it flies
-  return { pts: tri.map((p) => p.join(",")).join(" "), dx: Math.cos(a) * d, dy: Math.sin(a) * d + 18, rot: ((j % 2 ? 1 : -1) * (40 + ((j * 53) % 120))) };
-});
+const DEBRIS = [430, 560, 640, 780, 900];
 // Sparks: small bright squares bursting out between the shards.
 const SPARKS = Array.from({ length: 16 }, (_, j) => {
   const a = (j / 16) * Math.PI * 2 + (j % 3) * 0.2;
@@ -67,13 +40,28 @@ export default function Unlock({ kind, minutes, cost, onConfirm, onClose, questi
   const burst = useRef(new Animated.Value(0)).current; // 0 → 1 when it shatters
   const flash = useRef(new Animated.Value(0)).current;
   const win = useRef(new Animated.Value(0)).current;
+  const fall = useRef(new Animated.Value(0)).current; // 0 → 1 while the glass breaks and falls
   const anim = useRef(null);
   const ticks = useRef([]);
+  const sealBox = useRef(null);
+  const { width: sw, height: sh } = useWindowDimensions();
   const [phase, setPhase] = useState("hold"); // hold | breaking | granted | error
   const [error, setError] = useState(null);
   const [wait, setWait] = useState(Math.max(0, Math.ceil(pause)));
+  // The breaking glass is laid out (hidden) as soon as the seal's place is known, so nothing has to be built at the
+  // moment it breaks. { cx, cy, seal: { x, y } }; shown while it falls, then gone.
+  const [glass, setGlass] = useState(null);
+  const [glassOn, setGlassOn] = useState(false);
+  const [glassDone, setGlassDone] = useState(false);
+  const [still, setStill] = useState(false); // Reduce motion
+  const [seed] = useState(() => 1 + Math.floor(Math.random() * 9999));
 
   useEffect(() => () => { anim.current?.stop(); ticks.current.forEach(clearTimeout); }, []);
+  useEffect(() => {
+    let live = true;
+    AccessibilityInfo.isReduceMotionEnabled?.().then((on) => { if (live) setStill(!!on); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
   useEffect(() => {
     if (wait <= 0) return undefined;
     const id = setTimeout(() => setWait((w) => w - 1), 1000);
@@ -94,12 +82,34 @@ export default function Unlock({ kind, minutes, cost, onConfirm, onClose, questi
     // Let go: the cracks close again.
     Animated.timing(charge, { toValue: 0, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
   }
+  // Where the seal is on the screen, so the glass breaks right there (and its pieces carry the seal).
+  function measureSeal() {
+    return new Promise((resolve) => {
+      const node = sealBox.current;
+      if (!node?.measureInWindow) { resolve(null); return; }
+      const done = setTimeout(() => resolve(null), 120);
+      node.measureInWindow((x, y, w, h) => { clearTimeout(done); resolve(Number.isFinite(x) && w > 0 ? { x, y, w, h } : null); });
+    });
+  }
+  const glassAt = (box) => ({ cx: box ? box.x + box.w / 2 : sw / 2, cy: box ? box.y + box.h / 2 : sh / 2, seal: box ? { x: box.x, y: box.y } : null });
+  function placeGlass() {
+    if (still || phase !== "hold") return;
+    // A moment after the screen has faded in, so building it doesn't stutter the fade.
+    setTimeout(() => measureSeal().then((box) => { if (box) setGlass((g) => g ?? glassAt(box)); }), 400);
+  }
   async function breakSeal() {
+    if (!still && !glass) setGlass(glassAt(await measureSeal()));
     setPhase("breaking");
     lockFeel();
     setTimeout(doneFeel, 260);
     burst.setValue(0);
     flash.setValue(0);
+    if (!still) {
+      fall.setValue(0);
+      setGlassOn(true);
+      ticks.current = DEBRIS.map((ms) => setTimeout(tapFeel, ms));
+      Animated.timing(fall, { toValue: 1, duration: SHATTER_MS, easing: Easing.linear, useNativeDriver: nativeDriver }).start(() => setGlassDone(true));
+    }
     Animated.parallel([
       Animated.timing(burst, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: nativeDriver }),
       Animated.sequence([
@@ -110,12 +120,12 @@ export default function Unlock({ kind, minutes, cost, onConfirm, onClose, questi
     try {
       const started = Date.now();
       await onConfirm();
-      // Let the shards fly before the window comes in.
+      // Let the glass break before the window comes in.
       setTimeout(() => {
         setPhase("granted");
         win.setValue(0);
         Animated.timing(win, { toValue: 1, duration: 380, easing: Easing.out(Easing.back(1.6)), useNativeDriver: nativeDriver }).start();
-      }, Math.max(0, 820 - (Date.now() - started)));
+      }, Math.max(0, (still ? 600 : WINDOW_AT) - (Date.now() - started)));
     } catch (e) {
       setError(e?.message);
       setPhase("error");
@@ -130,11 +140,18 @@ export default function Unlock({ kind, minutes, cost, onConfirm, onClose, questi
   const runes = charge.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "75deg"] });
   const runeOn = charge.interpolate({ inputRange: [0, 1], outputRange: [0.18, 1] });
   const hexLit = charge.interpolate({ inputRange: [0, 1], outputRange: [0, 1] });
+  // The words around the seal fade as it's about to go (and come back if you let go).
+  const words = charge.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0.2] });
+  const wordsStyle = { opacity: broken ? 0 : words, alignItems: "center", gap: 18 };
 
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.97)", alignItems: "center", justifyContent: "center", padding: 22 }}>
-        <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "#DDE9FF", opacity: flash.interpolate({ inputRange: [0, 1], outputRange: [0, 0.6] }) }} />
+        {glass && !glassDone ? (
+          <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: sw, height: sh, opacity: glassOn ? 1 : 0 }}>
+            <GlassShatter w={sw} h={sh} cx={glass.cx} cy={glass.cy} seal={glass.seal} progress={fall} frame={color.frame} purple={color.purple} seed={seed} />
+          </View>
+        ) : null}
         {phase === "granted" ? (
           // The System window: glitches in, then shows what's unlocked.
           <Animated.View style={{ width: "100%", maxWidth: 380,
@@ -151,18 +168,20 @@ export default function Unlock({ kind, minutes, cost, onConfirm, onClose, questi
           </Animated.View>
         ) : (
           <View style={{ alignItems: "center", gap: 18 }}>
-            <Label tone={color.hi} style={{ letterSpacing: 4 }}>{t.unlock.sealKicker}</Label>
-            <Text style={{ fontFamily: font.bold, fontSize: 20, color: "#FFFFFF", textAlign: "center" }}>{fill(t.unlock.title, { kind, min: minutes })}</Text>
-            {question ? <Text style={{ fontFamily: font.bodyBold, fontSize: 16, lineHeight: 22, color: color.text, textAlign: "center", maxWidth: 320 }}>{question}</Text> : null}
-            {quote ? (
-              <View style={{ maxWidth: 320, gap: 4 }}>
-                <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.muted, textAlign: "center", fontStyle: "italic" }}>{`“${quote.text}”`}</Text>
-                <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted, textAlign: "center" }}>{quote.who}</Text>
-              </View>
-            ) : null}
+            <Animated.View style={wordsStyle}>
+              <Label tone={color.hi} style={{ letterSpacing: 4 }}>{t.unlock.sealKicker}</Label>
+              <Text style={{ fontFamily: font.bold, fontSize: 20, color: "#FFFFFF", textAlign: "center" }}>{fill(t.unlock.title, { kind, min: minutes })}</Text>
+              {question ? <Text style={{ fontFamily: font.bodyBold, fontSize: 16, lineHeight: 22, color: color.text, textAlign: "center", maxWidth: 320 }}>{question}</Text> : null}
+              {quote ? (
+                <View style={{ maxWidth: 320, gap: 4 }}>
+                  <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.muted, textAlign: "center", fontStyle: "italic" }}>{`“${quote.text}”`}</Text>
+                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted, textAlign: "center" }}>{quote.who}</Text>
+                </View>
+              ) : null}
+            </Animated.View>
             <Pressable accessibilityRole="button" accessibilityLabel={fill(t.unlock.holdLabel, { kind, min: minutes, n: cost })} accessibilityHint={t.unlock.holdHint}
               onPressIn={start} onPressOut={stop} disabled={phase !== "hold" || wait > 0}>
-              <View style={{ width: S, height: S, opacity: wait > 0 ? 0.35 : 1 }}>
+              <View ref={sealBox} collapsable={false} onLayout={placeGlass} style={{ width: S, height: S, opacity: wait > 0 ? 0.35 : 1 }}>
                 {/* The glow behind the seal grows as you hold. */}
                 <Animated.View pointerEvents="none" style={{ position: "absolute", left: 30, top: 30, width: 140, height: 140, borderRadius: 70, backgroundColor: "rgba(120,160,255,0.22)",
                   shadowColor: "#8FB4FF", shadowOpacity: 1, shadowRadius: 30, opacity: broken ? 0 : glow }} />
@@ -190,7 +209,7 @@ export default function Unlock({ kind, minutes, cost, onConfirm, onClose, questi
                     <Svg width={S} height={S}><Polygon points={HEX_PTS} fill="rgba(120,160,255,0.45)" /></Svg>
                   </Animated.View>
                   <Svg width={S} height={S} style={{ position: "absolute", left: 0, top: 0 }}>
-                    <Polygon points="100,62 128,78 128,122 100,138 72,122 72,78" fill="none" stroke="rgba(207,228,255,0.35)" strokeWidth={1} strokeDasharray="3 4" />
+                    <Polygon points={INNER_PTS} fill="none" stroke="rgba(207,228,255,0.35)" strokeWidth={1} strokeDasharray="3 4" />
                     {/* lock */}
                     <Path d="M88 98 v-8 a12 12 0 0 1 24 0 v8" stroke={color.frame} strokeWidth={2.4} fill="none" />
                     <Polygon points="84,98 116,98 116,120 84,120" fill={color.frame} />
@@ -209,20 +228,12 @@ export default function Unlock({ kind, minutes, cost, onConfirm, onClose, questi
                     <Animated.View pointerEvents="none" style={{ position: "absolute", left: 40, top: 40, width: 120, height: 120, borderRadius: 60, borderWidth: 3, borderColor: "#CFE0FF",
                       opacity: burst.interpolate({ inputRange: [0, 0.1, 0.7], outputRange: [0, 0.9, 0], extrapolate: "clamp" }),
                       transform: [{ scale: burst.interpolate({ inputRange: [0, 0.7], outputRange: [0.5, 2.6], extrapolate: "clamp" }) }] }} />
-                    {/* The shards. */}
-                    {SHARDS.map((sh, j) => (
-                      <Animated.View key={j} pointerEvents="none" style={{ position: "absolute", left: 0, top: 0,
-                        opacity: burst.interpolate({ inputRange: [0, 0.45, 1], outputRange: [1, 0.9, 0] }),
-                        transform: [
-                          { translateX: burst.interpolate({ inputRange: [0, 1], outputRange: [0, sh.dx] }) },
-                          { translateY: burst.interpolate({ inputRange: [0, 1], outputRange: [0, sh.dy] }) },
-                          { rotate: burst.interpolate({ inputRange: [0, 1], outputRange: ["0deg", `${sh.rot}deg`] }) },
-                        ] }}>
-                        <Svg width={S} height={S}>
-                          <Polygon points={sh.pts} fill="rgba(70,110,210,0.75)" stroke="#CFE0FF" strokeWidth={1.2} strokeLinejoin="round" />
-                        </Svg>
+                    {/* The seal's own small shards (when the screen doesn't break: Reduce motion). */}
+                    {still ? (
+                      <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, opacity: burst.interpolate({ inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: "clamp" }) }}>
+                        <Svg width={S} height={S}><Polygon points={HEX_PTS} fill="rgba(120,160,255,0.35)" stroke="#CFE0FF" strokeWidth={1.2} /></Svg>
                       </Animated.View>
-                    ))}
+                    ) : null}
                     {/* Sparks. */}
                     {SPARKS.map((sp, j) => (
                       <Animated.View key={`s${j}`} pointerEvents="none" style={{ position: "absolute", left: C - sp.s / 2, top: C - sp.s / 2, width: sp.s, height: sp.s, backgroundColor: j % 4 ? "#FFFFFF" : color.purple,
@@ -245,19 +256,21 @@ export default function Unlock({ kind, minutes, cost, onConfirm, onClose, questi
                 ) : null}
               </View>
             </Pressable>
-            <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, color: color.muted }}>{phase === "breaking" ? t.unlock.breaking : wait > 0 ? fill(t.unlock.think, { n: wait }) : cost ? fill(t.unlock.hold, { n: cost }) : t.unlock.holdFree}</Text>
+            <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, color: color.muted, opacity: phase === "breaking" ? 0 : 1 }}>{phase === "breaking" ? t.unlock.breaking : wait > 0 ? fill(t.unlock.think, { n: wait }) : cost ? fill(t.unlock.hold, { n: cost }) : t.unlock.holdFree}</Text>
             {phase === "error" ? (
               <>
                 <Text style={{ fontFamily: font.body, fontSize: 13, color: "#F6B45A", textAlign: "center" }}>{errorText ? errorText(error) : error === "no-coins" ? t.shop.noCoins : error === "other-kind" ? t.shop.otherKind : t.shop.failed}</Text>
                 <SysButton label={t.unlock.close} onPress={onClose} />
               </>
             ) : (
-              <Pressable accessibilityRole="button" onPress={onClose} disabled={phase !== "hold"} style={{ minHeight: 44, justifyContent: "center" }}>
+              <Pressable accessibilityRole="button" onPress={onClose} disabled={phase !== "hold"} style={{ minHeight: 44, justifyContent: "center", opacity: phase === "hold" ? 1 : 0 }}>
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.muted }}>{t.unlock.cancel}</Text>
               </Pressable>
             )}
           </View>
         )}
+        {/* The flash on impact, over everything. */}
+        <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "#DDE9FF", opacity: flash.interpolate({ inputRange: [0, 1], outputRange: [0, 0.6] }) }} />
       </View>
     </Modal>
   );

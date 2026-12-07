@@ -3,7 +3,7 @@ import { VOICE_MAX_LINES, myLines, ownLines, pickedIds } from "../game/voice";
 import { useEffect, useRef, useState } from "react";
 import { Image, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import * as Updates from "expo-updates";
-import { signOut } from "firebase/auth";
+import { sendPasswordResetEmail, signOut } from "firebase/auth";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { auth } from "../lib/firebase";
 import { setShareStats } from "../lib/stats";
@@ -524,6 +524,28 @@ function Morning({ user, player }) {
 }
 
 // Delete your account: a warning, your password, and everything goes (Apple requires this in the app).
+// A new password: Firebase emails a link to the account's address (the same as "Forgot your password?" at login).
+function ChangePassword() {
+  const { color, font } = useTheme();
+  const [state, setState] = useState(null); // null | "busy" | "sent" | "failed"
+  const email = auth.currentUser?.email;
+  if (!email) return null;
+  async function send() {
+    setState("busy");
+    try { await sendPasswordResetEmail(auth, email); setState("sent"); } catch { setState("failed"); }
+  }
+  return (
+    <View style={{ gap: 4 }}>
+      <Button kind="text" label={state === "busy" ? t.login.busy : t.settings.newPassword} disabled={state === "busy"} onPress={send} style={{ alignSelf: "flex-start", paddingHorizontal: 0 }} />
+      {state === "sent" || state === "failed" ? (
+        <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: state === "sent" ? color.accent : color.gold }}>
+          {state === "sent" ? t.settings.newPasswordSent.split("{email}").join(email) : t.login.resetFailed}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 function DeleteAccount() {
   const { color, font } = useTheme();
   const [open, setOpen] = useState(false);
@@ -880,6 +902,7 @@ export default function Settings({ user, player, synced }) {
         {Platform.OS !== "web" ? (
           <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{Updates.isEmbeddedLaunch ? t.home.builtIn : t.home.overTheAir}</Text>
         ) : null}
+        <ChangePassword />
         <Button kind="text" label={t.home.logout} onPress={() => signOut(auth)} style={{ alignSelf: "flex-start", paddingHorizontal: 0 }} />
         <DeleteAccount />
       </Section>

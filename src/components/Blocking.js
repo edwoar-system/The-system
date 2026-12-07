@@ -9,8 +9,8 @@ import TimeInput, { fmtTime } from "./TimeInput";
 import NumberField from "./NumberField";
 import UnlockSheet from "./UnlockSheet";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
-import { ALLOWED_SEL, PickerSheet, addListTo, authorize, authorized, cancelPending, cancelSel, commitPick, commitSave, endLock, endLockPrice, listSel, lockNow, pendingSels, pickSize, queueSel, restoreSel, saveBlocking, savePickCounts, screenTimeAvailable, selLooser, selToken, syncPhone, questCtx } from "../lib/blocking";
-import { CAP_AFTER, CAP_COOL, CYCLE_EVERY, CYCLE_MIN, EARN_MIN, EARN_REPS, FREE_MIN, FREE_N, allowLine, allowOf, dealOf, earnOf, readOf } from "../game/allowance";
+import { ALLOWED_SEL, PickerSheet, addListTo, authorize, authorized, cancelPending, cancelSel, commitPick, commitSave, endLock, endLockPrice, listSel, lockNow, pendingSels, pickSize, queueSel, restoreSel, saveBlocking, savePickCounts, screenTimeAvailable, selLooser, selToken, syncPhone, unlockCtx } from "../lib/blocking";
+import { CAP_AFTER, CAP_COOL, CYCLE_EVERY, CYCLE_MIN, EARN_MIN, EARN_REPS, FREE_MIN, FREE_N, READ_FREE, READ_MIN, allowLine, allowOf, dealOf, earnOf, readOf } from "../game/allowance";
 import { COMMIT_CHOICES, COMMIT_KEY, COMMIT_MODES, EDIT_OPEN_MIN, commitGate, commitOf, commitLooser, committed, loosens } from "../game/commit";
 import { ALL_DAYS, DEFAULT_LIMITS, LOCK_SEL, RECOMMENDED_PRICING, RULE_SLOTS, STRENGTHS, WEEKDAYS, blockedNow, limitsLooser, changeBlocked, lockActive, offBlocked, duplicateRules, rulePrice, ruleKey, MAX_SITES, parseSites, makePlan, makeRule, monitorCount, preset, resolveRule, selOf, unlockActive, unlockQuote, waysOf, windowAt } from "../game/blocking";
 import { dayTimes } from "../game/profile";
@@ -95,7 +95,7 @@ export default function Blocking({ user, player, onClose, onQuests }) {
   const pledge = commitOf(b);
 
   const blocked = blockedNow(plan, now);
-  const quote = blocked ? unlockQuote(plan, b, now, todayKey(), player?.profile, null, questCtx(player, user.uid)) : null;
+  const quote = blocked ? unlockQuote(plan, b, now, todayKey(), player?.profile, null, unlockCtx(player, user.uid)) : null;
   const unlockedUntil = unlockActive(plan, now) ? b.unlock.until : null;
   const lockOn = lockActive(plan, now);
   const endQ = lockOn ? endLockPrice(player, now) : null;
@@ -680,9 +680,10 @@ export default function Blocking({ user, player, onClose, onQuests }) {
                   {toggle(t.blocking.bonus.read, read.on, () => saveLimits({ read: { ...read, on: !read.on } }))}
                   {read.on ? (
                     <>
-                      <Small>{fill(t.blocking.bonus.readSub, { min: read.min, pct: read.pct })}</Small>
-                      {chips([2, 3, 5], read.min, t.blocking.bonus.readMin, (n) => saveLimits({ read: { ...read, min: n } }))}
-                      {chips([25, 50, 75], read.pct, t.blocking.bonus.pctOff, (n) => saveLimits({ read: { ...read, pct: n } }))}
+                      <Small>{fill(t.blocking.bonus.readSub, { min: read.min, free: read.free, n: read.perDay })}</Small>
+                      {chips(READ_MIN, read.min, t.blocking.bonus.readMin, (n) => saveLimits({ read: { ...read, min: n } }))}
+                      {chips(READ_FREE, read.free, t.blocking.bonus.minFree, (n) => saveLimits({ read: { ...read, free: n } }))}
+                      {chips([1, 2, 3, 5], read.perDay, t.blocking.bonus.perDay, (n) => saveLimits({ read: { ...read, perDay: n } }))}
                     </>
                   ) : null}
                 </Frame>
@@ -697,6 +698,23 @@ export default function Blocking({ user, player, onClose, onQuests }) {
               </View>
               <Small>{t.blocking.adult.sub}</Small>
               {b.adult && !b.on ? <Small tone={color.gold}>{t.blocking.adult.needOn}</Small> : null}
+            </Frame>
+
+            {/* The block screen's look (Apple draws it; we pick the colours and the seal). */}
+            <Frame cut={12} contentStyle={{ padding: 16, gap: 8 }}>
+              <Label tone={color.hi}>{t.blocking.look.title}</Label>
+              <View style={{ flexDirection: "row", gap: 6 }}>
+                {["red", "blue"].map((k) => {
+                  const on = (b.shieldColor === "blue" ? "blue" : "red") === k;
+                  return <Chip key={k} on={on} label={t.blocking.look[k]} onPress={() => (on ? null : run(() => saveBlocking(user.uid, { shieldColor: k }), "look"))} />;
+                })}
+              </View>
+              <View style={{ alignItems: "center", gap: 4, paddingVertical: 12, backgroundColor: "#151618" }}>
+                <Text style={{ fontFamily: font.bold, fontSize: 15, letterSpacing: 1, color: b.shieldColor === "blue" ? "#E6F0FF" : "#FF4848" }}>{t.blocking.shieldTitle}</Text>
+                <Text style={{ fontFamily: font.body, fontSize: 12, color: b.shieldColor === "blue" ? "#9FCBFF" : "#FFAAAA" }}>{t.blocking.look.sample}</Text>
+              </View>
+              <Small>{t.blocking.look.sub}</Small>
+              {msg && where === "look" ? <Small tone={color.gold}>{msg}</Small> : null}
             </Frame>
           </ScrollView>
         </KeyboardAvoidingView>

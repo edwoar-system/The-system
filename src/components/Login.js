@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
+import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "../lib/firebase";
 import { createPlayer } from "../lib/player";
 import { Button, Field, Panel } from "./ui";
@@ -9,13 +9,33 @@ import { t } from "../i18n";
 
 export default function Login() {
   const { color, font } = useTheme();
-  const [mode, setMode] = useState("login");
+  const [mode, setMode] = useState("login"); // login | signup | reset (forgot password)
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
   const signup = mode === "signup";
+  const reset = mode === "reset";
+  const go = (m) => { setMode(m); setError(""); setSent(false); };
+
+  // Forgot password: Firebase emails a link to choose a new one. It says the same whether or not the email has a
+  // player, so nobody can use this to find out who plays.
+  async function sendReset() {
+    if (!email.trim()) return setError(t.login.emptyEmail);
+    setBusy(true);
+    setError("");
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+      setSent(true);
+    } catch (e) {
+      if (e?.code === "auth/user-not-found") setSent(true);
+      else setError(t.errors[e?.code] ?? t.login.resetFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit() {
     if (signup && !name.trim()) return setError(t.login.emptyName);
@@ -51,7 +71,7 @@ export default function Login() {
 
           <Panel title={t.login.windowTitle} style={{ gap: 18 }}>
             <Text style={{ fontFamily: font.bodyMedium, fontSize: 17, lineHeight: 24, color: color.text }}>
-              {signup ? t.login.signupMsg : t.login.loginMsg}
+              {reset ? t.login.resetMsg : signup ? t.login.signupMsg : t.login.loginMsg}
             </Text>
             {signup ? (
               <Field testID="name" label={t.login.name} placeholder={t.login.namePlaceholder}
@@ -59,16 +79,26 @@ export default function Login() {
             ) : null}
             <Field testID="email" label={t.login.email} keyboardType="email-address" autoComplete="email"
               value={email} onChangeText={clear(setEmail)} />
-            <Field testID="password" label={t.login.password} secureTextEntry
-              autoComplete={signup ? "new-password" : "current-password"}
-              value={password} onChangeText={clear(setPassword)} onSubmitEditing={submit} />
+            {reset ? null : (
+              <Field testID="password" label={t.login.password} secureTextEntry
+                autoComplete={signup ? "new-password" : "current-password"}
+                value={password} onChangeText={clear(setPassword)} onSubmitEditing={submit} />
+            )}
             {error ? (
               <Text accessibilityRole="alert" style={{ fontFamily: font.bodyMedium, fontSize: 14, color: color.danger }}>{error}</Text>
             ) : null}
-            <Button testID="submit" label={busy ? t.login.busy : signup ? t.login.signup : t.login.submit}
-              onPress={submit} disabled={busy} style={{ marginTop: 6 }} />
-            <Button kind="text" label={signup ? t.login.toLogin : t.login.toSignup}
-              onPress={() => { setMode(signup ? "login" : "signup"); setError(""); }} />
+            {reset && sent ? (
+              <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.bodyMedium, fontSize: 15, lineHeight: 22, color: color.accent }}>{t.login.resetSent}</Text>
+            ) : null}
+            {reset ? (
+              <Button testID="reset" label={busy ? t.login.busy : sent ? t.login.resetAgain : t.login.resetSend} onPress={sendReset} disabled={busy} style={{ marginTop: 6 }} />
+            ) : (
+              <Button testID="submit" label={busy ? t.login.busy : signup ? t.login.signup : t.login.submit}
+                onPress={submit} disabled={busy} style={{ marginTop: 6 }} />
+            )}
+            {mode === "login" ? <Button kind="text" label={t.login.forgot} onPress={() => go("reset")} /> : null}
+            <Button kind="text" label={signup || reset ? t.login.toLogin : t.login.toSignup}
+              onPress={() => go(signup || reset ? "login" : "signup")} />
           </Panel>
         </View>
       </ScrollView>

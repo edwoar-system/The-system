@@ -12,13 +12,13 @@ import { acceptInvite, cancelDuel, claimDuel, createDuel, declineInvite, giveUpT
 import { cameraCounts } from "../lib/repCamera";
 import { showSystem } from "../lib/popup";
 import { doneFeel } from "../lib/haptics";
-import { ANSWER_HOURS, ATTEMPT_MIN, CAP, PULLS, duelMax, fmtPct, needed, opponent, repsNeeded, ropeFor } from "../game/duel";
+import { ANSWER_HOURS, ATTEMPT_MIN, CAP, DUEL_KINDS, PULLS, duelMax, fmtPct, needed, opponent, repsNeeded, ropeFor } from "../game/duel";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
-const KINDS = ["pushup", "squat", "pullup", "lockin"];
-const kindOf = (d) => (d.kind === "lockin" ? "lockin" : d.ex);
+// A challenge whose kind isn't picked yet shows as "Challenge" until the friend picks.
+const kindOf = (d) => (d.kind === "lockin" ? "lockin" : d.kind ? d.ex : "pick");
 const what = (d) => t.duel.kinds[kindOf(d)];
 
 function hoursLeft(ms) {
@@ -62,6 +62,7 @@ function Rope({ d, me }) {
 
 function statusLine(d, me) {
   const them = d.names?.[opponent(d, me)] ?? "";
+  if (d.status === "invited" && !d.kind) return d.b === me ? fill(t.duel.invitedPick, { name: them }) : fill(t.duel.waitingPick, { name: them });
   if (d.status === "invited") return d.b === me ? fill(t.duel.invitedYou, { name: them }) : fill(t.duel.waitingAccept, { name: them });
   if (d.status === "declined") return fill(t.duel.declined, { name: them });
   if (d.status === "done") return d.winner === me ? t.duel.youWon : d.winner ? fill(t.duel.theyWon, { name: them }) : t.duel.draw;
@@ -91,10 +92,11 @@ export function DuelPage({ user, player, duel: d, onClose }) {
   const [cam, setCam] = useState(false);
   const [result, setResult] = useState(null); // camera result waiting for "submit"
   const [lockMin, setLockMin] = useState(null);
+  const [choice, setChoice] = useState(null); // what the invited friend picks (a challenge still to be picked)
   const [testMax, maxNode] = useMaxTest(user, player);
   const mine = d.turn === me && d.status === "active";
   const { need } = needed(d);
-  const errors = { "no-max": t.duel.noMax, "no-blocking": t.duel.noBlocking, "not-your-turn": t.duel.notYourTurn, "too-late": t.duel.tooLate, full: t.blocking.full };
+  const errors = { "no-max": t.duel.noMax, pick: t.duel.pick, "no-blocking": t.duel.noBlocking, "not-your-turn": t.duel.notYourTurn, "too-late": t.duel.tooLate, full: t.blocking.full };
 
   useEffect(() => { settleDuel(d.id).catch(() => {}); }, [d.id]);
   const claimedMe = !!d.claimed?.[me];
@@ -109,8 +111,16 @@ export function DuelPage({ user, player, duel: d, onClose }) {
     try { await fn(); doneFeel(); } catch (e) { setMsg(errors[e?.message] ?? t.duel.failed); } finally { setBusy(false); }
   }
 
-  const max = d.kind === "reps" ? d.max?.[me] : null;
   const myMax = d.kind === "reps" ? duelMax(player, d.ex) : null;
+  // The challenger of a picked duel has no max in it yet: their own counts until their first turn locks it in.
+  const max = d.kind === "reps" ? d.max?.[me] ?? myMax : null;
+  const choiceMax = choice && choice !== "lockin" ? duelMax(player, choice) : null;
+  const Chip = ({ on, label, onPress }) => (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
+      style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+      <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.text }}>{label}</Text>
+    </Pressable>
+  );
   const text = { fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text };
   const muted = { fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted };
 
@@ -130,8 +140,30 @@ export function DuelPage({ user, player, duel: d, onClose }) {
               {d.kind === "reps" && max ? <Text style={muted}>{fill(t.duel.maxes, { me: max, them: d.max?.[opponent(d, me)] ?? "?", what: t.duel.words[d.ex] })}</Text> : null}
               {d.status === "active" && d.bar != null ? <Text style={muted}>{fill(t.duel.bar, { v: d.kind === "lockin" ? `${d.bar} min` : fmtPct(d.bar), cap: d.kind === "lockin" ? `${CAP.lockin} min` : `${CAP.reps}%` })}</Text> : null}
 
-              {d.status === "invited" && d.b === me ? (
-                myMax ? (
+              {d.status === "invited" && d.b === me && !d.kind ? (
+                <>
+                  <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.muted }}>{t.duel.youPick}</Text>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {DUEL_KINDS.map((k) => <Chip key={k} on={choice === k} label={t.duel.kinds[k]} onPress={() => setChoice(k)} />)}
+                  </View>
+                  {choice === "lockin" ? <Text style={muted}>{t.duel.lockinAbout}</Text> : null}
+                  {choice && choice !== "lockin" ? (
+                    choiceMax ? <Text style={muted}>{fill(t.duel.yourMax, { n: choiceMax, what: t.duel.words[choice] })}</Text> : (
+                      <>
+                        <Text style={{ ...text, color: color.gold }}>{fill(t.duel.needMaxFirst, { what: t.duel.words[choice] })}</Text>
+                        <SysButton label={t.duel.testMax} disabled={!cameraCounts()} onPress={() => testMax(choice)} />
+                      </>
+                    )
+                  ) : null}
+                  <View style={{ flexDirection: "row", gap: 10 }}>
+                    <SysButton label={choice ? t.duel.accept : t.duel.pickFirst} disabled={busy || !choice || (choice !== "lockin" && !choiceMax)}
+                      onPress={() => run(() => acceptInvite(me, d.id, player, choice))} style={{ flex: 1 }} />
+                    <SysButton label={t.duel.decline} tone={color.line} disabled={busy} onPress={() => run(() => declineInvite(me, d.id))} style={{ flex: 1 }} />
+                  </View>
+                </>
+              ) : null}
+              {d.status === "invited" && d.b === me && d.kind ? (
+                myMax || d.kind === "lockin" ? (
                   <View style={{ flexDirection: "row", gap: 10 }}>
                     <SysButton label={t.duel.accept} disabled={busy} onPress={() => run(() => acceptInvite(me, d.id, player))} style={{ flex: 1 }} />
                     <SysButton label={t.duel.decline} tone={color.line} disabled={busy} onPress={() => run(() => declineInvite(me, d.id))} style={{ flex: 1 }} />
@@ -146,12 +178,18 @@ export function DuelPage({ user, player, duel: d, onClose }) {
               ) : null}
               {(d.status === "invited" && d.a === me) || d.status === "declined" ? <SysButton label={t.duel.cancel} tone={color.line} onPress={() => cancelDuel(d.id).then(onClose).catch(() => {})} /> : null}
 
-              {mine && d.kind === "reps" ? (
+              {mine && d.kind === "reps" && !max ? (
+                <>
+                  <Text style={{ ...text, color: color.gold }}>{fill(t.duel.needMaxFirst, { what: t.duel.words[d.ex] })}</Text>
+                  <SysButton label={t.duel.testMax} disabled={!cameraCounts()} onPress={() => testMax(d.ex)} />
+                </>
+              ) : null}
+              {mine && d.kind === "reps" && max ? (
                 result ? (
                   <>
                     <Text style={text}>{fill(t.duel.submitQ, { n: result.reps, what: t.duel.words[d.ex], pct: fmtPct((result.reps / max) * 100), sets: result.sets.join(" + ") })}</Text>
                     <View style={{ flexDirection: "row", gap: 10 }}>
-                      <SysButton label={t.duel.submit} disabled={busy} onPress={() => run(async () => { await repsTurn(me, d.id, result.reps, result.sets); await saveCamMax(me, player, d.ex, result.best); setResult(null); })} style={{ flex: 1 }} />
+                      <SysButton label={t.duel.submit} disabled={busy} onPress={() => run(async () => { await repsTurn(me, d.id, result.reps, result.sets, player); await saveCamMax(me, player, d.ex, result.best); setResult(null); })} style={{ flex: 1 }} />
                       <SysButton label={t.duel.retry} tone={color.line} onPress={() => { setResult(null); setCam(true); }} style={{ flex: 1 }} />
                     </View>
                   </>
@@ -208,14 +246,10 @@ export function DuelPage({ user, player, duel: d, onClose }) {
 function NewDuel({ user, player, friends, initial = null, onClose }) {
   const { color, font } = useTheme();
   const [friend, setFriend] = useState(initial);
-  const [kind, setKind] = useState("pushup");
   const [answerH, setAnswerH] = useState(24);
   const [pulls, setPulls] = useState(3);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
-  const [testMax, maxNode] = useMaxTest(user, player);
-  const reps = kind !== "lockin";
-  const max = reps ? duelMax(player, kind) : null;
   const Chip = ({ on, label, onPress }) => (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
       style={{ minHeight: 38, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
@@ -225,9 +259,9 @@ function NewDuel({ user, player, friends, initial = null, onClose }) {
   async function send() {
     setBusy(true); setMsg(null);
     try {
-      await createDuel(user.uid, player.name, { uid: friend.uid, name: friend.card?.name ?? friend.name }, { kind: reps ? "reps" : "lockin", ex: reps ? kind : null, answerH, pulls }, player);
+      await createDuel(user.uid, player.name, { uid: friend.uid, name: friend.card?.name ?? friend.name }, { answerH, pulls });
       doneFeel(); onClose();
-    } catch (e) { setMsg(e?.message === "no-max" ? t.duel.noMax : t.duel.failed); } finally { setBusy(false); }
+    } catch { setMsg(t.duel.failed); } finally { setBusy(false); }
   }
   return (
     <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
@@ -237,24 +271,16 @@ function NewDuel({ user, player, friends, initial = null, onClose }) {
         {friends.length ? friends.map((f) => <Chip key={f.uid} on={friend?.uid === f.uid} label={f.card?.name ?? f.name ?? "?"} onPress={() => setFriend(f)} />)
           : <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.duel.noFriends}</Text>}
       </View>
-      <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.muted }}>{t.duel.pickKind}</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        {KINDS.map((k) => <Chip key={k} on={kind === k} label={t.duel.kinds[k]} onPress={() => setKind(k)} />)}
-      </View>
-      {reps ? (
-        <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: max ? color.text : color.gold }}>{max ? fill(t.duel.yourMax, { n: max, what: t.duel.words[kind] }) : fill(t.duel.needMaxFirst, { what: t.duel.words[kind] })}</Text>
-      ) : <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.text }}>{t.duel.lockinAbout}</Text>}
-      {reps ? <SysButton label={max ? t.duel.retestMax : t.duel.testMax} tone={max ? color.line : undefined} disabled={!cameraCounts()} onPress={() => testMax(kind)} /> : null}
+      <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{t.duel.theyPick}</Text>
       <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.muted }}>{t.duel.answerIn}</Text>
       <View style={{ flexDirection: "row", gap: 6 }}>{ANSWER_HOURS.map((h) => <Chip key={h} on={answerH === h} label={t.duel.hours[h]} onPress={() => setAnswerH(h)} />)}</View>
       <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.muted }}>{t.duel.firstTo}</Text>
       <View style={{ flexDirection: "row", gap: 6 }}>{PULLS.map((n) => <Chip key={n} on={pulls === n} label={String(n)} onPress={() => setPulls(n)} />)}</View>
       <View style={{ flexDirection: "row", gap: 10 }}>
-        <SysButton label={t.duel.send} disabled={busy || !friend || (reps && !max)} onPress={send} style={{ flex: 1 }} />
+        <SysButton label={t.duel.send} disabled={busy || !friend} onPress={send} style={{ flex: 1 }} />
         <SysButton label={t.duel.cancel} tone={color.line} onPress={onClose} style={{ flex: 1 }} />
       </View>
       {msg ? <Text style={{ fontFamily: font.body, fontSize: 13, color: color.dangerSoft }}>{msg}</Text> : null}
-      {maxNode}
     </Frame>
   );
 }

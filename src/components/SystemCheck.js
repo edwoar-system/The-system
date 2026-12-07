@@ -43,7 +43,7 @@ export default function SystemCheck({ user, player, onClose }) {
   const appAlarms = (player.alarms ?? []).filter((a) => a.on).length;
   const phoneAlarms = alarmOk ? (systemAlarmIds() ?? []).length : 0;
 
-  const icon = stOk ? shieldIconState() : { ready: false, error: null };
+  const icon = stOk ? shieldIconState(player?.blocking?.shieldColor === "blue" ? "blue" : "red") : { ready: false, error: null };
   const rows = [
     { group: t.check.blocking, items: [
       [t.check.stModule, stOk, stOk ? t.check.yes : t.check.needBuild18],

@@ -14,7 +14,9 @@
 //                                          them done gives `free` minutes once a day
 //   limits.earn = { on, reps, min, perDay } "Earn it": `reps` push-ups (the camera counts them where it can) for
 //                                          `min` free minutes, at most perDay times a day
-//   limits.read = { on, min, pct }          "Read first": read for `min` minutes, then pct% off this unlock
+//   limits.read = { on, min, free, perDay } "Read first": read one lesson for `min` minutes, then `free` minutes
+//                                          open for free, at most perDay times a day (like Earn it). Older settings
+//                                          { on, min, pct } (a discount) read as the new defaults.
 //
 // What was used today: blocking.ruleUnlocks = { date, n, min, free, last, cool, tot } with one entry per rule id:
 //   n = paid unlocks (for the rise) · min = minutes open since the last cooldown · free = free opens used ·
@@ -23,7 +25,7 @@
 
 export const DEFAULT_DEAL = { on: true, pct: 10, max: 50, free: 15 };
 export const DEFAULT_EARN = { on: true, reps: 20, min: 10, perDay: 3 };
-export const DEFAULT_READ = { on: true, min: 3, pct: 50 };
+export const DEFAULT_READ = { on: true, min: 5, free: 10, perDay: 3 };
 
 // Choices shown in the editor.
 export const FREE_N = [1, 2, 3, 5];
@@ -34,6 +36,8 @@ export const CAP_AFTER = [30, 60, 90, 120];
 export const CAP_COOL = [30, 60, 120, 240];
 export const EARN_REPS = [10, 20, 30, 50];
 export const EARN_MIN = [5, 10, 15];
+export const READ_MIN = [3, 5, 10];
+export const READ_FREE = [5, 10, 15];
 
 const posInt = (x) => (Number.isFinite(Number(x)) && Number(x) > 0 ? Math.round(Number(x)) : 0);
 
@@ -51,7 +55,14 @@ export function allowOf(rule) {
 
 export const dealOf = (limits) => ({ ...DEFAULT_DEAL, ...(limits?.deal ?? {}) });
 export const earnOf = (limits) => ({ ...DEFAULT_EARN, ...(limits?.earn ?? {}) });
-export const readOf = (limits) => ({ ...DEFAULT_READ, ...(limits?.read ?? {}) });
+export function readOf(limits) {
+  const r = limits?.read ?? {};
+  // The old "read first = cheaper" settings: keep only on/off, the rest takes the new defaults.
+  const old = r.pct != null && r.free == null;
+  const rest = { ...r };
+  delete rest.pct;
+  return { ...DEFAULT_READ, ...(old ? { on: r.on ?? DEFAULT_READ.on } : rest) };
+}
 
 // Today's use (an empty one on a new day).
 export function usageOf(limits, date) {
@@ -60,7 +71,7 @@ export function usageOf(limits, date) {
 }
 export function bonusOf(limits, date) {
   const b = limits?.bonus?.date === date ? limits.bonus : {};
-  return { date, quests: b.quests ?? 0, earn: b.earn ?? 0 };
+  return { date, quests: b.quests ?? 0, earn: b.earn ?? 0, read: b.read ?? 0 };
 }
 
 // One rule now: { freeLeft, freeMin, cycleMin, cycleAt, coolUntil, capLeft, freeNow, freeHow }.
@@ -109,17 +120,24 @@ export function earnNow(limits, bonus) {
   const left = e.on ? Math.max(0, e.perDay - (bonus?.earn ?? 0)) : 0;
   return { ...e, left, ok: left > 0 };
 }
+// Read first now: { on, min, free, perDay, left, ok }.
+export function readNow(limits, bonus) {
+  const r = readOf(limits);
+  const left = r.on ? Math.max(0, r.perDay - (bonus?.read ?? 0)) : 0;
+  return { ...r, left, ok: left > 0 };
+}
 
 // The ways to open an option, in the order the unlock screen shows them.
 export const HOWS = ["free", "quests", "earn", "read", "pay"];
 
-// Book an unlock (pure): the new usage and bonus. how: free | quests | earn | read | pay.
+// Book an unlock (pure): the new usage and bonus. how: free | quests | earn | read | pay. Only pay counts as a paid
+// unlock (the rise, the daily limit); earn and read count their own uses.
 export function bookUnlock(usage, bonus, { rules, how, minutes, freeHow, now, until }) {
   const u = { ...usage, n: { ...usage.n }, min: { ...usage.min }, free: { ...usage.free }, last: { ...usage.last }, cool: { ...usage.cool }, tot: { ...(usage.tot ?? {}) } };
   const b = { ...bonus };
   for (const r of rules) {
     const id = r.id;
-    if (how === "pay" || how === "read") u.n[id] = (u.n[id] ?? 0) + 1;
+    if (how === "pay") u.n[id] = (u.n[id] ?? 0) + 1;
     if (how === "free" && freeHow?.[id] === "cycle") u.last[id] = now;
     if (how === "free" && freeHow?.[id] === "free") u.free[id] = (u.free[id] ?? 0) + 1;
     // Minutes open today in all (game/taper.js reads it for "slowly stop").
@@ -133,6 +151,7 @@ export function bookUnlock(usage, bonus, { rules, how, minutes, freeHow, now, un
   }
   if (how === "quests") b.quests = (b.quests ?? 0) + minutes;
   if (how === "earn") b.earn = (b.earn ?? 0) + 1;
+  if (how === "read") b.read = (b.read ?? 0) + 1;
   return { usage: u, bonus: b };
 }
 
@@ -153,7 +172,7 @@ export function bonusesLooser(o = {}, n = {}) {
   const b = { deal: dealOf(n), earn: earnOf(n), read: readOf(n) };
   if (b.deal.on && (!a.deal.on || b.deal.pct > a.deal.pct || b.deal.max > a.deal.max || b.deal.free > a.deal.free)) return true;
   if (b.earn.on && (!a.earn.on || b.earn.reps < a.earn.reps || b.earn.min > a.earn.min || b.earn.perDay > a.earn.perDay)) return true;
-  if (b.read.on && (!a.read.on || b.read.pct > a.read.pct || b.read.min < a.read.min)) return true;
+  if (b.read.on && (!a.read.on || b.read.min < a.read.min || b.read.free > a.read.free || b.read.perDay > a.read.perDay)) return true;
   return false;
 }
 

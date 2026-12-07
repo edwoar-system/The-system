@@ -4,12 +4,14 @@
 // so 40 push-ups for someone whose max is 40 counts the same as 80 for someone whose max is 80.
 // An attempt may use as many sets as you like within ATTEMPT_MIN minutes, counted by the camera.
 // Lock-in duel: real minutes of locked phone (the same for everyone).
+// The challenger only sends the challenge (`pick: true`): the invited friend picks what it is when they accept
+// (`acceptDuel(…, choice)`), and the challenger's max for it is taken at their first turn (`withMax`).
 //
 // A round goes back and forth: each turn has to beat the last one (by STEP), until someone can't or runs
 // out of time; the other one pulls the rope. The bar never has to go past CAP (110% / 3 h): reaching the cap
 // is enough, and if both reach it the round is a draw. First to `pulls` wins, or whoever leads when time is up.
 //
-// duels/{id} = { kind: "reps"|"lockin", ex, a, b, players: [a, b], names, max: { uid: reps }, status: "invited"|"active"|"done"|"declined",
+// duels/{id} = { kind: "reps"|"lockin"|null (null = not picked yet), ex, pick, a, b, players: [a, b], names, max: { uid: reps }, status: "invited"|"active"|"done"|"declined",
 //   turn: uid, bar: number|null (pct or minutes to beat; null = the round's first turn), answerH, pulls, rope: { uid: n },
 //   round: n, turns: [{ by, value, pct, sets, at, round, result: "beat"|"fail"|"start"|"timeout"|"draw"|"gaveup" }],
 //   dueMs, endsMs, winner, createdAtMs }
@@ -110,22 +112,43 @@ export function settle(duel, now = Date.now()) {
   return d;
 }
 
-export function newDuel({ kind, ex, a, b, names, maxA, answerH = 24, pulls = 3, now = Date.now() }) {
+// The kinds the invited friend can pick from (ex for reps duels, or "lockin").
+export const DUEL_KINDS = ["pushup", "squat", "pullup", "lockin"];
+export const choiceOf = (k) => (k === "lockin" ? { kind: "lockin", ex: null } : DUEL_EXERCISES[k] ? { kind: "reps", ex: k } : null);
+
+// No kind = the invited friend picks it when they accept (the normal way now).
+export function newDuel({ kind = null, ex = null, a, b, names, maxA = null, answerH = 24, pulls = 3, now = Date.now() }) {
+  const pick = !kind;
   return {
-    kind, ex: kind === "reps" ? ex : null, a, b, players: [a, b], names,
-    max: kind === "reps" ? { [a]: maxA } : {},
+    kind, ex: kind === "reps" ? ex : null, ...(pick ? { pick: true } : {}), a, b, players: [a, b], names,
+    max: kind === "reps" && maxA ? { [a]: maxA } : {},
     status: "invited", turn: a, bar: null, answerH, pulls, rope: { [a]: 0, [b]: 0 }, round: 1, turns: [],
     dueMs: null, endsMs: null, winner: null, createdAtMs: now,
   };
 }
 
-// The invited friend says yes: the clock starts and the challenger makes the first move.
-export function acceptDuel(duel, uid, maxB, now = Date.now()) {
+// The invited friend says yes (and, for a picked duel, what it is): the clock starts and the challenger moves first.
+// choice = "pushup" | "squat" | "pullup" | "lockin" (only for a duel still to be picked).
+export function acceptDuel(duel, uid, maxB, now = Date.now(), choice = null) {
   if (duel.status !== "invited" || uid !== duel.b) throw new Error("not-invited");
+  let d = duel;
+  if (!duel.kind) {
+    const c = choiceOf(choice);
+    if (!c) throw new Error("pick");
+    d = { ...duel, ...c };
+  }
+  if (d.kind === "reps" && !maxB) throw new Error("no-max");
   return {
-    ...duel, status: "active", max: duel.kind === "reps" ? { ...duel.max, [uid]: maxB } : duel.max,
+    ...d, status: "active", max: d.kind === "reps" ? { ...d.max, [uid]: maxB } : d.max,
     turn: duel.a, dueMs: now + duel.answerH * 3600e3, endsMs: now + DUEL_DAYS * 86400e3,
   };
+}
+
+// A reps duel needs your max before your first turn: a picked duel learns the challenger's then (never changed after).
+export function withMax(duel, uid, max) {
+  if (duel.kind !== "reps" || duel.max?.[uid]) return duel;
+  if (!max) throw new Error("no-max");
+  return { ...duel, max: { ...duel.max, [uid]: max } };
 }
 
 // Where the rope is for me: -pulls (lost) … 0 … +pulls (won).

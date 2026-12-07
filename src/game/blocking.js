@@ -10,13 +10,16 @@
 //     until: null | "morning" (lifted when the morning routine is done) | "quests" (when the main quests are done)
 //     strength: "free" (unlock for free) | "coins" (unlock with coins) | "none" (no way out until it ends)
 //   price, maxUnlocks, unlockMax,              // coins per 15 min, unlocks a day, longest unlock in minutes
-//   unlock: { from, until, date, rules? }      // a bought/free unlock: lifts free and coin rules until `until`
-//                                              // (rules = the ids it lifts; none = all of them)
+//   unlock: { from, until, date, rules?, through? } // a bought/free unlock: lifts free and coin rules until `until`
+//                                              // (rules = the ids it lifts; none = all of them; through = picked-apps
+//                                              // rules whose apps get through the all-apps rules, which keep blocking
+//                                              // everything else)
 //   rule.price, rule.rise                      // a rule's own coins per 15 min, and +rise% for each unlock of it today
 //   ruleUnlocks: { date, n: { [ruleId]: count } }
 //   lockNow: { from, until, apps, strength }   // "Lock in now" and the Wind down sleep lock
 //   exempt: { [ruleId]: until }                // a rule lifted early (morning routine or quests done)
 //   unlocks: { date, n }                       // unlocks used today
+//   shieldColor: "red" | "blue"                // the block screen's look (red by default)
 // }
 // Which apps were picked never leaves the phone: the database only has the rules.
 //
@@ -25,7 +28,7 @@
 // overlapping rules, midnight and the order of wake-ups can't leave apps open by mistake. Repeating monitors only
 // know the rules; temporary things (unlock, lock now, a lifted rule) get one-off monitors of their own.
 import { dayTimes } from "./profile";
-import { allowLooser, bonusOf, bonusesLooser, earnNow, optionAllow, questDeal, readOf, usageOf } from "./allowance";
+import { allowLooser, bonusOf, bonusesLooser, earnNow, optionAllow, questDeal, readNow, usageOf } from "./allowance";
 
 export const MAX_MONITORS = 20; // Apple's limit per app
 export const RULE_SLOTS = 15; // the rules may use 15; 5 stay free for unlocks, lock-nows and lifted rules
@@ -37,6 +40,7 @@ export const STRENGTHS = ["free", "coins", "none"];
 export const RANK = { free: 0, coins: 1, none: 2 };
 export const DEFAULT_LIMITS = { price: 10, maxUnlocks: 3, unlockMax: 30, pause: 5 }; // pause = seconds to think before the seal can be held
 export const UNLOCK_STEPS = [5, 15, 30, 60];
+export const ALLOWED_SEL = "allowed"; // the always-allowed apps (picked on the phone)
 
 const mod24 = (h) => ((h % 24) + 24) % 24;
 
@@ -107,6 +111,8 @@ export function makePlan(blocking, profile, now = Date.now()) {
     exempt: b.exempt ?? {},
     // Apple's adult-website filter (Safari and other browsers), kept on all day while blocking is on.
     adult: !!b.on && !!b.adult,
+    // The block screen's look: "red" (default) or "blue".
+    shield: b.shieldColor === "blue" ? "blue" : "red",
   };
 }
 
@@ -132,7 +138,9 @@ export function rulesAt(plan, t) {
 export const lockActive = (plan, t) => !!(plan?.lockNow && t >= (plan.lockNow.from ?? 0) && t < plan.lockNow.until);
 export const unlockActive = (plan, t) => !!(plan?.unlock && t >= (plan.unlock.from ?? 0) && t < plan.unlock.until);
 
-// What should be blocked at `t`: { all, sels: [{ sel, shield }], allShield, ruleIds, lock }.
+// What should be blocked at `t`: { all, sels: [{ sel, shield }], allShield, through, ruleIds, lock }.
+//   through = selections let through the all-apps block (an unlock of one picked-apps rule): on the whitelist with
+//   the always-allowed apps, so opening one rule's apps leaves every other app blocked.
 export function stateAt(plan, t) {
   let active = rulesAt(plan, t).filter(({ rule }) => !((plan.exempt?.[rule.id] ?? 0) > t));
   // An emergency pass (unlock.pass) opens everything: no-way-out rules and locks too (game/pass.js).
@@ -150,12 +158,16 @@ export function stateAt(plan, t) {
   if (lock && lock.apps !== "all") sels.push({ sel: LOCK_SEL, shield: "lock" });
   sels.sort((a, b) => (a.sel < b.sel ? -1 : 1));
   const allShield = !all ? null : lock?.apps === "all" ? "lock" : shieldOf(strictest(allRules).rule.id);
+  // Never through a block that can't be opened (a no-way-out all-apps rule, or an all-apps lock).
+  const passable = all && lock?.apps !== "all" && allRules.every(({ rule }) => rule.strength !== "none");
+  const ids = new Set((plan.rules ?? []).map((r) => r.id));
+  const through = passable && unlockActive(plan, t) && !pass ? [...new Set(plan.unlock.through ?? [])].filter((id) => ids.has(id)).map(selOf).sort() : [];
   // Typed websites (rule.sites) go to Apple's web filter: blocked in Safari and other browsers while the rule blocks.
   const sites = [...new Set(active.flatMap(({ rule }) => rule.sites ?? []))].sort().slice(0, MAX_SITES);
-  return { all, sels, allShield, sites, adult: !!plan.adult, ruleIds: active.map(({ rule }) => rule.id).sort(), lock: !!lock };
+  return { all, sels, allShield, through, sites, adult: !!plan.adult, ruleIds: active.map(({ rule }) => rule.id).sort(), lock: !!lock };
 }
 
-export const stateKey = (s) => `${s.all ? `ALL:${s.allShield}` : "-"}|${s.sels.map((x) => `${x.sel}:${x.shield}`).join(",")}|W:${s.adult ? "A:" : ""}${(s.sites ?? []).join(",")}`;
+export const stateKey = (s) => `${s.all ? `ALL:${s.allShield}` : "-"}|${s.sels.map((x) => `${x.sel}:${x.shield}`).join(",")}|W:${s.adult ? "A:" : ""}${(s.sites ?? []).join(",")}|T:${(s.through ?? []).join(",")}`;
 
 // Websites you type yourself (Apple's web filter takes at most 50): "https://www.Example.com/read/1" → "example.com".
 export const MAX_SITES = 50;
@@ -166,8 +178,11 @@ export function cleanSite(raw) {
 export const parseSites = (text) => [...new Set(String(text ?? "").split(/[\s,;]+/).map(cleanSite).filter(Boolean))];
 
 // The Screen Time actions that make the phone match a state (same list for the app and the extension).
+// The whitelist (always-allowed apps + what an unlock lets through) is rebuilt first, so an unlock's ending wake-up
+// takes its apps off it again even when the app is closed.
+const toWhitelist = (sel) => ({ type: "addSelectionToWhitelist", familyActivitySelection: { activitySelectionId: sel } });
 export function actionsFor(state) {
-  const list = [{ type: "resetBlocks" }, { type: "disableBlockAllMode" }];
+  const list = [{ type: "clearWhitelist" }, toWhitelist(ALLOWED_SEL), ...(state.through ?? []).map(toWhitelist), { type: "resetBlocks" }, { type: "disableBlockAllMode" }];
   for (const { sel, shield } of state.sels) list.push({ type: "blockSelection", familyActivitySelectionId: sel, shieldId: shield });
   if (state.all) list.push({ type: "enableBlockAllMode", shieldId: state.allShield });
   // One web policy at a time: the adult filter ("auto") also blocks the typed websites that block right now.
@@ -364,7 +379,10 @@ export function rulePrice(rule, limits, date) {
 
 // What you can unlock right now: one option per rule that blocks (cheapest first). Opening a rule's apps also
 // lifts the rules that block all apps (they'd still block them); "all" lifts everything that can be lifted.
-// ctx = { mainsDone, mainsAll } (today's main quests, for the quest deal; game/allowance.js).
+// ctx = { mainsDone, mainsAll } (today's main quests, for the quest deal; game/allowance.js), appsOnly = ids of
+// picked-apps rules whose pick holds only apps and websites (no whole categories), from the phone: such a rule
+// opens on its own (its apps get through the all-apps rules, `through`). Categories can't get through Apple's
+// all-apps block, so those rules still lift the all-apps rules with them.
 // Returns { ok, options, chosen, ruleIds, coins, pricePer15, factor, parts, max, stillBlocked, left, free, freeHow,
 // deal, earn, read, paidOk, cool } — or { ok: false, reason: none | limit | cooling, until? }.
 //   options: [{ id, ruleIds, per15, coins, free, cool, capLeft }] (free = minutes a free open gives now)
@@ -381,14 +399,18 @@ export function unlockQuote(plan, limits, t = Date.now(), date, profile, pick = 
   const bonus = bonusOf(limits, date);
   const alls = liftable.filter((r) => r.apps === "all");
   const sum = (rules) => Math.round(rules.reduce((a, r) => a + rulePrice(r, limits, date), 0) * 10) / 10;
-  const option = (id, rules) => {
+  const option = (id, rules, through = null) => {
     const a = optionAllow(rules, usage, t);
     return { id, ruleIds: rules.map((r) => r.id), per15: sum(rules), coins: rules.some((r) => r.strength === "coins"),
-      free: a.free, freeHow: a.freeHow, cool: a.cool > t ? a.cool : 0, capLeft: a.capLeft, nextFree: a.nextFree };
+      free: a.free, freeHow: a.freeHow, cool: a.cool > t ? a.cool : 0, capLeft: a.capLeft, nextFree: a.nextFree, ...(through ? { through } : {}) };
   };
   const options = [];
   if (alls.length) options.push(option("rest", alls));
-  for (const r of liftable.filter((x) => x.apps !== "all")) options.push(option(r.id, [r, ...alls]));
+  // A picked-apps rule opens on its own when its apps can get through the all-apps rules (no no-way-out all-apps
+  // rule or lock blocks everything): the other apps stay blocked and only this rule's price counts.
+  const appsOnly = new Set(ctx.appsOnly ?? []);
+  const passable = alls.length > 0 && !(s.lock && plan.lockNow?.apps === "all") && !active.some(({ rule }) => rule.apps === "all" && rule.strength === "none");
+  for (const r of liftable.filter((x) => x.apps !== "all")) options.push(passable && appsOnly.has(r.id) ? option(r.id, [r], [r.id]) : option(r.id, [r, ...alls]));
   if (options.length > 1) options.push(option("all", liftable));
   // Open ones first, then the ones with a free open, then the cheapest.
   options.sort((a, b) => (a.cool ? 1 : 0) - (b.cool ? 1 : 0) || (b.free > 0) - (a.free > 0) || a.per15 - b.per15 || a.ruleIds.length - b.ruleIds.length);
@@ -398,22 +420,21 @@ export function unlockQuote(plan, limits, t = Date.now(), date, profile, pick = 
   const paidOk = !(chosen.coins && l.maxUnlocks > 0 && used >= l.maxUnlocks);
   const deal = chosen.coins ? questDeal(limits, ctx, bonus) : null;
   const earn = chosen.coins ? earnNow(limits, bonus) : null;
-  const read = chosen.coins ? readOf(limits) : null;
-  const anyFree = chosen.free > 0 || (deal?.free ?? 0) > 0 || earn?.ok;
+  const read = chosen.coins ? readNow(limits, bonus) : null;
+  const anyFree = chosen.free > 0 || (deal?.free ?? 0) > 0 || earn?.ok || read?.ok;
   if (!paidOk && !anyFree) return { ok: false, reason: "limit", max: l.maxUnlocks, options };
   const stillBlocked = active.length > chosen.ruleIds.length || s.lock;
   const f = chosen.coins ? priceFactor(limits, profile, t, date) : { factor: 1, parts: [] };
   return { ok: true, options, chosen: chosen.id, ruleIds: chosen.ruleIds, coins: chosen.coins, pricePer15: chosen.per15, factor: f.factor, parts: f.parts,
     max: Math.max(1, Math.min(l.unlockMax, chosen.capLeft)), capLeft: chosen.capLeft, stillBlocked, left: l.maxUnlocks > 0 ? l.maxUnlocks - used : null,
-    free: chosen.free, freeHow: chosen.freeHow, nextFree: chosen.nextFree, deal, earn, read, paidOk };
+    free: chosen.free, freeHow: chosen.freeHow, nextFree: chosen.nextFree, through: chosen.through ?? null, deal, earn, read, paidOk };
 }
 // Coins for `minutes` (any number, 8.5 too): the price per 15 minutes, pro rata, times the surcharges, minus the
-// quest deal. how: pay (default) | read (read first: read.pct% off) | free | quests | earn (no coins).
+// quest deal. how: pay (default) | free | quests | earn | read (no coins).
 export function unlockPrice(quote, minutes, how = "pay") {
-  if (!quote?.coins || how === "free" || how === "quests" || how === "earn") return 0;
+  if (!quote?.coins || how !== "pay") return 0;
   const deal = 1 - (quote.deal?.pct ?? 0) / 100;
-  const read = how === "read" ? 1 - (quote.read?.pct ?? 0) / 100 : 1;
-  return Math.ceil((minutes / 15) * quote.pricePer15 * (quote.factor ?? 1) * deal * read - 1e-9);
+  return Math.ceil((minutes / 15) * quote.pricePer15 * (quote.factor ?? 1) * deal - 1e-9);
 }
 // The longest unlock each way allows (minutes).
 export function howMax(quote, how) {
@@ -421,6 +442,7 @@ export function howMax(quote, how) {
   if (how === "free") return Math.min(quote.max, quote.free ?? 0);
   if (how === "quests") return Math.min(quote.max, quote.deal?.free ?? 0);
   if (how === "earn") return Math.min(quote.max, quote.earn?.min ?? 0);
+  if (how === "read") return Math.min(quote.max, quote.read?.free ?? 0);
   return quote.max;
 }
 // Which ways are open now, in the order the unlock screen shows them.
@@ -431,7 +453,7 @@ export function waysOf(quote) {
   if (quote.free > 0) out.push("free");
   if ((quote.deal?.free ?? 0) > 0) out.push("quests");
   if (quote.earn?.ok) out.push("earn");
-  if (quote.paidOk && quote.read?.on) out.push("read");
+  if (quote.read?.ok) out.push("read");
   if (quote.paidOk) out.push("pay");
   return out;
 }
