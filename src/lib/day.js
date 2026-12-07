@@ -16,6 +16,7 @@ import { BONUS, nightKept, sleepPay } from "../game/bonusPay";
 import { addToWeek, feelEntry, recordDay, withAdapt } from "../game/adapt";
 import { advanceWeek, recordDay as taperRecord, rulesWithTapers } from "../game/taper";
 import { dayCheck } from "../game/dayCheck";
+import { cleanWake, wakeMinutes, wakeQuest } from "../game/wakeLock";
 
 import { ladderById } from "../game/ladders";
 import { dayNum, habitRank, isHabit, passTrial, recordTraining, skillView, SKILL_RULES, trialQuest, trialState, weekNum } from "../game/skills";
@@ -66,6 +67,8 @@ export const setQuestCache = (player) => { playerCache = player ?? null; };
 export const setGymCache = (gym) => { playerCache = { ...(playerCache ?? {}), gym }; };
 
 export function getQuest(id, player = null) {
+  // The phone block when you get up, as long as you chose (game/wakeLock.js).
+  if (id === "nophone") { const pl = player ?? playerCache; return wakeQuest(questById.nophone, wakeMinutes(pl, pl?.day?.date === boardKey(pl ?? {}) ? pl.day : null), words.wakeLock); }
   // What the System has learned about a skill moves its quests' length (game/adapt.js).
   if (questById[id]) return withAdapt(questById[id], (player ?? playerCache)?.adapt, (player ?? playerCache)?.profile);
   if (id.startsWith("gs:")) return splitQuest(id, (player ?? playerCache)?.gym);
@@ -439,7 +442,7 @@ export async function saveCheckin(uid, checkin) {
     const { goals: goalTexts, ...rest } = checkin;
     const goals = [...(day.goals ?? []), ...cleanGoals(goalTexts)].slice(0, GOALS_MAX);
     // Phone-free first hour chosen now: it becomes a main quest (if last night's commitment didn't put it there).
-    const { nophone, ...kept } = rest;
+    const { nophone, nophoneMin, ...kept } = rest;
     const mains = nophone && !day.mains.some((m) => m.id === "nophone") ? [...day.mains, { id: "nophone", done: false }] : day.mains;
     // A rough morning (feeling 1 or 2 out of 5): today the quests start small (game/boardRules.js smallOn).
     const rough = kept.feel != null && kept.feel <= 2;
@@ -450,7 +453,7 @@ export async function saveCheckin(uid, checkin) {
     const paid = sleep && (sleep.bed != null || sleep.up != null || night != null) ? { bed: !!sleep.bed, up: !!sleep.up, night: !!night } : null;
     const coins = paid ? sleep.coins + (night ? BONUS.night : 0) : 0;
     tx.set(ref, {
-      day: asReplace(player.day, { ...day, mains, goals, ...(rough ? { small: true, rough: true } : {}), ...(paid ? { sleepPaid: paid } : {}), checkin: { ...kept, ...(nophone ? { nophone: true } : {}), at: now } }),
+      day: asReplace(player.day, { ...day, mains, goals, ...(rough ? { small: true, rough: true } : {}), ...(paid ? { sleepPaid: paid } : {}), checkin: { ...kept, ...(nophone ? { nophone: true, nophoneMin: cleanWake(nophoneMin) } : {}), at: now } }),
       ...(coins ? { coins: (player.coins ?? 0) + coins } : {}),
       updatedAt: serverTimestamp(),
     }, { merge: true });
@@ -471,9 +474,9 @@ export async function doChallenge(uid) {
 }
 
 // Commit tonight to a phone-free first hour tomorrow (or take it back). It becomes one of tomorrow's main quests.
-export async function commitTomorrow(uid, on) {
+export async function commitTomorrow(uid, on, min = 60) {
   const tomorrow = todayKey(new Date(Date.now() + 86400000));
-  return updateDoc(doc(db, "players", uid), { commit: on ? { date: tomorrow, nophone: true } : deleteField(), updatedAt: serverTimestamp() });
+  return updateDoc(doc(db, "players", uid), { commit: on ? { date: tomorrow, nophone: true, min: cleanWake(min) } : deleteField(), updatedAt: serverTimestamp() });
 }
 
 // The tiny version of a quest pays this share of the full reward.

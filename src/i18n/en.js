@@ -737,8 +737,8 @@ export default {
   commit: {
     title: "TOMORROW",
     nophone: "Phone-free first hour after waking",
-    warning: "Commit now and it's one of tomorrow's main quests. When you tap Start the day in the morning check-in, your apps lock for an hour (Phone, Messages, Maps and your always-allowed apps stay open).",
-    warningOn: "Committed. Tomorrow's first hour is phone-free: it's one of your main quests, so skipping it counts as a miss.",
+    warning: "Commit now and it's one of tomorrow's main quests. When you tap Start the day in the morning check-in, your apps lock for that long (Phone, Messages, Maps and your always-allowed apps stay open).",
+    warningOn: "Committed. It's one of tomorrow's main quests, so skipping it counts as a miss.",
     go: "COMMIT FOR TOMORROW",
     undo: "Take it back",
   },
@@ -765,9 +765,9 @@ export default {
     paidBed: "In bed on time: +{n}",
     paidUp: "Up on time: +{n}",
     paidNight: "Night block kept: +{n}",
-    qNoPhone: "NO PHONE FOR THE FIRST HOUR?",
-    noPhoneSub: "Commit now and your apps lock for an hour. Only Phone, Messages, Maps and your always-allowed apps stay open.",
-    noPhoneCommitted: "You committed to this last night. Your apps lock for an hour when you tap Go (Phone, Messages, Maps and your always-allowed apps stay open).",
+    qNoPhone: "LOCK YOUR PHONE SO YOU GET UP?",
+    noPhoneSub: "Pick how long your apps stay locked from the moment you start the day. Only Phone, Messages, Maps and your always-allowed apps stay open.",
+    noPhoneCommitted: "You promised this last night: that long or longer.",
     noPhoneLock: "Yes: lock my apps for 1 hour",
     noPhoneQuest: "Yes: no phone for 1 hour (turn on app blocking to lock it)",
     section: "Morning",
@@ -1075,6 +1075,19 @@ export default {
     shareTitle: "Help The System learn",
     shareSub: "Shares anonymous counts once a week: per skill, how many quests were on boards and how many got done. Never who you are, nothing you type, never Screen Time. The System already learns from you on your phone either way.",
     crowd: "Everyone who shares: {pct}% of these quests get done.",
+  },
+  // The phone block when you get up (game/wakeLock.js).
+  wakeLock: {
+    none: "No",
+    hour: "1 hour",
+    min: "{n} min",
+    own: "Other",
+    ownA11y: "Your own length, in minutes",
+    lockLine: "Your apps lock for {n} min when you tap Start the day. It's one of today's main quests and finishes by itself.",
+    questLine: "No phone for {n} min: one of today's main quests (turn on app blocking to really lock it).",
+    title: "Phone-free first {n} after waking",
+    hourTitle: "hour",
+    commitLine: "How long tomorrow:",
   },
   // The day check before a penalty (game/dayCheck.js).
   dayCheck: {

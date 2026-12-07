@@ -12,6 +12,7 @@ import { todayKey } from "../game/quests";
 import { fmtDur, fmtHM, nightSummary } from "../game/alarms";
 import { saidGoodnight, clock, hoursSince } from "../game/night";
 import { BONUS } from "../game/bonusPay";
+import { WAKE_CHOICES, WAKE_MAX, cleanWake, promisedWake } from "../game/wakeLock";
 import { showSystem } from "../lib/popup";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
@@ -54,9 +55,13 @@ export default function MorningCheckin({ user, player }) {
   const [gone, setGone] = useState(false);
   // Phone-free first hour: on when you committed last night; your apps lock for an hour (no way out),
   // except Phone, Messages, Maps and your always-allowed apps.
-  const committed = player.commit?.date === todayKey() && !!player.commit.nophone;
+  const promised = promisedWake(player, todayKey()); // minutes promised last night, or null
+  const committed = promised != null;
   const canLock = screenTimeAvailable() && authorized();
-  const [noPhone, setNoPhone] = useState(committed);
+  // How long the phone stays locked when you start the day (0 = no lock). A promise can't be made shorter here.
+  const [phoneMin, setPhoneMin] = useState(promised ?? 0);
+  const [ownMin, setOwnMin] = useState("");
+  const noPhone = phoneMin > 0;
   if (gone) return null;
   const items = morningItems(player);
 
@@ -64,8 +69,8 @@ export default function MorningCheckin({ user, player }) {
     setBusy(true);
     try {
       if (!skip && quality) await logSleep(user.uid, bedFrom(Math.round(wakeGuess * 4) / 4, hours), Math.round(wakeGuess * 4) / 4, quality).catch(() => null);
-      const paid = await saveCheckin(user.uid, skip ? { skipped: true } : { quality, hours, kind, time: time ?? "all", feel, note: note.trim().slice(0, 200), goals, nophone: noPhone });
-      if (!skip && noPhone && canLock) await lockNow(user.uid, player, { until: Date.now() + 60 * 60000, apps: "all", strength: "none", why: "nophone" }).catch(() => null);
+      const paid = await saveCheckin(user.uid, skip ? { skipped: true } : { quality, hours, kind, time: time ?? "all", feel, note: note.trim().slice(0, 200), goals, nophone: noPhone, nophoneMin: phoneMin });
+      if (!skip && noPhone && canLock) await lockNow(user.uid, player, { until: Date.now() + cleanWake(phoneMin) * 60000, apps: "all", strength: "none", why: "nophone" }).catch(() => null);
       setGone(true);
       // Last night, in coins (game/bonusPay.js): once the check-in has closed.
       if (paid?.coins) {
@@ -127,9 +132,16 @@ export default function MorningCheckin({ user, player }) {
 
             <H>{t.morning.qNoPhone}</H>
             <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{committed ? t.morning.noPhoneCommitted : t.morning.noPhoneSub}</Text>
-            <View style={{ gap: 6 }}>
-              <Pick wide on={noPhone} text={canLock ? t.morning.noPhoneLock : t.morning.noPhoneQuest} onPress={() => setNoPhone(!noPhone)} />
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {[0, ...WAKE_CHOICES].filter((m) => !committed || m >= promised).map((m) => (
+                <Pick key={m} on={phoneMin === m && !ownMin} text={m === 0 ? t.wakeLock.none : m === 60 ? t.wakeLock.hour : fill(t.wakeLock.min, { n: m })}
+                  onPress={() => { if (committed && m < promised) return; setOwnMin(""); setPhoneMin(m); }} />
+              ))}
+              <TextInput value={ownMin} onChangeText={(v) => { const d = v.replace(/[^0-9]/g, "").slice(0, 3); setOwnMin(d); if (d) setPhoneMin(Math.max(committed ? promised : 1, Math.min(WAKE_MAX, Number(d)))); }}
+                keyboardType="number-pad" placeholder={t.wakeLock.own} placeholderTextColor={color.muted} accessibilityLabel={t.wakeLock.ownA11y}
+                style={{ minHeight: 42, minWidth: 74, paddingHorizontal: 10, textAlign: "center", fontFamily: font.bodyBold, fontSize: 13, color: "#FFFFFF", borderWidth: 1, borderColor: ownMin ? color.frame : "rgba(159,203,255,0.22)" }} />
             </View>
+            {noPhone ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.text }}>{fill(canLock ? t.wakeLock.lockLine : t.wakeLock.questLine, { n: phoneMin })}</Text> : null}
 
             <Pressable accessibilityRole="button" disabled={busy} onPress={() => save(false)}
               style={({ pressed }) => ({ marginTop: 8, minHeight: 50, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.22)" : "rgba(159,203,255,0.12)" })}>

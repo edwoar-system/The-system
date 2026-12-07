@@ -1,6 +1,7 @@
 // Wind down: the end of the day in one place. Write the evening journal, then say you're going to sleep.
 // Goodnight saves your bed time: the System stays quiet until your wake time, and the morning check-in
 // starts from it. App blocking at night joins here once Apple allows app blocking (see AGENTS.md).
+import { WAKE_CHOICES } from "../game/wakeLock";
 import { useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -32,6 +33,7 @@ export default function WindDown({ user, player, onClose }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
+  const [wakeMin, setWakeMin] = useState(60); // how long the phone stays locked tomorrow morning (game/wakeLock.js)
   const committedTomorrow = player?.commit?.date === todayKey(new Date(Date.now() + 86400000)) && !!player?.commit?.nophone;
   const [err, setErr] = useState(false);
   const [alarmsOpen, setAlarmsOpen] = useState(false);
@@ -140,9 +142,20 @@ export default function WindDown({ user, player, onClose }) {
             {/* Phone-free first hour tomorrow: chosen tonight (it starts the moment you wake). Lived on the quest board before. */}
             <Frame cut={12} contentStyle={{ padding: 16, gap: 8 }}>
               <Label tone={color.hi}>{t.commit.title}</Label>
-              <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.commit.nophone}</Text>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{committedTomorrow ? fill(t.wakeLock.title, { n: (player.commit.min ?? 60) === 60 ? t.wakeLock.hourTitle : fill(t.wakeLock.min, { n: player.commit.min }) }) : t.commit.nophone}</Text>
+              {!committedTomorrow ? (
+                <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.wakeLock.commitLine}</Text>
+                  {WAKE_CHOICES.map((m) => (
+                    <Pressable key={m} accessibilityRole="radio" accessibilityState={{ checked: wakeMin === m }} onPress={() => setWakeMin(m)}
+                      style={{ minHeight: 38, paddingHorizontal: 11, justifyContent: "center", borderWidth: 1, borderColor: wakeMin === m ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: wakeMin === m ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                      <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: wakeMin === m ? "#FFFFFF" : color.text }}>{m === 60 ? t.wakeLock.hour : fill(t.wakeLock.min, { n: m })}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
               <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: committedTomorrow ? "#F6B45A" : color.muted }}>{committedTomorrow ? t.commit.warningOn : t.commit.warning}</Text>
-              <SysButton label={committedTomorrow ? t.commit.undo : t.commit.go} tone={committedTomorrow ? color.line : undefined} disabled={busy} onPress={() => run((uid) => commitTomorrow(uid, !committedTomorrow))} />
+              <SysButton label={committedTomorrow ? t.commit.undo : t.commit.go} tone={committedTomorrow ? color.line : undefined} disabled={busy} onPress={() => run((uid) => commitTomorrow(uid, !committedTomorrow, wakeMin))} />
             </Frame>
 
             {/* 3. Your alarm. */}
