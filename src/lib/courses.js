@@ -9,6 +9,7 @@ import { reviewCard } from "../game/courses";
 import { dayNum, recordTraining } from "../game/skills";
 import { skillById } from "../game/guild";
 import { levelFromXp } from "../game/economy";
+import { learnCoins } from "../game/bonusPay";
 import { todayKey } from "../game/quests";
 
 const XP_PER_MINUTE = 1.2;
@@ -24,12 +25,16 @@ export function useCourse(uid, courseId) {
   return progress;
 }
 
-// Training time for the skill: a training day, minutes and a little EXP (like a quick log).
-export async function practise(uid, skill, minutes) {
+// Training time for the skill: a training day, minutes and a little EXP (like a quick log), and a few coins for
+// the time and the score (game/bonusPay.js learnCoins, capped per day). score: 0–1, or null (no test).
+export async function practise(uid, skill, minutes, score = null) {
   if (!skillById[skill]) return null;
   return runTransaction(db, async (tx) => {
     const player = (await tx.get(playerRef(uid))).data() ?? {};
-    const today = dayNum(todayKey());
+    const key = todayKey();
+    const paidToday = player.learnPay?.date === key ? player.learnPay.coins ?? 0 : 0;
+    const coins = learnCoins(minutes, score, paidToday);
+    const today = dayNum(key);
     const entry = recordTraining(player.skills?.[skill], minutes, today);
     const recent = { ...entry.recent };
     Object.keys(player.skills?.[skill]?.recent ?? {}).forEach((d) => { if (!(d in recent)) recent[d] = deleteField(); });
@@ -41,9 +46,10 @@ export async function practise(uid, skill, minutes) {
       xp: total, level: levelFromXp(total).level,
       statXp: { ...(player.statXp ?? {}), [stat]: (player.statXp?.[stat] ?? 0) + xp },
       lastDoneBySkill: { ...(player.lastDoneBySkill ?? {}), [skill]: todayKey() },
+      ...(coins ? { coins: (player.coins ?? 0) + coins, learnPay: { date: key, coins: paidToday + coins } } : {}),
       updatedAt: serverTimestamp(),
     }, { merge: true });
-    return { xp, open: openQuestFor(currentDay(player, uid), skill) };
+    return { xp, coins, open: openQuestFor(currentDay(player, uid), skill) };
   });
 }
 
@@ -67,12 +73,13 @@ export async function passSet(uid, course, set, minutes) {
     const cards = Object.fromEntries(set.items.filter((it) => !p.cards?.[it.id]).map((it) => [it.id, [0, today + 1]]));
     tx.set(progressRef(uid, course.id), { passed: { [set.id]: p.passed?.[set.id] ?? today }, cards, updatedAt: serverTimestamp() }, { merge: true });
   });
-  const r = await practise(uid, course.skill, minutes).catch(() => null);
+  // Passing needs a test without a mistake: a full score.
+  const r = await practise(uid, course.skill, minutes, 1).catch(() => null);
   let quest = null;
   if (r?.open) {
     try { quest = await completeQuest(uid, r.open.id, r.open.slot, null, { quick: true }); } catch { /* already done */ }
   }
-  return { xp: r?.xp ?? 0, quest };
+  return { xp: r?.xp ?? 0, coins: r?.coins ?? 0, quest };
 }
 
 // A review session: each card moves up a box when right, back to the start when wrong.
@@ -84,5 +91,6 @@ export async function saveReview(uid, course, results, minutes) {
     Object.entries(results).forEach(([id, right]) => { cards[id] = reviewCard(p.cards?.[id], right, today); });
     tx.set(progressRef(uid, course.id), { cards, updatedAt: serverTimestamp() }, { merge: true });
   });
-  return practise(uid, course.skill, minutes).catch(() => null);
+  const all = Object.values(results);
+  return practise(uid, course.skill, minutes, all.length ? all.filter(Boolean).length / all.length : null).catch(() => null);
 }

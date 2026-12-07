@@ -38,7 +38,12 @@ import { useObserverEvents } from "../lib/observers";
 import { useLinkActions } from "../lib/links";
 import { useWidgetSync } from "../lib/widget";
 import { useNightSync } from "../lib/alarms";
-import { onOpenBlocking, onOpenGate, useBlockingSync } from "../lib/blocking";
+import { onOpenBlocking, onOpenGate, payLock, useBlockingSync } from "../lib/blocking";
+import { lockReward } from "../game/bonusPay";
+import { mondayOf } from "../game/gymPlus";
+import { todayKey } from "../game/quests";
+import { sendWeek } from "../lib/stats";
+import { showSystem } from "../lib/popup";
 import UnlockSheet from "./UnlockSheet";
 import CoinPill from "./CoinPill";
 import { onOpenShop } from "../lib/shop";
@@ -195,6 +200,33 @@ function ShellBody({ user, state }) {
 
   // Troll quests you sent: pay your title's coins back (or all of them when one ran out).
   useEffect(() => { settleTrolls(user.uid).catch(() => {}); }, [user.uid]);
+
+  const playerRef = useRef(player);
+  playerRef.current = player;
+  // Anonymous counts (only when turned on): a finished week goes out once (lib/stats.js).
+  const statsDue = player?.shareStats && player.statsWeek?.key && player.statsWeek.key < mondayOf(todayKey()) ? player.statsWeek.key : null;
+  useEffect(() => {
+    if (!statsDue) return;
+    sendWeek(user.uid, playerRef.current?.statsWeek).catch(() => {});
+  }, [statsDue, user.uid]);
+
+  // A "Lock in now" that ran to its end: its coins, once (game/bonusPay.js). Checked on open and every minute
+  // while a lock is on (no re-render of the app for it).
+  const lockUntil = player?.blocking?.lockNow?.until ?? null;
+  useEffect(() => {
+    if (!lockUntil) return undefined;
+    let paying = false;
+    const check = () => {
+      if (paying || !lockReward(playerRef.current, Date.now())) return;
+      paying = true;
+      payLock(user.uid).then((r) => {
+        if (r?.coins) showSystem({ title: t.lockPay.title, lines: [fill(t.lockPay.line, { min: r.min, n: r.coins })], tone: "buff" });
+      }).catch(() => {}).finally(() => { paying = false; });
+    };
+    check();
+    const id = setInterval(check, 60000);
+    return () => clearInterval(id);
+  }, [lockUntil, user.uid]);
 
   // Your sound and vibration choice for every vibration and sound in the app.
   useEffect(() => { setFeel(player?.feel); }, [player?.feel]);

@@ -25,6 +25,10 @@ import { courseForSkill } from "../game/courses";
 import { PLAN_TIMES, WEEKDAYS } from "../game/weekplan";
 import { patchProfile, setWeekPlan } from "../lib/player";
 import GearAsk from "./GearAsk";
+import { adaptView, crowdRate } from "../game/adapt";
+import { useCrowd } from "../lib/stats";
+import { weekBefore } from "../game/gymPlus";
+import { todayKey } from "../game/quests";
 import QuestsToggle from "./QuestsToggle";
 import Guide from "./Guide";
 import DidIt from "./DidIt";
@@ -207,6 +211,8 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
   const [logOpen, setLogOpen] = useState(false);
   const [routine, setRoutine] = useState(null);
   const { color, font } = useTheme();
+  // Everyone's counts from last week (only read when you share yours too).
+  const crowd = useCrowd(player.shareStats ? weekBefore(todayKey()) : null);
   const insets = useSafeAreaInsets();
   const skill = skillById[id];
   const v = skillView(id, player.skills?.[id], dayNum());
@@ -327,6 +333,20 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
         {/* A skill that needs something asks that first. */}
         {hasGear(player?.profile, id) === undefined && gearOf(id) ? <View style={{ marginTop: 14 }}><GearAsk user={user} player={player} skill={id} boxed /></View> : null}
         <View style={{ marginTop: 10 }}><QuestsToggle user={user} player={player} skill={id} /></View>
+        {/* What the System has learned about you and this skill (game/adapt.js), and everyone's rate last week. */}
+        {crowdRate(crowd, id) != null ? (
+          <Text style={{ marginTop: 8, fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{fill(t.adapt.crowd, { pct: Math.round(crowdRate(crowd, id) * 100) })}</Text>
+        ) : null}
+        {(() => {
+          const a = adaptView(player.adapt, id);
+          if (!a || a.n < 4) return null;
+          const pct = Math.round(Math.abs(1 - a.f) * 100);
+          return (
+            <Text style={{ marginTop: 8, fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>
+              {`${fill(t.adapt.skillLine, { done: a.done, n: a.n })} ${pct < 5 ? t.adapt.skillSame : fill(a.f < 1 ? t.adapt.skillShorter : t.adapt.skillLonger, { pct })}`}
+            </Text>
+          );
+        })()}
         <View style={{ marginTop: 14 }}><AboutSkill id={id} /></View>
         {/* The guide, and how this skill connects to others. */}
         {/* Log what you did, start a routine, or read the guide. */}

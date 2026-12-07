@@ -11,6 +11,8 @@ import { dayTimes } from "../game/profile";
 import { todayKey } from "../game/quests";
 import { fmtDur, fmtHM, nightSummary } from "../game/alarms";
 import { saidGoodnight, clock, hoursSince } from "../game/night";
+import { BONUS } from "../game/bonusPay";
+import { showSystem } from "../lib/popup";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 
@@ -62,9 +64,14 @@ export default function MorningCheckin({ user, player }) {
     setBusy(true);
     try {
       if (!skip && quality) await logSleep(user.uid, bedFrom(Math.round(wakeGuess * 4) / 4, hours), Math.round(wakeGuess * 4) / 4, quality).catch(() => null);
-      await saveCheckin(user.uid, skip ? { skipped: true } : { quality, hours, kind, time: time ?? "all", feel, note: note.trim().slice(0, 200), goals, nophone: noPhone });
+      const paid = await saveCheckin(user.uid, skip ? { skipped: true } : { quality, hours, kind, time: time ?? "all", feel, note: note.trim().slice(0, 200), goals, nophone: noPhone });
       if (!skip && noPhone && canLock) await lockNow(user.uid, player, { until: Date.now() + 60 * 60000, apps: "all", strength: "none", why: "nophone" }).catch(() => null);
       setGone(true);
+      // Last night, in coins (game/bonusPay.js): once the check-in has closed.
+      if (paid?.coins) {
+        const lines = [paid.bed ? fill(t.morning.paidBed, { n: BONUS.sleepBed }) : null, paid.up ? fill(t.morning.paidUp, { n: BONUS.sleepUp }) : null, paid.night ? fill(t.morning.paidNight, { n: BONUS.night }) : null].filter(Boolean);
+        setTimeout(() => showSystem({ title: fill(t.morning.paidTitle, { n: paid.coins }), lines, tone: "buff" }), 500);
+      }
     } catch {
       setBusy(false);
     }

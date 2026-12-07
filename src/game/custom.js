@@ -70,8 +70,8 @@ export function registerCustomSkills(custom = {}) {
 // Other words people use for a skill.
 export const skillAliases = (id) => ALIASES[id] ?? "";
 const ALIASES = {
-  gym: "weights weightlifting lifting fitness", running: "run jogging jog marathon", boulder: "climbing climb rock", swim: "swimming",
-  cycle: "bike biking cycling", boxing: "fight fighting kickboxing mma martial", study: "school homework exam", reading: "read books book",
+  gym: "weights weightlifting lifting fitness stronger strength muscle", running: "run jogging jog marathon ironman triathlon", boulder: "climbing climb rock", swim: "swimming ironman triathlon",
+  cycle: "bike biking cycling ironman triathlon", boxing: "fight fighting kickboxing mma martial", study: "school homework exam exams test tests biology chemistry physics maths", reading: "read books book",
   japanese: "japan kana hiragana", snowboard: "snowboarding snow", ski: "skiing", skate: "skating skateboard", stretch: "flexibility mobility splits",
   meditation: "meditate mindfulness", coldshower: "cold", water: "drink hydration food diet", sleep: "bed", windsurf: "surfing wind",
   music: "guitar piano drums singing sing instrument violin bass ukulele", crafts: "draw drawing art paint painting sketch", coding: "code programming python javascript app",

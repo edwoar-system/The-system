@@ -149,6 +149,7 @@ const RAW = [
 
   // Food, sleep and health
   ["cooked", "Cooked a meal", "cook", "t", 30, "cook cooking dinner lunch meal recipe"],
+  ["newrecipe", "Cooked something new", "cook", "t", 60, "new recipe tried cuisine"],
   ["baked", "Baked something", "cook", "t", 45, "bake baking bread cake cookies"],
   ["mealprep", "Prepped meals", "cook", "h", 60, "meal prep lunches"],
   ["breakfast", "Made a real breakfast", "cook", "p", 15, "breakfast eggs oats"],
@@ -175,6 +176,7 @@ const RAW = [
   ["resisted", "Resisted a craving", "craving", "t", 10, "craving urge resist delay"],
   ["philo", "Read philosophy", "philosophy", "t", 20, "philosophy stoic stoicism taoism"],
   ["budget", "Checked my spending", "money", "p", 15, "budget money spending bank finance"],
+  ["weekplan", "Planned my week", "plan", "p", 15, "plan planning week schedule calendar agenda"],
   ["saved", "Put money aside", "money", "p", 5, "save saving savings"],
   ["bills", "Paid bills or did admin", "money", "p", 20, "bills admin taxes paperwork"],
 
@@ -203,11 +205,28 @@ const RAW = [
   ["played", "Played an instrument", "music", "t", 20, "guitar piano drums violin instrument practice"],
   ["sang", "Sang", "music", "p", 15, "sing singing choir"],
   ["photos", "Took photos", "photo", "p", 20, "photos photography camera pictures"],
+  ["learnedsong", "Learned a new song", "music", "t", 30, "song learn learned guitar piano chords"],
+  ["letter", "Wrote a letter or a card", "writing", "p", 20, "letter card postcard handwritten"],
+
+  // Going out: culture and days out
+  ["museum", "Visited a museum", "docu", "t", 90, "museum gallery exhibition art history rijksmuseum"],
+  ["concert", "Went to a concert", "music", "p", 120, "concert gig live music festival show"],
+  ["theatre", "Went to the theatre", "docu", "p", 120, "theatre theater play musical opera ballet cabaret"],
+  ["library", "Went to the library", "reading", "p", 60, "library books borrow"],
+  ["citywalk", "Explored the city", "walk", "t", 90, "city explore wander sightseeing tour"],
+  ["market", "Went to the market", "outside", "p", 45, "market farmers flea"],
+  ["daytrip", "Went on a day trip", "outside", "t", 240, "trip day out excursion"],
+  ["zoo", "Went to the zoo or aquarium", "outside", "p", 120, "zoo animals aquarium"],
   ["edited", "Edited photos or video", "photo", "t", 30, "edit editing video film"],
 
   // People
   ["called", "Called someone", "reachout", "t", 20, "call phone family friend grandma grandpa mom mum dad parents"],
   ["metfriend", "Met up with a friend", "reachout", "t", 60, "friend friends hang out met"],
+  ["visited", "Visited family or a friend", "reachout", "t", 120, "visit visited grandparents grandma grandpa oma opa friend"],
+  ["boardgame", "Played a board game", "reachout", "p", 60, "board game boardgames cards card game monopoly catan"],
+  ["dinnerout", "Had dinner with people", "reachout", "p", 90, "dinner restaurant eat out friends family"],
+  ["walktalk", "Went for a walk with someone", "walk", "p", 45, "walk friend talk"],
+  ["tutored", "Helped someone with their homework", "kindness", "t", 30, "tutor tutoring explain homework help"],
   ["family", "Spent time with family", "reachout", "t", 60, "family parents mom mum dad brother sister dinner"],
   ["talkednew", "Talked to someone new", "conversation", "h", 10, "stranger new person"],
   ["complimented", "Gave a compliment", "compliment", "p", 5, "compliment"],
@@ -275,4 +294,14 @@ export function searchDid(query, aliases = () => "", max = 14) {
   for (const r of searchAllMoves(query)) out.push({ kind: "move", id: r.move.id, label: r.move.name, skill: r.skill, score: r.score + 0.6 });
   for (const e of EXERCISES) { const f = fit(query, e.name, e.cat); if (f != null) out.push({ kind: "ex", id: e.id, label: e.name, skill: exerciseSkill(e), score: f + 0.7 }); }
   return out.sort((a, b) => a.score - b.score || a.label.length - b.label.length).slice(0, max);
+}
+
+// Skills that fit a few words you typed ("Pass my exams" → Studying): the whole text first, then each longer word.
+export function skillsFor(text, aliases = () => "", max = 4) {
+  const q = String(text ?? "").trim();
+  if (q.length < 2) return [];
+  const tries = [q, ...q.split(/\s+/).filter((w) => w.length >= 4)];
+  const out = [];
+  for (const x of tries) for (const r of searchDid(x, aliases, 10)) if ((r.kind === "skill" || r.kind === "act") && !out.includes(r.skill)) out.push(r.skill);
+  return out.slice(0, max);
 }

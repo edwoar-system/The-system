@@ -102,6 +102,12 @@ export function deloadDue(player, today) {
   return weeks.length >= DELOAD_AFTER;
 }
 export const deloadNow = (player, today) => player?.gym?.deloadAt === mondayOf(today);
+// The Monday of the week before (YYYY-MM-DD).
+export function weekBefore(today) {
+  const d = new Date(`${mondayOf(today)}T12:00:00`);
+  d.setDate(d.getDate() - 7);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 // The last n Mondays up to this week's (oldest first), each with whether you trained that week.
 export function lastWeeks(player, today, n = 8) {
   const trained = new Set(player?.gymWeeks ?? []);

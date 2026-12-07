@@ -6,6 +6,7 @@ import * as Updates from "expo-updates";
 import { signOut } from "firebase/auth";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { auth } from "../lib/firebase";
+import { setShareStats } from "../lib/stats";
 import { setDifficulty, setSimple, setSmallQuests, setVoice, setFeelSetting, setMorning, setNotify, setPrivacy, setProof, setReminders } from "../lib/player";
 import { difficultyOf } from "../game/difficulty";
 import { hhmm } from "../game/schedule";
@@ -795,6 +796,18 @@ export default function Settings({ user, player, synced }) {
           </View>
           <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: player.profile?.small ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: player.profile?.small ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
             <View style={{ width: 18, height: 18, backgroundColor: player.profile?.small ? "#FFFFFF" : color.muted, alignSelf: player.profile?.small ? "flex-end" : "flex-start" }} />
+          </View>
+        </Pressable>
+        {/* The System learns (game/adapt.js): level 1 is always on; level 2 shares anonymous counts, only if you say so. */}
+        <Pressable accessibilityRole="switch" accessibilityState={{ checked: player.shareStats === true }}
+          onPress={() => track(setShareStats(user.uid, player.shareStats !== true)).catch(() => {})}
+          style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.adapt.shareTitle}</Text>
+            <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.adapt.shareSub}</Text>
+          </View>
+          <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: player.shareStats ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: player.shareStats ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
+            <View style={{ width: 18, height: 18, backgroundColor: player.shareStats ? "#FFFFFF" : color.muted, alignSelf: player.shareStats ? "flex-end" : "flex-start" }} />
           </View>
         </Pressable>
         <View style={{ gap: 8 }}>

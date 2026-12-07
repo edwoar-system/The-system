@@ -5,6 +5,8 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { patchProfile } from "../lib/player";
 import { tapFeel } from "../lib/haptics";
 import { Frame, Label, SysButton } from "./sys";
+import { PrioSheet } from "./Priorities";
+import { prioList } from "../game/priorities";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 
@@ -15,6 +17,7 @@ export default function BestSelf({ user, player, onLog, style }) {
   const [edit, setEdit] = useState(false);
   const [text, setText] = useState(saved);
   const [state, setState] = useState(null);
+  const [prio, setPrio] = useState(false);
   async function save() {
     setState("saving");
     try { await patchProfile(user.uid, { bestSelf: text.trim().slice(0, 400) || null }); setEdit(false); setState(null); } catch { setState("error"); }
@@ -53,9 +56,16 @@ export default function BestSelf({ user, player, onLog, style }) {
           </View>
         </>
       )}
+      {/* The list of what matters most right now (only offered here until you've written one). */}
+      {!prioList(player).length ? (
+        <Pressable accessibilityRole="button" onPress={() => setPrio(true)} style={{ minHeight: 44, justifyContent: "center" }}>
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.gold }}>{t.prio.open}</Text>
+        </Pressable>
+      ) : null}
       <Pressable accessibilityRole="button" onPress={() => { setOpen(false); setEdit(false); }} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-end" }}>
         <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.muted }}>{t.bestSelf.close}</Text>
       </Pressable>
+      {prio ? <PrioSheet user={user} player={player} onClose={() => setPrio(false)} /> : null}
     </Frame>
   );
 }

@@ -14,6 +14,7 @@ import { commitGate, duePatch, loosens, splitPatch } from "../game/commit";
 import { PASS_MIN, passState } from "../game/pass";
 import { MORNING_DEFAULT } from "../game/morning";
 import { QUOTES } from "../game/quotes";
+import { lockReward } from "../game/bonusPay";
 import { t } from "../i18n";
 
 export const ALLOWED_SEL = "allowed";
@@ -422,6 +423,22 @@ export async function lockNow(uid, player, { until, apps, strength, why = null }
   if (planMonitors(plan, now).error) throw new Error("full");
   await saveBlocking(uid, { lockNow: lock });
   return lock;
+}
+
+// A "Lock in now" kept to its end pays once (game/bonusPay.js lockReward). Returns the reward or null.
+export async function payLock(uid) {
+  return runTransaction(db, async (tx) => {
+    const p = (await tx.get(ref(uid))).data() ?? {};
+    const today = todayKey();
+    const r = lockReward(p, Date.now(), today);
+    if (!r) return null;
+    tx.set(ref(uid), {
+      lockPaid: { from: r.from, date: today, day: r.paidToday + r.coins },
+      ...(r.coins ? { coins: (p.coins ?? 0) + r.coins, feats: { locks: (p.feats?.locks ?? 0) + 1 } } : {}),
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+    return r;
+  });
 }
 
 // End a lock early: free → free, coins → the unlock price for the time left, none → not possible.

@@ -29,6 +29,8 @@ import { busyBlocks, hhmm, suggestTimes } from "../game/schedule";
 import DidIt from "./DidIt";
 import Weather, { WeatherIcon } from "./Weather";
 import Evening from "./Evening";
+import { PrioCard } from "./Priorities";
+import DayReview from "./DayReview";
 import BestSelf from "./BestSelf";
 import { JOURNAL_FROM_HOUR, journaledToday, tomorrowNote } from "../game/journal";
 import Hud from "./Hud";
@@ -522,6 +524,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
           <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.accent }}>{weather ? fill(t.weatherPage.chip, { temp: Math.round(weather.temp) }) : t.weatherPage.open}</Text>
         </Pressable>
         {!needsFirst(player) ? <BestSelf user={user} player={player} onLog={() => setDidOpen(true)} style={{ marginTop: 8, marginHorizontal: 18 }} /> : null}
+        {/* What matters most right now (your list, first three). */}
+        <PrioCard user={user} player={player} style={{ marginTop: 8, marginHorizontal: 14 }} />
         {/* Last night's "one thing for tomorrow". */}
         {tomorrowNote(player, nowD) ? (
           <Text style={{ marginTop: 10, marginHorizontal: 18, fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 20, color: color.gold }}>{fill(t.evening.yesterday, { text: tomorrowNote(player, nowD) })}</Text>
@@ -568,6 +572,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         {(bedtime || nowD.getHours() >= JOURNAL_FROM_HOUR) && !journaledToday(day) ? (
           <Evening user={user} done={eveningDone(player, day)} style={{ marginTop: 14, marginHorizontal: 14 }} />
         ) : null}
+        {/* The day review: the whole day, a grade and a reward (from 19:00 or after the journal). */}
+        <DayReview user={user} player={player} day={day} now={nowD} style={{ marginTop: 14, marginHorizontal: 14 }} />
 
 
         <Frame kind="premium" cut={16} corners style={{ marginTop: 14, marginHorizontal: 14 }}>

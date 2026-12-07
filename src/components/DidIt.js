@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { DID_LEVELS, DID_ORDER, didId, didQuest, didSkills, openQuestFor } from "../game/didit";
+import { DID_LEVELS, DID_ORDER, OWN_SKILLS, STAND_IN_MAX, cleanOwn, didId, didQuest, didSkills, openQuestFor, standInMains, standInOk } from "../game/didit";
 import { EVERYDAY, activityById, searchDid } from "../game/activities";
 import { skillAliases } from "../game/custom";
 import { EXERCISES, exerciseById } from "../game/gym";
@@ -56,6 +56,8 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [own, setOwn] = useState(null); // something you typed that isn't in the list: your own words name the entry
+  const [stand, setStand] = useState(null); // a hard session just logged: { r, id, i } while asking whether it counts as a main
   const mine = didSkills(player);
   const found = searchDid(q, skillAliases);
   const day = currentDay(player, user.uid);
@@ -75,7 +77,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
     setAct(null); setSkill(r.skill);
     if (r.kind === "ex") { const e = exerciseById[r.id]; if (e) { setLevel("train"); addSet(e); } }
   }
-  function back() { setMoves({}); setSkill(null); setAct(null); setEx({}); setChipMin(null); setTypedMin(""); setLevel("play"); }
+  function back() { setMoves({}); setSkill(null); setAct(null); setOwn(null); setEx({}); setChipMin(null); setTypedMin(""); setLevel("play"); }
   async function save() {
     if (!skill || busy) return;
     setBusy(true);
@@ -86,17 +88,58 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
     const gym = picked.length ? { gym: { muscles: setsMuscles(sets), minutes } } : {};
     try {
       const mv = Object.keys(moves).length ? { moves } : {};
-      const r = await completeQuest(user.uid, id, open ? open.slot : "did", null, open ? { ...gym, ...mv } : { note, ex: logged, ...gym, ...mv });
+      const r = await completeQuest(user.uid, id, open ? open.slot : "did", null, open ? { ...gym, ...mv } : { note, ex: logged, ...gym, ...mv, ...(own ? { own } : {}) });
       doneFeel();
       // First time landed or clean: say it.
       if (r?.moveFirsts?.length) {
         showSystem({ title: t.moves.firstTitle, tone: "buff", lines: r.moveFirsts.map((f) => fill(t.moves.firstLine[f.stage], { move: moveName(skill, f.id, player) })) });
+      }
+      // A hard session with main quests still open: ask whether it counts as one of them (game/didit.js).
+      if (!open && r?.didIndex != null && standInOk({ level, minutes }) && standInMains(day).length && (day.standIns ?? 0) < STAND_IN_MAX) {
+        setStand({ r, id, i: r.didIndex });
+        setBusy(false);
+        return;
       }
       onDone?.(r, id);
     } catch {
       setError(true);
       setBusy(false);
     }
+  }
+
+  // It stands in for this main: the board counts it (the all-clear and streak too); its result joins the session's.
+  async function standFor(mainId) {
+    setBusy(true);
+    try {
+      const r2 = await completeQuest(user.uid, mainId, "main", null, { standIn: stand.i });
+      doneFeel();
+      onDone?.({ ...stand.r, bonus: (stand.r.bonus ?? 0) + (r2.bonus ?? 0), streak: r2.streak, allClear: r2.allClear, undoable: false }, stand.id);
+    } catch {
+      onDone?.(stand.r, stand.id);
+    }
+  }
+
+  if (stand) {
+    return (
+      <Modal transparent animationType="slide" visible onRequestClose={() => onDone?.(stand.r, stand.id)}>
+        <Pressable accessibilityLabel={t.did.close} onPress={() => onDone?.(stand.r, stand.id)} style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.6)" }} />
+        <View style={{ backgroundColor: color.bg, borderTopWidth: 1, borderColor: color.purple }}>
+          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 20, gap: 10, maxWidth: 520, width: "100%", alignSelf: "center" }}>
+            <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 18, color: "#FFFFFF", textAlign: "center" }}>{t.did.standTitle}</Text>
+            <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text, textAlign: "center" }}>{t.did.standSub}</Text>
+            {standInMains(day).map((m) => (
+              <Pressable key={m.id} accessibilityRole="button" disabled={busy} onPress={() => { tapFeel(); standFor(m.id); }}
+                style={({ pressed }) => ({ minHeight: 52, paddingHorizontal: 14, justifyContent: "center", borderWidth: 1, borderColor: "rgba(168,126,255,0.55)", backgroundColor: pressed ? "rgba(168,126,255,0.16)" : "transparent" })}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{getQuest(m.id, player)?.title ?? m.id}</Text>
+              </Pressable>
+            ))}
+            <Pressable accessibilityRole="button" disabled={busy} onPress={() => onDone?.(stand.r, stand.id)} style={{ minHeight: 48, alignItems: "center", justifyContent: "center" }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.muted }}>{t.did.standNo}</Text>
+            </Pressable>
+          </ScrollView>
+        </View>
+      </Modal>
+    );
   }
 
   return (
@@ -110,12 +153,33 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
             <>
               <TextInput value={q} onChangeText={setQ} placeholder={t.did.search} placeholderTextColor={color.muted} accessibilityLabel={t.did.search} autoCorrect={false}
                 style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
-              {q.trim().length >= 2 ? (
-                found.length ? (
+              {own ? (
+                <>
+                  {/* Your own words: what does it count for? */}
+                  <Text style={{ fontFamily: font.bold, fontSize: 17, color: "#FFFFFF" }}>{own}</Text>
+                  <Label tone={color.hi}>{t.did.ownCounts}</Label>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                    {found.map((r) => <Chip key={`${r.kind}${r.id}`} label={r.label} sub={r.kind === "act" || r.kind === "move" ? skillById[r.skill]?.name : t.did.kinds[r.kind]} onPress={() => pick(r)} />)}
+                    {[...new Set([...OWN_SKILLS, ...mine.slice(0, 10)])].filter((id) => skillById[id]).sort((a, b) => byName(skillById[a], skillById[b])).map((id) => (
+                      <Chip key={id} label={skillById[id].name} onPress={() => { tapFeel(); setSkill(id); setLevel("play"); setChipMin(null); setTypedMin(""); }} />
+                    ))}
                   </View>
-                ) : <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.did.nothing}</Text>
+                  <Pressable accessibilityRole="button" onPress={() => setOwn(null)} style={{ minHeight: 40, justifyContent: "center" }}>
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.muted }}>{t.did.change}</Text>
+                  </Pressable>
+                </>
+              ) : q.trim().length >= 2 ? (
+                <>
+                  {found.length ? (
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                      {found.map((r) => <Chip key={`${r.kind}${r.id}`} label={r.label} sub={r.kind === "act" || r.kind === "move" ? skillById[r.skill]?.name : t.did.kinds[r.kind]} onPress={() => pick(r)} />)}
+                    </View>
+                  ) : <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.did.nothing}</Text>}
+                  {/* Not in the list (or not quite): log it in your own words. */}
+                  <Pressable accessibilityRole="button" onPress={() => { tapFeel(); setOwn(cleanOwn(q)); }}
+                    style={({ pressed }) => ({ minHeight: 46, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(159,203,255,0.4)", backgroundColor: pressed ? "rgba(159,203,255,0.1)" : "transparent" })}>
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{fill(t.did.ownLog, { text: cleanOwn(q) })}</Text>
+                  </Pressable>
+                </>
               ) : (
                 <>
                   <Label tone={color.hi}>{t.did.everyday}</Label>
@@ -133,8 +197,8 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
             <>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: font.bold, fontSize: 20, color: "#FFFFFF" }}>{act ? act.name : skillById[skill].name}</Text>
-                  {act ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.did.countsFor, { skill: skillById[skill].name })}</Text> : null}
+                  <Text style={{ fontFamily: font.bold, fontSize: 20, color: "#FFFFFF" }}>{own ?? (act ? act.name : skillById[skill].name)}</Text>
+                  {act || own ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.did.countsFor, { skill: skillById[skill].name })}</Text> : null}
                 </View>
                 <Pressable accessibilityRole="button" onPress={back} hitSlop={8} style={{ minHeight: 40, justifyContent: "center" }}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.muted }}>{t.did.change}</Text>

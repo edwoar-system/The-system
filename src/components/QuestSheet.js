@@ -3,7 +3,7 @@ import { boardKey } from "../game/penalty";
 import { useEffect, useState } from "react";
 import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { SMALL_FACTOR, TINY_FACTOR, completeQuest, currentDay, getQuest, markPart, rewardPreview, swapMain, undoLastQuest, dropSkill } from "../lib/day";
+import { SMALL_FACTOR, TINY_FACTOR, completeQuest, currentDay, feelQuest, getQuest, markPart, rewardPreview, swapMain, undoLastQuest, dropSkill } from "../lib/day";
 import { partMinutes, partsOf, smallOn } from "../game/boardRules";
 import { undoState } from "../game/undo";
 import { skillById } from "../game/guild";
@@ -23,6 +23,7 @@ import { quickReps, quickTarget, quickToday, setItemFor } from "../game/quick";
 import { quickLog } from "../lib/quick";
 import { DIFF_SETS, difficultyOf } from "../game/difficulty";
 import { needsWhy, whyNow } from "../game/why";
+import PlanInstead from "./PlanInstead";
 import { gearOf, hasGear } from "../game/gear";
 import GearAsk from "./GearAsk";
 import WordOfDay, { WordCard } from "./WordOfDay";
@@ -95,6 +96,32 @@ function SetsPanel({ user, player, item, day, onFinished }) {
       <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{target ? t.sheet.setsFinish : t.sheet.setsCount}</Text>
       {err ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.dangerSoft }}>{err}</Text> : null}
     </Frame>
+  );
+}
+
+// "Too easy / Just right / Too hard": one answer a day per skill (a second one replaces the first).
+function FeelRow({ user, player, skill }) {
+  const { color, font } = useTheme();
+  const e = player.adapt?.[skill];
+  const [picked, setPicked] = useState(e?.fbDate === todayKey() ? e.fb : null);
+  const [busy, setBusy] = useState(false);
+  async function feel(f) {
+    setBusy(true);
+    try { await feelQuest(user.uid, skill, f); tapFeel(); setPicked(f); } catch { /* try again */ } finally { setBusy(false); }
+  }
+  return (
+    <View style={{ gap: 6, alignItems: "center" }}>
+      <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 2, color: color.hi }}>{t.adapt.ask}</Text>
+      <View style={{ flexDirection: "row", gap: 6 }}>
+        {["easy", "right", "hard"].map((f) => (
+          <Pressable key={f} accessibilityRole="button" accessibilityState={{ selected: picked === f }} disabled={busy} onPress={() => feel(f)}
+            style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: picked === f ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: picked === f ? "rgba(159,203,255,0.14)" : "transparent" }}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: picked === f ? "#FFFFFF" : color.text }}>{t.adapt.feel[f]}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {picked ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted, textAlign: "center" }}>{t.adapt.thanks[picked]}</Text> : null}
+    </View>
   );
 }
 
@@ -365,6 +392,9 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
             {done ? (
               <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.frame, textAlign: "center" }}>{t.sheet.done}</Text>
             ) : null}
+            {/* How was it? The System adjusts this skill's quests (game/adapt.js). */}
+            {done && q.skill && !q.did && !q.trial && !q.planned && !q.challenge && !q.rehab ? <FeelRow user={user} player={player} skill={q.skill} /> : null}
+            {!done && q.adapted ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted, textAlign: "center" }}>{fill(q.adapted < 1 ? t.adapt.shorter : t.adapt.longer, { base: q.baseMinutes, min: q.minutes })}</Text> : null}
             {canDrop ? (
               <Pressable accessibilityRole="button" disabled={busy} onPress={async () => {
                 setBusy(true);
@@ -392,7 +422,9 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
             ) : (
               <SysButton label={q.trial ? t.sheet.completeTrial : nParts > 1 ? t.sheet.completeAll : t.sheet.complete} onPress={complete} disabled={busy} />
             )}
-            {slot === "main" && !done && isHard(player) ? (
+            {/* Something else planned today, or a hard session you did that stands in for this main. */}
+            {slot === "main" && !done ? <PlanInstead user={user} player={player} day={day} questId={questId} onClose={onClose} onResult={onResult} /> : null}
+            {slot === "main" && !done && questId.startsWith("pl:") ? null : slot === "main" && !done && isHard(player) ? (
               <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted, textAlign: "center" }}>{t.hard.noSwap}</Text>
             ) : slot === "main" && !done ? (
               <Pressable accessibilityRole="button" disabled={busy} onPress={swap} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>

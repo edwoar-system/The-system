@@ -26,7 +26,11 @@ export default function TodayGoals({ user, day }) {
   async function tick(g) {
     try {
       const r = await toggleGoal(user.uid, g.id);
-      if (r?.done) { doneFeel(); showSystem({ title: t.dayGoals.reached, lines: [g.text, ...(r.xp ? [`+${r.xp} EXP`] : [])], tone: "buff" }); }
+      if (r?.done) {
+        doneFeel();
+        const reward = [r.coins ? `+${r.coins} ${t.dayGoals.coins}` : null, r.xp ? `+${r.xp} EXP` : null].filter(Boolean).join("  ");
+        showSystem({ title: r.all ? t.dayGoals.allReached : t.dayGoals.reached, lines: [g.text, ...(reward ? [reward] : [])], tone: "buff" });
+      }
     } catch { setErr(true); }
   }
 

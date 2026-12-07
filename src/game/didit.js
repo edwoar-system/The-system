@@ -49,3 +49,24 @@ export function openQuestFor(day, skill, getQuest) {
   }
   return null;
 }
+
+// An extra hard session stands in for a main quest: "pushed my limit" for 30+ minutes, or a training of an hour or
+// more, can count as one open main quest a day (it already paid its coins; the main counts as done, so the
+// all-clear and the streak work). Not the phone-free hour, not a "never miss twice" comeback.
+export const STAND_IN_MAX = 1; // a day
+export const standInOk = (d) => !!d && !d.stood && ((d.level === "push" && (d.minutes ?? 0) >= 30) || (d.level === "train" && (d.minutes ?? 0) >= 60));
+// The sessions today that could stand in (with their place in day.did), if today's stand-in is still free.
+export function standInChoices(day) {
+  if ((day?.standIns ?? 0) >= STAND_IN_MAX) return [];
+  return (day?.did ?? []).map((d, i) => ({ ...d, i })).filter(standInOk);
+}
+// Mains a session can stand in for: not the phone-free hour, a comeback, a program session, a duty, a challenge
+// item, rehab, or a plan of your own (those are their own promise).
+export const standInFor = (id) => !!id && id !== "nophone" && !/^(cb|p|d|ch|chs|rh|pl):/.test(id);
+export const standInMains = (day) => (day?.mains ?? []).filter((m) => !m.done && standInFor(m.id));
+
+// Something you did that isn't in the list ("visited grandma"): your own words name the entry, and you pick
+// what it counts for, from these (plus your own skills).
+export const OWN_TEXT_MAX = 60;
+export const cleanOwn = (s) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, OWN_TEXT_MAX);
+export const OWN_SKILLS = ["reachout", "kindness", "helphome", "chores", "outside", "walk", "crafts", "music", "reading", "study", "docu", "plan", "volunteer", "cook"];

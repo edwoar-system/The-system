@@ -13,7 +13,7 @@ import { canSpeak, say } from "../lib/speech";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { showSystem } from "../lib/popup";
 import WritePad from "./WritePad";
-import { Frame, Label, SysButton } from "./sys";
+import { Coins, Frame, Label, SysButton } from "./sys";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 import Svg, { Path } from "react-native-svg";
@@ -95,12 +95,12 @@ export default function Lesson({ user, course, set, review = null, onClose }) {
     try {
       if (review) {
         const r = await saveReview(user.uid, course, res, minutes());
-        setReward({ xp: r?.xp ?? 0 });
+        setReward({ xp: r?.xp ?? 0, coins: r?.coins ?? 0 });
         setPhase("done");
       } else if (passed) {
         const r = await passSet(user.uid, course, set, minutes());
         doneFeel();
-        setReward({ xp: r.xp, quest: r.quest });
+        setReward({ xp: r.xp, coins: r.coins, quest: r.quest });
         showSystem({ title: t.course.passedTitle, lines: [fill(t.course.passedLine, { n: items.length }), t.course.reviewLine], tone: "buff" });
         setPhase("done");
       }
@@ -262,7 +262,12 @@ export default function Lesson({ user, course, set, review = null, onClose }) {
               {!reward?.error ? <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text, textAlign: "center" }}>
                 {review ? fill(t.course.reviewDoneLine, { n: Object.values(results).filter(Boolean).length, of: items.length }) : fill(t.course.passedLine, { n: items.length })}
               </Text> : null}
-              {reward?.xp ? <Text style={{ fontFamily: font.num, fontSize: 16, color: color.accent }}>{`+${reward.xp} EXP`}</Text> : null}
+              {reward?.xp || reward?.coins ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+                  {reward.coins ? <Coins value={reward.coins} sign="+" size={16} /> : null}
+                  {reward.xp ? <Text style={{ fontFamily: font.num, fontSize: 16, color: color.accent }}>{`+${reward.xp} EXP`}</Text> : null}
+                </View>
+              ) : null}
               {reward?.quest ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.accent, textAlign: "center" }}>{t.course.questDone}</Text> : null}
               <SysButton label={t.course.backToCourse} onPress={onClose} disabled={busy} />
             </Frame>
