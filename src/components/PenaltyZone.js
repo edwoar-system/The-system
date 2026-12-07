@@ -1,4 +1,5 @@
 // Penalty Zone: the cutscene when you enter, the timer, and the redemption quest. Black with red accents only.
+import { skillById } from "../game/guild";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Image, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import Svg, { Path, Polygon, Rect, Line } from "react-native-svg";
@@ -65,7 +66,8 @@ export default function PenaltyZone({ user, player, onClose, intro }) {
   const lineW = a.interpolate({ inputRange: [0, 0.1 / 4.2, 0.7 / 4.2, 1], outputRange: [0, 0, 300, 300], extrapolate: "clamp" });
 
   if (!p) return null;
-  const missedTitle = p.missed?.length === 1 ? fill(t.penalty.failed, { title: questById[p.missed[0]]?.title ?? "" }) : fill(t.penalty.failedMany, { n: p.missed?.length ?? 0 });
+  const firstTitle = p.missedTitles?.[0] ?? questById[p.missed?.[0]]?.title ?? "";
+  const missedTitle = p.missed?.length === 1 ? fill(t.penalty.failed, { title: firstTitle }) : fill(t.penalty.failedMany, { n: p.missed?.length ?? 0 });
   const u = new Date(p.until);
   const untilText = `${String(u.getHours()).padStart(2, "0")}:${String(u.getMinutes()).padStart(2, "0")}`;
   const chosen = p.redemption ? redemptionById[p.redemption] : null;
@@ -91,6 +93,9 @@ export default function PenaltyZone({ user, player, onClose, intro }) {
               <View style={{ alignItems: "center", gap: 12, marginTop: 120 }}>
                 <Label tone="#FFFFFF" style={{ letterSpacing: 5, fontSize: 14 }}>{t.penalty.freed}</Label>
                 <Text style={{ fontFamily: font.body, fontSize: 15, color: "#C9A9AE" }}>{t.penalty.freedSub}</Text>
+                {redemptionById[p.redemption]?.skill ? (
+                  <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: "#E8D3D6", textAlign: "center" }}>{fill(t.penalty.counted, { skill: skillById[redemptionById[p.redemption].skill]?.name ?? "" })}</Text>
+                ) : null}
                 <SysButton label={t.urgent.ok} onPress={onClose} style={{ alignSelf: "stretch", marginTop: 24 }} />
               </View>
             ) : (
@@ -117,7 +122,8 @@ export default function PenaltyZone({ user, player, onClose, intro }) {
 
                 <Animated.View style={{ marginTop: 14, opacity: at(3.4, 3.8), borderTopWidth: 1, borderTopColor: "rgba(255,90,107,0.25)" }}>
                   {[
-                    [t.penalty.reason, p.missed?.length === 1 ? questById[p.missed[0]]?.title : `${p.missed?.length} main quests`],
+                    [t.penalty.reason, p.missedTitles?.length ? p.missedTitles.join(", ") : p.missed?.length === 1 ? firstTitle : fill(t.penalty.failedMany, { n: p.missed?.length ?? 0 })],
+                    ...(p.check ? [[t.dayCheck.checked, [p.check.covered?.length ? fill(t.dayCheck.coveredLine, { list: p.check.covered.join(", ") }) : null, fill(t.dayCheck.extraLine, { n: p.check.extra ?? 0 })].filter(Boolean).join(" · ")]] : []),
                     [t.penalty.unlocks, screenTimeAvailable() && authorized() ? t.penalty.sealed : t.penalty.sealedSoon],
                     [t.penalty.normal, t.penalty.normalValue],
                   ].map(([k, v]) => (
@@ -200,11 +206,23 @@ export default function PenaltyZone({ user, player, onClose, intro }) {
 // One-time notice when a shield kept you out.
 export function ShieldNotice({ player, onClose }) {
   const { color, font } = useTheme();
+  const n = player.notice ?? {};
+  // The day check kept you out (game/dayCheck.js): what it found.
+  const check = n.kind === "check";
+  const lines = check ? [
+    ...(n.covered?.length ? [fill(t.dayCheck.coveredLine, { list: n.covered.join(", ") })] : []),
+    ...(n.excused?.length ? [fill(t.dayCheck.excusedLine, { list: n.excused.join(", "), n: n.extra ?? 0 })] : []),
+  ] : [];
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.95)", alignItems: "center", justifyContent: "center", padding: 28, gap: 14 }}>
-        <Label tone={color.hi} style={{ letterSpacing: 5, fontSize: 13 }}>{t.penalty.shieldTitle}</Label>
-        <Text style={{ fontFamily: font.body, fontSize: 15, lineHeight: 22, color: "#CAD6EC", textAlign: "center" }}>{fill(t.penalty.shieldText, { n: player.shields ?? 0 })}</Text>
+        <Label tone={color.hi} style={{ letterSpacing: 5, fontSize: 13 }}>{check ? t.dayCheck.title : t.penalty.shieldTitle}</Label>
+        {check ? (
+          <>
+            <Text style={{ fontFamily: font.bodyMedium, fontSize: 16, lineHeight: 23, color: "#FFFFFF", textAlign: "center" }}>{t.dayCheck.saved}</Text>
+            {lines.map((l) => <Text key={l} style={{ fontFamily: font.body, fontSize: 14, lineHeight: 21, color: "#CAD6EC", textAlign: "center" }}>{l}</Text>)}
+          </>
+        ) : <Text style={{ fontFamily: font.body, fontSize: 15, lineHeight: 22, color: "#CAD6EC", textAlign: "center" }}>{fill(t.penalty.shieldText, { n: player.shields ?? 0 })}</Text>}
         <SysButton label={t.urgent.ok} onPress={onClose} style={{ alignSelf: "stretch", marginTop: 10 }} />
       </View>
     </Modal>

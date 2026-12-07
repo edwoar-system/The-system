@@ -32,6 +32,7 @@ import Evening from "./Evening";
 import { PrioCard } from "./Priorities";
 import DayReview from "./DayReview";
 import { TaperCard } from "./Taper";
+import { partProgress } from "../game/dayCheck";
 import BestSelf from "./BestSelf";
 import { JOURNAL_FROM_HOUR, journaledToday, tomorrowNote } from "../game/journal";
 import Hud from "./Hud";
@@ -87,11 +88,12 @@ function useDeadline(endMs) {
 }
 
 
-function GoalRow({ questId, done, busy, onDone, onOpen, last, quick, time, notice }) {
+function GoalRow({ questId, done, busy, onDone, onOpen, last, quick, time, notice, trained = 0 }) {
   const { color, font } = useTheme();
   const q = getQuest(questId);
-  // Quick logs count toward the quest: show taps instead of minutes.
-  const a = quick ? Math.min(quick.count, quick.goal) : done ? q.minutes : 0;
+  // Quick logs count toward the quest: show taps instead of minutes. Training of its skill some other way today
+  // fills the bar too (game/dayCheck.js); enough of it completes the quest by itself.
+  const a = quick ? Math.min(quick.count, quick.goal) : done ? q.minutes : Math.min(q.minutes, trained);
   const b = quick ? quick.goal : q.minutes;
   const ratio = done ? 1 : b ? a / b : 0;
   return (
@@ -285,6 +287,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
     return item ? { count: quickCounts[item.id] ?? 0, goal: goalFor(item, questId), unit: item.goalUnit } : null;
   };
   const mainsDone = day.mains.filter((m) => m.done).length;
+  // Minutes of each open main already done by training its skill some other way today (game/dayCheck.js).
+  const partDone = partProgress(day, player, getQuest);
   const allDone = mainsDone === day.mains.length;
   const pct = Math.round(ECONOMY.allMainsBonus * 100);
   const openRewards = day.mains.filter((m) => !m.done).map((m) => rewardPreview(day, m.id, player.profile));
@@ -656,7 +660,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
             return (
               <View key={m.id}>
                 {head ? <Text style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 2, fontFamily: font.bold, fontSize: 10, letterSpacing: 3, color: color.muted }}>{t.now.parts[part]}</Text> : null}
-                <GoalRow questId={m.id} done={false} busy={busy} last={i === list.length - 1 && !clearedMains.length} time={m.time}
+                <GoalRow questId={m.id} done={false} busy={busy} last={i === list.length - 1 && !clearedMains.length} time={m.time} trained={partDone[m.id] ?? 0}
                   onDone={() => complete(m.id, "main")} onOpen={() => openQuest({ id: m.id, slot: "main", done: false })} quick={quickFor(m.id)} notice={noticeFor(m.id)} />
               </View>
             );

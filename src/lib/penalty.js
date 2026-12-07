@@ -1,9 +1,13 @@
 // Penalty Zone in Firestore: players/{uid}.penalty, plus shields and the severity setting.
 import { addDoc, collection, doc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase";
-import { asReplace, currentDay } from "./day";
+import { asReplace, completeQuest, currentDay, getQuest } from "./day";
+import { applyCheck, dayCheck } from "../game/dayCheck";
+import { nextStreak } from "../game/streak";
 import { todayKey } from "../game/quests";
-import { camProved, penaltyDue, penaltyUntil, redemptionById, redemptionReadyAt, severityFor } from "../game/penalty";
+import { camProved, penaltyDue, penaltyUntil, redemptionById, redemptionReadyAt, redemptionSession, severityFor } from "../game/penalty";
+import { didId } from "../game/didit";
+import { setsMuscles } from "../game/routines";
 import { saveProof } from "./proof";
 
 const ref = (uid) => doc(db, "players", uid);
@@ -31,18 +35,33 @@ export async function checkPenalty(uid) {
     for (const day of candidates) {
       const due = penaltyDue(day, player, now);
       if (!due) continue;
-      const checkedDay = { ...day, penaltyChecked: true };
+      // The day check first (game/dayCheck.js): what you trained anyway covers its quest; a big day excuses the rest.
+      const lookup = (id) => getQuest(id, { ...player, day });
+      const check = dayCheck(day, player, lookup);
+      const checkedDay = { ...applyCheck(day, check), penaltyChecked: true };
       const write = day.date === todayKey() || day === stored ? { day: asReplace(player.day, checkedDay) } : {};
+      const titles = (ids) => ids.map((id) => lookup(id)?.title).filter(Boolean);
+      const checked = { covered: titles(check.covered.map((c) => c.id)), excused: titles(check.excused), extra: check.extra };
+      if (!check.left.length) {
+        // Saved by the check: the day counts as a full one (streak too), no coins for the covered quests.
+        const later = !player.lastAllMainsDate || player.lastAllMainsDate < day.date;
+        tx.set(ref(uid), {
+          ...write,
+          ...(later ? { streak: nextStreak(player, day.date, now), lastAllMainsDate: day.date } : {}),
+          notice: { kind: "check", date: day.date, ...checked, seen: false },
+        }, { merge: true });
+        return "check";
+      }
       if (due === "shield") {
         tx.set(ref(uid), { ...write, shields: (player.shields ?? 0) - 1, notice: { kind: "shield", date: day.date, seen: false } }, { merge: true });
         return "shield";
       }
-      const missed = day.mains.filter((m) => !m.done).map((m) => m.id);
+      const missed = check.left;
       const severity = severityFor(player, day.date);
       const until = penaltyUntil(day.date, severity, player.profile, day.extraMin ?? 0);
       tx.set(ref(uid), {
         ...write,
-        penalty: { status: "active", date: day.date, missed, severity, until, seen: false, redemption: null, at: now },
+        penalty: { status: "active", date: day.date, missed, missedTitles: titles(missed), check: checked, severity, until, seen: false, redemption: null, at: now },
         // Seals every app on the phone (except your always-allowed ones) until it ends or you redeem yourself.
         blocking: { penaltyLock: { from: now, until } },
       }, { merge: true });
@@ -80,16 +99,23 @@ export const scheduleSeverity = (uid, s) => update(uid, (player) => {
   return { penaltySeverity: now, penaltySeverityNext: s, penaltySeverityFrom: todayKey(d) };
 });
 
-// No reward, only freedom.
+// No coins, only freedom. But the work counts: the redemption is logged as a session of its skill (EXP, minutes,
+// rank sessions, muscles, reps), which can fill or complete an open quest of that skill today (game/dayCheck.js).
 // Finishing needs the minimum time to have passed, and a photo for the ones that ask for one.
 export async function finishRedemption(uid, photo = null) {
+  let session = null;
   await update(uid, (p) => {
     if (p.penalty?.status !== "active" || !p.penalty.redemption) throw new Error("no-redemption");
     const r = redemptionById[p.penalty.redemption];
     if (Date.now() < (redemptionReadyAt(p.penalty) ?? 0) && !camProved(p.penalty)) throw new Error("too-soon");
     if (r?.photo && !photo) throw new Error("needs-photo");
+    session = redemptionSession(p.penalty);
     return { penalty: { ...p.penalty, status: "redeemed", redeemedAt: Date.now() }, blocking: { penaltyLock: null }, redemptions: (p.redemptions ?? 0) + 1, lastQuestAt: Date.now() };
   });
+  if (session) {
+    const gym = session.sets ? { gym: { muscles: setsMuscles(session.sets), minutes: session.minutes } } : {};
+    await completeQuest(uid, didId(session.skill, "train", session.minutes), "did", null, { penalty: true, note: session.title, ...(session.ex ? { ex: session.ex } : {}), ...gym }).catch(() => null);
+  }
   const log = await addDoc(collection(db, "players", uid, "log"), { questId: "redemption", slot: "penalty", title: "Redemption quest", coins: 0, xp: 0, date: todayKey(), at: serverTimestamp() }).catch(() => null);
   if (log && photo) saveProof(uid, log.id, photo).catch(() => {});
 }

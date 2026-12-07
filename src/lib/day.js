@@ -15,6 +15,7 @@ import { prioSkills, withTopPriority } from "../game/priorities";
 import { BONUS, nightKept, sleepPay } from "../game/bonusPay";
 import { addToWeek, feelEntry, recordDay, withAdapt } from "../game/adapt";
 import { advanceWeek, recordDay as taperRecord, rulesWithTapers } from "../game/taper";
+import { dayCheck } from "../game/dayCheck";
 
 import { ladderById } from "../game/ladders";
 import { dayNum, habitRank, isHabit, passTrial, recordTraining, skillView, SKILL_RULES, trialQuest, trialState, weekNum } from "../game/skills";
@@ -336,6 +337,19 @@ export async function swapToFit(uid, questId, situation, outdoorOk = true) {
   });
 }
 
+// Open main quests whose skill you trained enough today some other way (a course, "I did something", a penalty
+// task…) are done (game/dayCheck.js check 1): the normal reward, minutes not counted twice. Returns the results.
+export async function coverMains(uid, player) {
+  const day = player?.day?.date === boardKey(player) ? player.day : null;
+  if (!day) return [];
+  const check = dayCheck(day, player, (id) => getQuest(id, player));
+  const out = [];
+  for (const c of check.covered) {
+    try { out.push({ id: c.id, r: await completeQuest(uid, c.id, "main", null, { quick: true, covered: true }) }); } catch { /* done meanwhile */ }
+  }
+  return out;
+}
+
 // "Too easy / Just right / Too hard" on a done quest: the System adjusts that skill's quests (game/adapt.js).
 export async function feelQuest(uid, skill, feel) {
   if (!skillById[skill]) return null;
@@ -535,6 +549,8 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       const m = day.mains.find((x) => x.id === questId && !x.done);
       if (!m) throw new Error("already-done");
       m.done = true;
+      // Covered by training of its skill today (game/dayCheck.js): its minutes are counted already (opts.quick).
+      if (opts.covered) m.by = "check";
       // A hard session you logged stands in for this main (game/didit.js): it paid already, the main just counts.
       if (standIn) {
         const d = day.did?.[opts.standIn];
@@ -565,7 +581,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       const ex = opts.ex && Object.keys(opts.ex).length ? opts.ex : null;
       const mv = opts.moves && Object.keys(opts.moves).length ? Object.fromEntries(Object.entries(opts.moves).map(([id, v]) => [id, Math.max(0, Number(v.min) || 0)])) : null;
       const own = cleanOwn(opts.own);
-      day.did = [...(day.did ?? []), { skill: q.skill, level: q.did, minutes: q.minutes, at: Date.now(), ...(note ? { note } : {}), ...(ex ? { ex } : {}), ...(opts.routine ? { routine: opts.routine } : {}), ...(q.act ? { act: q.act } : {}), ...(mv ? { moves: mv } : {}), ...(own ? { own } : {}) }];
+      day.did = [...(day.did ?? []), { skill: q.skill, level: q.did, minutes: q.minutes, at: Date.now(), ...(note ? { note } : {}), ...(ex ? { ex } : {}), ...(opts.routine ? { routine: opts.routine } : {}), ...(q.act ? { act: q.act } : {}), ...(mv ? { moves: mv } : {}), ...(own ? { own } : {}), ...(opts.penalty ? { penalty: true } : {}) }];
     } else if (slot === "program") {
       // Boards from before programs had their own list keep the session among the mains.
       const p = (day.programs ?? []).find((x) => x.id === questId && !x.done) ?? day.mains.find((x) => x.id === questId && !x.done);
@@ -602,7 +618,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
     // The tiny version (2-minute rule) counts as done, so the habit and streak live, but pays less.
     const tinyF = opts.tiny ? (smallOn(player, day) ? SMALL_FACTOR : TINY_FACTOR) : 1;
     // A stand-in pays nothing itself: the session it stands for was paid when you logged it.
-    const coins = slot === "trial" || standIn ? 0 : Math.round(questCoins({ ...q, timesAlreadyToday: times, mountain: mountainFactor(player.profile, q.type) }) * tinyF);
+    const coins = slot === "trial" || standIn || opts.penalty ? 0 : Math.round(questCoins({ ...q, timesAlreadyToday: times, mountain: mountainFactor(player.profile, q.type) }) * tinyF);
     // Status effects (hydrated, well-rested, bad sleep…) move EXP by up to 15%.
     const xp = standIn ? 0 : Math.round(questXp({ ...q, timesAlreadyToday: times }) * effectFactor(player) * tinyF);
     if (!standIn) day.typeCounts[q.type] = times + 1;
@@ -648,7 +664,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
     }
 
     // Now and then a clear drops loot on top (game/loot.js); at most a few a day.
-    const loot = standIn ? null : rollLoot({ seed: `${uid}:${day.date}:${slot}:${questId}`, q, coins, xp, dropsToday: day.loot ?? 0, shields: player.streakShields ?? 0, slot });
+    const loot = standIn || opts.penalty ? null : rollLoot({ seed: `${uid}:${day.date}:${slot}:${questId}`, q, coins, xp, dropsToday: day.loot ?? 0, shields: player.streakShields ?? 0, slot });
     if (loot) day.loot = (day.loot ?? 0) + 1;
 
     // Skill progress: the quest's minutes count toward its skill.

@@ -20,16 +20,28 @@ export const SEVERITIES = ["off", "light", "normal", "harsh"];
 // Nothing is finished with one tap: each has a minimum time (the FINISHED button unlocks after it, counted from
 // when you chose it), and the ones you can show need a photo (a screenshot of your run, your clean room).
 // minutes: [normal, harsh]. photo: proof needed to finish.
+// skill: what it trains when it's done (it counts like a session of that skill: minutes, rank sessions, muscles,
+// EXP, and it fills or completes an open quest of that skill today; no coins). ex: the exercise its reps go to.
 export const REDEMPTIONS = [
-  { id: "pushups", normal: "150 push-ups, any sets", harsh: "225 push-ups, any sets", minutes: [12, 18], stat: "STR", cam: "pushup", reps: [150, 225] },
-  { id: "squats", normal: "200 squats, any sets", harsh: "300 squats, any sets", minutes: [12, 18], stat: "STR", cam: "squat", reps: [200, 300] },
-  { id: "run", normal: "Run 3 km", harsh: "Run 5 km", minutes: [15, 25], photo: true, stat: "AGI" },
-  { id: "cycle", normal: "Cycle 45 min", harsh: "Cycle 70 min", minutes: [45, 70], photo: true, stat: "AGI" },
-  { id: "tidy", normal: "Clean your room, 20 min", harsh: "Clean your room, 40 min", minutes: [20, 40], photo: true, stat: "VIT" },
-  { id: "study", normal: "60 min deep study", harsh: "90 min deep study", minutes: [60, 90], stat: "INT" },
-  { id: "meditate", normal: "Meditate 15 min", harsh: "Meditate 25 min", minutes: [15, 25], stat: "WIL" },
-  { id: "read", normal: "Read 30 min", harsh: "Read 45 min", minutes: [30, 45], stat: "INT" },
+  { id: "pushups", normal: "150 push-ups, any sets", harsh: "225 push-ups, any sets", minutes: [12, 18], stat: "STR", cam: "pushup", reps: [150, 225], skill: "pushups", ex: "pushup" },
+  { id: "squats", normal: "200 squats, any sets", harsh: "300 squats, any sets", minutes: [12, 18], stat: "STR", cam: "squat", reps: [200, 300], skill: "pistol", ex: "bwSquat" },
+  { id: "run", normal: "Run 3 km", harsh: "Run 5 km", minutes: [15, 25], photo: true, stat: "AGI", skill: "running" },
+  { id: "cycle", normal: "Cycle 45 min", harsh: "Cycle 70 min", minutes: [45, 70], photo: true, stat: "AGI", skill: "cycle" },
+  { id: "tidy", normal: "Clean your room, 20 min", harsh: "Clean your room, 40 min", minutes: [20, 40], photo: true, stat: "VIT", skill: "tidy" },
+  { id: "study", normal: "60 min deep study", harsh: "90 min deep study", minutes: [60, 90], stat: "INT", skill: "study" },
+  { id: "meditate", normal: "Meditate 15 min", harsh: "Meditate 25 min", minutes: [15, 25], stat: "WIL", skill: "meditation" },
+  { id: "read", normal: "Read 30 min", harsh: "Read 45 min", minutes: [30, 45], stat: "INT", skill: "reading" },
 ];
+
+// The session a finished redemption counts as: { skill, minutes, ex } (reps: what the camera counted, else the
+// number it asked for; logged as one set of all of them).
+export function redemptionSession(penalty) {
+  const r = redemptionById[penalty?.redemption];
+  if (!r?.skill) return null;
+  const minutes = redemptionMinutes(r, penalty.severity);
+  const reps = r.ex ? Math.max(penalty.camReps ?? 0, redemptionReps(r, penalty.severity) ?? 0) : 0;
+  return { skill: r.skill, minutes, title: redemptionTitle(r, penalty.severity), ...(r.ex ? { ex: { [r.ex]: { s: 1, r: reps } }, sets: { [r.ex]: 1 } } : {}) };
+}
 export const redemptionMinutes = (r, severity) => r.minutes[severity === "harsh" ? 1 : 0];
 // Push-ups and squats can be counted by the camera (build 1.9.0): all reps counted = proof, no minimum time.
 export const redemptionReps = (r, severity) => (r?.reps ? r.reps[severity === "harsh" ? 1 : 0] : null);

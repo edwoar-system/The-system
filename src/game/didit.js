@@ -54,7 +54,7 @@ export function openQuestFor(day, skill, getQuest) {
 // more, can count as one open main quest a day (it already paid its coins; the main counts as done, so the
 // all-clear and the streak work). Not the phone-free hour, not a "never miss twice" comeback.
 export const STAND_IN_MAX = 1; // a day
-export const standInOk = (d) => !!d && !d.stood && ((d.level === "push" && (d.minutes ?? 0) >= 30) || (d.level === "train" && (d.minutes ?? 0) >= 60));
+export const standInOk = (d) => !!d && !d.stood && !d.penalty && ((d.level === "push" && (d.minutes ?? 0) >= 30) || (d.level === "train" && (d.minutes ?? 0) >= 60));
 // The sessions today that could stand in (with their place in day.did), if today's stand-in is still free.
 export function standInChoices(day) {
   if ((day?.standIns ?? 0) >= STAND_IN_MAX) return [];

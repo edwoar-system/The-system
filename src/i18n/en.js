@@ -188,6 +188,8 @@ export default {
     closed: "Can't undo: you closed the day with this quest in it.",
   },
   penalty: {
+    tag: "Penalty task",
+    counted: "It counted as a {skill} session: it trains the skill (no coins), and fills or finishes a {skill} quest on today's board.",
     warning: "WARNING",
     failed: "Main quest failed: {title}",
     failedMany: "{n} main quests failed",
@@ -1073,6 +1075,18 @@ export default {
     shareTitle: "Help The System learn",
     shareSub: "Shares anonymous counts once a week: per skill, how many quests were on boards and how many got done. Never who you are, nothing you type, never Screen Time. The System already learns from you on your phone either way.",
     crowd: "Everyone who shares: {pct}% of these quests get done.",
+  },
+  // The day check before a penalty (game/dayCheck.js).
+  dayCheck: {
+    title: "[ DAY CHECK ]",
+    saved: "Your main quests weren't all ticked, but the System checked your day: no Penalty Zone.",
+    checked: "Checked first",
+    coveredLine: "Counted from your training: {list}",
+    excusedLine: "Excused by a big day ({n} min of other training): {list}",
+    extraLine: "{n} min of other training (not enough to excuse the rest)",
+    counted: "Counted from your training today",
+    partHint: "{a} of {b} min done by your other training today",
+    coveredTitle: "{title} (counted from your training)",
   },
   // A kept "Lock in now" (game/bonusPay.js).
   lockPay: {

@@ -17,7 +17,9 @@ import { offerNotifiedUrgent } from "../lib/urgent";
 import { settleTrolls, syncPublic } from "../lib/social";
 import { SKINS, activeAppTime } from "../game/shop";
 import Shop, { leftText } from "./Shop";
-import { ensureDay, setQuestCache } from "../lib/day";
+import { coverMains, ensureDay, getQuest, setQuestCache } from "../lib/day";
+import { dayCheck } from "../game/dayCheck";
+import { needsFirst } from "../game/firstQuests";
 import { setFeel, tapFeel } from "../lib/haptics";
 import { skillById } from "../game/guild";
 
@@ -43,7 +45,7 @@ import { lockReward } from "../game/bonusPay";
 import { mondayOf } from "../game/gymPlus";
 import { todayKey } from "../game/quests";
 import { sendWeek } from "../lib/stats";
-import { showSystem } from "../lib/popup";
+import { showClear, showSystem } from "../lib/popup";
 import UnlockSheet from "./UnlockSheet";
 import CoinPill from "./CoinPill";
 import { onOpenShop } from "../lib/shop";
@@ -203,6 +205,20 @@ function ShellBody({ user, state }) {
 
   const playerRef = useRef(player);
   playerRef.current = player;
+  // Day check, live (game/dayCheck.js): an open main whose skill you trained enough today some other way is done.
+  const coverSig = player && !needsFirst(player) && player.day?.date === boardKey(player) && !isInPenalty(player)
+    ? dayCheck(player.day, player, (id) => getQuest(id, player)).covered.map((c) => c.id).join(",") : "";
+  const covering = useRef(new Set());
+  useEffect(() => {
+    if (!coverSig) return;
+    const fresh = coverSig.split(",").filter((id) => !covering.current.has(id));
+    if (!fresh.length) return;
+    fresh.forEach((id) => covering.current.add(id));
+    coverMains(user.uid, playerRef.current).then((done) => {
+      done.forEach(({ r }, k) => setTimeout(() => showClear({ title: fill(t.dayCheck.coveredTitle, { title: r.title }), coins: r.coins + (r.bonus ?? 0), bonus: r.bonus, xp: r.xp, streak: r.streak, allClear: r.allClear, loot: r.loot }), 1200 + k * 2500));
+    }).catch(() => {});
+  }, [coverSig, user.uid]);
+
   // Anonymous counts (only when turned on): a finished week goes out once (lib/stats.js).
   const statsDue = player?.shareStats && player.statsWeek?.key && player.statsWeek.key < mondayOf(todayKey()) ? player.statsWeek.key : null;
   useEffect(() => {
