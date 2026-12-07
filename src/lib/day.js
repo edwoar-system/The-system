@@ -14,6 +14,8 @@ import { canPlanInstead, cleanPlan, plannedQuest, withPlan } from "../game/plann
 import { prioSkills, withTopPriority } from "../game/priorities";
 import { BONUS, nightKept, sleepPay } from "../game/bonusPay";
 import { addToWeek, feelEntry, recordDay, withAdapt } from "../game/adapt";
+import { advanceWeek, recordDay as taperRecord, rulesWithTapers } from "../game/taper";
+
 import { ladderById } from "../game/ladders";
 import { dayNum, habitRank, isHabit, passTrial, recordTraining, skillView, SKILL_RULES, trialQuest, trialState, weekNum } from "../game/skills";
 import { tierForRank } from "../game/tiers";
@@ -44,6 +46,14 @@ import { applyBoardRules, easyStartOn, partsOf, smallOn } from "../game/boardRul
 import { rehabQuest } from "../game/injury";
 import { challengeQuest, markDay } from "../game/challenges";
 import { t as words } from "../i18n";
+
+// Slowly stop on a new day: yesterday recorded, a new week judged; the blocking rules follow the app tapers' caps.
+function taperDay(player, lastDate, today) {
+  const recorded = lastDate ? taperRecord(player.tapers, player, lastDate) : player.tapers;
+  const { tapers, changes } = advanceWeek(recorded, today);
+  const apps = changes.some((c) => c.kind === "down" && tapers.find((tp) => tp.id === c.id)?.kind === "app");
+  return { tapers, ...(changes.length ? { taperNews: { date: today, changes } } : {}), ...(apps && player.blocking?.rules ? { blocking: { ...player.blocking, rules: rulesWithTapers(player.blocking.rules, tapers) } } : {}) };
+}
 
 export const MAX_GUILD_QUESTS = 6;
 
@@ -268,7 +278,10 @@ export async function ensureDay(uid) {
     const learned = adapt ? { ...player, adapt } : player;
     // Shared anonymously (only when you turned it on): the same counts, added up per week (lib/stats.js sends them).
     const statsWeek = adapt && player.shareStats ? addToWeek(player.statsWeek, last, (id) => getQuest(id, player), mondayOf(last.date)) : null;
-    tx.set(ref, { day: asReplace(player.day, newDay(learned, uid)), ...shield, ...sickKeep, ...(adapt ? { adapt } : {}), ...(statsWeek ? { statsWeek } : {}), updatedAt: serverTimestamp() }, { merge: true });
+    // Slowly stop (game/taper.js): the day that ended is written down; a new week moves the steps (and an app
+    // taper's cap on its blocking rule, only ever tighter).
+    const taperUp = player.tapers?.length ? taperDay(player, last?.date ?? null, today) : null;
+    tx.set(ref, { day: asReplace(player.day, newDay(learned, uid)), ...shield, ...sickKeep, ...(adapt ? { adapt } : {}), ...(statsWeek ? { statsWeek } : {}), ...(taperUp ?? {}), updatedAt: serverTimestamp() }, { merge: true });
   });
 }
 

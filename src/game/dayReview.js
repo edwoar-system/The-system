@@ -4,6 +4,7 @@
 import { quickToday } from "./quick";
 import { WATER_GOAL } from "./effects";
 import { prioList, topMoved } from "./priorities";
+import { activeTapers, keptOn } from "./taper";
 
 export const REVIEW_FROM_HOUR = 19;
 export const GRADES = [["S", 90], ["A", 75], ["B", 55], ["C", 35], ["D", 0]];
@@ -38,6 +39,12 @@ export function dayReview(player, day, { getQuest = () => null, now = new Date()
   const moved = topMoved(player, day, getQuest);
   if (moved != null) add("priority", moved ? 6 : 0, 6, { text: prioList(player)[0].text });
   if (day?.sleepPaid) add("sleep", (day.sleepPaid.bed ? 2 : 0) + (day.sleepPaid.up ? 2 : 0), 4);
+  // Slowly stop: within today's limit for each thing you're cutting down (game/taper.js).
+  const tapers = activeTapers(player).filter((tp) => tp.startedOn <= day?.date);
+  if (tapers.length) {
+    const kept = tapers.filter((tp) => keptOn(tp, player, day.date)).length;
+    add("taper", (6 * kept) / tapers.length, 6, { done: kept, n: tapers.length });
+  }
   // Extra: done extra quests and real sessions you logged, a bonus on top.
   const extraN = (day?.guild ?? []).filter((g) => g.done).length + (day?.did ?? []).filter((d) => d.level !== "play").length;
   if (extraN) add("extra", Math.min(EXTRA_MAX, extraN * 5), 0, { n: extraN });

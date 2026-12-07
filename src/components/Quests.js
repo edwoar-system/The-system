@@ -31,6 +31,7 @@ import Weather, { WeatherIcon } from "./Weather";
 import Evening from "./Evening";
 import { PrioCard } from "./Priorities";
 import DayReview from "./DayReview";
+import { TaperCard } from "./Taper";
 import BestSelf from "./BestSelf";
 import { JOURNAL_FROM_HOUR, journaledToday, tomorrowNote } from "../game/journal";
 import Hud from "./Hud";
@@ -526,6 +527,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         {!needsFirst(player) ? <BestSelf user={user} player={player} onLog={() => setDidOpen(true)} style={{ marginTop: 8, marginHorizontal: 18 }} /> : null}
         {/* What matters most right now (your list, first three). */}
         <PrioCard user={user} player={player} style={{ marginTop: 8, marginHorizontal: 14 }} />
+        {/* Slowly stop: today's limits, one tap to log (components/Taper.js). */}
+        <TaperCard user={user} player={player} style={{ marginTop: 8, marginHorizontal: 14 }} />
         {/* Last night's "one thing for tomorrow". */}
         {tomorrowNote(player, nowD) ? (
           <Text style={{ marginTop: 10, marginHorizontal: 18, fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 20, color: color.gold }}>{fill(t.evening.yesterday, { text: tomorrowNote(player, nowD) })}</Text>

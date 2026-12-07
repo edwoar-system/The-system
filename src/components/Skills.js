@@ -25,6 +25,7 @@ import Assess from "./Assess";
 import SwipeBack from "./SwipeBack";
 import { ChallengeSheet } from "./Challenges";
 import GymHub, { GymCard } from "./GymHub";
+import { TaperEntry } from "./Taper";
 import { challengeDay, daysDone } from "../game/challenges";
 const FILTERS = ["all", "new", "trained", "rust", "liked"];
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -143,6 +144,7 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
 
         {/* The gym: today's session, your workouts, the exercise bank (components/GymHub.js). */}
         <GymCard user={user} player={player} onPress={() => { tapFeel(); setGymOpen(true); }} />
+        <TaperEntry user={user} player={player} style={{ marginTop: 10 }} />
         {gymOpen ? <GymHub user={user} player={player} onClose={() => setGymOpen(false)} onGymQuest={onGymQuest ? (f) => { setGymOpen(false); onGymQuest(f); } : null} /> : null}
 
         <View style={{ marginTop: 18 }}><ProgramsSection user={user} player={player} /></View>

@@ -16,9 +16,9 @@
 //                                          `min` free minutes, at most perDay times a day
 //   limits.read = { on, min, pct }          "Read first": read for `min` minutes, then pct% off this unlock
 //
-// What was used today: blocking.ruleUnlocks = { date, n, min, free, last, cool } with one entry per rule id:
+// What was used today: blocking.ruleUnlocks = { date, n, min, free, last, cool, tot } with one entry per rule id:
 //   n = paid unlocks (for the rise) · min = minutes open since the last cooldown · free = free opens used ·
-//   last = when the last "free every" open started (ms) · cool = sealed until (ms)
+//   last = when the last "free every" open started (ms) · cool = sealed until (ms) · tot = minutes open today
 // and blocking.bonus = { date, quests: minutes of the all-quests gift used, earn: times earned }.
 
 export const DEFAULT_DEAL = { on: true, pct: 10, max: 50, free: 15 };
@@ -56,7 +56,7 @@ export const readOf = (limits) => ({ ...DEFAULT_READ, ...(limits?.read ?? {}) })
 // Today's use (an empty one on a new day).
 export function usageOf(limits, date) {
   const u = limits?.ruleUnlocks?.date === date ? limits.ruleUnlocks : {};
-  return { date, n: { ...(u.n ?? {}) }, min: { ...(u.min ?? {}) }, free: { ...(u.free ?? {}) }, last: { ...(u.last ?? {}) }, cool: { ...(u.cool ?? {}) } };
+  return { date, n: { ...(u.n ?? {}) }, min: { ...(u.min ?? {}) }, free: { ...(u.free ?? {}) }, last: { ...(u.last ?? {}) }, cool: { ...(u.cool ?? {}) }, tot: { ...(u.tot ?? {}) } };
 }
 export function bonusOf(limits, date) {
   const b = limits?.bonus?.date === date ? limits.bonus : {};
@@ -115,13 +115,15 @@ export const HOWS = ["free", "quests", "earn", "read", "pay"];
 
 // Book an unlock (pure): the new usage and bonus. how: free | quests | earn | read | pay.
 export function bookUnlock(usage, bonus, { rules, how, minutes, freeHow, now, until }) {
-  const u = { ...usage, n: { ...usage.n }, min: { ...usage.min }, free: { ...usage.free }, last: { ...usage.last }, cool: { ...usage.cool } };
+  const u = { ...usage, n: { ...usage.n }, min: { ...usage.min }, free: { ...usage.free }, last: { ...usage.last }, cool: { ...usage.cool }, tot: { ...(usage.tot ?? {}) } };
   const b = { ...bonus };
   for (const r of rules) {
     const id = r.id;
     if (how === "pay" || how === "read") u.n[id] = (u.n[id] ?? 0) + 1;
     if (how === "free" && freeHow?.[id] === "cycle") u.last[id] = now;
     if (how === "free" && freeHow?.[id] === "free") u.free[id] = (u.free[id] ?? 0) + 1;
+    // Minutes open today in all (game/taper.js reads it for "slowly stop").
+    u.tot[id] = Math.round(((u.tot[id] ?? 0) + minutes) * 10) / 10;
     const a = allowOf(r);
     if (a.cap) {
       const total = (u.min[id] ?? 0) + minutes;
