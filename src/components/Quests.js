@@ -525,10 +525,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
           <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.accent }}>{weather ? fill(t.weatherPage.chip, { temp: Math.round(weather.temp) }) : t.weatherPage.open}</Text>
         </Pressable>
         {!needsFirst(player) ? <BestSelf user={user} player={player} onLog={() => setDidOpen(true)} style={{ marginTop: 8, marginHorizontal: 18 }} /> : null}
-        {/* What matters most right now (your list, first three). */}
-        <PrioCard user={user} player={player} style={{ marginTop: 8, marginHorizontal: 14 }} />
-        {/* Slowly stop: today's limits, one tap to log (components/Taper.js). */}
-        <TaperCard user={user} player={player} style={{ marginTop: 8, marginHorizontal: 14 }} />
+
         {/* Last night's "one thing for tomorrow". */}
         {tomorrowNote(player, nowD) ? (
           <Text style={{ marginTop: 10, marginHorizontal: 18, fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 20, color: color.gold }}>{fill(t.evening.yesterday, { text: tomorrowNote(player, nowD) })}</Text>
@@ -539,6 +536,10 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
             quickItem={quickItemFor(nowQuest.id)} quick={quickFor(nowQuest.id)} notice={noticeFor(nowQuest.id)} busy={busy}
             onStart={() => openQuest({ id: nowQuest.id, slot: "main", done: false })} onDone={() => complete(nowQuest.id, "main")} onQuick={() => nowQuick(nowQuest.id)} />
         ) : null}
+
+        {/* Under "what now": what matters most right now (first three), and slowly stop (today's limits, one tap). */}
+        <PrioCard user={user} player={player} style={{ marginTop: 10, marginHorizontal: 14 }} />
+        <TaperCard user={user} player={player} style={{ marginTop: 8, marginHorizontal: 14 }} />
 
         <View style={{ marginHorizontal: 14, marginTop: 10, gap: 8 }}><DuelNotice user={user} player={player} /><SickCard user={user} player={player} /><InjuryCard user={user} player={player} /><ChallengeCard user={user} player={player} /><PhiloMorning user={user} player={player} /><MorningCourse user={user} player={player} /><ActivityWeek user={user} player={player} /></View>
         <TodayGoals user={user} day={day} />

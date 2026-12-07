@@ -254,7 +254,7 @@ export function GymCard({ user, player, onPress }) {
           {lastWeeks(player, today).map((w) => (
             <View key={w.key} style={{ flex: 1, height: 6, backgroundColor: w.trained ? color.purple : "rgba(159,203,255,0.14)" }} />
           ))}
-          {goal ? <Text style={{ marginLeft: 6, fontFamily: font.num, fontSize: 12, color: color.muted }}>{fill(t.gymPlus.cardWeek, { n: week.n ?? 0, of: goal })}</Text> : null}
+          {goal ? <Text style={{ marginLeft: 6, fontFamily: font.num, fontSize: 12, color: (week.n ?? 0) >= goal ? color.gold : color.muted }}>{fill((week.n ?? 0) >= goal ? t.gymPlus.cardWeekDone : t.gymPlus.cardWeek, { n: week.n ?? 0, of: goal })}</Text> : null}
         </View>
       </Frame>
     </Pressable>

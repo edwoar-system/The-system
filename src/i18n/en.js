@@ -1213,6 +1213,7 @@ export default {
     cardToday: "Today: {name}",
     cardDone: "Today's session is done",
     cardWeek: "{n} of {of} this week",
+    cardWeekDone: "{n} this week ✓",
     today: "TODAY",
     todayLine: "{n} exercises, about {min} min",
     start: "START SESSION",
