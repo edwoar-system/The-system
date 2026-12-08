@@ -23,7 +23,8 @@
         "com.apple.developer.healthkit": true,
         "com.apple.developer.healthkit.access": [],
         "com.apple.developer.family-controls": true
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "adaptiveIcon": {
@@ -75,7 +76,8 @@
           "calendarPermission": "The System reads your calendar (never changes it) so quests and reminders plan around your appointments."
         }
       ],
-      "@bacons/apple-targets"
+      "@bacons/apple-targets",
+      "expo-apple-authentication"
     ],
     "scheme": "thesystem",
     "backgroundColor": "#07090d",

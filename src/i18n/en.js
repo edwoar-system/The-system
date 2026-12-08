@@ -25,6 +25,11 @@ export default {
     resetSent: "If there's a player with this email, the link is on its way. Check your spam folder too. Then log in with your new password.",
     resetFailed: "That didn't work. Check the email and try again.",
     emptyEmail: "Enter your email.",
+    or: "or",
+    apple: "Continue with Apple",
+    google: "Continue with Google",
+    socialFailed: "That didn't work. Try again, or use your email.",
+    existsOther: "This email already has a password login. Log in with your email first, then connect Apple or Google in Settings → Account.",
   },
   errors: {
     "auth/invalid-email": "That email address doesn't look right.",
@@ -444,6 +449,10 @@ export default {
     loading: "Loading…",
     account: "ACCOUNT",
     newPassword: "Change my password",
+    connect: { apple: "Also log in with Apple", google: "Also log in with Google" },
+    loginWith: { apple: "Logs in with Apple", google: "Logs in with Google" },
+    connected: "Connected. You can now log in that way too.",
+    connectTaken: "That Apple or Google account already belongs to another player.",
     newPasswordSent: "A link to choose a new password went to {email}. Check your spam folder too.",
   },
   body: {

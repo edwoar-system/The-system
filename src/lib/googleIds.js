@@ -1,0 +1,5 @@
+// Google sign-in client ids (public, not secret). From Firebase: Project settings → the iOS app
+// (GoogleService-Info.plist: CLIENT_ID) and Authentication → Sign-in method → Google → Web client ID.
+// null = Google sign-in hidden in the iPhone app (the website only needs Google switched on in Firebase).
+export const GOOGLE_IOS_CLIENT_ID = null;
+export const GOOGLE_WEB_CLIENT_ID = null;

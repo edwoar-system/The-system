@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
 import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "../lib/firebase";
 import { createPlayer } from "../lib/player";
+import { socialAvailable, socialSignIn } from "../lib/social";
 import { Button, Field, Panel } from "./ui";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
@@ -18,6 +19,20 @@ export default function Login() {
   const [sent, setSent] = useState(false);
   const signup = mode === "signup";
   const reset = mode === "reset";
+  const [social, setSocial] = useState({ apple: false, google: false });
+  useEffect(() => { socialAvailable().then(setSocial).catch(() => {}); }, []);
+  // Apple or Google: a new account gets a new player (its name is asked in the first quests).
+  async function viaSocial(provider) {
+    setBusy(true);
+    setError("");
+    try {
+      await socialSignIn(provider);
+    } catch (e) {
+      if (e?.code !== "cancelled") setError(e?.code === "auth/account-exists-with-different-credential" ? t.login.existsOther : t.errors[e?.code] ?? t.login.socialFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
   const go = (m) => { setMode(m); setError(""); setSent(false); };
 
   // Forgot password: Firebase emails a link to choose a new one. It says the same whether or not the email has a
@@ -96,6 +111,13 @@ export default function Login() {
               <Button testID="submit" label={busy ? t.login.busy : signup ? t.login.signup : t.login.submit}
                 onPress={submit} disabled={busy} style={{ marginTop: 6 }} />
             )}
+            {!reset && (social.apple || social.google) ? (
+              <View style={{ gap: 8, marginTop: 4 }}>
+                <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted, textAlign: "center" }}>{t.login.or}</Text>
+                {social.apple ? <Button testID="apple" label={t.login.apple} onPress={() => viaSocial("apple")} disabled={busy} /> : null}
+                {social.google ? <Button testID="google" label={t.login.google} onPress={() => viaSocial("google")} disabled={busy} /> : null}
+              </View>
+            ) : null}
             {mode === "login" ? <Button kind="text" label={t.login.forgot} onPress={() => go("reset")} /> : null}
             <Button kind="text" label={signup || reset ? t.login.toLogin : t.login.toSignup}
               onPress={() => go(signup || reset ? "login" : "signup")} />

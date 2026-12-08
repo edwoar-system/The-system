@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Image, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import * as Updates from "expo-updates";
 import { sendPasswordResetEmail, signOut } from "firebase/auth";
+import { linkedProviders, socialAvailable, socialSignIn } from "../lib/social";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { auth } from "../lib/firebase";
 import { setShareStats } from "../lib/stats";
@@ -524,6 +525,38 @@ function Morning({ user, player }) {
 }
 
 // Delete your account: a warning, your password, and everything goes (Apple requires this in the app).
+// Log in with Apple or Google too: added to this account, so every way in opens the same player.
+function ConnectLogins() {
+  const { color, font } = useTheme();
+  const [avail, setAvail] = useState({ apple: false, google: false });
+  const [linked, setLinked] = useState(() => linkedProviders());
+  const [msg, setMsg] = useState(null);
+  useEffect(() => { socialAvailable().then(setAvail).catch(() => {}); }, []);
+  const rows = [["apple", "apple.com"], ["google", "google.com"]].filter(([k, id]) => avail[k] || linked.includes(id));
+  if (!rows.length) return null;
+  async function connect(k) {
+    setMsg(null);
+    try {
+      await socialSignIn(k, true);
+      setLinked(linkedProviders());
+      setMsg(t.settings.connected);
+    } catch (e) {
+      if (e?.code === "cancelled") return;
+      setMsg(e?.code === "auth/credential-already-in-use" ? t.settings.connectTaken : t.login.socialFailed);
+    }
+  }
+  return (
+    <View style={{ gap: 4 }}>
+      {rows.map(([k, id]) => linked.includes(id) ? (
+        <Text key={k} style={{ fontFamily: font.body, fontSize: 14, color: color.text, paddingVertical: 8 }}>{`✓ ${t.settings.loginWith[k]}`}</Text>
+      ) : (
+        <Button key={k} kind="text" label={t.settings.connect[k]} onPress={() => connect(k)} style={{ alignSelf: "flex-start", paddingHorizontal: 0 }} />
+      ))}
+      {msg ? <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{msg}</Text> : null}
+    </View>
+  );
+}
+
 // A new password: Firebase emails a link to the account's address (the same as "Forgot your password?" at login).
 function ChangePassword() {
   const { color, font } = useTheme();
@@ -903,6 +936,7 @@ export default function Settings({ user, player, synced }) {
           <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{Updates.isEmbeddedLaunch ? t.home.builtIn : t.home.overTheAir}</Text>
         ) : null}
         <ChangePassword />
+        <ConnectLogins />
         <Button kind="text" label={t.home.logout} onPress={() => signOut(auth)} style={{ alignSelf: "flex-start", paddingHorizontal: 0 }} />
         <DeleteAccount />
       </Section>
