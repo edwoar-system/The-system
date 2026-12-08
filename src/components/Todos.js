@@ -29,7 +29,7 @@ export default function Todos({ user, player }) {
   }
 
   return (
-    <Frame cut={12} contentStyle={{ paddingVertical: 4 }}>
+    <Frame kind="quiet" cut={12} contentStyle={{ paddingVertical: 4 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingHorizontal: 14, paddingTop: 10, paddingBottom: 6 }}>
         <Label tone={color.hi}>{t.todos.title}</Label>
         <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{left ? fill(t.todos.pays, { c: TODO_COINS, n: left }) : t.todos.paysDone}</Text>

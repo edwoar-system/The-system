@@ -37,7 +37,7 @@ export default function ActivityWeek({ user, player }) {
     if (!player?.firstDone || player?.hide?.actPlan) return null;
     return (
       <>
-        <Frame cut={10} contentStyle={{ padding: 12, gap: 8 }}>
+        <Frame kind="quiet" cut={10} contentStyle={{ padding: 12, gap: 8 }}>
           <Label tone={color.hi}>{t.activity.title}</Label>
           <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{t.activity.setUp}</Text>
           <View style={{ flexDirection: "row", gap: 10 }}>
@@ -57,7 +57,7 @@ export default function ActivityWeek({ user, player }) {
   return (
     <>
       <Pressable accessibilityRole="button" onPress={() => setEdit(true)}>
-        <Frame cut={10} contentStyle={{ padding: 12, gap: 8 }}>
+        <Frame kind="quiet" cut={10} contentStyle={{ padding: 12, gap: 8 }}>
           <Label tone={color.hi}>{t.activity.title}</Label>
           {rows.map(([a, s]) => (
             <View key={a} style={{ gap: 4 }}>

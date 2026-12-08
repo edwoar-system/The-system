@@ -166,7 +166,7 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
         <View style={{ marginTop: 18 }}><ProgramsSection user={user} player={player} /></View>
         {/* Challenges: a few things every day for a set number of days (game/challenges.js). */}
         <Pressable accessibilityRole="button" onPress={() => setChallengesOpen(true)} style={({ pressed }) => ({ marginTop: 14, opacity: pressed ? 0.8 : 1 })}>
-          <Frame cut={12} contentStyle={{ padding: 16, gap: 6 }}>
+          <Frame kind="quiet" tone="rgba(240,196,92,0.45)" cut={12} contentStyle={{ padding: 16, gap: 6 }}>
             <Label tone={color.gold}>{t.challenge.title.toUpperCase()}</Label>
             <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{player.challenge?.name ? fill(t.challenge.cardLine, { name: player.challenge.name, day: Math.min(player.challenge.days, challengeDay(player.challenge, todayKey())), of: player.challenge.days, done: daysDone(player.challenge) }) : t.challenge.sub}</Text>
           </Frame>

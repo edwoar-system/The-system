@@ -28,13 +28,24 @@ export const hexPoints = (w, h, i = 0) => {
 };
 
 // A cut-corner window. "premium" = the edge catches light (white into blue); "plain" = a thin light-blue edge.
+// kind: "plain" (most cards), "premium" (a brighter edge), "hero" (the one thing that matters on a screen: the
+// Now card and the main quests: a heavier edge, an inner line and corner marks) or "quiet" (small side cards:
+// no frame at all, a flat dark panel with a thin rule on the left), so not every card looks the same.
 export function Frame({ children, cut = 14, kind = "plain", style, contentStyle, corners = false, tone }) {
   const { color, shape = "chamfer" } = useTheme();
   const [size, setSize] = useState(null);
   const fillId = useId("ff");
   const edgeId = useId("fe");
   const edge = tone ?? color.accent;
-  const line = size ? outline(shape, size.width, size.height, cut, 0.5) : null;
+  const hero = kind === "hero";
+  const line = size ? outline(shape, size.width, size.height, cut, hero ? 0.8 : 0.5) : null;
+  if (kind === "quiet") {
+    return (
+      <View style={[{ backgroundColor: "rgba(9,16,32,0.62)", borderLeftWidth: 2, borderLeftColor: tone ?? "rgba(159,203,255,0.38)" }, style]}>
+        <View style={contentStyle}>{children}</View>
+      </View>
+    );
+  }
   return (
     <View style={style} onLayout={(e) => setSize(e.nativeEvent.layout)}>
       {size ? (
@@ -45,7 +56,7 @@ export function Frame({ children, cut = 14, kind = "plain", style, contentStyle,
               <Stop offset="1" stopColor={color.panelBottom} />
             </LinearGradient>
             <LinearGradient id={edgeId} x1="0" y1="0" x2="1" y2="1">
-              {kind === "premium" ? (
+              {kind === "premium" || hero ? (
                 <>
                   <Stop offset="0" stopColor="#EAF4FF" />
                   <Stop offset="0.38" stopColor={edge} stopOpacity="0.3" />
@@ -60,7 +71,10 @@ export function Frame({ children, cut = 14, kind = "plain", style, contentStyle,
               )}
             </LinearGradient>
           </Defs>
-          <Polygon points={line.pts} fill={`url(#${fillId})`} stroke={`url(#${edgeId})`} strokeWidth={1} />
+          <Polygon points={line.pts} fill={`url(#${fillId})`} stroke={`url(#${edgeId})`} strokeWidth={hero ? 1.6 : 1} />
+          {hero && size.width > 40 && size.height > 40 ? (
+            <Polygon points={outline(shape, size.width, size.height, Math.max(4, cut - 2), 5).pts} fill="none" stroke={edge} strokeOpacity={0.16} strokeWidth={1} />
+          ) : null}
           {shape === "double" && size.width > 24 && size.height > 24 ? (
             <Polygon points={outline("double", size.width, size.height, cut, 4).pts} fill="none" stroke={edge} strokeOpacity={0.22} strokeWidth={1} />
           ) : null}
@@ -68,7 +82,7 @@ export function Frame({ children, cut = 14, kind = "plain", style, contentStyle,
           {shape === "bracket" ? (
             <Path d={`M1 11 V1 H11 M${size.width - 11} 1 H${size.width - 1} V11 M${size.width - 1} ${size.height - 11} V${size.height - 1} H${size.width - 11} M11 ${size.height - 1} H1 V${size.height - 11}`}
               stroke={color.frame} strokeWidth={1.6} fill="none" />
-          ) : corners ? (
+          ) : corners || hero ? (
             <>
               <Path d={`M${size.width - 12} 1 H${size.width - 1} V12`} stroke={color.frame} strokeWidth={2} fill="none" />
               <Path d={`M1 ${size.height - 12} V${size.height - 1} H12`} stroke={color.frame} strokeWidth={2} fill="none" />

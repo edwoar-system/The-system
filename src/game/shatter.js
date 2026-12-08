@@ -1,11 +1,13 @@
 // Breaking glass: the whole screen as one pane, hit at one point (the seal). Pure geometry and motion, no React:
 // components/GlassShatter.js draws it.
 //
-// The pane is cut like real safety glass: cracks run straight out from the impact (rays), rings of cracks cross
-// them closer together near the centre, and the bigger outer pieces sometimes split once more. The pieces tile the
-// screen exactly (neighbours share their corners), so at the first moment it looks like one cracked screen.
-// Then each piece moves on its own: the ones near the impact blow out towards you, the rest hang for a moment
-// (the crack travels outwards) and drop with gravity, turning.
+// Cut like a real phone screen that's been hit, not like a spider web: a crushed spot of tiny bits at the impact,
+// cracks running out from it at uneven angles and wandering a little, and cross-cracks that join two neighbouring
+// cracks at their own distance (never full rings), so the pieces get longer and bigger further out. Neighbouring
+// pieces share their corners, so at the first moment it is one cracked screen.
+// Motion: the cracks race outwards first, then the pieces let go one by one (unevenly, the lower ones a bit
+// sooner, not in a neat wave) and fall, tumbling in 3D so the light catches them; the ones at the impact pop
+// out towards you.
 
 // A small seeded random (mulberry32), so the same seed always breaks the same way.
 export function seeded(seed = 1) {
@@ -20,51 +22,81 @@ export function seeded(seed = 1) {
 }
 
 const TAU = Math.PI * 2;
-// Where a piece is at τ (0 → 1 of its own motion): out from the impact with a fading push, a kick up near the
-// centre, then gravity.
-export const SAMPLES = [0, 0.12, 0.25, 0.4, 0.55, 0.7, 0.85, 1];
+// Where a piece is at τ (0 → 1 of its own fall).
+export const SAMPLES = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1];
+export const CRACK_END = 0.08; // of the whole run: the cracks have reached the edges
+export const LET_GO = 0.12; // the first pieces go
 
-// { w, h } screen, { cx, cy } impact. Returns { far, shards: [...] }, each shard:
-//   x, y, w, h   its box on the screen (it's drawn in a view of that size)
-//   pts          its corners inside the box ("x,y x,y …")
-//   poly         its corners on the screen ([[x, y], …], for tests)
-//   d            distance from the impact to its middle
-//   input, tx, ty  the motion path (Animated interpolation: progress → translate)
-//   rot, scale, fadeAt, tilt (direction of the light on it, degrees), glint (0–1: how much light it catches)
-// pad = extra room around each piece's box, so its edge lines aren't cut off.
-export function shatter({ w, h, cx, cy, seed = 7, rays = 15, rings = 7, pad = 2 }) {
+// Crack angles: uneven gaps (a few close together, some wide).
+function crackAngles(rnd, n) {
+  const w = Array.from({ length: n }, () => 0.5 + rnd() ** 1.6 * 1.8);
+  const sum = w.reduce((a, b) => a + b, 0);
+  let a = rnd() * TAU;
+  return w.map((x) => { const out = a; a += (x / sum) * TAU; return out; });
+}
+
+// { w, h } screen, { cx, cy } impact. Returns { far, cracks, shards }:
+//   cracks: [{ pts: [[x, y], …] }] on the screen (drawn racing outwards before anything falls)
+//   shards: { x, y, w, h (its box), pts (corners inside the box), poly (on the screen), d, delay, input, tx, ty,
+//             rz, rx, ry (degrees by the end), scale, fadeAt, tilt, glint }
+export function shatter({ w, h, cx, cy, seed = 7, cracks: n = 17, pad = 2 }) {
   const rnd = seeded(seed);
   const D = Math.hypot(w, h);
   const corner = Math.max(Math.hypot(cx, cy), Math.hypot(w - cx, cy), Math.hypot(cx, h - cy), Math.hypot(w - cx, h - cy));
-  // The outer ring has to cover the corners even between two rays (the widest gap is 1.7× the average).
-  const far = (corner + 30) / Math.cos(Math.min(1.2, (0.85 * TAU) / rays));
-  const start = rnd() * TAU;
-  const angles = Array.from({ length: rays }, (_, i) => start + ((i + (rnd() - 0.5) * 0.7) * TAU) / rays);
-  const r0 = Math.max(10, Math.min(22, D * 0.018));
-  const radii = Array.from({ length: rings }, (_, k) => r0 * (far / r0) ** (k / (rings - 1)));
-  // Corners along each ray: jittered radii, always moving outwards; the last ring stays at `far`.
-  const P = angles.map((a) => {
-    let last = 0;
-    return radii.map((r, k) => {
-      let rr = k === rings - 1 ? r : r * (1 + (rnd() - 0.5) * 0.3);
-      rr = Math.max(rr, last * 1.12 + 2);
-      last = rr;
-      return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr];
-    });
+  const angles = crackAngles(rnd, n);
+  // The widest gap decides how far out the last points go, so the outer pieces cover the corners.
+  const gaps = angles.map((a, i) => (i === n - 1 ? angles[0] + TAU - a : angles[i + 1] - a));
+  const far = (corner + 40) / Math.cos(Math.min(1.3, Math.max(...gaps) / 2 + 0.1));
+  const crush = Math.max(9, Math.min(18, D * 0.014)); // the crushed spot at the impact
+
+  // Each crack: points from the crushed spot outwards, steps growing with distance, the line wandering a little.
+  const rays = angles.map((a0) => {
+    const pts = [];
+    let r = crush * (0.7 + rnd() * 0.6);
+    let drift = 0;
+    while (r < far) {
+      pts.push({ r, a: a0 + drift });
+      r *= 1.22 + rnd() * 0.55;
+      drift = Math.max(-0.035, Math.min(0.035, drift + (rnd() - 0.5) * 0.04)); // never far enough to cross a neighbour
+    }
+    pts.push({ r: far, a: a0 + drift });
+    return pts.map((p) => ({ ...p, x: cx + Math.cos(p.a) * p.r, y: cy + Math.sin(p.a) * p.r }));
   });
+
   const polys = [];
-  for (let i = 0; i < rays; i++) {
-    const j = (i + 1) % rays;
-    polys.push([[cx, cy], P[i][0], P[j][0]]);
-    for (let k = 0; k < rings - 1; k++) {
-      const quad = [P[i][k], P[j][k], P[j][k + 1], P[i][k + 1]];
-      // Bigger pieces sometimes break once more, along one of their diagonals.
-      if (k >= 2 && rnd() < 0.5) {
-        if (rnd() < 0.5) polys.push([quad[0], quad[1], quad[2]], [quad[0], quad[2], quad[3]]);
-        else polys.push([quad[0], quad[1], quad[3]], [quad[1], quad[2], quad[3]]);
-      } else polys.push(quad);
+  const C = { x: cx, y: cy };
+  for (let i = 0; i < n; i++) {
+    const A = rays[i];
+    const B = rays[(i + 1) % n];
+    // Cross-cracks between these two cracks: from a point on A to a point on B at about the same distance,
+    // outwards only, more of them near the impact. The outermost points always join (beyond the screen).
+    const joins = [];
+    let lastB = -1;
+    for (let a = 0; a < A.length - 1; a++) {
+      const near = Math.max(0, 1 - A[a].r / (D * 0.5));
+      if (rnd() > 0.3 + 0.6 * near) continue;
+      let b = lastB + 1;
+      while (b < B.length - 1 && B[b].r < A[a].r * (0.8 + rnd() * 0.25)) b++;
+      if (b >= B.length - 1) break;
+      joins.push([a, b]);
+      lastB = b;
+    }
+    joins.push([A.length - 1, B.length - 1]);
+    // The pieces of this wedge: from the impact (or the last cross-crack) to the next cross-crack.
+    let pa = -1;
+    let pb = -1;
+    for (const [a, b] of joins) {
+      const ring = [];
+      if (pa < 0) ring.push(C);
+      for (let k = Math.max(0, pa); k <= a; k++) ring.push(A[k]);
+      for (let k = b; k >= Math.max(0, pb); k--) ring.push(B[k]);
+      polys.push(ring.map((p) => [p.x, p.y]));
+      pa = a;
+      pb = b;
     }
   }
+
+  const cracks = rays.map((pts) => ({ pts: [[cx, cy], ...pts.map((p) => [p.x, p.y])] }));
   const shards = [];
   for (const poly of polys) {
     const xs = poly.map((p) => p[0]);
@@ -79,29 +111,34 @@ export function shatter({ w, h, cx, cy, seed = 7, rays = 15, rings = 7, pad = 2 
     const d = Math.hypot(gx - cx, gy - cy);
     const ux = d > 0.5 ? (gx - cx) / d : 0;
     const uy = d > 0.5 ? (gy - cy) / d : 1;
-    const near = Math.max(0, 1 - d / (D * 0.55)); // 1 at the impact, 0 far away
-    const delay = 0.015 + Math.min(1, d / D) * 0.2 + rnd() * 0.04; // the crack travels outwards
-    const push = near ** 2 * 230 + 20 + rnd() * 30;
-    const kick = -near * 110 - rnd() * 20;
-    const fall = h * (0.85 + rnd() * 0.45) + Math.max(0, -uy) * push - kick; // even the ones thrown up come down
+    const near = Math.max(0, 1 - d / (D * 0.3)); // 1 at the impact
+    // Each piece lets go at its own moment: the crushed bits first, then mostly at random, the lower part of the
+    // screen a little sooner (nothing holds it up).
+    const low = Math.max(0, Math.min(1, gy / h));
+    const delay = near > 0.6 ? LET_GO * 0.6 + rnd() * 0.03 : LET_GO + (1 - low) * 0.1 + rnd() * 0.28 * (1 - near * 0.5);
+    const pop = near ** 2 * (110 + rnd() * 90); // thrown out at the impact
+    const side = (rnd() - 0.5) * 70 + ux * (12 + pop);
+    const fall = h * (0.95 + rnd() * 0.5) - gy * 0.25 + Math.max(0, -uy) * pop;
     const input = [0, ...SAMPLES.map((s) => delay + s * (1 - delay))];
-    const ease = (s) => 1 - (1 - s) ** 2;
-    const tx = [0, ...SAMPLES.map((s) => ux * push * ease(s) + (rnd() - 0.5) * 6 * s)];
-    const ty = [0, ...SAMPLES.map((s) => uy * push * ease(s) + kick * s + fall * s * s)];
+    const tx = [0, ...SAMPLES.map((s) => side * (1 - (1 - s) ** 2))];
+    const ty = [0, ...SAMPLES.map((s) => uy * pop * (1 - (1 - s) ** 2) + fall * s * s)];
+    const spin = 0.5 + rnd();
     shards.push({
       x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0),
       pts: poly.map((p) => `${(p[0] - x0).toFixed(1)},${(p[1] - y0).toFixed(1)}`).join(" "),
-      poly, d, input, tx, ty,
-      rot: (rnd() < 0.5 ? -1 : 1) * (30 + rnd() * 250) * (0.6 + 0.7 * near),
-      scale: near > 0.6 ? 1.06 + rnd() * 0.12 : 0.9 + rnd() * 0.1,
-      fadeAt: 0.62 + rnd() * 0.2,
+      poly, d, delay, input, tx, ty,
+      rz: (rnd() < 0.5 ? -1 : 1) * (10 + rnd() * 110) * spin,
+      rx: (rnd() < 0.5 ? -1 : 1) * (40 + rnd() * 140) * spin,
+      ry: (rnd() < 0.5 ? -1 : 1) * (30 + rnd() * 110) * spin,
+      scale: near > 0.6 ? 1.15 + rnd() * 0.25 : 0.97 + rnd() * 0.05,
+      fadeAt: Math.min(0.93, delay + 0.45 + rnd() * 0.25),
       tilt: Math.round(rnd() * 360),
       glint: rnd(),
     });
   }
-  // The pieces near the impact last in the list, so they're drawn on top as they fly out towards you.
+  // Pieces at the impact drawn last, on top, as they come towards you.
   shards.sort((a, b) => b.d - a.d);
-  return { far, shards };
+  return { far, cracks, shards };
 }
 
 // Is the point inside the polygon? (ray casting; for tests)

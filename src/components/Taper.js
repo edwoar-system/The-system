@@ -54,7 +54,7 @@ export function TaperCard({ user, player, style }) {
   }
   return (
     <>
-      <Frame cut={10} style={style} contentStyle={{ paddingHorizontal: 14, paddingVertical: 10, gap: 8 }}>
+      <Frame kind="quiet" cut={10} style={style} contentStyle={{ paddingHorizontal: 14, paddingVertical: 10, gap: 8 }}>
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <Label tone={color.purple} style={{ flex: 1 }}>{t.taper.title}</Label>
           <Pressable accessibilityRole="button" onPress={() => setOpen(true)} hitSlop={8}><Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.accent }}>{t.taper.manage}</Text></Pressable>
@@ -96,7 +96,7 @@ export function TaperEntry({ user, player, style }) {
   return (
     <>
       <Pressable accessibilityRole="button" onPress={() => { tapFeel(); setOpen(true); }} style={style}>
-        <Frame cut={12} contentStyle={{ padding: 14, gap: 4 }}>
+        <Frame kind="quiet" cut={12} contentStyle={{ padding: 14, gap: 4 }}>
           <Label tone={color.purple}>{t.taper.title}</Label>
           <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{n ? fill(t.taper.entryOn, { n }) : t.taper.entry}</Text>
         </Frame>

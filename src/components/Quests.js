@@ -139,7 +139,7 @@ function NowCard({ questId, time, nowHour, reward, quickItem, quick, notice, bus
   if (!q) return null;
   const when = time == null || time <= nowHour + 0.25 ? t.now.freeNow : fill(t.schedule.around, { time: hhmm(time) });
   return (
-    <Frame kind="premium" cut={16} corners style={{ marginTop: 12, marginHorizontal: 14 }} contentStyle={{ padding: 16, gap: 10 }}>
+    <Frame kind="hero" cut={16} style={{ marginTop: 12, marginHorizontal: 14 }} contentStyle={{ padding: 16, gap: 10 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
         <Label tone={color.accent} style={{ letterSpacing: 4, fontSize: 12 }}>{t.now.title}</Label>
         <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{when}</Text>
@@ -426,7 +426,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   function checklist(which, parts, ticks) {
     const words = which === "end" ? t.board.endParts : t.morning.items;
     return (
-      <Frame style={{ marginTop: 14, marginHorizontal: 14 }} cut={10} contentStyle={{ paddingVertical: 10, paddingHorizontal: 16, gap: 6 }}>
+      <Frame kind="quiet" style={{ marginTop: 14, marginHorizontal: 14 }} cut={10} contentStyle={{ paddingVertical: 10, paddingHorizontal: 16, gap: 6 }}>
         <Label tone={color.accent}>{which === "end" ? t.board.end : t.board.start}</Label>
         {which === "end" ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.board.endSub}</Text> : null}
         {which === "start" && parts.length ? <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.gold }}>{fill(t.morning.payLine, { c: MORNING_ITEM_COINS, b: MORNING_DONE_COINS })}</Text> : null}
@@ -566,7 +566,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
 
         {/* Your own reminders for today (Settings), to tick off. */}
         {todaysReminders.length ? (
-          <Frame style={{ marginTop: 14, marginHorizontal: 14 }} cut={10} contentStyle={{ paddingVertical: 10, paddingHorizontal: 16, gap: 4 }}>
+          <Frame kind="quiet" style={{ marginTop: 14, marginHorizontal: 14 }} cut={10} contentStyle={{ paddingVertical: 10, paddingHorizontal: 16, gap: 4 }}>
             <Label tone={color.accent}>{t.reminders.board}</Label>
             {todaysReminders.map((r) => {
               const on = reminderDone(player, r.id);
@@ -585,7 +585,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         {bedtime && !day.end?.done ? checklist("end", END_PARTS, day.endTicks) : null}
 
 
-        <Frame kind="premium" cut={16} corners style={{ marginTop: 14, marginHorizontal: 14 }}>
+        <Frame kind="hero" cut={16} style={{ marginTop: 14, marginHorizontal: 14 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "rgba(159,203,255,0.18)" }}>
             <Label tone={color.hi} style={{ letterSpacing: 4, fontSize: 12 }}>{t.board.goals}</Label>
             <Text style={{ fontFamily: font.num, fontSize: 18, color: color.frame }}>

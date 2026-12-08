@@ -2,9 +2,9 @@
 // The purchase only happens when the seal breaks; letting go early cancels (the cracks close again).
 // While you hold: the ring fills, the rune ring wakes and turns, cracks run out from the centre one after another,
 // the seal tightens and trembles, the words around it fade, and the buzzes come faster. At full charge the whole
-// screen breaks like glass (GlassShatter.js): a flash, light pouring in through the cracks, the pieces (the seal's
-// own among them) blowing out and falling away, a shock ring, sparks and the lock springing open; then the System
-// window glitches in. With "Reduce motion" on there's just the flash.
+// screen breaks like a hit phone screen (GlassShatter.js): cracks race out from the seal, then the pieces (the
+// seal's own among them) let go one by one and fall, tumbling; then the System window glitches in. With
+// "Reduce motion" on: a flash, the seal's own small break and the lock springing open.
 import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Modal, Pressable, Text, View, useWindowDimensions } from "react-native";
 import Svg, { Circle, Line, Path, Polygon } from "react-native-svg";
@@ -17,13 +17,13 @@ import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const HOLD_MS = 1500;
-const SHATTER_MS = 1700; // the glass falling
-const WINDOW_AT = 1150; // the System window comes in while the last pieces fall
+const SHATTER_MS = 2000; // the glass cracking and falling
+const WINDOW_AT = 1350; // the System window comes in while the last pieces fall
 const ACircle = Animated.createAnimatedComponent(Circle);
 const APath = Animated.createAnimatedComponent(Path);
 // Buzzes while charging: further apart at first, then faster and faster. After the break: glass landing.
 const TICKS = [250, 500, 700, 880, 1030, 1160, 1270, 1360, 1430];
-const DEBRIS = [430, 560, 640, 780, 900];
+const DEBRIS = [240, 420, 520, 700, 860, 1050];
 // Sparks: small bright squares bursting out between the shards.
 const SPARKS = Array.from({ length: 16 }, (_, j) => {
   const a = (j / 16) * Math.PI * 2 + (j % 3) * 0.2;
@@ -113,8 +113,8 @@ export default function Unlock({ kind, minutes, cost, onConfirm, onClose, questi
     Animated.parallel([
       Animated.timing(burst, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: nativeDriver }),
       Animated.sequence([
-        Animated.timing(flash, { toValue: 1, duration: 70, useNativeDriver: nativeDriver }),
-        Animated.timing(flash, { toValue: 0, duration: 380, easing: Easing.out(Easing.quad), useNativeDriver: nativeDriver }),
+        Animated.timing(flash, { toValue: still ? 1 : 0.3, duration: 50, useNativeDriver: nativeDriver }),
+        Animated.timing(flash, { toValue: 0, duration: still ? 380 : 200, easing: Easing.out(Easing.quad), useNativeDriver: nativeDriver }),
       ]),
     ]).start();
     try {
@@ -149,7 +149,7 @@ export default function Unlock({ kind, minutes, cost, onConfirm, onClose, questi
       <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.97)", alignItems: "center", justifyContent: "center", padding: 22 }}>
         {glass && !glassDone ? (
           <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: sw, height: sh, opacity: glassOn ? 1 : 0 }}>
-            <GlassShatter w={sw} h={sh} cx={glass.cx} cy={glass.cy} seal={glass.seal} progress={fall} frame={color.frame} purple={color.purple} seed={seed} />
+            <GlassShatter w={sw} h={sh} cx={glass.cx} cy={glass.cy} seal={glass.seal} progress={fall} run={glassOn} ms={SHATTER_MS} frame={color.frame} purple={color.purple} seed={seed} />
           </View>
         ) : null}
         {phase === "granted" ? (
@@ -222,18 +222,15 @@ export default function Unlock({ kind, minutes, cost, onConfirm, onClose, questi
                     })}
                   </Svg>
                 </Animated.View>
-                {broken ? (
+                {broken && still ? (
                   <>
-                    {/* The shock ring. */}
+                    {/* Reduce motion: the seal's own small break instead of the whole screen. The shock ring. */}
                     <Animated.View pointerEvents="none" style={{ position: "absolute", left: 40, top: 40, width: 120, height: 120, borderRadius: 60, borderWidth: 3, borderColor: "#CFE0FF",
                       opacity: burst.interpolate({ inputRange: [0, 0.1, 0.7], outputRange: [0, 0.9, 0], extrapolate: "clamp" }),
                       transform: [{ scale: burst.interpolate({ inputRange: [0, 0.7], outputRange: [0.5, 2.6], extrapolate: "clamp" }) }] }} />
-                    {/* The seal's own small shards (when the screen doesn't break: Reduce motion). */}
-                    {still ? (
-                      <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, opacity: burst.interpolate({ inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: "clamp" }) }}>
-                        <Svg width={S} height={S}><Polygon points={HEX_PTS} fill="rgba(120,160,255,0.35)" stroke="#CFE0FF" strokeWidth={1.2} /></Svg>
-                      </Animated.View>
-                    ) : null}
+                    <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, opacity: burst.interpolate({ inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: "clamp" }) }}>
+                      <Svg width={S} height={S}><Polygon points={HEX_PTS} fill="rgba(120,160,255,0.35)" stroke="#CFE0FF" strokeWidth={1.2} /></Svg>
+                    </Animated.View>
                     {/* Sparks. */}
                     {SPARKS.map((sp, j) => (
                       <Animated.View key={`s${j}`} pointerEvents="none" style={{ position: "absolute", left: C - sp.s / 2, top: C - sp.s / 2, width: sp.s, height: sp.s, backgroundColor: j % 4 ? "#FFFFFF" : color.purple,

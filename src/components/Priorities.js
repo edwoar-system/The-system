@@ -26,7 +26,7 @@ export function PrioCard({ user, player, style }) {
   return (
     <>
       <Pressable accessibilityRole="button" accessibilityLabel={`${t.prio.title}: ${list.map((p) => p.text).join(", ")}`} onPress={() => { tapFeel(); setOpen(true); }} style={style}>
-        <Frame cut={10} contentStyle={{ paddingHorizontal: 14, paddingVertical: 10, gap: 4 }}>
+        <Frame kind="quiet" cut={10} contentStyle={{ paddingHorizontal: 14, paddingVertical: 10, gap: 4 }}>
           <Label tone={color.gold}>{t.prio.title}</Label>
           {list.slice(0, 3).map((p, i) => (
             <View key={p.id} style={{ flexDirection: "row", alignItems: "baseline", gap: 10 }}>

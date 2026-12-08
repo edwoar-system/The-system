@@ -198,7 +198,7 @@ export default function ProgramsSection({ user, player }) {
   const onBoard = (id) => player.day?.date === today && [...(player.day.programs ?? []), ...(player.day.mains ?? [])].some((m) => !m.done && m.id.startsWith(`p:${id}:`));
   return (
     <View style={{ gap: 10 }}>
-      <Frame cut={14} contentStyle={{ padding: 16, gap: 8 }}>
+      <Frame kind="quiet" cut={14} contentStyle={{ padding: 16, gap: 8 }}>
         <Label tone={color.hi}>{t.programs.focusTitle}</Label>
         <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>
           {liked.size ? fill(t.programs.focus, { list: focusNames.join(", ") }) : t.programs.noFocus}
@@ -208,7 +208,7 @@ export default function ProgramsSection({ user, player }) {
           <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.programs.change}</Text>
         </Pressable>
       </Frame>
-      <Frame cut={14} contentStyle={{ padding: 16, gap: 10 }}>
+      <Frame kind="quiet" cut={14} contentStyle={{ padding: 16, gap: 10 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <Label tone={color.hi}>{t.programs.title}</Label>
           <Pressable accessibilityRole="button" onPress={() => setBrowsing(true)} style={{ minHeight: 40, justifyContent: "center" }}>

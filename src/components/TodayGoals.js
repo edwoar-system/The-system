@@ -35,7 +35,7 @@ export default function TodayGoals({ user, day }) {
   }
 
   return (
-    <View style={{ marginTop: 12, marginHorizontal: 14, borderWidth: 1, borderColor: color.line, padding: 12, gap: 8 }}>
+    <View style={{ marginTop: 12, marginHorizontal: 14, backgroundColor: "rgba(9,16,32,0.62)", borderLeftWidth: 2, borderLeftColor: "rgba(240,196,92,0.45)", padding: 12, gap: 8 }}>
       <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
         <Text style={{ flex: 1, fontFamily: font.bold, fontSize: 11, letterSpacing: 3, color: color.hi }}>{t.dayGoals.title}</Text>
         {goals.length ? <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: reached ? color.gold : color.muted }}>{`${reached}/${goals.length}`}</Text> : null}

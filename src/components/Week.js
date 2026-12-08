@@ -169,7 +169,7 @@ export default function WeekCard({ user, player }) {
     showSystem({ title: fill(t.week.ticked, { name: nameOf(x) }), lines: [fill(t.week.tickedLine, { n: r.n, of: r.of, c: r.coins })], tone: "buff" });
   }).catch(() => {});
   return (
-    <Frame cut={12} contentStyle={{ paddingVertical: 4 }}>
+    <Frame kind="quiet" cut={12} contentStyle={{ paddingVertical: 4 }}>
       <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingTop: 10, paddingBottom: 4, gap: 10 }}>
         <View style={{ flex: 1, gap: 2 }}>
           <Label tone={color.hi}>{t.week.title}</Label>
