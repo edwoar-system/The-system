@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { arrayRemove, arrayUnion, deleteField, doc, onSnapshot, setDoc, updateDoc, increment, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "./firebase";
@@ -23,8 +23,10 @@ export function createPlayer(uid, name) {
 // Live player document: players/{uid}. Created on first login if missing.
 export function usePlayer(uid) {
   const [state, setState] = useState({ player: null, error: null, synced: false });
+  const last = useRef({ sig: null, synced: false });
   useEffect(() => {
     if (!uid) return;
+    last.current = { sig: null, synced: false };
     const ref = doc(db, "players", uid);
     return onSnapshot(
       ref,
@@ -35,8 +37,18 @@ export function usePlayer(uid) {
           return;
         }
         const data = snap.data();
+        const synced = !snap.metadata.hasPendingWrites;
+        // Every write comes back twice (pending, then saved) and cache-only changes come too: when nothing in the
+        // data changed, only the saved flag moves and the same player object is kept, so the app doesn't redraw
+        // everything for nothing.
+        const sig = JSON.stringify(data);
+        if (sig === last.current.sig) {
+          if (synced !== last.current.synced) { last.current.synced = synced; setState((s) => ({ ...s, synced })); }
+          return;
+        }
+        last.current = { sig, synced };
         registerCustomSkills(data.customSkills); // your own skills join the Guild lists before anything reads them
-        setState({ player: data, error: null, synced: !snap.metadata.hasPendingWrites });
+        setState({ player: data, error: null, synced });
       },
       (error) => setState((s) => ({ ...s, error: error.message }))
     );
