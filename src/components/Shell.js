@@ -7,6 +7,9 @@ import Status from "./Status";
 import Quests from "./Quests";
 import Skills from "./Skills";
 import Settings from "./Settings";
+import Tour from "./Tour";
+import { doc, updateDoc } from "firebase/firestore";
+import { db } from "../lib/firebase";
 import Friends from "./Friends";
 import Learn from "./Learn";
 import Urgent from "./Urgent";
@@ -165,6 +168,20 @@ function ShellBody({ user, state }) {
   useEffect(() => onOpenBlocking(() => setBlockingOpen(true)), []);
   const [gateOpen, setGateOpen] = useState(null); // the unlock screen: { pick }
   const [shopOpen, setShopOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [barH, setBarH] = useState(64);
+  // A new player's first open: the tour, once (createPlayer sets tour: "new").
+  const tourAsked = useRef(false);
+  useEffect(() => {
+    if (tourAsked.current || player?.tour !== "new") return;
+    tourAsked.current = true;
+    setTourOpen(true);
+  }, [player?.tour]);
+  const closeTour = () => {
+    setTourOpen(false);
+    setTab("quests");
+    if (player?.tour === "new") updateDoc(doc(db, "players", user.uid), { tour: "seen" }).catch(() => {});
+  };
   useEffect(() => onOpenShop(() => setShopOpen(true)), []);
   useEffect(() => onOpenGate((pick) => setGateOpen({ pick })), []);
   // Website: the page behind the app and Safari's own bars take your skin's background, so no white edges.
@@ -311,7 +328,7 @@ function ShellBody({ user, state }) {
           onOpenSkill={(id) => goTo({ tab: "skills", skillFocus: id }, { tab: "learn" })}
           onGoToQuest={(f) => goTo({ tab: "quests", focus: f }, { tab: "learn" })} /> : <Status user={user} {...state} />) : null}
         {tab === "friends" ? (state.player ? <Friends user={user} player={state.player} /> : <Status user={user} {...state} />) : null}
-        {tab === "settings" ? (state.player ? <Settings user={user} player={state.player} synced={state.synced} /> : <Status user={user} {...state} />) : null}
+        {tab === "settings" ? (state.player ? <Settings user={user} player={state.player} synced={state.synced} onTour={() => setTourOpen(true)} /> : <Status user={user} {...state} />) : null}
         </ErrorCatcher>
         {/* Coins at the top right of every tab but Status (which has its own Shop button); tap = the shop. */}
         {player && tab !== "status" && !penaltyView ? <CoinPill coins={player.coins ?? 0} top={insets.top + 10} /> : null}
@@ -332,7 +349,8 @@ function ShellBody({ user, state }) {
         <UnlockSheet user={user} player={player} initialPick={gateOpen.pick} onClose={() => setGateOpen(null)}
           onQuests={() => goTo({ tab: "quests" })} onOpenBlocking={() => setBlockingOpen(true)} />
       ) : null}
-      <View accessibilityRole="tablist" style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: color.line, backgroundColor: "rgba(1,4,10,0.96)", paddingBottom: Math.max(insets.bottom, 8) }}>
+      {player && tourOpen ? <Tour barH={barH} onTab={(id) => { setTrail([]); setTab(id); }} onClose={closeTour} /> : null}
+      <View accessibilityRole="tablist" onLayout={(e) => setBarH(e.nativeEvent.layout.height)} style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: color.line, backgroundColor: "rgba(1,4,10,0.96)", paddingBottom: Math.max(insets.bottom, 8) }}>
         {TABS.map((id) => {
           const active = tab === id;
           const c = active ? color.hi : color.muted;

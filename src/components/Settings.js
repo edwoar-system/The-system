@@ -737,7 +737,7 @@ function History({ uid, honesty }) {
   );
 }
 
-export default function Settings({ user, player, synced }) {
+export default function Settings({ user, player, synced, onTour }) {
   // Groups fold, one open at a time, so Settings isn't one long scroll.
   const [openGroup, setOpenGroup] = useState(null);
   // One section open at a time; opening one scrolls it to the top so you don't hunt for it.
@@ -788,6 +788,12 @@ export default function Settings({ user, player, synced }) {
       </View>
       <Text accessibilityRole="header" style={{ marginTop: 20, marginBottom: 6, textAlign: "center", fontFamily: font.bold, fontSize: 26, letterSpacing: 1, color: "#FFFFFF" }}>{t.settings.title}</Text>
 
+      {onTour ? (
+        <Pressable accessibilityRole="button" onPress={onTour} style={{ marginTop: 8, marginBottom: 4, padding: 14, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(159,203,255,0.08)", gap: 2 }}>
+          <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{`${t.tour.open} ›`}</Text>
+          <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.tour.openSub}</Text>
+        </Pressable>
+      ) : null}
       <GroupLabel text={t.settings.groups.you} />
       <Section title={t.settings.profile} {...fold("profile")}>
         <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-end" }}>
