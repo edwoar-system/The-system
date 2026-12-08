@@ -50,6 +50,11 @@ export function editOnDay(schedule, id, d, patch) {
 export function removeOnDay(schedule, id, d) {
   return schedule.map((x) => (x.id === id ? { ...x, days: x.days.filter((k) => k !== d) } : x)).filter((x) => x.days.length);
 }
+// Put one block on exactly these days (copy it to more days, or take it off some). No days = gone.
+export function setBlockDays(schedule, id, days) {
+  const set = [...new Set(days)].filter((d) => d >= 0 && d <= 6).sort();
+  return schedule.map((x) => (x.id === id ? { ...x, days: set } : x)).filter((x) => x.days.length);
+}
 export const addOnDay = (schedule, d, block) => [...schedule, { ...block, id: newId(), days: [d] }];
 // Copy one day to other days: those days get exactly the same blocks.
 export function copyDay(schedule, from, to) {

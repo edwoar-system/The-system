@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { MAX_BLOCKS, addOnDay, blocksOn, copyDay, editOnDay, hhmm, removeOnDay, weekdayOf } from "../game/schedule";
+import { MAX_BLOCKS, addOnDay, blocksOn, copyDay, editOnDay, hhmm, removeOnDay, setBlockDays, weekdayOf } from "../game/schedule";
 import { todayKey } from "../game/quests";
 import { addGap, addToday, editToday, removeToday, resetToday, saveSchedule, skipToday } from "../lib/schedule";
 import { SavedStamp, useSavedStamp } from "./saved";
@@ -30,7 +30,35 @@ function Step({ label, value, onChange, min = 5, max = 24 }) {
   );
 }
 
-function BlockEditor({ block, onChange, onRemove, shared }) {
+// Which days this block is on: tap a day to copy it there (or take it off), or every day / weekdays at once.
+function BlockDays({ block, day, onDays }) {
+  const { color, font } = useTheme();
+  const chip = (key, label, on, press) => (
+    <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={press}
+      style={{ minWidth: 40, minHeight: 36, paddingHorizontal: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+      <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.muted }}>{label}</Text>
+    </Pressable>
+  );
+  const has = (d) => block.days.includes(d);
+  const same = (a) => a.length === block.days.length && a.every(has);
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.schedule.onDays}</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
+        {t.gym.weekdays.map((w, d) => chip(d, w, has(d), () => {
+          if (d === day && has(d)) return; // the day you're looking at stays (Remove takes it off)
+          onDays(has(d) ? block.days.filter((k) => k !== d) : [...block.days, d]);
+        }))}
+      </View>
+      <View style={{ flexDirection: "row", gap: 4 }}>
+        {chip("wk", t.schedule.weekdaysOnly, same([0, 1, 2, 3, 4]), () => onDays([0, 1, 2, 3, 4, ...(day > 4 ? [day] : [])]))}
+        {chip("all", t.schedule.everyDay, same([0, 1, 2, 3, 4, 5, 6]), () => onDays([0, 1, 2, 3, 4, 5, 6]))}
+      </View>
+    </View>
+  );
+}
+
+function BlockEditor({ block, day, onChange, onDays, onRemove, shared }) {
   const { color, font } = useTheme();
   return (
     <View style={{ gap: 8, paddingVertical: 10, borderTopWidth: 1, borderTopColor: color.line }}>
@@ -43,6 +71,7 @@ function BlockEditor({ block, onChange, onRemove, shared }) {
       </View>
       <Step label={t.schedule.from} value={block.start} onChange={(v) => onChange({ start: v, end: Math.max(block.end, v + 5 / 60) })} />
       <Step label={t.schedule.to} value={block.end} onChange={(v) => onChange({ end: Math.max(v, block.start + 5 / 60) })} />
+      <BlockDays block={block} day={day} onDays={onDays} />
       {shared ? <Text style={{ fontFamily: font.body, fontSize: 11, color: color.muted }}>{fill(t.schedule.shared, { days: shared })}</Text> : null}
     </View>
   );
@@ -199,7 +228,7 @@ export default function Schedule({ user, player, onClose }) {
               {onDay.map((b) => {
                 const others = b.days.filter((k) => k !== day);
                 return (
-                  <BlockEditor key={b.id} block={b} shared={others.length ? others.map((k) => t.gym.weekdays[k]).join(", ") : null}
+                  <BlockEditor key={b.id} block={b} day={day} onDays={(days) => change(setBlockDays(blocks, b.id, days))} shared={others.length ? others.map((k) => t.gym.weekdays[k]).join(", ") : null}
                     onChange={(patch) => change(editOnDay(blocks, b.id, day, patch))} onRemove={() => change(removeOnDay(blocks, b.id, day))} />
                 );
               })}

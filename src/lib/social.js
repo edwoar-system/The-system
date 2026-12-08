@@ -5,7 +5,7 @@
 import { Platform } from "react-native";
 import { GoogleAuthProvider, OAuthProvider, linkWithCredential, linkWithPopup, signInWithCredential, signInWithPopup } from "firebase/auth";
 import { auth } from "./firebase";
-import { GOOGLE_IOS_CLIENT_ID, GOOGLE_WEB_CLIENT_ID } from "./googleIds";
+import { GOOGLE_IOS_CLIENT_ID, GOOGLE_WEB_CLIENT_ID, GOOGLE_WEB_ON } from "./googleIds";
 
 const load = (fn) => { try { return fn(); } catch { return null; } };
 const appleMod = () => (Platform.OS === "ios" ? load(() => require("expo-apple-authentication")) : null);
@@ -15,7 +15,7 @@ const googleMod = () => (Platform.OS === "ios" && GOOGLE_IOS_CLIENT_ID && GOOGLE
 export async function socialAvailable() {
   const a = appleMod();
   const apple = !!a && (await a.isAvailableAsync?.().catch(() => false));
-  const google = Platform.OS === "web" || !!googleMod();
+  const google = (Platform.OS === "web" && GOOGLE_WEB_ON) || !!googleMod();
   return { apple: !!apple, google };
 }
 
