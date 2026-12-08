@@ -362,7 +362,7 @@ export default function Philosophy({ user, player, onClose, start, onFlashcards 
   const backLabel = stack.length > 1 ? (stack[stack.length - 2].kind === "home" ? t.philo.title : stack[stack.length - 2].kind === "school" ? schoolById[stack[stack.length - 2].id].name : t.philo.back) : t.learn.title;
   return (
     <Modal animationType="slide" visible onRequestClose={back}>
-      <SwipeBack onBack={back}>
+      <SwipeBack home onBack={back}>
         <View style={{ flex: 1, backgroundColor: color.bg }}>
           <ScrollView key={`${top.kind}${top.id ?? ""}${top.n ?? ""}`} keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 48, paddingHorizontal: 16, maxWidth: 620, width: "100%", alignSelf: "center", gap: 16 }}>

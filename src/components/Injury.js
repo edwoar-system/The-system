@@ -38,7 +38,7 @@ export function InjurySheet({ user, player, onClose }) {
   const text = { fontFamily: font.body, fontSize: 14, lineHeight: 21, color: color.text };
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
-      <SwipeBack onBack={onClose}>
+      <SwipeBack home onBack={onClose}>
         <KeyboardFit>
           <View style={{ flex: 1, backgroundColor: color.bg }}>
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 30, paddingHorizontal: 14, gap: 14, maxWidth: 520, width: "100%", alignSelf: "center" }}>

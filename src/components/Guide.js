@@ -127,7 +127,7 @@ export default function Guide({ user, player, skill, onClose, onSkill }) {
   const name = skillById[skill]?.name ?? skill;
   return (
     <Modal animationType="slide" visible onRequestClose={back}>
-      <SwipeBack onBack={back}>
+      <SwipeBack home onBack={back}>
         <View style={{ flex: 1, backgroundColor: color.bg }}>
           <ScrollView key={`${top.kind}${top.id ?? ""}`} contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 48, paddingHorizontal: 16, maxWidth: 620, width: "100%", alignSelf: "center", gap: 14 }}>
             <Pressable accessibilityRole="button" onPress={back} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>

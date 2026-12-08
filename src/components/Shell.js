@@ -8,6 +8,7 @@ import Quests from "./Quests";
 import Skills from "./Skills";
 import Settings from "./Settings";
 import Tour from "./Tour";
+import { setNavHandler } from "../lib/nav";
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import Friends from "./Friends";
@@ -150,6 +151,8 @@ function ShellBody({ user, state }) {
   const [gymFocus, setGymFocus] = useState(false); // open the gym in the Skills tab
   // Where Back returns to after you got sent somewhere (a quest's skill page, a guild quest on the board...).
   const [trail, setTrail] = useState([]); // [{ tab, focus?, skillFocus? }]
+  const [navKey, setNavKey] = useState(0); // goes up on every move: the tab you land on starts fresh (no stale sheets)
+  const [settingsFocus, setSettingsFocus] = useState(null); // a Settings section to open
   const checking = useRef(false);
   const player = state.player;
   // Where you are and the weather, kept fresh app-wide (urgent quests and the board use them).
@@ -194,7 +197,14 @@ function ShellBody({ user, state }) {
   const inPenalty = isInPenalty(player);
 
   const open = (place) => {
+    setNavKey((k) => k + 1);
+    // Leaving for another place closes the big sheets on top (blocking, shop, unlock), unless you go to one.
+    setBlockingOpen(!!place.blocking);
+    setShopOpen(!!place.shop);
+    setGateOpen(null);
+    if (place.blocking || place.shop) { if (place.tab) setTab(place.tab); return; }
     setTab(place.tab);
+    if (place.settings) setSettingsFocus(place.settings);
     if (place.focus) setFocus(place.focus);
     if (place.skillFocus) setSkillFocus(place.skillFocus);
     if (place.course) setCourseFocus(place.course);
@@ -202,7 +212,7 @@ function ShellBody({ user, state }) {
     if (place.gym) setGymFocus(true);
   };
   // from: the exact place you're leaving (defaults to the current tab).
-  const goTo = (place, from) => { setTrail((tr) => [...tr, from ?? { tab }].slice(-8)); open(place); };
+  const goTo = (place, from) => { if (place.tab) setTrail((tr) => [...tr, from ?? { tab }].slice(-8)); open(place); };
   const goBack = () => {
     const last = trail[trail.length - 1];
     if (!last) return;
@@ -266,6 +276,8 @@ function ShellBody({ user, state }) {
 
   const goToRef = useRef(goTo);
   goToRef.current = goTo;
+  // go() from lib/nav.js, for any screen.
+  useEffect(() => { setNavHandler((place, from) => goToRef.current?.(place, from)); return () => setNavHandler(null); }, []);
   // Links from the Shortcuts app or a bookmark (thesystem://do/water and so on).
   useLinkActions(user.uid, goToRef);
 
@@ -311,7 +323,7 @@ function ShellBody({ user, state }) {
       {/* Swipe from the left edge = the back pill (when you came here from another tab). */}
       <SwipeBack onBack={goBack} enabled={trail.length > 0 && !penaltyView}>
         {/* key={tab}: a broken screen resets when you switch tabs. */}
-        <ErrorCatcher key={tab} place={tab} uid={user.uid} name={state.player?.name}>
+        <ErrorCatcher key={`${tab}:${navKey}`} place={tab} uid={user.uid} name={state.player?.name}>
         {tab === "status" ? <Status user={user} {...state} onOpenQuests={() => goTo({ tab: "quests" })} onOpenSettings={() => goTo({ tab: "settings" })} /> : null}
         {tab === "quests" ? (state.player ? <Quests user={user} player={state.player} focus={focus} onFocusDone={() => setFocus(null)}
           onOpenCourse={(id, sheet) => goTo({ tab: "learn", course: id }, { tab: "quests", focus: sheet ?? undefined })}
@@ -328,7 +340,7 @@ function ShellBody({ user, state }) {
           onOpenSkill={(id) => goTo({ tab: "skills", skillFocus: id }, { tab: "learn" })}
           onGoToQuest={(f) => goTo({ tab: "quests", focus: f }, { tab: "learn" })} /> : <Status user={user} {...state} />) : null}
         {tab === "friends" ? (state.player ? <Friends user={user} player={state.player} /> : <Status user={user} {...state} />) : null}
-        {tab === "settings" ? (state.player ? <Settings user={user} player={state.player} synced={state.synced} onTour={() => setTourOpen(true)} /> : <Status user={user} {...state} />) : null}
+        {tab === "settings" ? (state.player ? <Settings user={user} player={state.player} synced={state.synced} onTour={() => setTourOpen(true)} openSection={settingsFocus} onSectionDone={() => setSettingsFocus(null)} /> : <Status user={user} {...state} />) : null}
         </ErrorCatcher>
         {/* Coins at the top right of every tab but Status (which has its own Shop button); tap = the shop. */}
         {player && tab !== "status" && !penaltyView ? <CoinPill coins={player.coins ?? 0} top={insets.top + 10} /> : null}
@@ -355,7 +367,7 @@ function ShellBody({ user, state }) {
           const active = tab === id;
           const c = active ? color.hi : color.muted;
           return (
-            <Pressable key={id} accessibilityRole="tab" accessibilityLabel={t.tabs[id]} accessibilityState={{ selected: active }} onPress={() => { setTrail([]); setTab(id); }}
+            <Pressable key={id} accessibilityRole="tab" accessibilityLabel={t.tabs[id]} accessibilityState={{ selected: active }} onPress={() => { setTrail([]); if (id === tab) setNavKey((k) => k + 1); setTab(id); }}
               style={{ flex: 1, alignItems: "center", paddingTop: 10, paddingBottom: 4, gap: 4 }}>
               <View style={{ position: "absolute", top: -1, width: 28, height: 2, backgroundColor: active ? color.accent : "transparent" }} />
               <TabIcon id={id} active={active} c={c} />

@@ -74,7 +74,7 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
   const [info, setInfo] = useState(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
-  const [openStats, setOpenStats] = useState(["STR"]);
+  const [openStats, setOpenStats] = useState([]); // every group folded: the list stays short until you open one
   const [adding, setAdding] = useState(null); // name to start the "add your own skill" form with
   const [assessing, setAssessing] = useState(false);
   const [placeAt, setPlaceAt] = useState(null); // { id, rank }: open a skill page on a placement trial
@@ -144,7 +144,23 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
 
         {/* The gym: today's session, your workouts, the exercise bank (components/GymHub.js). */}
         <GymCard user={user} player={player} onPress={() => { tapFeel(); setGymOpen(true); }} />
-        <TaperEntry user={user} player={player} style={{ marginTop: 10 }} />
+        {/* Your skills first: what you open most. Programs, challenges and the rest below. */}
+        <Frame kind="premium" cut={16} style={{ marginTop: 12 }} contentStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 }}>
+          <Label tone={color.hi}>{t.skills.yours}</Label>
+          {yours.length ? (
+            <View style={{ marginTop: 4 }}>
+              {yours.map((v, i) => (
+                <View key={v.id} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: color.line }}>
+                  <Row v={v} name={skillById[v.id].name} onPress={() => setOpen(v.id)} />
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={{ marginTop: 10, marginBottom: 8, fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.muted }}>{t.skills.yoursEmpty}</Text>
+          )}
+        </Frame>
+
+        <TaperEntry user={user} player={player} style={{ marginTop: 14 }} />
         {gymOpen ? <GymHub user={user} player={player} onClose={() => setGymOpen(false)} onGymQuest={onGymQuest ? (f) => { setGymOpen(false); onGymQuest(f); } : null} /> : null}
 
         <View style={{ marginTop: 18 }}><ProgramsSection user={user} player={player} /></View>
@@ -165,21 +181,6 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
           </View>
           <Svg width={16} height={16} viewBox="0 0 24 24"><Path d="M9 5l7 7-7 7" fill="none" stroke={color.muted} strokeWidth={1.8} /></Svg>
         </Pressable>
-
-        <Frame kind="premium" cut={16} contentStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 }}>
-          <Label tone={color.hi}>{t.skills.yours}</Label>
-          {yours.length ? (
-            <View style={{ marginTop: 4 }}>
-              {yours.map((v, i) => (
-                <View key={v.id} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: color.line }}>
-                  <Row v={v} name={skillById[v.id].name} onPress={() => setOpen(v.id)} />
-                </View>
-              ))}
-            </View>
-          ) : (
-            <Text style={{ marginTop: 10, marginBottom: 8, fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.muted }}>{t.skills.yoursEmpty}</Text>
-          )}
-        </Frame>
 
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 26, marginBottom: 10, paddingHorizontal: 4 }}>
           <Label>{fill(t.skills.allCount, { n: Object.keys(skillById).length })}</Label>

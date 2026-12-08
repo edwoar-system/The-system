@@ -65,7 +65,7 @@ export default function WindDown({ user, player, onClose }) {
 
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
-      <SwipeBack onBack={onClose}>
+      <SwipeBack home onBack={onClose}>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: color.bg }}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 30, paddingHorizontal: 14, gap: 14, maxWidth: 520, width: "100%", alignSelf: "center" }}>
             <Glow height={360} at={0.2} />

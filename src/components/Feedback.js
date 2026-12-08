@@ -7,6 +7,7 @@ import { doneFeel } from "../lib/haptics";
 import { Frame, Label, SysButton } from "./sys";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
+import { clearDraft, useDraft } from "../lib/draft";
 
 export function BulbIcon({ size = 22, c }) {
   return (
@@ -19,12 +20,13 @@ export function BulbIcon({ size = 22, c }) {
 export function FeedbackSheet({ user, player, onClose }) {
   const { color, font } = useTheme();
   const [kind, setKind] = useState("idea");
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft("feedback");
   const [state, setState] = useState(null); // null | "sending" | "sent" | "failed"
   async function send() {
     setState("sending");
     try {
       await sendFeedback(user.uid, player?.name, kind, text);
+      clearDraft("feedback");
       doneFeel();
       setState("sent");
     } catch { setState("failed"); }

@@ -40,7 +40,7 @@ function Page({ back, title, sub, onClose, children }) {
   const insets = useSafeAreaInsets();
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
-      <SwipeBack onBack={onClose}>
+      <SwipeBack home onBack={onClose}>
       <View style={{ flex: 1, backgroundColor: color.bg }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40, paddingHorizontal: 14, maxWidth: 560, width: "100%", alignSelf: "center", gap: 12 }}>
           <Pressable accessibilityRole="button" onPress={onClose} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>

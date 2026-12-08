@@ -76,7 +76,7 @@ export default function Tour({ barH = 64, onTab, onClose }) {
                 <Text style={{ flex: 1, fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>{l}</Text>
               </View>
             ))}
-            {text.why ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted, fontStyle: "italic" }}>{text.why}</Text> : null}
+            {text.why ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted}}>{text.why}</Text> : null}
             <View style={{ flexDirection: "row", gap: 10, alignItems: "center", marginTop: 4 }}>
               {i > 0 ? (
                 <Pressable accessibilityRole="button" onPress={() => setI(i - 1)} style={{ minHeight: 44, minWidth: 60, justifyContent: "center" }}>

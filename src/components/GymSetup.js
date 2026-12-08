@@ -56,7 +56,7 @@ export function ExercisePicker({ onPick, onClose, have }) {
   const match = (e) => (!equip || equipOf(e) === equip) && (!q.trim() || `${e.name} ${mainMuscles(e).join(" ")}`.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
-      <SwipeBack onBack={onClose}>
+      <SwipeBack home onBack={onClose}>
       <View style={{ flex: 1, backgroundColor: color.bg }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 30, paddingHorizontal: 14, maxWidth: 520, width: "100%", alignSelf: "center", gap: 12 }}>
           <Pressable accessibilityRole="button" onPress={onClose} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
@@ -128,7 +128,7 @@ export default function GymSetup({ user, player, onClose }) {
 
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
-      <SwipeBack onBack={onClose}>
+      <SwipeBack home onBack={onClose}>
       <Provider value={track}>
         <View style={{ flex: 1, backgroundColor: color.bg }}>
           <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 80, paddingHorizontal: 14, maxWidth: 520, width: "100%", alignSelf: "center", gap: 12 }}>

@@ -16,6 +16,7 @@ import { WAKE_CHOICES, WAKE_MAX, cleanWake, promisedWake } from "../game/wakeLoc
 import { showSystem } from "../lib/popup";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
+import { clearDraft, useDraft } from "../lib/draft";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const HOURS = [5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 10];
@@ -49,7 +50,7 @@ export default function MorningCheckin({ user, player }) {
   const [kind, setKind] = useState(null);
   const [time, setTime] = useState(null);
   const [feel, setFeel] = useState(null);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useDraft(`morning-note:${todayKey()}`);
   const [goals, setGoals] = useState([""]);
   const [busy, setBusy] = useState(false);
   const [gone, setGone] = useState(false);
@@ -70,6 +71,7 @@ export default function MorningCheckin({ user, player }) {
     try {
       if (!skip && quality) await logSleep(user.uid, bedFrom(Math.round(wakeGuess * 4) / 4, hours), Math.round(wakeGuess * 4) / 4, quality).catch(() => null);
       const paid = await saveCheckin(user.uid, skip ? { skipped: true } : { quality, hours, kind, time: time ?? "all", feel, note: note.trim().slice(0, 200), goals, nophone: noPhone, nophoneMin: phoneMin });
+      clearDraft(`morning-note:${todayKey()}`);
       if (!skip && noPhone && canLock) await lockNow(user.uid, player, { until: Date.now() + cleanWake(phoneMin) * 60000, apps: "all", strength: "none", why: "nophone" }).catch(() => null);
       setGone(true);
       // Last night, in coins (game/bonusPay.js): once the check-in has closed.

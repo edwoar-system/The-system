@@ -22,6 +22,7 @@ import RankUp from "./RankUp";
 import QuestSheet from "./QuestSheet";
 import { BodyReport } from "./Body";
 import { todayRows, eveningDone } from "./todayRows";
+import { go } from "../lib/nav";
 import CheckIn from "./CheckIn";
 import GymSession from "./GymSession";
 import Schedule from "./Schedule";
@@ -176,20 +177,26 @@ function NowCard({ questId, time, nowHour, reward, quickItem, quick, notice, bus
 // Morning, afternoon, evening: where a suggested time falls.
 const partOfDay = (h) => (h == null ? "any" : h < 12 ? "morning" : h < 17 ? "afternoon" : "evening");
 
-function TodayLog({ player, day }) {
+// DONE TODAY: tap a line to open its skill (what it counted for).
+function TodayLog({ player, day, onOpenSkill }) {
   const { color, font } = useTheme();
   const rows = todayRows(player, day);
   if (!rows.length) return null;
   return (
     <View style={{ gap: 6, paddingHorizontal: 4, paddingTop: 6 }}>
       <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 2, color: color.purple }}>{fill(t.log.title, { n: rows.length })}</Text>
-      {rows.map((r) => (
-        <View key={r.key} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color.purple }} />
-          <Text style={{ flex: 1, fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.text }}>{r.title}</Text>
-          {r.tag ? <Text style={{ fontFamily: font.body, fontSize: 11, color: color.muted }}>{r.tag}</Text> : null}
-        </View>
-      ))}
+      {rows.map((r) => {
+        const link = r.skill && skillById[r.skill] && onOpenSkill;
+        return (
+          <Pressable key={r.key} disabled={!link} accessibilityRole={link ? "button" : undefined} accessibilityHint={link ? fill(t.log.openSkill, { skill: skillById[r.skill].name }) : undefined}
+            onPress={() => onOpenSkill(r.skill)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 28, opacity: pressed ? 0.6 : 1 })}>
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color.purple }} />
+            <Text style={{ flex: 1, fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.text }}>{r.title}</Text>
+            {r.tag ? <Text style={{ fontFamily: font.body, fontSize: 11, color: color.muted }}>{r.tag}</Text> : null}
+            {link ? <Text style={{ fontFamily: font.bold, fontSize: 14, color: color.muted }}>›</Text> : null}
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -341,8 +348,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
       const ask = ASK_SLOTS.includes(r.slot);
       if ((proof || ask) && r.logId) setCheck({ logId: r.logId, title: q?.title ?? "", proof, ask });
       if (r.muscles && q?.did !== "play") setBody({ ...r.muscles, skillId: q?.skill, skillName: skillById[q?.skill]?.name ?? "" });
-      if (r.skillUp) setRankUp({ letter: RANKS[r.skillUp.rank], name: skillById[r.skillUp.id]?.name ?? "", xp: r.skillUp.xp });
-      else if (r.trialDone && q?.skill) setRankUp({ letter: RANKS[q.trial.rank], name: skillById[q.skill]?.name ?? "", xp: 0, restored: true });
+      if (r.skillUp) setRankUp({ letter: RANKS[r.skillUp.rank], name: skillById[r.skillUp.id]?.name ?? "", xp: r.skillUp.xp, skill: r.skillUp.id });
+      else if (r.trialDone && q?.skill) setRankUp({ letter: RANKS[q.trial.rank], name: skillById[q.skill]?.name ?? "", xp: 0, restored: true, skill: q.skill });
     };
     const onUndo = r.undoable ? () => { undoLastQuest(user.uid).then(undone).catch((e) => showToast({ error: true, text: t.undo[e.message] ?? null })); } : null;
     showClear({ onUndo, title: r.morningFull ? t.morning.fullTitle : q?.title ?? r.title, coins: r.coins + r.bonus, bonus: r.bonus, xp: r.xp + (r.morningFull ? FULL_MORNING_XP : 0), streak: r.streak, allClear: r.allClear, morningFull: !!r.morningFull, loot: r.loot ?? null, then: next });
@@ -576,12 +583,6 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
           </Frame>
         ) : null}
         {bedtime && !day.end?.done ? checklist("end", END_PARTS, day.endTicks) : null}
-        {/* The evening journal: closes the day. */}
-        {(bedtime || nowD.getHours() >= JOURNAL_FROM_HOUR) && !journaledToday(day) ? (
-          <Evening user={user} done={eveningDone(player, day)} style={{ marginTop: 14, marginHorizontal: 14 }} />
-        ) : null}
-        {/* The day review: the whole day, a grade and a reward (from 19:00 or after the journal). */}
-        <DayReview user={user} player={player} day={day} now={nowD} style={{ marginTop: 14, marginHorizontal: 14 }} />
 
 
         <Frame kind="premium" cut={16} corners style={{ marginTop: 14, marginHorizontal: 14 }}>
@@ -704,13 +705,19 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
                   <Text style={{ fontFamily: font.num, fontSize: 20, color: color.danger, fontVariant: ["tabular-nums"] }}>{countdown}</Text>
                 ) : null}
               </View>
-              <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: "#E6B3B9" }}>
+              <Text onPress={!day.first && !setupDone(player) ? () => go({ tab: "status" }, { tab: "quests" }) : undefined} style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: "#E6B3B9" }}>
                 {day.first ? t.board.firstDay : !setupDone(player) ? t.board.noSetup : !penaltyOn(player, day.date) ? t.board.penaltyOff : countdown ? fill(t.board.warningText, { time: deadlineClock }) : t.board.deadlinePassed}
               </Text>
             </View>
           )}
         </Frame>
 
+        {/* The evening journal and the day review come after the main quests, so they never push the board down. */}
+        {(bedtime || nowD.getHours() >= JOURNAL_FROM_HOUR) && !journaledToday(day) ? (
+          <Evening user={user} done={eveningDone(player, day)} style={{ marginTop: 14, marginHorizontal: 14 }} />
+        ) : null}
+        {/* The day review: the whole day, a grade and a reward (from 19:00 or after the journal). */}
+        <DayReview user={user} player={player} day={day} now={nowD} style={{ marginTop: 14, marginHorizontal: 14 }} />
         <View style={{ marginTop: 18, marginHorizontal: 14, gap: 12 }}>
           {/* Your own to-dos: one line to add, rolls over until done. */}
           <Todos user={user} player={player} />
@@ -842,7 +849,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
             </Frame>
           ) : null}
           {/* Everything you cleared today, at the bottom: the day's score. */}
-          <TodayLog player={player} day={day} />
+          <TodayLog player={player} day={day} onOpenSkill={onOpenSkill} />
         </View>
       </ScrollView>
 
@@ -922,7 +929,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         onOpenCourse={onOpenCourse ? (id) => { const from = { id: sheet.id, slot: sheet.slot }; setSheet(null); onOpenCourse(id, from); } : null} /> : null}
       <CheckIn uid={user.uid} data={check} onClose={() => setCheck(null)} />
       <BodyReport data={check ? null : body} onClose={() => setBody(null)} onOpenSkill={onOpenSkill} />
-      <RankUp data={check || body ? null : rankUp} onClose={() => setRankUp(null)} />
+      <RankUp data={check || body ? null : rankUp} onClose={() => setRankUp(null)} onOpenSkill={onOpenSkill ? (id) => { setRankUp(null); onOpenSkill(id); } : null} />
       {!sheet && !check && !body && !levelUp && !rankUp && !needsWelcome(player) && wantsCheckin(player, day, nowD) ? <MorningCheckin user={user} player={player} /> : null}
       <LevelUp data={check || body || rankUp ? null : levelUp} onClose={() => setLevelUp(null)} />
     </View>

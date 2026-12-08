@@ -61,7 +61,7 @@ export default function WordOfDay({ user, player, onClose }) {
   const input = { minHeight: 48, paddingHorizontal: 12, paddingVertical: 10, fontFamily: font.body, fontSize: 15, lineHeight: 21, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" };
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
-      <SwipeBack onBack={onClose}>
+      <SwipeBack home onBack={onClose}>
         <View style={{ flex: 1, backgroundColor: color.bg }}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 48, paddingHorizontal: 16, maxWidth: 600, width: "100%", alignSelf: "center", gap: 16 }}>
             <Pressable accessibilityRole="button" onPress={onClose} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>

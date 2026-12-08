@@ -13,6 +13,7 @@ import { useTheme } from "../theme";
 import { t } from "../i18n";
 import SwipeBack from "./SwipeBack";
 import { skillById } from "../game/guild";
+import { go } from "../lib/nav";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
@@ -144,7 +145,7 @@ function Browse({ user, player, onClose, initial = null }) {
   const start = (id, today = false) => startProgram(user.uid, id, today).then(() => { doneFeel(); setMsg(today ? t.programs.startedToday : t.programs.started); setInfo(null); }).catch((e) => setMsg(e.message === "max" ? fill(t.programs.max, { n: MAX_PROGRAMS }) : t.programs.failed));
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
-      <SwipeBack onBack={onClose}>
+      <SwipeBack home onBack={onClose}>
       <View style={{ flex: 1, backgroundColor: color.bg }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40, paddingHorizontal: 14, maxWidth: 520, width: "100%", alignSelf: "center", gap: 12 }}>
           <Pressable accessibilityRole="button" onPress={onClose} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
@@ -203,6 +204,9 @@ export default function ProgramsSection({ user, player }) {
           {liked.size ? fill(t.programs.focus, { list: focusNames.join(", ") }) : t.programs.noFocus}
         </Text>
         {liked.size ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.programs.widen[outside]}</Text> : null}
+        <Pressable accessibilityRole="button" onPress={() => go({ tab: "settings", settings: "s2" }, { tab: "skills" })} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.programs.change}</Text>
+        </Pressable>
       </Frame>
       <Frame cut={14} contentStyle={{ padding: 16, gap: 10 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>

@@ -126,7 +126,7 @@ export function DuelPage({ user, player, duel: d, onClose }) {
 
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
-      <SwipeBack onBack={onClose}>
+      <SwipeBack home onBack={onClose}>
         <View style={{ flex: 1, backgroundColor: color.bg }}>
           <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 30, paddingHorizontal: 14, gap: 14, maxWidth: 520, width: "100%", alignSelf: "center" }}>
             <Glow height={300} at={0.2} />

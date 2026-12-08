@@ -15,6 +15,7 @@ import { PATH, nextLesson, readMinutes } from "../game/philo/path";
 import { todayKey } from "../game/quests";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
+import { clearDraft, useDraft } from "../lib/draft";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
@@ -22,7 +23,7 @@ export default function PhiloMorning({ user, player }) {
   const { color, font } = useTheme();
   const [open, setOpen] = useState(null);
   const [doing, setDoing] = useState(false);
-  const [answer, setAnswer] = useState("");
+  const [answer, setAnswer] = useDraft(`philo-morning:${todayKey()}`);
   const [busy, setBusy] = useState(false);
   const today = todayKey();
   if (!player?.philoMorning || player?.philoSeen === today || new Date().getHours() >= 12) return open ? <Philosophy user={user} player={player} start={open} onClose={() => setOpen(null)} /> : null;
@@ -35,6 +36,7 @@ export default function PhiloMorning({ user, player }) {
     setBusy(true);
     try {
       await completeQuest(user.uid, didId("philosophy", "train", 5), "did", null, { note: `${x.name}: ${answer.trim()}`.slice(0, 80) });
+      clearDraft(`philo-morning:${todayKey()}`);
       doneFeel();
       await hide();
     } catch { setBusy(false); }

@@ -1,6 +1,6 @@
 // Rank-up moment for a skill: the rank hexagon lands with its new letter, then the reward.
 import { useEffect, useRef } from "react";
-import { Animated, Easing, Modal, Text, View } from "react-native";
+import { Animated, Easing, Modal, Pressable, Text, View } from "react-native";
 import Svg, { Defs, LinearGradient, Polygon, Stop } from "react-native-svg";
 import { Frame, Label, SysButton, hexPoints, nativeDriver } from "./sys";
 import { useTheme } from "../theme";
@@ -9,7 +9,8 @@ import { t } from "../i18n";
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
 // data: { letter, name, xp } or null
-export default function RankUp({ data, onClose }) {
+// onOpenSkill: "See the skill" under Continue (from the quest board, where you aren't on the skill's page).
+export default function RankUp({ data, onClose, onOpenSkill }) {
   const { color, font } = useTheme();
   const a = useRef(new Animated.Value(0)).current;
 
@@ -65,6 +66,11 @@ export default function RankUp({ data, onClose }) {
 
         <Animated.View style={{ width: "100%", maxWidth: 360, marginTop: 18, opacity: at(0.7, 0.86) }}>
           <SysButton label={t.skills.continue} onPress={onClose} />
+          {onOpenSkill && data.skill ? (
+            <Pressable accessibilityRole="button" onPress={() => onOpenSkill(data.skill)} style={{ minHeight: 44, justifyContent: "center", alignItems: "center" }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{fill(t.skills.seeSkill, { name: data.name })}</Text>
+            </Pressable>
+          ) : null}
         </Animated.View>
         <Label style={{ position: "absolute", top: 60 }} tone={color.hi}>{t.status.system}</Label>
       </View>

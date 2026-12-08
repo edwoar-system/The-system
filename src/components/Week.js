@@ -50,7 +50,7 @@ function AddWeek({ user, onClose }) {
   }
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
-      <SwipeBack onBack={onClose}>
+      <SwipeBack home onBack={onClose}>
         <View style={{ flex: 1, backgroundColor: color.bg }}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: insets.bottom + 40, paddingHorizontal: 14, gap: 14, maxWidth: 520, width: "100%", alignSelf: "center" }}>
             <Pressable accessibilityRole="button" onPress={onClose} style={{ alignSelf: "flex-start", minHeight: 40, justifyContent: "center" }}>

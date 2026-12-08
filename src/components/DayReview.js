@@ -10,6 +10,9 @@ import { doneFeel, tapFeel } from "../lib/haptics";
 import { showSystem } from "../lib/popup";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
+import { go } from "../lib/nav";
+
+const PART_PLACE = { water: { tab: "status" }, steps: { tab: "settings", settings: "health" }, taper: { tab: "skills" } };
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const GRADE_TONE = { S: "gold", A: "accent", B: "accent", C: "text", D: "muted" };
@@ -61,12 +64,16 @@ export default function DayReview({ user, player, day, now = new Date(), style }
         <View style={{ gap: 6 }}>
           {r.parts.map((p) => {
             const full = p.max ? p.earned >= p.max : p.earned > 0;
+            // A part you can still do something about elsewhere opens that place.
+            const where = full ? null : PART_PLACE[p.id];
             return (
-              <View key={p.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <Pressable key={p.id} disabled={!where} accessibilityRole={where ? "button" : undefined} onPress={() => go(where, { tab: "quests" })}
+                style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 26, opacity: pressed ? 0.6 : 1 })}>
                 <Text style={{ width: 16, fontFamily: font.bold, fontSize: 13, color: full ? color.accent : color.muted }}>{full ? "✓" : "·"}</Text>
                 <Text style={{ flex: 1, fontFamily: font.body, fontSize: 13, lineHeight: 18, color: full ? color.text : color.muted }}>{fill(t.review.parts[p.id], p.vars)}</Text>
                 <Text style={{ fontFamily: font.num, fontSize: 12, color: full ? color.text : color.muted }}>{p.max ? `${Math.round(p.earned)}/${p.max}` : `+${Math.round(p.earned)}`}</Text>
-              </View>
+                {where ? <Text style={{ fontFamily: font.bold, fontSize: 14, color: color.accent }}>›</Text> : null}
+              </Pressable>
             );
           })}
           {!day.journal ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.gold }}>{t.review.journalFirst}</Text> : null}

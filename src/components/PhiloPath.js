@@ -10,6 +10,7 @@ import { doneFeel } from "../lib/haptics";
 import { Frame, Label, SysButton } from "./sys";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
+import { clearDraft, useDraft } from "../lib/draft";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
@@ -39,14 +40,14 @@ export function PathLesson({ user, player, lesson, ownId = null, go, onDone }) {
   const { color, font } = useTheme();
   const id = ownId ? `own:${ownId}` : lesson.id;
   const done = pathDone(player, id);
-  const [answer, setAnswer] = useState(player?.philoPath?.answers?.[id] ?? "");
+  const [answer, setAnswer] = useDraft(`path:${id}`, player?.philoPath?.answers?.[id] ?? "");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const n = ownId ? null : PATH.findIndex((l) => l.id === lesson.id);
   const nextId = n != null && PATH[n + 1] ? PATH[n + 1].id : null;
   async function finish() {
     setBusy(true); setMsg(null);
-    try { await finishPath(user.uid, id, answer, readMinutes(lesson), lesson.who ?? lesson.title); doneFeel(); setMsg(t.path.saved); onDone?.(); }
+    try { await finishPath(user.uid, id, answer, readMinutes(lesson), lesson.who ?? lesson.title); clearDraft(`path:${id}`); doneFeel(); setMsg(t.path.saved); onDone?.(); }
     catch { setMsg(t.path.failed); } finally { setBusy(false); }
   }
   const P = ({ children }) => <Text style={{ fontFamily: font.body, fontSize: 16, lineHeight: 25, color: color.text }}>{children}</Text>;
@@ -204,8 +205,8 @@ export function Combo({ user, id }) {
 export function OwnList({ user, player, go }) {
   const { color, font } = useTheme();
   const own = useOwnLessons(user?.uid) ?? [];
-  const [title, setTitle] = useState("");
-  const [text, setText] = useState("");
+  const [title, setTitle] = useDraft("own-lesson:title");
+  const [text, setText] = useDraft("own-lesson:text");
   const [busy, setBusy] = useState(false);
   return (
     <View style={{ gap: 12 }}>
@@ -222,7 +223,7 @@ export function OwnList({ user, player, go }) {
         style={{ minHeight: 160, maxHeight: 360, padding: 10, fontFamily: font.body, fontSize: 14, lineHeight: 20, color: "#FFFFFF", borderWidth: 1, borderColor: color.line, textAlignVertical: "top" }} />
       <SysButton label={t.path.ownSave} disabled={busy || text.trim().length < 40} onPress={async () => {
         setBusy(true);
-        try { const ref = await saveOwnLesson(user.uid, title || parsePasted(text).title, text); setTitle(""); setText(""); go({ kind: "own", id: ref.id }); } catch { /* keep the text */ } finally { setBusy(false); }
+        try { const ref = await saveOwnLesson(user.uid, title || parsePasted(text).title, text); setTitle(""); setText(""); clearDraft("own-lesson:title", "own-lesson:text"); go({ kind: "own", id: ref.id }); } catch { /* keep the text */ } finally { setBusy(false); }
       }} />
     </View>
   );

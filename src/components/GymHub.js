@@ -73,7 +73,7 @@ function Page({ onClose, children, keyboard = false }) {
   );
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
-      <SwipeBack onBack={onClose}>{keyboard ? <KeyboardFit>{body}</KeyboardFit> : body}</SwipeBack>
+      <SwipeBack home onBack={onClose}>{keyboard ? <KeyboardFit>{body}</KeyboardFit> : body}</SwipeBack>
     </Modal>
   );
 }
@@ -305,7 +305,7 @@ export default function GymHub({ user, player, onClose, onGymQuest }) {
 
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
-      <SwipeBack onBack={onClose}>
+      <SwipeBack home onBack={onClose}>
         <View style={{ flex: 1, backgroundColor: color.bg }}>
           <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40, paddingHorizontal: 14, gap: 12, maxWidth: 520, width: "100%", alignSelf: "center" }}>
             <Glow height={420} at={0.18} />

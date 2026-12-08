@@ -66,7 +66,7 @@ export function PrioSheet({ user, player, onClose }) {
   }
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
-      <SwipeBack onBack={onClose}>
+      <SwipeBack home onBack={onClose}>
         <KeyboardFit>
           <View style={{ flex: 1, backgroundColor: color.bg }}>
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 36, paddingHorizontal: 16, gap: 12, maxWidth: 520, width: "100%", alignSelf: "center" }}>

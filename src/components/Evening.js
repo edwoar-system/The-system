@@ -7,6 +7,8 @@ import { doneFeel } from "../lib/haptics";
 import { Coins, Frame, Label, SysButton } from "./sys";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
+import { clearDraft, useDraft } from "../lib/draft";
+import { todayKey } from "../game/quests";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
@@ -23,13 +25,15 @@ function Line({ label, value, onChange }) {
 
 export default function Evening({ user, done, style }) {
   const { color, font } = useTheme();
-  const [well, setWell] = useState("");
-  const [better, setBetter] = useState("");
-  const [tomorrow, setTomorrow] = useState("");
+  // What you type stays as a draft for today until you close the day (lib/draft.js).
+  const d = `journal:${todayKey()}`;
+  const [well, setWell] = useDraft(`${d}:well`);
+  const [better, setBetter] = useDraft(`${d}:better`);
+  const [tomorrow, setTomorrow] = useDraft(`${d}:tomorrow`);
   const [state, setState] = useState(null); // null | "saving" | "error"
   async function save() {
     setState("saving");
-    try { await saveJournal(user.uid, { well, better, tomorrow, done }); doneFeel(); } catch { setState("error"); }
+    try { await saveJournal(user.uid, { well, better, tomorrow, done }); clearDraft(`${d}:well`, `${d}:better`, `${d}:tomorrow`); doneFeel(); } catch { setState("error"); }
   }
   return (
     <Frame cut={14} style={style} contentStyle={{ padding: 16, gap: 12 }}>

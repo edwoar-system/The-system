@@ -7,20 +7,21 @@ import { Frame, Label, SysButton } from "./sys";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 import { doneFeel } from "../lib/haptics";
+import { clearDraft, useDraft } from "../lib/draft";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
 function AskCard({ user, player, ask, mine }) {
   const { color, font } = useTheme();
   const [open, setOpen] = useState(false);
-  const [reply, setReply] = useState("");
+  const [reply, setReply] = useDraft(`ask-reply:${ask.id}`);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const answers = ask.answers ?? [];
   const replied = answeredBy(ask, user.uid);
   const send = async () => {
     setBusy(true); setErr(null);
-    try { await answerAsk(ask.id, user.uid, player.name, reply); setReply(""); doneFeel(); } catch { setErr(t.asks.failed); } finally { setBusy(false); }
+    try { await answerAsk(ask.id, user.uid, player.name, reply); setReply(""); clearDraft(`ask-reply:${ask.id}`); doneFeel(); } catch { setErr(t.asks.failed); } finally { setBusy(false); }
   };
   return (
     <Frame cut={10} tone={!mine && !replied && ask.open ? color.frame : undefined} contentStyle={{ padding: 12, gap: 8 }}>
@@ -68,13 +69,13 @@ function AskCard({ user, player, ask, mine }) {
 export default function AsksSection({ user, player, friends }) {
   const { color, font } = useTheme();
   const { mine, theirs, error } = useAsks(user.uid);
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft("ask");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const openMine = (mine ?? []).filter((a) => a.open).length;
   const post = async () => {
     setBusy(true); setMsg(null);
-    try { await postAsk(user.uid, player.name, friends, text); setText(""); doneFeel(); setMsg(t.asks.posted); }
+    try { await postAsk(user.uid, player.name, friends, text); setText(""); clearDraft("ask"); doneFeel(); setMsg(t.asks.posted); }
     catch (e) { setMsg(e.message === "no-friends" ? t.asks.noFriends : t.asks.failed); }
     finally { setBusy(false); }
   };

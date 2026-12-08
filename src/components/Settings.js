@@ -53,6 +53,9 @@ import { FULL_MORNING, FULL_MORNING_COINS, FULL_MORNING_XP, MORNING_DEFAULT, MOR
 import { deleteAccount } from "../lib/account";
 import SwipeBack from "./SwipeBack";
 import KeyboardFit from "./KeyboardFit";
+import { go as nav } from "../lib/nav";
+import { getQuest } from "../lib/day";
+import { skillById } from "../game/guild";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
@@ -295,7 +298,7 @@ function LinePicker({ user, player, onClose }) {
   };
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
-      <SwipeBack onBack={onClose}>
+      <SwipeBack home onBack={onClose}>
         <View style={{ flex: 1, backgroundColor: color.bg, paddingTop: insets.top + 10 }}>
           <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, gap: 10 }}>
             <View style={{ flex: 1, gap: 2 }}>
@@ -691,6 +694,13 @@ function ProofView({ uid, logId, onClose }) {
   );
 }
 
+// A log line's skill (did:<skill>:…, a guild quest, or any quest the System knows), for the link to its page.
+const skillOfLog = (it) => {
+  const id = String(it.questId ?? "");
+  const s = id.startsWith("did:") ? id.split(":")[1] : getQuest(id)?.skill;
+  return s && skillById[s] ? s : null;
+};
+
 function History({ uid, honesty }) {
   const { color, font } = useTheme();
   const summary = honesty?.checked
@@ -712,8 +722,8 @@ function History({ uid, honesty }) {
             {header ? <Text style={{ marginTop: 10, marginBottom: 2, fontFamily: font.bold, fontSize: 11, letterSpacing: 2, color: color.muted }}>{header}</Text> : null}
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: color.line }}>
               <Text style={{ width: 34, fontFamily: font.bold, fontSize: 11, letterSpacing: 1, color: color.accent }}>{it.stat}</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 19, color: color.text }}>{it.title}</Text>
+              <Pressable disabled={!skillOfLog(it)} accessibilityRole={skillOfLog(it) ? "button" : undefined} onPress={() => nav({ tab: "skills", skillFocus: skillOfLog(it) }, { tab: "settings", settings: "s15" })} style={{ flex: 1 }}>
+                <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 19, color: color.text }}>{it.title}{skillOfLog(it) ? <Text style={{ color: color.muted }}>{"  ›"}</Text> : null}</Text>
                 {it.value != null ? <Text style={{ fontFamily: font.num, fontSize: 13, color: color.muted }}>{it.unit === "seconds" ? `${Math.floor(it.value / 60)}:${String(it.value % 60).padStart(2, "0")}` : `${it.value} ${t.sheet.reps}`}</Text> : null}
                 {it.how || it.cheat || it.quick ? (
                   <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>
@@ -721,7 +731,7 @@ function History({ uid, honesty }) {
                     {it.cheat && it.cheat !== "no" ? <Text style={{ color: "#F6B45A" }}>{`${it.how || it.quick ? " · " : ""}${t.checkIn.cheat} ${t.checkIn.cheats[it.cheat]}`}</Text> : null}
                   </Text>
                 ) : null}
-              </View>
+              </Pressable>
               {it.proof === "photo" ? (
                 <Pressable accessibilityRole="button" onPress={() => setView(it.id)} style={{ minHeight: 36, justifyContent: "center", paddingHorizontal: 6 }}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.accent }}>{t.proof.photo}</Text>
@@ -737,12 +747,19 @@ function History({ uid, honesty }) {
   );
 }
 
-export default function Settings({ user, player, synced, onTour }) {
-  // Groups fold, one open at a time, so Settings isn't one long scroll.
-  const [openGroup, setOpenGroup] = useState(null);
+export default function Settings({ user, player, synced, onTour, openSection, onSectionDone }) {
+  // Groups fold, one open at a time, so Settings isn't one long scroll. openSection: opened from elsewhere
+  // (go({ tab: "settings", settings: id }) in lib/nav.js), scrolled to once it has its place.
+  const [openGroup, setOpenGroup] = useState(openSection ?? null);
   // One section open at a time; opening one scrolls it to the top so you don't hunt for it.
   const scrollRef = useRef(null);
   const sectionY = useRef({});
+  useEffect(() => {
+    if (!openSection) return undefined;
+    setOpenGroup(openSection);
+    const id = setTimeout(() => { scrollRef.current?.scrollTo({ y: Math.max(0, (sectionY.current[openSection] ?? 0) - 8), animated: true }); onSectionDone?.(); }, 350);
+    return () => clearTimeout(id);
+  }, [openSection]); // eslint-disable-line react-hooks/exhaustive-deps
   const fold = (id) => ({
     open: openGroup === id,
     onLayout: (e) => { sectionY.current[id] = e.nativeEvent.layout.y; },
@@ -788,12 +805,6 @@ export default function Settings({ user, player, synced, onTour }) {
       </View>
       <Text accessibilityRole="header" style={{ marginTop: 20, marginBottom: 6, textAlign: "center", fontFamily: font.bold, fontSize: 26, letterSpacing: 1, color: "#FFFFFF" }}>{t.settings.title}</Text>
 
-      {onTour ? (
-        <Pressable accessibilityRole="button" onPress={onTour} style={{ marginTop: 8, marginBottom: 4, padding: 14, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(159,203,255,0.08)", gap: 2 }}>
-          <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{`${t.tour.open} ›`}</Text>
-          <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.tour.openSub}</Text>
-        </Pressable>
-      ) : null}
       <GroupLabel text={t.settings.groups.you} />
       <Section title={t.settings.profile} {...fold("profile")}>
         <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-end" }}>
@@ -924,6 +935,7 @@ export default function Settings({ user, player, synced, onTour }) {
 
       <GroupLabel text={t.settings.groups.more} />
       <Section title={t.explain.section} sub={t.explain.sectionSub} {...fold("s14")}>
+        {onTour ? <SysButton label={t.tour.open} onPress={onTour} /> : null}
         <Glossary />
       </Section>
       <Section title={t.settings.history} {...fold("s15")}>
