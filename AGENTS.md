@@ -153,6 +153,7 @@ Docs: https://docs.expo.dev/eas/index.md
 - Scroll that stops / lag: waiting for Edward's screen recording.
 - Level 2 learning uses the shared counts only on the skill page so far; using them to start new players' quest sizes can come once there's data.
 - Parked: custom sounds, exercise pictures.
+- Parked (Edward, Dec 8: "not the most important thing right now"): a nutrition room. Decided so far: track drinks (milk, tea, juice, shakes count toward hydration like water; milk also adds about 8 g protein a glass) and protein (grams toward a daily goal worked out from body weight + training, weight asked once). Logging: all three ways, quick buttons with usual portions, typing grams, and barcode scanning (Open Food Facts; needs a camera barcode module, so a native build). Where it lives: not decided. Keep it about getting enough: no calories, weight tracking or "bad food" labels by default.
 
 ## Test version first
 
