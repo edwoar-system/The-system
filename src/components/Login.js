@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-na
 import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "../lib/firebase";
 import { createPlayer } from "../lib/player";
-import { socialAvailable, socialSignIn } from "../lib/social";
+import { socialAvailable, socialSignIn } from "../lib/socialAuth";
 import { Button, Field, Panel } from "./ui";
 import { useTheme } from "../theme";
 import { t } from "../i18n";

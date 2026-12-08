@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Image, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import * as Updates from "expo-updates";
 import { sendPasswordResetEmail, signOut } from "firebase/auth";
-import { linkedProviders, socialAvailable, socialSignIn } from "../lib/social";
+import { linkedProviders, socialAvailable, socialSignIn } from "../lib/socialAuth";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { auth } from "../lib/firebase";
 import { setShareStats } from "../lib/stats";
