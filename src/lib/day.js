@@ -42,7 +42,7 @@ import { plannedOn } from "../game/weekplan";
 import { applyMoves } from "../game/moves";
 import { UNDO_MIN, UNDO_SKIP, undoDay, undoState } from "../game/undo";
 import { MAX_PASSES } from "../game/pass";
-import { behindSkills, recordActivity } from "../game/activity";
+import { behindSkills, mondayOf as mondayOfKey, recordActivity } from "../game/activity";
 import { keepStreak, sickNow } from "../game/sick";
 import { applyBoardRules, easyStartOn, partsOf, smallOn } from "../game/boardRules";
 import { rehabQuest } from "../game/injury";
@@ -770,6 +770,53 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
   }).catch(() => {});
 
   return { ...result, logId: logRef.id, slot };
+}
+
+// Forgot to log something yesterday ("went out with friends"): it counts for yesterday's training (skill minutes,
+// sessions, the activity week, stats) and pays its EXP, but no coins, loot or board changes; today's board stays
+// as it is and yesterday's penalty check has already run. At most LATE_MAX a day, only for yesterday.
+export const LATE_MAX = 5;
+export async function logYesterday(uid, questId, opts = {}) {
+  const ref = doc(db, "players", uid);
+  const logRef = doc(collection(db, "players", uid, "log"));
+  const q = getQuest(questId);
+  if (!q?.did) throw new Error("unknown-quest");
+  const result = await runTransaction(db, async (tx) => {
+    const player = (await tx.get(ref)).data() ?? {};
+    const today = currentDay(player, uid).date;
+    const yNum = dayNum(today) - 1;
+    const y = new Date(`${today}T12:00:00`);
+    y.setDate(y.getDate() - 1);
+    const yDate = todayKey(y);
+    const late = player.late?.date === today ? player.late : { date: today, n: 0, did: [] };
+    if (late.n >= LATE_MAX) throw new Error("late-max");
+    const note = String(opts.note ?? "").trim().slice(0, 80);
+    const own = cleanOwn(opts.own);
+    const entry = { skill: q.skill, level: q.did, minutes: q.minutes, date: yDate, ...(note ? { note } : {}), ...(q.act ? { act: q.act } : {}), ...(own ? { own } : {}) };
+    const xp = Math.round(questXp({ ...q, timesAlreadyToday: 0 }));
+    const write = { late: { date: today, n: late.n + 1, did: [...(late.did ?? []), entry].slice(-LATE_MAX) }, updatedAt: serverTimestamp() };
+    if (q.skill && ladderById[q.skill]) {
+      const s = player.skills?.[q.skill] ?? {};
+      const days = [...new Set([...(s.days ?? []), yNum])].sort((a, b) => a - b).slice(-SKILL_RULES.keepDays);
+      write.skills = { [q.skill]: {
+        minutes: (s.minutes ?? 0) + q.minutes,
+        sessions: (s.sessions ?? 0) + (q.did === "play" ? 0 : 1),
+        days,
+        recent: { [yNum]: (s.recent?.[yNum] ?? 0) + q.minutes },
+      } };
+      if ((player.lastDoneBySkill?.[q.skill] ?? "") < yDate) write.lastDoneBySkill = { [q.skill]: yDate };
+    }
+    // The activity week only when yesterday is in this week (a Sunday logged on Monday stays in last week's history).
+    if (q.skill && player.actWeek?.key && mondayOfKey(yDate) === player.actWeek.key) Object.assign(write, recordActivity(player, q.skill, yDate) ?? {});
+    const totalXp = (player.xp ?? 0) + xp;
+    write.xp = totalXp;
+    write.level = levelFromXp(totalXp).level;
+    write.statXp = { [q.stat]: (player.statXp?.[q.stat] ?? 0) + xp };
+    tx.set(ref, write, { merge: true });
+    return { xp, date: yDate, title: own || q.title, left: LATE_MAX - late.n - 1 };
+  });
+  setDoc(logRef, { questId, slot: "did", title: result.title, type: q.type, stat: q.stat, coins: 0, xp: result.xp, bonus: 0, date: result.date, late: true, at: serverTimestamp() }).catch(() => {});
+  return result;
 }
 
 // Undo the last quest you completed (a misclick), within a few minutes and only if you haven't spent the coins.

@@ -12,6 +12,7 @@ import RepCamera from "./RepCamera";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
 import { cameraCounts } from "../lib/repCamera";
 import { spendPass, unlockCtx, unlockFor } from "../lib/blocking";
+import { completeQuest } from "../lib/day";
 import { DEFAULT_LIMITS, UNLOCK_STEPS, blockedNow, howMax, makePlan, unlockActive, unlockPrice, unlockQuote, waysOf } from "../game/blocking";
 import { allowOf, ruleAllow, usageOf } from "../game/allowance";
 import { PASS_DAYS, PASS_MIN, passState } from "../game/pass";
@@ -134,7 +135,13 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   if (step === "read" && quote?.ok) {
     return (
       <ReadFirst player={player} minutes={quote.read.min} free={howMax(quote, "read")} seed={opens + Math.floor(now / 86400000)}
-        onSkip={() => setStep(null)} onDone={(readMs) => { setStep(null); openSeal("read", { readMs }); }} onClose={onClose} />
+        onSkip={() => setStep(null)} onClose={onClose}
+        onDone={(readMs, task) => {
+          setStep(null);
+          // Meditating, a language or stretching also counts as a session of that skill (stats and quests).
+          if (task?.skill) completeQuest(user.uid, `did:${task.skill}:train:${quote.read.min}`, "did").catch(() => {});
+          openSeal("read", { readMs });
+        }} />
     );
   }
 
@@ -281,11 +288,27 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   );
 }
 
-// Read first: a lesson for a few minutes (the button opens when the time is up). Then `free` minutes open for free.
+// Something useful first, for a few minutes (the button opens when the time is up). Then `free` minutes open for
+// free. Read one lesson (default), meditate, practise your language or stretch; the last three are logged as a
+// session of that skill.
+const LANGS = ["japanese", "korean", "mandarin", "spanish", "french", "german", "italian", "portuguese", "russian"];
+function usefulTasks(player) {
+  const picked = player?.profile?.picked ?? [];
+  const lang = LANGS.find((s) => picked.includes(s)) ?? LANGS.find((s) => player?.skills?.[s]);
+  return [
+    { id: "read" },
+    { id: "meditate", skill: "meditation" },
+    ...(lang ? [{ id: "lang", skill: lang }] : []),
+    { id: "stretch", skill: "stretch" },
+  ];
+}
 function ReadFirst({ player, minutes, free, seed, onSkip, onDone, onClose }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const lesson = useMemo(() => lessonFor(player, seed), [player, seed]);
+  const tasks = useMemo(() => usefulTasks(player), [player]);
+  const [task, setTask] = useState(tasks[0]);
+  const reading = task.id === "read";
   const start = useRef(Date.now());
   const [left, setLeft] = useState(minutes * 60);
   useEffect(() => {
@@ -306,17 +329,35 @@ function ReadFirst({ player, minutes, free, seed, onSkip, onDone, onClose }) {
           </View>
           <Label tone={color.hi}>{t.gate.readTitle}</Label>
           <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{fill(t.gate.readSub, { m: minutes, f: free })}</Text>
-          <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 24, color: "#FFFFFF" }}>{lesson.title}</Text>
-          <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{`${lesson.school} · ${lesson.source}`}</Text>
-          {lesson.summary ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 16, lineHeight: 25, color: color.text }}>{lesson.summary}</Text> : null}
-          {(lesson.text ?? []).map((p, i) => <Text key={i} style={{ fontFamily: font.body, fontSize: 16, lineHeight: 26, color: "#E6F0FF" }}>{p}</Text>)}
-          {lesson.practice ? (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {tasks.map((x) => {
+              const on = x.id === task.id;
+              return (
+                <Pressable key={x.id} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setTask(x)}
+                  style={{ minHeight: 38, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.text }}>{x.id === "lang" ? fill(t.gate.useful.lang, { name: x.skill.charAt(0).toUpperCase() + x.skill.slice(1) }) : t.gate.useful[x.id]}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {!reading ? (
+            <Frame cut={10} contentStyle={{ padding: 14, gap: 8 }}>
+              <Label tone={color.gold}>{task.id === "lang" ? fill(t.gate.useful.lang, { name: task.skill.charAt(0).toUpperCase() + task.skill.slice(1) }) : t.gate.useful[task.id]}</Label>
+              <Text style={{ fontFamily: font.body, fontSize: 16, lineHeight: 25, color: color.text }}>{fill(t.gate.usefulHow[task.id], { m: minutes })}</Text>
+              <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.gate.usefulCounts}</Text>
+            </Frame>
+          ) : null}
+          {reading ? <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 24, color: "#FFFFFF" }}>{lesson.title}</Text> : null}
+          {reading ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{`${lesson.school} · ${lesson.source}`}</Text> : null}
+          {!reading ? null : lesson.summary ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 16, lineHeight: 25, color: color.text }}>{lesson.summary}</Text> : null}
+          {(reading ? lesson.text ?? [] : []).map((p, i) => <Text key={i} style={{ fontFamily: font.body, fontSize: 16, lineHeight: 26, color: "#E6F0FF" }}>{p}</Text>)}
+          {reading && lesson.practice ? (
             <Frame cut={10} contentStyle={{ padding: 14, gap: 6 }}>
               <Label tone={color.gold}>{t.gate.useIt}</Label>
               <Text style={{ fontFamily: font.body, fontSize: 15, lineHeight: 22, color: color.text }}>{Array.isArray(lesson.practice) ? lesson.practice.join(" ") : lesson.practice}</Text>
             </Frame>
           ) : null}
-          <SysButton label={left ? t.gate.readWait : t.gate.readDone} disabled={left > 0} onPress={() => onDone(Date.now() - start.current)} />
+          <SysButton label={left ? (reading ? t.gate.readWait : t.gate.keepGoing) : reading ? t.gate.readDone : t.gate.usefulDone} disabled={left > 0} onPress={() => onDone(Date.now() - start.current, task)} />
         </ScrollView>
       </View>
     </Modal>

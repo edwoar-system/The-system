@@ -9,7 +9,7 @@ import { EXERCISES, exerciseById } from "../game/gym";
 import { exercisesFor, setsMinutes, setsMuscles } from "../game/routines";
 import { byName, skillById } from "../game/guild";
 import { questCoins, questXp } from "../game/economy";
-import { completeQuest, currentDay, getQuest } from "../lib/day";
+import { LATE_MAX, completeQuest, currentDay, getQuest, logYesterday } from "../lib/day";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Coins, Label, SysButton } from "./sys";
 import MovePicker from "./MovePicker";
@@ -58,10 +58,12 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
   const [error, setError] = useState(false);
   const [own, setOwn] = useState(null); // something you typed that isn't in the list: your own words name the entry
   const [stand, setStand] = useState(null); // a hard session just logged: { r, id, i } while asking whether it counts as a main
+  const [late, setLate] = useState(false); // log it for yesterday (forgot to)
+  const [lateErr, setLateErr] = useState(null);
   const mine = didSkills(player);
   const found = searchDid(q, skillAliases);
   const day = currentDay(player, user.uid);
-  const open = skill && level !== "play" ? openQuestFor(day, skill, (id) => getQuest(id, player)) : null;
+  const open = skill && level !== "play" && !late ? openQuestFor(day, skill, (id) => getQuest(id, player)) : null;
   const preview = skill ? didQuest(didId(skill, level, minutes, act?.id)) : null;
   const reward = preview ? { coins: questCoins(preview), xp: questXp(preview) } : null;
 
@@ -82,6 +84,20 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
     if (!skill || busy) return;
     setBusy(true);
     setError(false);
+    setLateErr(null);
+    if (late) {
+      // Yesterday: counts for training and stats, EXP only (lib/day.js logYesterday).
+      try {
+        const r = await logYesterday(user.uid, didId(skill, level, minutes, act?.id), { note, ...(own ? { own } : {}) });
+        doneFeel();
+        showSystem({ title: t.did.lateDone, tone: "buff", lines: [fill(t.did.lateLine, { what: r.title, xp: r.xp })] });
+        onClose?.();
+      } catch (e) {
+        setLateErr(e?.message === "late-max" ? fill(t.did.lateMax, { n: LATE_MAX }) : t.did.failed);
+        setBusy(false);
+      }
+      return;
+    }
     const id = open ? open.id : didId(skill, level, minutes, act?.id);
     const sets = Object.fromEntries(picked.map(([id, v]) => [id, v.sets]));
     const logged = Object.fromEntries(picked.map(([id, v]) => [id, { s: v.sets, r: v.reps || null }]));
@@ -147,7 +163,12 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
       <Pressable accessibilityLabel={t.did.close} onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.6)" }} />
       <View style={{ maxHeight: "86%", backgroundColor: color.bg, borderTopWidth: 1, borderColor: color.frame }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 20, gap: 12, maxWidth: 520, width: "100%", alignSelf: "center" }}>
-          <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 18, color: "#FFFFFF", textAlign: "center" }}>{t.did.title}</Text>
+          <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 18, color: "#FFFFFF", textAlign: "center" }}>{late ? t.did.titleLate : t.did.title}</Text>
+          <View style={{ flexDirection: "row", gap: 6, justifyContent: "center" }}>
+            <Chip label={t.did.today} on={!late} onPress={() => setLate(false)} />
+            <Chip label={t.did.yesterday} on={late} onPress={() => setLate(true)} />
+          </View>
+          {late ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted, textAlign: "center" }}>{t.did.lateHow}</Text> : null}
 
           {!skill ? (
             <>
@@ -273,13 +294,15 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
               <TextInput value={note} onChangeText={setNote} maxLength={80} placeholder={t.did.notePlaceholder} placeholderTextColor={color.muted} accessibilityLabel={t.did.note}
                 style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
               {open ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, lineHeight: 18, color: color.gold }}>{fill(t.did.counts, { quest: open.title })}</Text> : null}
-              {reward && !open ? (
+              {reward && !open && late ? <Text style={{ fontFamily: font.num, fontSize: 14, color: color.accent }}>{`+${reward.xp} EXP`}</Text> : null}
+              {reward && !open && !late ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                   <Coins value={reward.coins} sign="+" size={15} />
                   <Text style={{ fontFamily: font.num, fontSize: 14, color: color.accent }}>{`+${reward.xp} EXP`}</Text>
                 </View>
               ) : null}
               {error ? <Text style={{ fontFamily: font.body, fontSize: 13, color: color.dangerSoft }}>{t.did.failed}</Text> : null}
+              {lateErr ? <Text style={{ fontFamily: font.body, fontSize: 13, color: color.dangerSoft }}>{lateErr}</Text> : null}
               <SysButton label={busy ? t.did.saving : t.did.save} onPress={save} disabled={busy} />
             </>
           )}
