@@ -935,7 +935,7 @@ export default function Settings({ user, player, synced, onTour, openSection, on
 
       <GroupLabel text={t.settings.groups.more} />
       <Section title={t.explain.section} sub={t.explain.sectionSub} {...fold("s14")}>
-        {onTour ? <SysButton label={t.tour.open} onPress={onTour} /> : null}
+        {onTour ? <SysButton label={t.tour.start} onPress={onTour} /> : null}
         <Glossary />
       </Section>
       <Section title={t.settings.history} {...fold("s15")}>

@@ -14,6 +14,7 @@ import QuestsToggle from "./QuestsToggle";
 import { doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import SwipeBack from "./SwipeBack";
+import SkillLink from "./SkillLink";
 
 // "A bit every morning": a card on Quests until noon that opens this course (players.morningCourses).
 function MorningToggle({ user, player, id }) {
@@ -57,6 +58,7 @@ export default function Course({ user, player = null, course, onClose }) {
           <Text accessibilityRole="header" style={{ textAlign: "center", fontFamily: font.bold, fontSize: 26, color: "#FFFFFF" }}>{fill(t.course.title, { name: course.name })}</Text>
           <Text style={{ textAlign: "center", fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{t.course.how}</Text>
           {course.skill ? <QuestsToggle user={user} player={player} skill={course.skill} /> : null}
+          {course.skill ? <SkillLink skill={course.skill} from={{ tab: "learn", course: course.id }} style={{ alignSelf: "center" }} /> : null}
           {player ? <MorningToggle user={user} player={player} id={course.id} /> : null}
 
           <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>

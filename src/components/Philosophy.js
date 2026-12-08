@@ -16,6 +16,7 @@ import { Combo, ComboList, OwnLesson, OwnList, PathHome, PathLesson, PathList, T
 import { comboById, pathById } from "../game/philo/path";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
+import SkillLink from "./SkillLink";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const readSet = (player, school) => {
@@ -370,6 +371,7 @@ export default function Philosophy({ user, player, onClose, start, onFlashcards 
               <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{`‹ ${backLabel}`}</Text>
             </Pressable>
             <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 26, lineHeight: 32, color: "#FFFFFF" }}>{title}</Text>
+            {top.kind === "home" ? <SkillLink skill="philosophy" from={{ tab: "learn" }} style={{ marginTop: -8 }} /> : null}
             {top.kind === "home" ? <Home user={user} player={player} go={go} onFlashcards={onFlashcards} /> : null}
             {top.kind === "problem" ? <Problem player={player} id={top.id} go={go} /> : null}
             {top.kind === "school" ? <School player={player} id={top.id} go={go} /> : null}

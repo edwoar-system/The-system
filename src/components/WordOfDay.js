@@ -13,6 +13,7 @@ import { Frame, Label, SysButton } from "./sys";
 import SwipeBack from "./SwipeBack";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
+import SkillLink from "./SkillLink";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
@@ -69,6 +70,7 @@ export default function WordOfDay({ user, player, onClose }) {
             </Pressable>
             <Label tone={color.hi}>{t.words.title}</Label>
             <WordCard w={w} />
+            <SkillLink skill="newwords" from={{ tab: "learn" }} />
             <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{fill(t.words.origin, { origin: w.origin })}</Text>
             <View style={{ gap: 8 }}>
               <Label tone={color.hi}>{t.words.examples}</Label>

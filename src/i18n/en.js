@@ -41,12 +41,14 @@ export default {
     "auth/too-many-requests": "Too many tries. Wait a few minutes and try again.",
   },
   tabs: { status: "Status", quests: "Quests", skills: "Skills", learn: "Learn", friends: "Friends", settings: "Settings" },
+  skillLink: { open: "{name}: ranks, quests and your log ›" },
   tour: {
     next: "Next",
     back: "Back",
     skip: "Skip the tour",
     done: "Start playing",
     open: "How The System works",
+    start: "Take the tour",
     openSub: "A short tour of where everything is, and why.",
     steps: {
       hello: { kicker: "[ THE SYSTEM ]", title: "Your days, played as a game.", lines: ["You do real things: training, studying, sleeping on time. The System turns them into quests, EXP, coins and levels.", "It looks like a lot. You only need one screen to start: the quests. The rest is there when you want it."], why: "Six tabs at the bottom. This tour takes one minute." },
