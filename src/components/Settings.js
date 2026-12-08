@@ -1,6 +1,6 @@
 // Settings tab: profile, Tune the System (questionnaire), quotes, the System settings, reminders, quest history and the account.
 import { VOICE_MAX_LINES, myLines, ownLines, pickedIds } from "../game/voice";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Image, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import * as Updates from "expo-updates";
 import { sendPasswordResetEmail, signOut } from "firebase/auth";
@@ -624,6 +624,12 @@ function Tester({ user, player }) {
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
   const [msg, setMsg] = useState(null);
+  // How big your player file is (every save sends it back to the phone), and its three biggest parts.
+  const size = useMemo(() => {
+    const kb = (v) => Math.round((JSON.stringify(v ?? null)?.length ?? 0) / 102.4) / 10;
+    const parts = Object.entries(player ?? {}).map(([k, v]) => [k, kb(v)]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    return { kb: kb(player), parts: parts.map(([k, n]) => `${k} ${n} KB`).join(", ") };
+  }, [player]);
   async function run(fn, done) {
     setBusy(true);
     setMsg(null);
@@ -636,6 +642,7 @@ function Tester({ user, player }) {
       <Button kind={sure ? undefined : "text"} label={sure ? t.tester.resetSure : t.tester.reset} disabled={busy}
         onPress={() => (sure ? run(() => testerReset(user.uid, player), t.tester.resetDone) : setSure(true))} />
       {msg ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.muted }}>{msg}</Text> : null}
+      <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{fill(t.tester.size, size)}</Text>
     </View>
   );
 }

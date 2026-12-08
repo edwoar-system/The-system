@@ -3576,6 +3576,7 @@ export default {
     resetSure: "Tap again: wipe this account's progress",
     resetDone: "Progress wiped. You're a new player again.",
     failed: "That didn't work. Check the connection and try again.",
+    size: "Player file: about {kb} KB (Firestore's limit is 1,024 KB). Biggest parts: {parts}.",
   },
   soon: {
     shop: "The shop opens together with app blocking.",
