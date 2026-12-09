@@ -89,10 +89,16 @@ export const addCamReps = (uid, n) => update(uid, (p) => (p.penalty?.status === 
 export const dismissNotice = (uid) => update(uid, (p) => (p.notice ? { notice: { ...p.notice, seen: true } } : null));
 export const setPenaltySeverity = (uid, s) => update(uid, () => ({ penaltySeverity: s, penaltySeverityNext: null, penaltySeverityFrom: null }));
 
-// After setup: the new severity starts tomorrow.
+// After setup: a harder or lighter zone starts tomorrow. Off is the exception: the Penalty Zone is optional, so turning
+// it off works right away and also lets you out of a zone you're in.
 export const scheduleSeverity = (uid, s) => update(uid, (player) => {
   const today = todayKey();
   const now = severityFor(player, today);
+  if (s === "off") {
+    const p = player.penalty;
+    return { penaltySeverity: "off", penaltySeverityNext: null, penaltySeverityFrom: null,
+      ...(p?.status === "active" ? { penalty: { ...p, status: "served", seen: true }, blocking: { penaltyLock: null } } : {}) };
+  }
   if (s === now) return { penaltySeverity: now, penaltySeverityNext: null, penaltySeverityFrom: null };
   const d = new Date();
   d.setDate(d.getDate() + 1);

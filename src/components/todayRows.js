@@ -11,6 +11,7 @@ export function exLine(id, n) {
   const e = exerciseById[id];
   const name = e?.name ?? id;
   if (typeof n === "number") return `${name} ×${n}`;
+  if (Array.isArray(n?.rs)) return `${name} ${n.rs.join(", ")}${e?.unit === "secs" ? " s" : ""}`;
   return n?.r ? `${name} ${n.s}×${n.r}${e?.unit === "secs" ? " s" : ""}` : `${name} ×${n?.s ?? 1}`;
 }
 

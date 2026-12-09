@@ -102,11 +102,26 @@ export function exercisesFor(skill, all) {
 }
 
 // Rough minutes from logged sets: about 3 s a rep (or the hold's seconds) plus a minute of rest per set.
+// ex: { id: { sets, reps, each? } } (each: reps per set when they differ, e.g. [12, 10, 8]).
 export function setsMinutes(ex) {
   const s = Object.entries(ex).reduce((n, [id, v]) => {
     const e = exerciseById[id];
-    const per = e?.unit === "secs" ? (v.reps || e?.reps || 20) : (v.reps || e?.reps || 10) * 3;
-    return n + (v.sets ?? 0) * (per + 60);
+    const def = e?.unit === "secs" ? 20 : 10;
+    const list = setReps(v, e?.reps || def);
+    return n + list.reduce((a, r) => a + (e?.unit === "secs" ? r : r * 3) + 60, 0);
   }, 0);
   return Math.max(1, Math.round(s / 60));
 }
+// The reps of each set: [12, 10, 8].
+export function setReps(v, def = 10) {
+  const n = Math.max(0, v?.sets ?? 0);
+  return Array.from({ length: n }, (_, i) => Number(v?.each?.[i]) || v?.reps || def);
+}
+// What's saved on the day: { s, r, rs? } (r: the average, for older readers; rs only when the sets differ).
+export function exSaved(v, def = 10) {
+  const list = setReps(v, def);
+  const r = list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : 0;
+  return { s: list.length, r: r || null, ...(new Set(list).size > 1 ? { rs: list } : {}) };
+}
+// Back from the saved form to the sheet's form.
+export const exFromSaved = (x) => ({ sets: x?.s ?? 0, reps: x?.r ?? 0, ...(Array.isArray(x?.rs) ? { each: x.rs } : {}) });

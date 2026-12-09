@@ -4,6 +4,7 @@ import { weekToday } from "../game/week";
 import { comebackFor, comebackQuest } from "../game/comeback";
 import { db } from "./firebase";
 import { GOALS_MAX, cleanGoals } from "./dayGoals";
+import { exFromSaved, setsMinutes } from "../game/routines";
 import { allMainsBonus, levelFromXp, questCoins, questXp } from "../game/economy";
 import { QUESTS, SIDE_BONUS, pickMainQuests, pickSideQuest, questById, todayKey, widenBy } from "../game/quests";
 import { PROGRAM_DONE_BONUS, dueSessions, programById, programQuest, weekKey } from "../game/programs";
@@ -523,6 +524,16 @@ function philoProgress(player, school, n) {
   return { philosophy: { ...(player.philosophy ?? {}), [school]: next }, philoRead: { ...(player.philoRead ?? {}), [school]: read } };
 }
 
+// The minutes of work in logged sets ({ id: { s, r, rs } }), with silly numbers capped.
+function workMinutes(ex) {
+  const clean = Object.fromEntries(Object.entries(ex ?? {}).slice(0, 20).map(([id, x]) => {
+    const v = exFromSaved(x);
+    const cap = (n) => Math.max(0, Math.min(500, Number(n) || 0));
+    return [id, { sets: Math.min(20, cap(v.sets)), reps: cap(v.reps), ...(v.each ? { each: v.each.slice(0, 20).map(cap) } : {}) }];
+  }));
+  return Object.keys(clean).length ? Math.min(240, setsMinutes(clean)) : 0;
+}
+
 export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
   const ref = doc(db, "players", uid);
   const logRef = doc(collection(db, "players", uid, "log"));
@@ -617,13 +628,17 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
     }
 
     const times = day.typeCounts[q.type] ?? 0;
+    // Sets and reps you logged pay for the work they are, even when the time you picked was shorter (more sets or reps
+    // = more coins and EXP; game/routines.js setsMinutes).
+    const work = slot === "did" && opts.ex && !opts.penalty ? workMinutes(opts.ex) : 0;
+    const pay = work > q.minutes ? { ...q, minutes: work } : q;
     // Trial parts pay EXP but no coins: the rank is the reward, and a high placement shouldn't flood you with coins.
     // The tiny version (2-minute rule) counts as done, so the habit and streak live, but pays less.
     const tinyF = opts.tiny ? (smallOn(player, day) ? SMALL_FACTOR : TINY_FACTOR) : 1;
     // A stand-in pays nothing itself: the session it stands for was paid when you logged it.
-    const coins = slot === "trial" || standIn || opts.penalty ? 0 : Math.round(questCoins({ ...q, timesAlreadyToday: times, mountain: mountainFactor(player.profile, q.type) }) * tinyF);
+    const coins = slot === "trial" || standIn || opts.penalty ? 0 : Math.round(questCoins({ ...pay, timesAlreadyToday: times, mountain: mountainFactor(player.profile, q.type) }) * tinyF);
     // Status effects (hydrated, well-rested, bad sleep…) move EXP by up to 15%.
-    const xp = standIn ? 0 : Math.round(questXp({ ...q, timesAlreadyToday: times }) * effectFactor(player) * tinyF);
+    const xp = standIn ? 0 : Math.round(questXp({ ...pay, timesAlreadyToday: times }) * effectFactor(player) * tinyF);
     if (!standIn) day.typeCounts[q.type] = times + 1;
     if (slot === "main") day.mainCoins += coins;
 

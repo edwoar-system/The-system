@@ -10,7 +10,7 @@ export const PENALTY = {
   deadlineHour: 24, // midnight
   hours: 24, // how long the zone lasts if you don't redeem yourself
   morningHour: 7,
-  defaultSeverity: "normal",
+  defaultSeverity: "off", // optional: you turn it on yourself (setup or Settings)
 };
 
 // off: no Penalty Zone at all (missed quests just stay missed). For people who want the quests without the pressure.

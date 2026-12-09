@@ -6,7 +6,7 @@ import { DID_LEVELS, DID_ORDER, OWN_SKILLS, STAND_IN_MAX, cleanOwn, didId, didQu
 import { EVERYDAY, activityById, searchDid } from "../game/activities";
 import { skillAliases } from "../game/custom";
 import { EXERCISES, exerciseById } from "../game/gym";
-import { exercisesFor, setsMinutes, setsMuscles } from "../game/routines";
+import { exSaved, exercisesFor, setReps, setsMinutes, setsMuscles } from "../game/routines";
 import { byName, skillById } from "../game/guild";
 import { questCoins, questXp } from "../game/economy";
 import { LATE_MAX, completeQuest, currentDay, getQuest, logYesterday } from "../lib/day";
@@ -50,7 +50,20 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
   const picked = Object.entries(ex).filter(([, v]) => v.sets > 0);
   const minutes = Math.min(240, Math.round(Number(typedMin)) || chipMin || (movesMin || (picked.length ? setsMinutes(ex) : DID_LEVELS[level].def)));
   const setMinutes = (m) => { setChipMin(m); setTypedMin(""); };
-  const addSet = (e) => setEx((x) => ({ ...x, [e.id]: { sets: (x[e.id]?.sets ?? 0) + 1, reps: x[e.id]?.reps ?? e.reps } }));
+  // A new set starts with the reps of the set before it; each set's reps can then be changed on its own.
+  const addSet = (e) => setEx((x) => withSets(x, e.id, (x[e.id]?.sets ?? 0) + 1, e.reps));
+  const withSets = (x, id, n, def) => {
+    const v = x[id] ?? { sets: 0, reps: def };
+    const list = setReps(v, def ?? 10);
+    const each = Array.from({ length: Math.max(0, n) }, (_, i) => list[i] ?? list[list.length - 1] ?? v.reps ?? def);
+    return { ...x, [id]: { ...v, sets: Math.max(0, n), each } };
+  };
+  const setOneRep = (id, i, r) => setEx((x) => {
+    const v = x[id];
+    const each = setReps(v, exerciseById[id]?.reps ?? 10);
+    each[i] = Number(String(r).replace(/[^0-9]/g, "").slice(0, 4)) || 0;
+    return { ...x, [id]: { ...v, each } };
+  });
   const clearEx = (id) => setEx((x) => { const { [id]: _gone, ...rest } = x; return rest; });
   const [q, setQ] = useState("");
   const [note, setNote] = useState("");
@@ -65,7 +78,9 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
   const day = currentDay(player, user.uid);
   const open = skill && level !== "play" && !late ? openQuestFor(day, skill, (id) => getQuest(id, player)) : null;
   const preview = skill ? didQuest(didId(skill, level, minutes, act?.id)) : null;
-  const reward = preview ? { coins: questCoins(preview), xp: questXp(preview) } : null;
+  // More sets or reps pay more, even past the time you picked (lib/day.js does the same).
+  const pay = preview && picked.length ? { ...preview, minutes: Math.max(preview.minutes, Math.min(240, setsMinutes(ex))) } : preview;
+  const reward = pay ? { coins: questCoins(pay), xp: questXp(pay) } : null;
 
   function pickLevel(l) { setLevel(l); setChipMin(null); }
   // An activity brings its skill, usual level and length; an exercise brings its skill and a first set.
@@ -100,7 +115,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
     }
     const id = open ? open.id : didId(skill, level, minutes, act?.id);
     const sets = Object.fromEntries(picked.map(([id, v]) => [id, v.sets]));
-    const logged = Object.fromEntries(picked.map(([id, v]) => [id, { s: v.sets, r: v.reps || null }]));
+    const logged = Object.fromEntries(picked.map(([id, v]) => [id, exSaved(v, exerciseById[id]?.reps ?? 10)]));
     const gym = picked.length ? { gym: { muscles: setsMuscles(sets), minutes } } : {};
     try {
       const mv = Object.keys(moves).length ? { moves } : {};
@@ -262,19 +277,28 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
                   {picked.map(([id, v]) => {
                     const e = exerciseById[id];
                     const secs = e?.unit === "secs";
+                    const list = setReps(v, e?.reps ?? 10);
                     return (
-                      <View key={id} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4, borderTopWidth: 1, borderTopColor: color.line }}>
-                        <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{e?.name ?? id}</Text>
-                        <Pressable accessibilityRole="button" accessibilityLabel={t.did.lessSets} onPress={() => setEx((x) => ({ ...x, [id]: { ...v, sets: Math.max(0, v.sets - 1) } }))} style={{ width: 36, height: 40, alignItems: "center", justifyContent: "center" }}>
-                          <Text style={{ fontFamily: font.bold, fontSize: 18, color: color.muted }}>−</Text>
-                        </Pressable>
-                        <Text style={{ fontFamily: font.num, fontSize: 15, color: color.purple }}>{fill(v.sets === 1 ? t.did.setsOne : t.did.setsN, { n: v.sets })}</Text>
-                        <Pressable accessibilityRole="button" accessibilityLabel={t.did.moreSets} onPress={() => setEx((x) => ({ ...x, [id]: { ...v, sets: v.sets + 1 } }))} style={{ width: 36, height: 40, alignItems: "center", justifyContent: "center" }}>
-                          <Text style={{ fontFamily: font.bold, fontSize: 18, color: color.muted }}>+</Text>
-                        </Pressable>
-                        <TextInput value={String(v.reps ?? "")} onChangeText={(r) => setEx((x) => ({ ...x, [id]: { ...v, reps: Number(r.replace(/[^0-9]/g, "").slice(0, 4)) || 0 } }))} keyboardType="number-pad" accessibilityLabel={secs ? t.did.secsPerSet : t.did.repsPerSet}
-                          style={{ width: 56, minHeight: 40, textAlign: "center", fontFamily: font.num, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
-                        <Text style={{ width: 34, fontFamily: font.body, fontSize: 12, color: color.muted }}>{secs ? t.did.secs : t.did.reps}</Text>
+                      <View key={id} style={{ gap: 6, paddingVertical: 6, borderTopWidth: 1, borderTopColor: color.line }}>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                          <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{e?.name ?? id}</Text>
+                          <Pressable accessibilityRole="button" accessibilityLabel={t.did.lessSets} onPress={() => setEx((x) => withSets(x, id, v.sets - 1, e?.reps))} style={{ width: 36, height: 40, alignItems: "center", justifyContent: "center" }}>
+                            <Text style={{ fontFamily: font.bold, fontSize: 18, color: color.muted }}>−</Text>
+                          </Pressable>
+                          <Text style={{ fontFamily: font.num, fontSize: 15, color: color.purple }}>{fill(v.sets === 1 ? t.did.setsOne : t.did.setsN, { n: v.sets })}</Text>
+                          <Pressable accessibilityRole="button" accessibilityLabel={t.did.moreSets} onPress={() => setEx((x) => withSets(x, id, v.sets + 1, e?.reps))} style={{ width: 36, height: 40, alignItems: "center", justifyContent: "center" }}>
+                            <Text style={{ fontFamily: font.bold, fontSize: 18, color: color.muted }}>+</Text>
+                          </Pressable>
+                        </View>
+                        {/* Each set's reps (or seconds) on its own: the second set can be lower than the first. */}
+                        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+                          <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{secs ? t.did.secsPerSet : t.did.repsPerSet}</Text>
+                          {list.map((r, i) => (
+                            <TextInput key={i} value={r ? String(r) : ""} onChangeText={(x) => setOneRep(id, i, x)} keyboardType="number-pad" selectTextOnFocus
+                              accessibilityLabel={fill(t.did.setN, { i: i + 1 })}
+                              style={{ width: 48, minHeight: 40, textAlign: "center", fontFamily: font.num, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                          ))}
+                        </View>
                       </View>
                     );
                   })}
