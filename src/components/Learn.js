@@ -26,6 +26,9 @@ import { EXERCISES } from "../game/gym";
 import { SCHOOLS } from "../game/philo";
 import QuotePage from "./QuotePage";
 import { Frame, Glow, Label, SysButton } from "./sys";
+import { learnDefaults, splitRooms } from "../game/rooms";
+import { interestSkills } from "../game/profile";
+import { useRooms } from "../lib/rooms";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 import SwipeBack from "./SwipeBack";
@@ -221,6 +224,7 @@ function SkillsPage({ onClose, onOpenSkill }) {
 }
 
 export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCourse, onCourseFocusDone }) {
+  const { used, mark } = useRooms("learn"); // what you opened lately is big, the rest small (game/rooms.js)
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState("");
@@ -278,6 +282,8 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
     { id: "skills", go: () => setPage({ kind: "skills" }), n: Object.keys(skillById).length },
     { id: "words", go: () => setPage({ kind: "words" }), n: TERMS.length },
   ];
+  const shelfById = Object.fromEntries(shelves.map((x) => [x.id, x]));
+  const rooms = splitRooms(shelves.map((x) => x.id), used, Date.now(), learnDefaults([...(interestSkills(player.profile ?? {}) ?? [])]));
 
   return (
     <View style={{ flex: 1, backgroundColor: color.bg }}>
@@ -320,8 +326,8 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
           </Frame>
         ) : null}
 
-        {!needle ? shelves.map((s) => (
-          <Pressable key={s.id} accessibilityRole="button" onPress={s.go} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
+        {!needle ? rooms.big.map((id) => shelfById[id]).map((s) => (
+          <Pressable key={s.id} accessibilityRole="button" onPress={() => { mark(s.id); s.go(); }} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
             <Frame cut={14} contentStyle={{ padding: 16, gap: 4 }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
                 <Text style={{ fontFamily: font.bold, fontSize: 18, color: "#FFFFFF" }}>{t.learn.shelves[s.id].title}</Text>
@@ -331,6 +337,20 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
             </Frame>
           </Pressable>
         )) : null}
+        {/* The rest, small: one tap away, and opening one makes it one of yours (big). */}
+        {!needle && rooms.small.length ? (
+          <View style={{ gap: 8, marginTop: 6 }}>
+            <Label tone={color.muted}>{t.learn.moreRooms}</Label>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {rooms.small.map((id) => shelfById[id]).map((s) => (
+                <Pressable key={s.id} accessibilityRole="button" onPress={() => { mark(s.id); s.go(); }}
+                  style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.24)", backgroundColor: pressed ? "rgba(159,203,255,0.12)" : "transparent" })}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.text }}>{t.learn.shelves[s.id].title}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ) : null}
       </ScrollView>
 
       {page?.kind === "quotes" ? <QuoteLibrary mine={player.profile?.schools ?? []} favs={favs} onStar={star} onClose={() => setPage(null)} /> : null}

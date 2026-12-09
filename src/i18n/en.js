@@ -269,6 +269,8 @@ export default {
     tooSoon: "Not yet: the time isn't up.",
   },
   skills: {
+    gymSmall: "Gym ›",
+    gymSmallSub: "Splits, workouts, exercises",
     about: "ABOUT THIS SKILL",
     aboutStart: "How to start",
     aboutTips: "Tips",
@@ -2269,6 +2271,7 @@ export default {
     noSwap: "No swaps in Hard mode.",
   },
   learn: {
+    moreRooms: "MORE",
     title: "Learn",
     sub: "Everything to read, in one place.",
     searchPh: "Search anything",

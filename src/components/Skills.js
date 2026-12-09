@@ -127,6 +127,7 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
     setOpen(pick.id);
   }
 
+  const usesGym = !!(player.gym?.days?.length || player.gym?.mode === "free" || Object.keys(player.gymHist ?? {}).length || (player.profile?.picked ?? []).includes("gym"));
   return (
     <View style={{ flex: 1, backgroundColor: color.bg }}>
       {/* While you type, the page keeps room below the search box so it never slides under the keyboard. */}
@@ -142,8 +143,15 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
           <Text style={{ fontFamily: font.body, fontSize: 14, color: color.muted, textAlign: "center" }}>{t.skills.sub}</Text>
         </View>
 
-        {/* The gym: today's session, your workouts, the exercise bank (components/GymHub.js). */}
-        <GymCard user={user} player={player} onPress={() => { tapFeel(); setGymOpen(true); }} />
+        {/* The gym: today's session, your workouts, the exercise bank (components/GymHub.js). Big only when you use it
+            (a split, gym history or the gym skill); otherwise one small line, still one tap away (game/rooms.js idea). */}
+        {usesGym ? <GymCard user={user} player={player} onPress={() => { tapFeel(); setGymOpen(true); }} /> : (
+          <Pressable accessibilityRole="button" onPress={() => { tapFeel(); setGymOpen(true); }}
+            style={({ pressed }) => ({ minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, borderWidth: 1, borderColor: "rgba(159,203,255,0.24)", backgroundColor: pressed ? "rgba(159,203,255,0.1)" : "transparent" })}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.text }}>{t.skills.gymSmall}</Text>
+            <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.skills.gymSmallSub}</Text>
+          </Pressable>
+        )}
         {/* Your skills first: what you open most. Programs, challenges and the rest below. */}
         <Frame kind="premium" cut={16} style={{ marginTop: 12 }} contentStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 }}>
           <Label tone={color.hi}>{t.skills.yours}</Label>
