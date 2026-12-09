@@ -4,7 +4,7 @@ import { weekToday } from "../game/week";
 import { comebackFor, comebackQuest } from "../game/comeback";
 import { db } from "./firebase";
 import { GOALS_MAX, cleanGoals } from "./dayGoals";
-import { exFromSaved, setsMinutes } from "../game/routines";
+import { effortMinutes, exFromSaved, setsMinutes } from "../game/routines";
 import { isReading, paceOf, readOf, slotsFor, smallRead } from "../game/pace";
 import { habitState, startHour } from "../game/rhythm";
 import { allMainsBonus, levelFromXp, questCoins, questXp } from "../game/economy";
@@ -536,13 +536,14 @@ function philoProgress(player, school, n) {
 }
 
 // The minutes of work in logged sets ({ id: { s, r, rs } }), with silly numbers capped.
-function workMinutes(ex) {
+function workMinutes(ex, player) {
   const clean = Object.fromEntries(Object.entries(ex ?? {}).slice(0, 20).map(([id, x]) => {
     const v = exFromSaved(x);
     const cap = (n) => Math.max(0, Math.min(500, Number(n) || 0));
     return [id, { sets: Math.min(20, cap(v.sets)), reps: cap(v.reps), ...(v.each ? { each: v.each.slice(0, 20).map(cap) } : {}) }];
   }));
-  return Object.keys(clean).length ? Math.min(240, setsMinutes(clean)) : 0;
+  // Time of the sets or the effort of the reps (game/routines.js effortMinutes), whichever is more.
+  return Object.keys(clean).length ? Math.min(240, Math.max(setsMinutes(clean), effortMinutes(clean, player))) : 0;
 }
 
 export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
@@ -641,7 +642,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
     const times = day.typeCounts[q.type] ?? 0;
     // Sets and reps you logged pay for the work they are, even when the time you picked was shorter (more sets or reps
     // = more coins and EXP; game/routines.js setsMinutes).
-    const work = slot === "did" && opts.ex && !opts.penalty ? workMinutes(opts.ex) : 0;
+    const work = slot === "did" && opts.ex && !opts.penalty ? workMinutes(opts.ex, player) : 0;
     const pay = work > q.minutes ? { ...q, minutes: work } : q;
     // Trial parts pay EXP but no coins: the rank is the reward, and a high placement shouldn't flood you with coins.
     // The tiny version (2-minute rule) counts as done, so the habit and streak live, but pays less.

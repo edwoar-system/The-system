@@ -6,7 +6,7 @@ import { DID_LEVELS, DID_ORDER, OWN_SKILLS, STAND_IN_MAX, cleanOwn, didId, didQu
 import { EVERYDAY, activityById, searchDid } from "../game/activities";
 import { skillAliases } from "../game/custom";
 import { EXERCISES, exerciseById } from "../game/gym";
-import { exSaved, exercisesFor, setReps, setsMinutes, setsMuscles } from "../game/routines";
+import { effortMinutes, exSaved, exercisesFor, setReps, setsMinutes, setsMuscles } from "../game/routines";
 import { byName, skillById } from "../game/guild";
 import { questCoins, questXp } from "../game/economy";
 import { LATE_MAX, completeQuest, currentDay, getQuest, logYesterday } from "../lib/day";
@@ -79,7 +79,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
   const open = skill && level !== "play" && !late ? openQuestFor(day, skill, (id) => getQuest(id, player)) : null;
   const preview = skill ? didQuest(didId(skill, level, minutes, act?.id)) : null;
   // More sets or reps pay more, even past the time you picked (lib/day.js does the same).
-  const pay = preview && picked.length ? { ...preview, minutes: Math.max(preview.minutes, Math.min(240, setsMinutes(ex))) } : preview;
+  const pay = preview && picked.length ? { ...preview, minutes: Math.max(preview.minutes, Math.min(240, Math.max(setsMinutes(ex), effortMinutes(ex, player)))) } : preview;
   const reward = pay ? { coins: questCoins(pay), xp: questXp(pay) } : null;
 
   function pickLevel(l) { setLevel(l); setChipMin(null); }

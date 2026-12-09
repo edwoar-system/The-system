@@ -123,5 +123,24 @@ export function exSaved(v, def = 10) {
   const r = list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : 0;
   return { s: list.length, r: r || null, ...(new Set(list).size > 1 ? { rs: list } : {}) };
 }
+// Reps are worth as much as minutes: 20 fingertip push-ups in 2 minutes are hard work. Each set is worth
+// 1 + 8 × (how close it was to your max)^1.5 minutes of effort (a max set ≈ 9 minutes, an easy half set ≈ 4).
+// Your max: what you told the System (maxes[skill]) or the camera saw (camMax), for the skill's own exercise;
+// otherwise twice the exercise's usual set (fingertip push-ups: 5 → 10, pull-ups: 8 → 16). Holds the same in seconds.
+export const MAX_OF = { pushup: "pushups", pullup: "pullups", dips: "dips", bwSquat: "squats", deadHang: "grip", plank: "core" };
+export function refMax(id, player) {
+  const e = exerciseById[id];
+  const said = MAX_OF[id] ? Number(player?.maxes?.[MAX_OF[id]]) || 0 : 0;
+  const seen = Number(player?.camMax?.[id]?.n) || 0;
+  const own = Math.max(said, seen);
+  return own > 0 ? own : Math.max(e?.unit === "secs" ? 30 : 6, (e?.reps || 10) * 2);
+}
+export function effortMinutes(ex, player = null) {
+  const m = Object.entries(ex).reduce((n, [id, v]) => {
+    const ref = refMax(id, player);
+    return n + setReps(v, exerciseById[id]?.reps || 10).reduce((a, r) => a + (r > 0 ? 1 + 8 * Math.min(1.3, r / ref) ** 1.5 : 0), 0);
+  }, 0);
+  return Math.round(m);
+}
 // Back from the saved form to the sheet's form.
 export const exFromSaved = (x) => ({ sets: x?.s ?? 0, reps: x?.r ?? 0, ...(Array.isArray(x?.rs) ? { each: x.rs } : {}) });
