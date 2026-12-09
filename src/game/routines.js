@@ -138,7 +138,7 @@ export function refMax(id, player) {
 export function effortMinutes(ex, player = null) {
   const m = Object.entries(ex).reduce((n, [id, v]) => {
     const ref = refMax(id, player);
-    return n + setReps(v, exerciseById[id]?.reps || 10).reduce((a, r) => a + (r > 0 ? 1 + 8 * Math.min(1.3, r / ref) ** 1.5 : 0), 0);
+    return n + setReps(v, exerciseById[id]?.reps || 10).reduce((a, r) => a + (r > 0 ? 2 + 10 * Math.min(1.3, r / ref) ** 1.5 : 0), 0);
   }, 0);
   return Math.round(m);
 }
