@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Pressable, Text, View, Platform } from "react-native";
 import Svg, { Circle, Path, Polygon } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -61,7 +61,7 @@ const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc
 // The shop will open from your coins (it comes with app blocking), so friends take its place in the bar.
 const TABS = ["status", "quests", "skills", "learn", "friends", "settings"];
 
-function TabIcon({ id, active, c }) {
+const TabIcon = memo(function TabIcon({ id, active, c }) {
   const p = { fill: active ? "rgba(159,203,255,0.25)" : "none", stroke: c, strokeWidth: 1.6 };
   return (
     <Svg width={24} height={24} viewBox="0 0 24 24">
@@ -90,7 +90,7 @@ function TabIcon({ id, active, c }) {
       ) : null}
     </Svg>
   );
-}
+});
 
 // App time from the shop: how much is left, on every tab.
 function AppTimeBanner({ appTime }) {
@@ -129,6 +129,15 @@ function BackPill({ place, onPress }) {
 
 // Logged-in app: one live player document shared by all tabs, with the System tab bar.
 // Your skin from the shop colours the whole app (frames, buttons, glow, the tab bar).
+// A hidden tab skips the redraws its parent asks for (saves, timers): it catches up the moment you open it again, and
+// only if something it shows changed (deps: the player and the focus values). The same element back = no redraw.
+const Frozen = memo(function Frozen({ deps, children }) {
+  const last = useRef(null);
+  const same = last.current && last.current.deps.length === deps.length && last.current.deps.every((d, i) => d === deps[i]);
+  if (!same) last.current = { deps, el: children };
+  return last.current.el;
+}, (prev, next) => !next.active);
+
 export default function Shell({ user }) {
   const state = usePlayer(user.uid);
   const skin = state.player?.skin;
@@ -151,7 +160,16 @@ function ShellBody({ user, state }) {
   const [gymFocus, setGymFocus] = useState(false); // open the gym in the Skills tab
   // Where Back returns to after you got sent somewhere (a quest's skill page, a guild quest on the board...).
   const [trail, setTrail] = useState([]); // [{ tab, focus?, skillFocus? }]
-  const [navKey, setNavKey] = useState(0); // goes up on every move: the tab you land on starts fresh (no stale sheets)
+  // Tabs you've opened stay alive (hidden, frozen) so switching back is instant and keeps your scroll. alive = { tab: key }:
+  // a move from a link or the back pill (open) starts the tab you land on fresh and drops the others (no stale sheets);
+  // tapping the tab you're on starts only that one fresh. Friends isn't kept (its live listeners stop when you leave).
+  const navSeq = useRef(0);
+  const [alive, setAlive] = useState({ status: 0 });
+  const fresh = (id, only) => {
+    navSeq.current += 1;
+    const k = navSeq.current;
+    setAlive((a) => (only ? { [id]: k } : { ...a, [id]: k }));
+  };
   const [settingsFocus, setSettingsFocus] = useState(null); // a Settings section to open
   const checking = useRef(false);
   const player = state.player;
@@ -197,7 +215,7 @@ function ShellBody({ user, state }) {
   const inPenalty = isInPenalty(player);
 
   const open = (place) => {
-    setNavKey((k) => k + 1);
+    fresh(place.tab ?? tab, true);
     // Leaving for another place closes the big sheets on top (blocking, shop, unlock), unless you go to one.
     setBlockingOpen(!!place.blocking);
     setShopOpen(!!place.shop);
@@ -318,30 +336,44 @@ function ShellBody({ user, state }) {
     else if (data.kind === "skill" && data.skill) goToRef.current({ tab: "skills", skillFocus: data.skill });
   }), [user.uid]);
 
-  return (
-    <View style={{ flex: 1, backgroundColor: color.bg }}>
-      {/* Swipe from the left edge = the back pill (when you came here from another tab). */}
-      <SwipeBack onBack={goBack} enabled={trail.length > 0 && !penaltyView}>
-        {/* key={tab}: a broken screen resets when you switch tabs. */}
-        <ErrorCatcher key={`${tab}:${navKey}`} place={tab} uid={user.uid} name={state.player?.name}>
-        {tab === "status" ? <Status user={user} {...state} onOpenQuests={() => goTo({ tab: "quests" })} onOpenSettings={() => goTo({ tab: "settings" })} /> : null}
-        {tab === "quests" ? (state.player ? <Quests user={user} player={state.player} focus={focus} onFocusDone={() => setFocus(null)}
+  // The screen of a tab (Status while your player is still loading).
+  const screen = (id) => {
+    switch (id) {
+      case "status": return <Status user={user} {...state} onOpenQuests={() => goTo({ tab: "quests" })} onOpenSettings={() => goTo({ tab: "settings" })} /> ;
+      case "quests": return (state.player ? <Quests user={user} player={state.player} focus={focus} onFocusDone={() => setFocus(null)}
           onOpenCourse={(id, sheet) => goTo({ tab: "learn", course: id }, { tab: "quests", focus: sheet ?? undefined })}
           onOpenSkill={(id, sheet) => goTo({ tab: "skills", skillFocus: id }, { tab: "quests", focus: sheet ?? undefined })}
-          onOpenAssess={() => goTo({ tab: "skills", assess: true })} /> : <Status user={user} {...state} />) : null}
-        {tab === "skills" ? (state.player ? <Skills user={user} player={state.player} focusSkill={skillFocus} onFocusDone={() => setSkillFocus(null)}
+          onOpenAssess={() => goTo({ tab: "skills", assess: true })} /> : <Status user={user} {...state} />) ;
+      case "skills": return (state.player ? <Skills user={user} player={state.player} focusSkill={skillFocus} onFocusDone={() => setSkillFocus(null)}
           openAssess={assessFocus} onAssessDone={() => setAssessFocus(false)}
           openGym={gymFocus} onGymDone={() => setGymFocus(false)}
           onGymQuest={(f) => goTo({ tab: "quests", focus: f }, { tab: "skills", gym: true })}
           onOpenCourse={(id, fromSkill) => goTo({ tab: "learn", course: id }, { tab: "skills", skillFocus: fromSkill ?? undefined })}
-          onGoToQuest={(f, fromSkill) => goTo({ tab: "quests", focus: f }, { tab: "skills", skillFocus: fromSkill ?? undefined })} /> : <Status user={user} {...state} />) : null}
-        {tab === "learn" ? (state.player ? <Learn user={user} player={state.player}
+          onGoToQuest={(f, fromSkill) => goTo({ tab: "quests", focus: f }, { tab: "skills", skillFocus: fromSkill ?? undefined })} /> : <Status user={user} {...state} />) ;
+      case "learn": return (state.player ? <Learn user={user} player={state.player}
           focusCourse={courseFocus} onCourseFocusDone={() => setCourseFocus(null)}
           onOpenSkill={(id) => goTo({ tab: "skills", skillFocus: id }, { tab: "learn" })}
-          onGoToQuest={(f) => goTo({ tab: "quests", focus: f }, { tab: "learn" })} /> : <Status user={user} {...state} />) : null}
-        {tab === "friends" ? (state.player ? <Friends user={user} player={state.player} /> : <Status user={user} {...state} />) : null}
-        {tab === "settings" ? (state.player ? <Settings user={user} player={state.player} synced={state.synced} onTour={() => setTourOpen(true)} openSection={settingsFocus} onSectionDone={() => setSettingsFocus(null)} /> : <Status user={user} {...state} />) : null}
-        </ErrorCatcher>
+          onGoToQuest={(f) => goTo({ tab: "quests", focus: f }, { tab: "learn" })} /> : <Status user={user} {...state} />) ;
+      case "friends": return (state.player ? <Friends user={user} player={state.player} /> : <Status user={user} {...state} />) ;
+      case "settings": return (state.player ? <Settings user={user} player={state.player} synced={state.synced} onTour={() => setTourOpen(true)} openSection={settingsFocus} onSectionDone={() => setSettingsFocus(null)} /> : <Status user={user} {...state} />) ;
+      default: return null;
+    }
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: color.bg }}>
+      {/* Swipe from the left edge = the back pill (when you came here from another tab). */}
+      <SwipeBack onBack={goBack} enabled={trail.length > 0 && !penaltyView}>
+        {/* One ErrorCatcher per tab: a broken screen resets when it starts fresh. */}
+        {TABS.filter((id) => id === tab || (id in alive && id !== "friends")).map((id) => (
+          <View key={`${id}:${alive[id] ?? 0}`} style={id === tab ? { flex: 1 } : { display: "none" }}>
+            <Frozen active={id === tab} deps={[state.player, state.error, state.synced, focus, skillFocus, assessFocus, gymFocus, courseFocus, settingsFocus, trail.length]}>
+              <ErrorCatcher place={id} uid={user.uid} name={state.player?.name}>
+                {screen(id)}
+              </ErrorCatcher>
+            </Frozen>
+          </View>
+        ))}
         {/* Coins at the top right of every tab but Status (which has its own Shop button); tap = the shop. */}
         {player && tab !== "status" && !penaltyView ? <CoinPill coins={player.coins ?? 0} top={insets.top + 10} /> : null}
         {activeAppTime(player) && !penaltyView ? <AppTimeBanner appTime={player.appTime} /> : null}
@@ -367,7 +399,7 @@ function ShellBody({ user, state }) {
           const active = tab === id;
           const c = active ? color.hi : color.muted;
           return (
-            <Pressable key={id} accessibilityRole="tab" accessibilityLabel={t.tabs[id]} accessibilityState={{ selected: active }} onPress={() => { setTrail([]); if (id === tab) setNavKey((k) => k + 1); setTab(id); }}
+            <Pressable key={id} accessibilityRole="tab" accessibilityLabel={t.tabs[id]} accessibilityState={{ selected: active }} onPress={() => { setTrail([]); if (id === tab) fresh(id, false); else setAlive((a) => (id in a ? a : { ...a, [id]: navSeq.current })); setTab(id); }}
               style={{ flex: 1, alignItems: "center", paddingTop: 10, paddingBottom: 4, gap: 4 }}>
               <View style={{ position: "absolute", top: -1, width: 28, height: 2, backgroundColor: active ? color.accent : "transparent" }} />
               <TabIcon id={id} active={active} c={c} />

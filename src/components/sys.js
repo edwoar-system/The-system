@@ -1,5 +1,5 @@
 // Building blocks for the System look (design v0.1): cut-corner frames, hexagons, the coin mark.
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Animated, Easing, Platform, Pressable, Text, View } from "react-native";
 import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from "react-native-svg";
 import { useTheme } from "../theme";
@@ -32,13 +32,7 @@ export const hexPoints = (w, h, i = 0) => {
 // Now card and the main quests: a heavier edge, an inner line and corner marks) or "quiet" (small side cards:
 // no frame at all, a flat dark panel with a thin rule on the left), so not every card looks the same.
 export function Frame({ children, cut = 14, kind = "plain", style, contentStyle, corners = false, tone }) {
-  const { color, shape = "chamfer" } = useTheme();
   const [size, setSize] = useState(null);
-  const fillId = useId("ff");
-  const edgeId = useId("fe");
-  const edge = tone ?? color.accent;
-  const hero = kind === "hero";
-  const line = size ? outline(shape, size.width, size.height, cut, hero ? 0.8 : 0.5) : null;
   if (kind === "quiet") {
     return (
       <View style={[{ backgroundColor: "rgba(9,16,32,0.62)", borderLeftWidth: 2, borderLeftColor: tone ?? "rgba(159,203,255,0.38)" }, style]}>
@@ -47,9 +41,23 @@ export function Frame({ children, cut = 14, kind = "plain", style, contentStyle,
     );
   }
   return (
-    <View style={style} onLayout={(e) => setSize(e.nativeEvent.layout)}>
-      {size ? (
-        <Svg pointerEvents="none" width={size.width} height={size.height} style={{ position: "absolute", left: 0, top: 0 }}>
+    <View style={style} onLayout={(e) => { const { width, height } = e.nativeEvent.layout; setSize((s) => (s && s.width === width && s.height === height ? s : { width, height })); }}>
+      {size ? <FrameArt w={size.width} h={size.height} cut={cut} kind={kind} corners={corners} tone={tone} /> : null}
+      <View style={contentStyle}>{children}</View>
+    </View>
+  );
+}
+
+// The frame's drawing on its own: it only redraws when the size, kind or theme changes, not with what's inside.
+const FrameArt = memo(function FrameArt({ w, h, cut, kind, corners, tone }) {
+  const { color, shape = "chamfer" } = useTheme();
+  const fillId = useId("ff");
+  const edgeId = useId("fe");
+  const edge = tone ?? color.accent;
+  const hero = kind === "hero";
+  const line = outline(shape, w, h, cut, hero ? 0.8 : 0.5);
+  return (
+        <Svg pointerEvents="none" width={w} height={h} style={{ position: "absolute", left: 0, top: 0 }}>
           <Defs>
             <LinearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor={color.panelTop} />
@@ -72,28 +80,25 @@ export function Frame({ children, cut = 14, kind = "plain", style, contentStyle,
             </LinearGradient>
           </Defs>
           <Polygon points={line.pts} fill={`url(#${fillId})`} stroke={`url(#${edgeId})`} strokeWidth={hero ? 1.6 : 1} />
-          {hero && size.width > 40 && size.height > 40 ? (
-            <Polygon points={outline(shape, size.width, size.height, Math.max(4, cut - 2), 5).pts} fill="none" stroke={edge} strokeOpacity={0.16} strokeWidth={1} />
+          {hero && w > 40 && h > 40 ? (
+            <Polygon points={outline(shape, w, h, Math.max(4, cut - 2), 5).pts} fill="none" stroke={edge} strokeOpacity={0.16} strokeWidth={1} />
           ) : null}
-          {shape === "double" && size.width > 24 && size.height > 24 ? (
-            <Polygon points={outline("double", size.width, size.height, cut, 4).pts} fill="none" stroke={edge} strokeOpacity={0.22} strokeWidth={1} />
+          {shape === "double" && w > 24 && h > 24 ? (
+            <Polygon points={outline("double", w, h, cut, 4).pts} fill="none" stroke={edge} strokeOpacity={0.22} strokeWidth={1} />
           ) : null}
-          <Path d={`M${line.from} 1.5 H${size.width - 2}`} stroke="#FFFFFF" strokeOpacity={0.16} strokeWidth={1} />
+          <Path d={`M${line.from} 1.5 H${w - 2}`} stroke="#FFFFFF" strokeOpacity={0.16} strokeWidth={1} />
           {shape === "bracket" ? (
-            <Path d={`M1 11 V1 H11 M${size.width - 11} 1 H${size.width - 1} V11 M${size.width - 1} ${size.height - 11} V${size.height - 1} H${size.width - 11} M11 ${size.height - 1} H1 V${size.height - 11}`}
+            <Path d={`M1 11 V1 H11 M${w - 11} 1 H${w - 1} V11 M${w - 1} ${h - 11} V${h - 1} H${w - 11} M11 ${h - 1} H1 V${h - 11}`}
               stroke={color.frame} strokeWidth={1.6} fill="none" />
           ) : corners || hero ? (
             <>
-              <Path d={`M${size.width - 12} 1 H${size.width - 1} V12`} stroke={color.frame} strokeWidth={2} fill="none" />
-              <Path d={`M1 ${size.height - 12} V${size.height - 1} H12`} stroke={color.frame} strokeWidth={2} fill="none" />
+              <Path d={`M${w - 12} 1 H${w - 1} V12`} stroke={color.frame} strokeWidth={2} fill="none" />
+              <Path d={`M1 ${h - 12} V${h - 1} H12`} stroke={color.frame} strokeWidth={2} fill="none" />
             </>
           ) : null}
         </Svg>
-      ) : null}
-      <View style={contentStyle}>{children}</View>
-    </View>
   );
-}
+});
 
 // The coin mark: an open hexagon like a C, with a diamond inside.
 export function CoinMark({ size = 16 }) {

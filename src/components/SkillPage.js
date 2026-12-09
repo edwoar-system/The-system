@@ -297,7 +297,8 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
             <Chevron c={color.muted} />
             <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.muted }}>{t.skills.back}</Text>
           </Pressable>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          {/* Room on the right for the coin pill that sits on top of every tab. */}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginRight: 84, flexShrink: 1 }}>
           <View style={{ paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1, borderColor: st.tone === "amber" ? "rgba(246,180,90,0.5)" : "rgba(159,203,255,0.35)", backgroundColor: st.tone === "amber" ? "rgba(246,180,90,0.08)" : "rgba(159,203,255,0.08)" }}>
             <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 1, color: stTone }}>{st.text}</Text>
           </View>
