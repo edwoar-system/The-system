@@ -2936,6 +2936,15 @@ export default {
     logged: "Evening journal",
     yesterday: "Last night you said: {text}",
   },
+  // The System learns your patterns (game/rhythm.js).
+  rhythm: {
+    habitTitle: "NEW HABIT",
+    habitLine: "{skill}: 14 of the last 21 days. It's a habit now.",
+    habitNext: "From here it's who you are. Keep the tiny version for bad days.",
+    habit: "A habit: {n} of the last 21 days.",
+    forming: "Becoming a habit: {n} of the last 21 days (14 makes it one).",
+    usual: "You usually start around {time}, so its quest goes there when you're free.",
+  },
   // Spread it out (components/Spread.js).
   spread: {
     button: "Spread it out",

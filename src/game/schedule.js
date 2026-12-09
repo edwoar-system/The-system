@@ -109,7 +109,18 @@ export function suggestTimes(quests, player, dateKey, nowHour = null) {
     quests = [...quests].sort((a, b) => (rank[a.difficulty] ?? 1) - (rank[b.difficulty] ?? 1));
   }
   const out = {};
-  quests.forEach((q) => {
+  // Your rhythm first (game/rhythm.js): a quest of a skill you usually do at a set hour goes there when it's free.
+  quests.filter((q) => q.usual != null).forEach((q) => {
+    const need = Math.max(10, q.minutes ?? 20) / 60;
+    const at = nowHour != null && q.usual < nowHour ? null : q.usual;
+    const k = at == null ? -1 : slots.findIndex((sl) => sl.start <= at && sl.end >= at + need);
+    if (k < 0) return;
+    const sl = slots[k];
+    out[q.id] = Math.round(at * 4) / 4;
+    // Cut the slot around it: the part before stays, the part after starts when this one ends.
+    slots.splice(k, 1, ...[{ ...sl, end: at }, { ...sl, start: at + need + 0.25 }].filter((x) => x.end - x.start > 0.15));
+  });
+  quests.filter((q) => !(q.id in out)).forEach((q) => {
     const need = Math.max(10, q.minutes ?? 20) / 60;
     const slot = slots.find((s) => s.end - s.start >= need);
     if (!slot) return;

@@ -26,6 +26,8 @@ import { PLAN_TIMES, WEEKDAYS } from "../game/weekplan";
 import { patchProfile, setWeekPlan } from "../lib/player";
 import GearAsk from "./GearAsk";
 import { adaptView, crowdRate } from "../game/adapt";
+import { habitState, usualHour } from "../game/rhythm";
+import { hhmm as hhmmH } from "../game/schedule";
 import { useCrowd } from "../lib/stats";
 import { weekBefore } from "../game/gymPlus";
 import { todayKey } from "../game/quests";
@@ -347,6 +349,13 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
               {`${fill(t.adapt.skillLine, { done: a.done, n: a.n })} ${pct < 5 ? t.adapt.skillSame : fill(a.f < 1 ? t.adapt.skillShorter : t.adapt.skillLonger, { pct })}`}
             </Text>
           );
+        })()}
+        {/* Habit and rhythm (game/rhythm.js): learned from the days and hours you train it. */}
+        {(() => {
+          const h = habitState(player.skills?.[id], dayNum());
+          const u = usualHour(player.skills?.[id]);
+          const lines = [h.state ? fill(t.rhythm[h.state], { n: h.n }) : null, u != null ? fill(t.rhythm.usual, { time: hhmmH(u) }) : null].filter(Boolean);
+          return lines.length ? <Text style={{ marginTop: 8, fontFamily: font.body, fontSize: 12, lineHeight: 17, color: h.state === "habit" ? color.accent : color.muted }}>{lines.join(" ")}</Text> : null;
         })()}
         <View style={{ marginTop: 14 }}><AboutSkill id={id} /></View>
         {/* The guide, and how this skill connects to others. */}

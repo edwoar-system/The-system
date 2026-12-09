@@ -27,6 +27,7 @@ import CheckIn from "./CheckIn";
 import GymSession from "./GymSession";
 import Schedule from "./Schedule";
 import { busyBlocks, hhmm, suggestTimes } from "../game/schedule";
+import { usualHour } from "../game/rhythm";
 import { SpreadCard, SpreadSheet } from "./Spread";
 import DidIt from "./DidIt";
 import Weather, { WeatherIcon } from "./Weather";
@@ -287,7 +288,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   const bedtime = day.date < todayKey() || nowD.getHours() + nowD.getMinutes() / 60 >= dayEndHour(player.profile);
   const [askMore, setAskMore] = useState(false);
   const extraCost = extraPrice(day, isHard(player));
-  const times = suggestTimes(day.mains.filter((m) => !m.done).map((m) => ({ id: m.id, minutes: getQuest(m.id)?.minutes, difficulty: getQuest(m.id)?.difficulty })), player, day.date, nowD.getHours() + nowD.getMinutes() / 60);
+  const times = suggestTimes(day.mains.filter((m) => !m.done).map((m) => { const q = getQuest(m.id); return { id: m.id, minutes: q?.minutes, difficulty: q?.difficulty, usual: q?.skill ? usualHour(player.skills?.[q.skill]) : null }; }), player, day.date, nowD.getHours() + nowD.getMinutes() / 60);
   const toastAnim = useRef(new Animated.Value(0)).current;
 
   const quickCounts = quickToday(player);

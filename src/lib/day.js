@@ -6,6 +6,7 @@ import { db } from "./firebase";
 import { GOALS_MAX, cleanGoals } from "./dayGoals";
 import { exFromSaved, setsMinutes } from "../game/routines";
 import { isReading, paceOf, readOf, slotsFor, smallRead } from "../game/pace";
+import { habitState, startHour } from "../game/rhythm";
 import { allMainsBonus, levelFromXp, questCoins, questXp } from "../game/economy";
 import { QUESTS, SIDE_BONUS, pickMainQuests, pickSideQuest, questById, todayKey, widenBy } from "../game/quests";
 import { PROGRAM_DONE_BONUS, dueSessions, programById, programQuest, weekKey } from "../game/programs";
@@ -50,6 +51,7 @@ import { applyBoardRules, easyStartOn, partsOf, smallOn } from "../game/boardRul
 import { rehabQuest } from "../game/injury";
 import { challengeQuest, markDay } from "../game/challenges";
 import { t as words } from "../i18n";
+import { showSystem } from "./popup";
 
 // Slowly stop on a new day: yesterday recorded, a new week judged; the blocking rules follow the app tapers' caps.
 function taperDay(player, lastDate, today) {
@@ -697,10 +699,14 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
     // Skill progress: the quest's minutes count toward its skill.
     let skills = null;
     let skillUp = null;
+    let habitNew = null;
     if (q.skill && ladderById[q.skill] && !opts.quick && !standIn) {
       const ladder = ladderById[q.skill];
       const skillBefore = player.skills?.[q.skill]?.rank ?? 0;
-      let entry = recordTraining(player.skills?.[q.skill], q.minutes, today);
+      // The start hour teaches the System when you usually do this (game/rhythm.js); quick taps and logs for later don't.
+      let entry = recordTraining(player.skills?.[q.skill], q.minutes, today, opts.quick ? null : startHour(new Date(), q.minutes));
+      // A new habit (14 of the last 21 days): said once.
+      if (habitState(entry, today).state === "habit" && habitState(player.skills?.[q.skill], today).state !== "habit" && !(player.habitsSeen ?? []).includes(q.skill)) habitNew = q.skill;
       // Playing around keeps the skill fresh but isn't a rank session.
       if (q.did === "play") entry = { ...entry, sessions: player.skills?.[q.skill]?.sessions ?? 0 };
       if (trial?.complete) entry = passTrial(entry, ladder, trial.rank).entry;
@@ -767,6 +773,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       ...(actUp ?? {}),
       ...(movesUp ? { moves: { ...(player.moves ?? {}), [q.skill]: movesUp.next } } : {}),
       ...(skillUp?.xp ? { skillBest: { ...(player.skillBest ?? {}), [q.skill]: skillUp.rank } } : {}),
+      ...(habitNew ? { habitsSeen: [...(player.habitsSeen ?? []), habitNew].slice(-60) } : {}),
       ...(trial ? { trials: { [q.skill]: trial.complete ? deleteField() : { rank: trial.rank, started: trial.started, done: trial.done } } } : {}),
       ...(q.school ? philoProgress(player, q.school, q.reading) : {}),
       updatedAt: serverTimestamp(),
@@ -782,9 +789,13 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       undoable: true, programDone, coins, xp, bonus, levelUp: after > before ? after : null, stat: q.stat, streak, skillUp, trialDone: trial?.complete ?? false,
       loot, allClear: slot === "main" && lastAllMainsDate === day.date && (player.lastAllMainsDate ?? null) !== day.date, title: (slot === "did" && cleanOwn(opts.own)) || q.title, morningFull,
       muscles: trained ? trained.report : null, moveFirsts: movesUp?.firsts ?? [],
-      didIndex: slot === "did" ? day.did.length - 1 : null, standIn,
+      didIndex: slot === "did" ? day.did.length - 1 : null, standIn, habitNew,
     };
   });
+  if (result.habitNew) {
+    const name = skillById[result.habitNew]?.name ?? result.habitNew;
+    showSystem({ title: words.rhythm.habitTitle, tone: "buff", lines: [words.rhythm.habitLine.split("{skill}").join(name), words.rhythm.habitNext] });
+  }
 
   // Quest log (Settings > History, and the check-in answers). Separate write: if it fails, the reward still counts.
   setDoc(logRef, {

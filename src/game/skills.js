@@ -4,6 +4,7 @@ import { RANKS, ladderById } from "./ladders";
 import { todayKey } from "./quests";
 import { skillById } from "./guild";
 
+import { withHour } from "./rhythm";
 export const SKILL_RULES = {
   rustPhysicalDays: 10, // STR, AGI and VIT skills start to rust after 10 days without training
   rustKnowledgeDays: 21, // INT, WIL and CHA skills after 3 weeks
@@ -138,7 +139,8 @@ export function skillView(id, entry = {}, today = dayNum()) {
 }
 
 // A finished quest in this skill: adds minutes and today's training day.
-export function recordTraining(entry = {}, minutes, today = dayNum()) {
+// hour: when the session started (game/rhythm.js learns your usual time from it); left out for late logs.
+export function recordTraining(entry = {}, minutes, today = dayNum(), hour = null) {
   const days = [...(entry.days ?? [])];
   const lastDay = days.length ? days[days.length - 1] : null;
   const rusty = entry.rusty || (lastDay != null && today - lastDay > SKILL_RULES.rankDropDays && (entry.rank ?? 0) > 0);
@@ -152,6 +154,7 @@ export function recordTraining(entry = {}, minutes, today = dayNum()) {
     sessions: (entry.sessions ?? 0) + 1,
     days: days.slice(-SKILL_RULES.keepDays),
     recent,
+    ...(hour != null ? { hrs: withHour(entry.hrs, hour) } : {}),
     ...(rusty ? { rusty: true } : {}),
   };
 }
