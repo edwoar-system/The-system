@@ -27,6 +27,7 @@ import CheckIn from "./CheckIn";
 import GymSession from "./GymSession";
 import Schedule from "./Schedule";
 import { busyBlocks, hhmm, suggestTimes } from "../game/schedule";
+import { SpreadCard, SpreadSheet } from "./Spread";
 import DidIt from "./DidIt";
 import Weather, { WeatherIcon } from "./Weather";
 import Evening from "./Evening";
@@ -226,6 +227,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   const [trollOpen, setTrollOpen] = useState(null);
   const [fab, setFab] = useState(false);
   const [didOpen, setDidOpen] = useState(false);
+  const [spreadOpen, setSpreadOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
   const sit = useSituation(player)?.id ?? null;
   const weather = useWeather(player);
@@ -548,6 +550,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
             onStart={() => openQuest({ id: nowQuest.id, slot: "main", done: false })} onDone={() => complete(nowQuest.id, "main")} onQuick={() => nowQuick(nowQuest.id)} />
         ) : null}
 
+        {/* Spread it out: today's loose plan (rounds every ~45 min, blocks in between), when you made one. */}
+        <View style={{ marginTop: 10, marginHorizontal: 14 }}><SpreadCard user={user} player={player} onToast={showToast} /></View>
         {/* Under "what now": what matters most right now (first three), and slowly stop (today's limits, one tap). */}
         <PrioCard user={user} player={player} style={{ marginTop: 10, marginHorizontal: 14 }} />
         <TaperCard user={user} player={player} style={{ marginTop: 8, marginHorizontal: 14 }} />
@@ -873,6 +877,15 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
                   <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.did.buttonSub}</Text>
                 </View>
               </Pressable>
+              {/* Spread it out: totals over the next hours → a loose plan. */}
+              <Pressable accessibilityRole="button" onPress={() => { setFab(false); setSpreadOpen(true); }}
+                style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(12,24,50,0.98)" }}>
+                <View style={{ width: 8, height: 8, backgroundColor: color.hi, transform: [{ rotate: "45deg" }] }} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{t.spread.button}</Text>
+                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.spread.buttonSub}</Text>
+                </View>
+              </Pressable>
               <Pressable accessibilityRole="button" disabled={busy || urgentOpen} onPress={async () => {
                 setFab(false);
                 setBusy(true);
@@ -919,6 +932,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         onDone={(r) => { if (r) { showToast({ coins: 0, bonus: 0, xp: r.xp }); if (r.levelUp) setLevelUp({ level: r.levelUp, xp: (player.xp ?? 0) + r.xp, coins: 0 }); } }} /> : null}
       {schedOpen ? <Schedule user={user} player={player} onClose={() => setSchedOpen(false)} /> : null}
       {weatherOpen ? <Weather user={user} player={player} onClose={() => setWeatherOpen(false)} /> : null}
+      {spreadOpen ? <SpreadSheet user={user} player={player} onClose={() => setSpreadOpen(false)} /> : null}
       {didOpen ? <DidIt user={user} player={player} onClose={() => setDidOpen(false)} onDone={(r, id) => { setDidOpen(false); onResult(r, id); }} /> : null}
       {sidePick ? <SidePicker user={user} player={player} onClose={() => setSidePick(false)} /> : null}
       {sheet && sheet.id.startsWith("gs:") && !sheet.done ? (

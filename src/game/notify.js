@@ -18,6 +18,7 @@ import { splitQuest } from "./gym";
 import { reminderDone } from "./reminders";
 import { plannedOn } from "./weekplan";
 import { needsWhy, whyNow } from "./why";
+import { roundAmounts, spreadOn } from "./spread";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -240,6 +241,22 @@ export function notificationPlan(player, uid, now = new Date()) {
   if (s.apptime && app?.end > now.getTime()) {
     if (app.end - 5 * 60000 > now.getTime()) add({ id: `app-5-${app.end}`, date: new Date(app.end - 5 * 60000), title: t.notify.appSoonTitle, body: t.notify.appSoonBody, data: { kind: "status" } });
     add({ id: `app-end-${app.end}`, date: new Date(app.end), title: t.notify.appEndTitle, body: t.notify.appEndBody, data: { kind: "status" } });
+  }
+
+  // Spread it out (game/spread.js): a nudge for each round and block still to come (the "schedule" switch).
+  const sp = player.spread;
+  if (s.schedule && spreadOn(sp, sp?.date, now.getTime())) {
+    (sp.rounds ?? []).forEach((r, i) => {
+      if (r.done) return;
+      const a = roundAmounts(sp, i);
+      const body = sp.items.filter((x) => x.kind === "ex" && a[x.id]).map((x) => (x.unit === "secs" ? `${a[x.id]} s ${x.name.toLowerCase()}` : `${a[x.id]} ${x.name.toLowerCase()}`)).join(", ");
+      if (body) add({ id: `spread-r-${sp.start}-${i}`, date: new Date(r.at), title: fill(t.spread.notifyTitle, { n: i + 1 }), body, data: { kind: "quests" } });
+    });
+    (sp.blocks ?? []).forEach((b, i) => {
+      if (b.done) return;
+      const what = sp.items.find((x) => x.id === b.item)?.name ?? "";
+      add({ id: `spread-b-${sp.start}-${i}`, date: new Date(b.at), title: fill(t.spread.notifyBlock, { what }), body: fill(t.spread.notifyBlockBody, { min: b.minutes }), data: { kind: "quests" } });
+    });
   }
 
   return out.sort((a, b) => a.date - b.date).slice(0, MAX_SCHEDULED);
