@@ -3512,7 +3512,7 @@ export default {
     maxUnlocksSub: "0 = no limit. Any length is charged pro rata (8.5 minutes costs 8.5/15 of the price).",
     unlockMax: "Longest unlock",
     pause: "Think first",
-    pauseSub: "Seconds before the seal can be held: a question and a quote to read first. 0 = straight to the seal.",
+    pauseSub: "Seconds before the seal can be held: a question and a quote to read first. 0 = straight to the seal. Only when you pay with coins or use a free open: push-ups, reading or something useful skip it.",
     dearer: "GETS MORE EXPENSIVE",
     dearerSub: "Optional surcharges on coin unlocks. Turn each on or off and set how much.",
     surgeTitle: "The more you unlock today",

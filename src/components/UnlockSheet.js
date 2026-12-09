@@ -279,7 +279,9 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
       ) : null}
       {seal ? (
         <Unlock kind={chosenRules.map((r) => r.name || t.blocking.kinds[r.kind]).join(", ") || sealedNames.join(", ")} minutes={mins(seal.minutes)} cost={seal.cost}
-          question={words.question} quote={words.quote} pause={limits.pause ?? 5} errorText={errText}
+          question={words.question} quote={words.quote} errorText={errText}
+          /* The wait is for coins and free opens. Push-ups, reading or something useful already took time: no wait. */
+          pause={seal.how === "earn" || seal.how === "read" ? 0 : limits.pause ?? 5}
           note={seal.how === "pay" ? null : t.gate.ways[seal.how]}
           onConfirm={async () => { await unlockFor(user.uid, seal.minutes, quote?.chosen ?? null, seal.how, seal.proof); granted.current = true; }}
           onClose={() => { setSeal(null); if (granted.current) onClose(); }} />
