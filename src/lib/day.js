@@ -5,6 +5,7 @@ import { comebackFor, comebackQuest } from "../game/comeback";
 import { db } from "./firebase";
 import { GOALS_MAX, cleanGoals } from "./dayGoals";
 import { exFromSaved, setsMinutes } from "../game/routines";
+import { isReading, paceOf, readOf, slotsFor, smallRead } from "../game/pace";
 import { allMainsBonus, levelFromXp, questCoins, questXp } from "../game/economy";
 import { QUESTS, SIDE_BONUS, pickMainQuests, pickSideQuest, questById, todayKey, widenBy } from "../game/quests";
 import { PROGRAM_DONE_BONUS, dueSessions, programById, programQuest, weekKey } from "../game/programs";
@@ -67,7 +68,12 @@ let playerCache = null;
 export const setQuestCache = (player) => { playerCache = player ?? null; };
 export const setGymCache = (gym) => { playerCache = { ...(playerCache ?? {}), gym }; };
 
+// Every quest as the board shows it: "small reads" in Settings turns reading quests into 10 short minutes.
 export function getQuest(id, player = null) {
+  const q = rawQuest(id, player);
+  return q && readOf(player ?? playerCache) === "small" ? smallRead(q) : q;
+}
+function rawQuest(id, player = null) {
   // The phone block when you get up, as long as you chose (game/wakeLock.js).
   if (id === "nophone") { const pl = player ?? playerCache; return wakeQuest(questById.nophone, wakeMinutes(pl, pl?.day?.date === boardKey(pl ?? {}) ? pl.day : null), words.wakeLock); }
   // What the System has learned about a skill moves its quests' length (game/adapt.js).
@@ -105,7 +111,7 @@ const rankXp = (from, to) => {
 // Muscles that are still tired steer the picks; on a gym day the split's day takes the STR slot (or the last one).
 // Program sessions due today come first; the rest comes from your focus (your interests), widening with your streak.
 // What today's board was built from: when your Tune answers or difficulty change, the board offers to update.
-export const boardSource = (player) => JSON.stringify([player?.profile?.picked ?? player?.profile?.interests ?? [], player?.profile?.levels ?? {}, difficultyOf(player), player?.mainSlots ?? 3]);
+export const boardSource = (player) => JSON.stringify([player?.profile?.picked ?? player?.profile?.interests ?? [], player?.profile?.levels ?? {}, difficultyOf(player), slotsFor(player), readOf(player)]);
 
 // The day as a whole: a merge write keeps keys the new day doesn't have (yesterday's journal, did list,
 // type counts…), so every key that was there and isn't anymore is deleted explicitly, also inside nested maps.
@@ -127,7 +133,7 @@ export function newDay(player, uid) {
     return { date, start: { id: "start", done: true }, end: { id: "end", done: true }, mains: [], guild: [], programs: [], typeCounts: {}, mainCoins: 0, bonusPaid: false, first: true, source: boardSource(player) };
   }
   const tired = tiredSet(player?.fatigue);
-  const slots = player?.mainSlots ?? 3;
+  const slots = slotsFor(player); // how much you want (game/pace.js): chill 1, steady 3, driven 4
   // Your skills, and the skills of what matters most right now (game/priorities.js).
   const liked = new Set([...interestSkills(player?.profile), ...prioSkills(player)]);
   // Program sessions are side quests of their own (day.programs): extra, never in the way of your main quests or streak.
@@ -178,9 +184,12 @@ export function newDay(player, uid) {
   const gymWeekN = player?.gymWeek?.key === mondayOf(date) ? player.gymWeek.n ?? 0 : 0;
   const freeDay = player?.gym?.mode === "free" ? nextFilledDay(player.gym) : null;
   if (freeDay != null && gymWeekN < (player.gym.perWeek ?? 3)) plannedGuild.push(`gs:${freeDay}`);
-  const sideRaw = sickNow(player) ? null : weekText ? `wk:${weekText.id}` : liked.size ? pickSideQuest({ date, uid, liked, tired, avoid: mains }) : null;
+  const sideRaw = sickNow(player) || paceOf(player) === "chill" ? null : weekText ? `wk:${weekText.id}` : liked.size ? pickSideQuest({ date, uid, liked, tired, avoid: mains }) : null;
   // The board's rules (game/boardRules.js): sick, injuries, a challenge, the easy start, small quests.
-  const ruled = applyBoardRules({ mains, side: sideRaw, guild: plannedGuild, programs }, { player, date, getQuest });
+  const ruledRaw = applyBoardRules({ mains, side: sideRaw, guild: plannedGuild, programs }, { player, date, getQuest });
+  // Reading "not for me" (game/pace.js): no reading quests on your board.
+  const noRead = readOf(player) === "none" ? (id) => !isReading(getQuest(id, player)) : () => true;
+  const ruled = { ...ruledRaw, mains: ruledRaw.mains.filter(noRead), guild: ruledRaw.guild.filter(noRead), side: ruledRaw.side && noRead(ruledRaw.side) ? ruledRaw.side : null };
   const side = ruled.side;
   return {
     date,

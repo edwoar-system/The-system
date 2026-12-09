@@ -145,6 +145,15 @@ export function setAim(uid, aim) {
 
 // Small quests (game/boardRules.js): every quest starts as its 2-minute version, at most 3 a day. Rebuilds
 // today's open quests so it shows right away.
+// How much you want (chill / steady / driven) and reading (none / small / books): game/pace.js. Rebuilds today's board.
+export function setPace(uid, pace) {
+  const { changeAndRebuild } = require("./board");
+  return changeAndRebuild(uid, (p) => ({ profile: { ...(p.profile ?? {}), pace } }));
+}
+export function setRead(uid, read) {
+  const { changeAndRebuild } = require("./board");
+  return changeAndRebuild(uid, (p) => ({ profile: { ...(p.profile ?? {}), read } }));
+}
 export function setSmallQuests(uid, on) {
   const { changeAndRebuild } = require("./board"); // lazily: board → day → player would be a loop
   return changeAndRebuild(uid, (p) => ({ profile: { ...(p.profile ?? {}), small: !!on } }));

@@ -1844,6 +1844,22 @@ export default {
       all: "A bit of everything",
     },
   },
+  pace: {
+    title: "How much do you want?",
+    names: { chill: "Chill", steady: "Steady", driven: "Driven" },
+    sub: {
+      chill: "One main quest a day and no side quest. For when you just want to keep things going.",
+      steady: "Three main quests a day. The usual.",
+      driven: "Four main quests a day. For when you want more.",
+    },
+    readTitle: "Reading",
+    readNames: { none: "Not for me", small: "Small reads", books: "Books" },
+    readSub: {
+      none: "No reading quests on your board.",
+      small: "Reading quests become 10 minutes of something short: an article, a short story, a few pages.",
+      books: "Reading quests as they are: real time with a book.",
+    },
+  },
   smallSetting: { title: "Small quests", sub: "Every quest starts as its 2-minute version, at most 3 a day. For busy weeks, or when getting started is the hard part." },
   // The unlock screen (components/UnlockSheet.js): what seals your apps and every way to open them.
   gate: {

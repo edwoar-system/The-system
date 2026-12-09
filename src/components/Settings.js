@@ -1,6 +1,7 @@
 // Settings tab: profile, Tune the System (questionnaire), quotes, the System settings, reminders, quest history and the account.
 import { VOICE_MAX_LINES, myLines, ownLines, pickedIds } from "../game/voice";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PACES, READS, paceOf, readOf } from "../game/pace";
 import { Image, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import * as Updates from "expo-updates";
 import { sendPasswordResetEmail, signOut } from "firebase/auth";
@@ -8,7 +9,7 @@ import { linkedProviders, socialAvailable, socialSignIn } from "../lib/socialAut
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { auth } from "../lib/firebase";
 import { setShareStats } from "../lib/stats";
-import { setDifficulty, setSimple, setSmallQuests, setVoice, setFeelSetting, setMorning, setNotify, setPrivacy, setProof, setReminders } from "../lib/player";
+import { setDifficulty, setPace, setRead, setSimple, setSmallQuests, setVoice, setFeelSetting, setMorning, setNotify, setPrivacy, setProof, setReminders } from "../lib/player";
 import { difficultyOf } from "../game/difficulty";
 import { hhmm } from "../game/schedule";
 import { changeName } from "../lib/shop";
@@ -647,6 +648,28 @@ function Tester({ user, player }) {
   );
 }
 
+// A setting with a few choices in a row.
+function Choice({ title, sub, options, value, onPick }) {
+  const { color, font } = useTheme();
+  return (
+    <View style={{ gap: 6, paddingVertical: 6 }}>
+      <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{title}</Text>
+      <View style={{ flexDirection: "row", gap: 6 }}>
+        {options.map(([id, label]) => {
+          const on = id === value;
+          return (
+            <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => (on ? null : onPick(id))}
+              style={{ flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 6, borderWidth: 1, borderColor: on ? color.accent : "rgba(159,203,255,0.3)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.muted, textAlign: "center" }}>{label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {sub ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{sub}</Text> : null}
+    </View>
+  );
+}
+
 function Feel({ user, player }) {
   const { color, font } = useTheme();
   const track = useTrack();
@@ -865,6 +888,11 @@ export default function Settings({ user, player, synced, onTour, openSection, on
             <View style={{ width: 18, height: 18, backgroundColor: player.simple ? "#FFFFFF" : color.muted, alignSelf: player.simple ? "flex-end" : "flex-start" }} />
           </View>
         </Pressable>
+        {/* How much you want, and reading (game/pace.js). */}
+        <Choice title={t.pace.title} sub={t.pace.sub[paceOf(player)]} options={PACES.map((id) => [id, t.pace.names[id]])} value={paceOf(player)}
+          onPick={(id) => track(setPace(user.uid, id)).catch(() => {})} />
+        <Choice title={t.pace.readTitle} sub={t.pace.readSub[readOf(player)]} options={READS.map((id) => [id, t.pace.readNames[id]])} value={readOf(player)}
+          onPick={(id) => track(setRead(user.uid, id)).catch(() => {})} />
         {/* Small quests: every quest starts as its 2-minute version, at most 3 a day (game/boardRules.js). */}
         <Pressable accessibilityRole="switch" accessibilityState={{ checked: player.profile?.small === true }}
           onPress={() => track(setSmallQuests(user.uid, player.profile?.small !== true)).catch(() => {})}
