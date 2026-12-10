@@ -74,6 +74,7 @@ export default function Blocking({ user, player, onClose, onQuests }) {
   const now = Date.now();
   const plan = makePlan(b, player?.profile, now);
   const hard = isHard(player);
+  const lockWhile = !!player.blocking?.lockWhile; // settings locked while something blocks (game/blocking.js changeBlocked)
   const native = screenTimeAvailable();
   const [allowedOk, setAllowedOk] = useState(() => native && authorized());
   const [msg, setMsg] = useState(null);
@@ -111,6 +112,7 @@ export default function Blocking({ user, player, onClose, onQuests }) {
   // Limits are saved as you type; Hard mode refuses anything looser.
   function saveLimits(patch) {
     if (hard && limitsLooser(b, { ...b, ...patch })) { say(t.blocking.errHard, "limits"); return; }
+    if (lockWhile && blockedNow(plan, Date.now()) && !unlockActive(plan, Date.now()) && limitsLooser(b, { ...b, ...patch })) { say(t.blocking.errLockWhile, "limits"); return; }
     guard(patch, "limits");
   }
   // A rule that can't change now: say until when (its own window end).
@@ -178,6 +180,7 @@ export default function Blocking({ user, player, onClose, onQuests }) {
     if (p.kind === "rule") { const r = (b.rules ?? []).find((x) => x.id === p.ruleId); const name = r?.name || t.blocking.kinds[r?.kind] || ""; return fill(p.rule && p.rule.on ? t.pledge.pending.rule : t.pledge.pending.ruleOff, { name }); }
     if ("on" in (p.patch ?? {})) return t.pledge.pending.off;
     if ("commit" in (p.patch ?? {})) return t.pledge.pending.commit;
+    if ("lockWhile" in (p.patch ?? {})) return t.pledge.pending.lockWhile;
     return t.pledge.pending.limits;
   };
   const localPending = native ? Object.entries(pendingSels()) : [];
@@ -212,7 +215,7 @@ export default function Blocking({ user, player, onClose, onQuests }) {
   async function saveEdit() {
     const { isNew, ...rule } = edit;
     const old = (b.rules ?? []).find((r) => r.id === rule.id);
-    const why = old ? changeBlocked(plan, resolveRule(old, player.profile), resolveRule(rule, player.profile), { hard }) : null;
+    const why = old ? changeBlocked(plan, resolveRule(old, player.profile), resolveRule(rule, player.profile), { hard, lockWhile }) : null;
     if (why) { say(errText(why, old), "edit"); return; }
     if (!resolveRule(rule, player.profile).valid) { say(t.blocking.invalid, "edit"); return; }
     const rules = isNew ? [...(b.rules ?? []), rule] : (b.rules ?? []).map((r) => (r.id === rule.id ? rule : r));
@@ -221,13 +224,13 @@ export default function Blocking({ user, player, onClose, onQuests }) {
   }
   async function removeRule() {
     const old = (b.rules ?? []).find((r) => r.id === edit.id);
-    const why = old ? changeBlocked(plan, resolveRule(old, player.profile), null, { hard }) : null;
+    const why = old ? changeBlocked(plan, resolveRule(old, player.profile), null, { hard, lockWhile }) : null;
     if (why) { say(errText(why, old), "edit"); return; }
     guard({ rules: (b.rules ?? []).filter((r) => r.id !== edit.id) }, "edit", () => setEdit(null));
   }
   async function toggleRule(rule) {
     const next = { ...rule, on: !rule.on };
-    const why = changeBlocked(plan, resolveRule(rule, player.profile), resolveRule(next, player.profile), { hard });
+    const why = changeBlocked(plan, resolveRule(rule, player.profile), resolveRule(next, player.profile), { hard, lockWhile });
     if (why) { say(errText(why, rule), "rules"); return; }
     guard({ rules: (b.rules ?? []).map((r) => (r.id === rule.id ? next : r)) }, "rules");
   }
@@ -250,7 +253,7 @@ export default function Blocking({ user, player, onClose, onQuests }) {
     await run(async () => { await saveBlocking(user.uid, { rules: (b.rules ?? []).filter((r) => !dupes.includes(r.id)) }); say(fill(t.blocking.dupesDone, { n }), "rules"); }, "rules");
   }
   async function deleteRule(r) {
-    const why = changeBlocked(plan, resolveRule(r, player.profile), null, { hard });
+    const why = changeBlocked(plan, resolveRule(r, player.profile), null, { hard, lockWhile });
     if (why) { say(errText(why, r), "rules"); return; }
     guard({ rules: (b.rules ?? []).filter((x) => x.id !== r.id) }, "rules");
   }
@@ -290,7 +293,7 @@ export default function Blocking({ user, player, onClose, onQuests }) {
                 <Text style={{ flex: 1, fontFamily: font.bold, fontSize: 18, color: "#FFFFFF" }}>
                   {blocked ? fill(t.blocking.nowBlocked, { time: clock(blocked.until) }) : unlockedUntil ? fill(t.blocking.nowUnlocked, { time: clock(unlockedUntil) }) : t.blocking.nowFree}
                 </Text>
-                <Chip on={b.on} label={b.on ? t.blocking.on : t.blocking.off} onPress={() => (b.on ? (offBlocked(plan, { hard }) ? say(errText("off"), "now") : guard({ on: false }, "now")) : run(() => saveBlocking(user.uid, { on: true })))} />
+                <Chip on={b.on} label={b.on ? t.blocking.on : t.blocking.off} onPress={() => (b.on ? (offBlocked(plan, { hard, lockWhile }) ? say(errText("off"), "now") : guard({ on: false }, "now")) : run(() => saveBlocking(user.uid, { on: true })))} />
               </View>
               {blocked && unlockedUntil ? <Small>{fill(t.blocking.nowUnlocked, { time: clock(unlockedUntil) })} · {t.blocking.stillBlocked}</Small> : null}
               {blocked ? <Small>{fill(t.blocking.nowBlockedBy, { names: [...blocked.rules.map(({ rule }) => rule.name || t.blocking.kinds[rule.kind]), ...(blocked.lock ? [t.blocking.lockName] : [])].join(", ") })}</Small> : null}
@@ -548,6 +551,18 @@ export default function Blocking({ user, player, onClose, onQuests }) {
             <Frame cut={12} contentStyle={{ padding: 16, gap: 10 }}>
               <Label tone={color.hi}>{t.pledge.title}</Label>
               <Small>{t.pledge.sub}</Small>
+              {/* Locked while blocking: no loosening a rule (or turning blocking off) while it blocks. Turning this
+                  off is a loosening too, so it waits until nothing blocks. */}
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 4 }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{t.blocking.lockWhile}</Text>
+                  <Small>{t.blocking.lockWhileSub}</Small>
+                </View>
+                <Chip on={lockWhile} label={lockWhile ? t.blocking.on : t.blocking.off} onPress={() => {
+                  if (lockWhile && blockedNow(plan, Date.now()) && !unlockActive(plan, Date.now())) { say(t.blocking.errLockWhile, "pledge"); return; }
+                  if (lockWhile) guard({ lockWhile: false }, "pledge"); else run(() => saveBlocking(user.uid, { lockWhile: true }), "pledge");
+                }} />
+              </View>
               {(() => {
                 // Nothing is saved until you tap Save, so a stray tap can't commit you.
                 const d = draft ?? pledge;

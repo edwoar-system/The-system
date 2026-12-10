@@ -77,7 +77,10 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   const coins = player?.coins ?? 0;
   const usage = usageOf(b, date);
   const seed = Math.floor(now / 60000);
-  const words = { question: t.blocking.questions[seed % t.blocking.questions.length], quote: SHORT_QUOTES[(seed * 7) % SHORT_QUOTES.length] };
+  // The quote on the wait screen: your own and starred quotes first (2 in 3 times when you have them), else a short one.
+  const ownPool = [...(player?.myQuotes ?? []), ...QUOTES.filter((q) => (player?.favQuotes ?? []).includes(q.id))];
+  const words = { question: t.blocking.questions[seed % t.blocking.questions.length],
+    quote: ownPool.length && seed % 3 !== 2 ? ownPool[(seed * 7) % ownPool.length] : SHORT_QUOTES[(seed * 7) % SHORT_QUOTES.length] };
 
   const ruleById = Object.fromEntries((b.rules ?? []).map((r) => [r.id, r]));
   const nameOf = (id) => { const r = ruleById[id]; return r ? r.name || t.blocking.kinds[r.kind] : ""; };

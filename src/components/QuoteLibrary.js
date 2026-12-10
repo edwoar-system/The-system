@@ -1,10 +1,11 @@
 // The quote library: every System message, by school. Your own schools (Tune the System) come first,
 // and tapping a quote opens what it means. Starred quotes come back more often.
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { QUOTES, SCHOOL_NAMES } from "../game/quotes";
 import { Glow, Label } from "./sys";
+import { addMyQuote, removeMyQuote } from "../lib/player";
 import QuotePage, { StarButton } from "./QuotePage";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
@@ -19,7 +20,49 @@ function Chip({ label, on, onPress }) {
   );
 }
 
-export default function QuoteLibrary({ mine = [], favs = [], onStar, onClose }) {
+// Your own quotes (players.myQuotes = [{ id, text, who }], max 100): first in the library, and they show (with your
+// starred ones) on the wait screen before an app opens.
+function OwnQuotes({ user, list }) {
+  const { color, font } = useTheme();
+  const [text, setText] = useState("");
+  const [who, setWho] = useState("");
+  const [busy, setBusy] = useState(false);
+  const add = async () => {
+    const x = text.trim();
+    if (x.length < 3 || busy) return;
+    setBusy(true);
+    try { await addMyQuote(user.uid, x, who.trim()); setText(""); setWho(""); } catch { /* the banner shows a lost connection */ } finally { setBusy(false); }
+  };
+  const input = { minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" };
+  return (
+    <View style={{ marginTop: 22, gap: 10 }}>
+      <Label tone={color.hi}>{t.quote.ownTitle}</Label>
+      <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.quote.ownSub}</Text>
+      {list.map((q) => (
+        <View key={q.id} style={{ flexDirection: "row", gap: 8, paddingLeft: 14, borderLeftWidth: 2, borderLeftColor: color.gold }}>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={{ fontFamily: font.bodyMedium, fontSize: 16, lineHeight: 23, color: "#FFFFFF" }}>{q.text}</Text>
+            {q.who ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{q.who}</Text> : null}
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel={t.quote.ownRemove} hitSlop={8} onPress={() => removeMyQuote(user.uid, q.id).catch(() => {})}
+            style={{ width: 36, height: 40, alignItems: "center", justifyContent: "center" }}>
+            <Text style={{ fontFamily: font.bold, fontSize: 16, color: color.muted }}>×</Text>
+          </Pressable>
+        </View>
+      ))}
+      <TextInput value={text} onChangeText={(x) => setText(x.slice(0, 200))} placeholder={t.quote.ownText} placeholderTextColor={color.muted} multiline accessibilityLabel={t.quote.ownText} style={[input, { paddingTop: 10 }]} />
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <TextInput value={who} onChangeText={(x) => setWho(x.slice(0, 60))} placeholder={t.quote.ownWho} placeholderTextColor={color.muted} accessibilityLabel={t.quote.ownWho} style={[input, { flex: 1 }]} />
+        <Pressable accessibilityRole="button" disabled={busy || text.trim().length < 3} onPress={add}
+          style={{ minHeight: 44, paddingHorizontal: 16, justifyContent: "center", borderWidth: 1, borderColor: color.frame, opacity: text.trim().length < 3 ? 0.5 : 1 }}>
+          <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 1, color: "#FFFFFF" }}>{t.quote.ownAdd}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+export default function QuoteLibrary({ mine = [], favs = [], onStar, onClose, user = null, own = [] }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const [school, setSchool] = useState(null); // a school id, or "starred"
@@ -55,6 +98,7 @@ export default function QuoteLibrary({ mine = [], favs = [], onStar, onClose }) 
             {schools.map((s) => <Chip key={s} label={SCHOOL_NAMES[s]} on={school === s} onPress={() => setSchool(school === s ? null : s)} />)}
           </ScrollView>
 
+          {user && !school ? <OwnQuotes user={user} list={own} /> : null}
           {school === "starred" ? <View style={{ marginTop: 22, gap: 14 }}>{starredList.map((q) => row(q, true))}</View> : null}
           {shown.map((s) => (
             <View key={s} style={{ marginTop: 22, gap: 14 }}>

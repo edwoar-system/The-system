@@ -492,7 +492,7 @@ export async function endLock(uid) {
 // The master switch (refused while a "none" rule or lock is blocking, or in Hard mode).
 export async function setBlockingOn(uid, player, on, hard) {
   const plan = makePlan(player.blocking, player.profile, Date.now());
-  if (!on) { const why = offBlocked(plan, { hard }); if (why) throw new Error(why); }
+  if (!on) { const why = offBlocked(plan, { hard, lockWhile: !!player.blocking?.lockWhile }); if (why) throw new Error(why); }
   return commitSave(uid, { on });
 }
 

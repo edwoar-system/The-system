@@ -59,6 +59,7 @@ export function loosens(b, patch, now = Date.now()) {
     for (const o of b?.rules ?? []) if (ruleLooser(o, next[o.id] ?? null)) out.push({ kind: "rule", id: o.id });
   }
   if (patch.on === false && b?.on) out.push({ kind: "off" });
+  if (patch.lockWhile === false && b?.lockWhile) out.push({ kind: "lockWhile" }); // the settings lock off
   const lim = Object.fromEntries(LIMIT_KEYS.filter((k) => k in patch).map((k) => [k, patch[k]]));
   if (Object.keys(lim).length && limitsLooser({ ...DEFAULT_LIMITS, ...b }, { ...DEFAULT_LIMITS, ...b, ...lim })) out.push({ kind: "limits" });
   if ("commit" in patch && !grace && commitLooser(b?.commit, patch.commit)) out.push({ kind: "commit" });
@@ -92,6 +93,7 @@ export function splitPatch(b, patch, at) {
     now.rules = keep;
   }
   if (patch.on === false && b?.on) { queued.push({ kind: "set", patch: { on: false }, at }); delete now.on; }
+  if (patch.lockWhile === false && b?.lockWhile) { queued.push({ kind: "set", patch: { lockWhile: false }, at }); delete now.lockWhile; }
   const lim = Object.fromEntries(LIMIT_KEYS.filter((k) => k in patch).map((k) => [k, patch[k]]));
   if (Object.keys(lim).length && limitsLooser({ ...DEFAULT_LIMITS, ...b }, { ...DEFAULT_LIMITS, ...b, ...lim })) {
     queued.push({ kind: "set", patch: lim, at });

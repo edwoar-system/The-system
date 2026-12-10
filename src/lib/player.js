@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
-import { arrayRemove, arrayUnion, deleteField, doc, onSnapshot, setDoc, updateDoc, increment, serverTimestamp } from "firebase/firestore";
+import { arrayRemove, arrayUnion, deleteField, doc, onSnapshot, runTransaction, setDoc, updateDoc, increment, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { registerCustomSkills } from "../game/custom";
 import { todayKey } from "../game/quests";
@@ -80,6 +80,21 @@ export function setProof(uid, kind, on) {
 }
 
 // Star or unstar a quote (starred quotes come back more often).
+// Your own quotes (QuoteLibrary): players.myQuotes = [{ id, text, who }], newest first, max 100.
+export function addMyQuote(uid, text, who = "") {
+  const ref = doc(db, "players", uid);
+  return runTransaction(db, async (tx) => {
+    const list = (await tx.get(ref)).data()?.myQuotes ?? [];
+    tx.update(ref, { myQuotes: [{ id: `q${Date.now().toString(36)}`, text, who }, ...list].slice(0, 100), updatedAt: serverTimestamp() });
+  });
+}
+export function removeMyQuote(uid, id) {
+  const ref = doc(db, "players", uid);
+  return runTransaction(db, async (tx) => {
+    const list = (await tx.get(ref)).data()?.myQuotes ?? [];
+    tx.update(ref, { myQuotes: list.filter((q) => q.id !== id), updatedAt: serverTimestamp() });
+  });
+}
 export function toggleFavQuote(uid, id, on) {
   return updateDoc(doc(db, "players", uid), { favQuotes: on ? arrayUnion(id) : arrayRemove(id), updatedAt: serverTimestamp() });
 }

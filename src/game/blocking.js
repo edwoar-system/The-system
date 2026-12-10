@@ -477,25 +477,31 @@ export function limitsLooser(old = {}, next = {}) {
 
 // A rule that is blocking right now with strength "none" can't be changed or turned off until it ends;
 // in Hard mode nothing can be loosened. Returns the reason, or null if the change is fine.
-export function changeBlocked(plan, oldRule, newRule, { hard = false, now = Date.now() } = {}) {
+// lockWhile (blocking.lockWhile, "Lock my settings while something is blocked"): a rule that is blocking right now
+// can't be loosened until it stops blocking (its window ends or you unlock it the normal way).
+export function changeBlocked(plan, oldRule, newRule, { hard = false, now = Date.now(), lockWhile = false } = {}) {
   if (!oldRule) return null;
   const active = !!windowAt(oldRule, now) && plan.on;
   if (active && oldRule.strength === "none") return "lockedNow";
-  if (hard) {
-    if (!newRule || !newRule.on) return "hard";
-    if (RANK[newRule.strength] < RANK[oldRule.strength]) return "hard";
-    if ((newRule.price ?? 0) < (oldRule.price ?? 0) || (newRule.rise ?? 0) < (oldRule.rise ?? 0)) return "hard";
-    if (allowLooser(oldRule, newRule)) return "hard";
-    if ((oldRule.sites ?? []).some((d) => !(newRule.sites ?? []).includes(d))) return "hard";
-    if (newRule.apps !== oldRule.apps && oldRule.apps === "all") return "hard";
-    if ((oldRule.days ?? []).some((d) => !(newRule.days ?? []).includes(d))) return "hard";
-    if (newRule.kind !== oldRule.kind || newRule.from !== oldRule.from || newRule.to !== oldRule.to || newRule.before !== oldRule.before) return "hard";
-  }
+  if (lockWhile && active && !unlockActive(plan, now) && ruleLooser(oldRule, newRule)) return "lockedNow";
+  if (hard && ruleLooser(oldRule, newRule)) return "hard";
   return null;
 }
+function ruleLooser(oldRule, newRule) {
+  if (!newRule || !newRule.on) return true;
+  if (RANK[newRule.strength] < RANK[oldRule.strength]) return true;
+  if ((newRule.price ?? 0) < (oldRule.price ?? 0) || (newRule.rise ?? 0) < (oldRule.rise ?? 0)) return true;
+  if (allowLooser(oldRule, newRule)) return true;
+  if ((oldRule.sites ?? []).some((d) => !(newRule.sites ?? []).includes(d))) return true;
+  if (newRule.apps !== oldRule.apps && oldRule.apps === "all") return true;
+  if ((oldRule.days ?? []).some((d) => !(newRule.days ?? []).includes(d))) return true;
+  if (newRule.kind !== oldRule.kind || newRule.from !== oldRule.from || newRule.to !== oldRule.to || newRule.before !== oldRule.before) return true;
+  return false;
+}
 // The master switch can't go off while a "none" rule or a "none" lock is blocking, nor in Hard mode.
-export function offBlocked(plan, { hard = false, now = Date.now() } = {}) {
+export function offBlocked(plan, { hard = false, now = Date.now(), lockWhile = false } = {}) {
   if (hard) return "hard";
+  if (lockWhile && plan.on && blockedNow(plan, now) && !unlockActive(plan, now)) return "lockedNow";
   if (rulesAt(plan, now).some(({ rule }) => rule.strength === "none")) return "lockedNow";
   if (lockActive(plan, now) && plan.lockNow.strength === "none") return "lockedNow";
   return null;

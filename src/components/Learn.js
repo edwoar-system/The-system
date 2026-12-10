@@ -249,6 +249,11 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
   const favs = player.favQuotes ?? [];
   const star = (id) => toggleFavQuote(user.uid, id, !favs.includes(id)).catch(() => {});
   const openWiki = (title) => setPage({ kind: "wiki", id: title });
+  // A course opened from a page (the course list, a language): iOS can't show a full page on top of another one
+  // (it waited until you went back), so the page steps aside and comes back when you close the course.
+  const [courseBack, setCourseBack] = useState(null);
+  const openCourse = (cid) => { setCourseBack(page); setPage(null); setCourse(cid); };
+  const closeCourse = () => { setCourse(null); if (courseBack) setPage(courseBack); setCourseBack(null); };
   const openSkill = (id) => { setPage(null); onOpenSkill?.(id); };
 
   // Local results while you type: quotes, philosophy, languages, skills and System words.
@@ -353,7 +358,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
         ) : null}
       </ScrollView>
 
-      {page?.kind === "quotes" ? <QuoteLibrary mine={player.profile?.schools ?? []} favs={favs} onStar={star} onClose={() => setPage(null)} /> : null}
+      {page?.kind === "quotes" ? <QuoteLibrary mine={player.profile?.schools ?? []} favs={favs} onStar={star} onClose={() => setPage(null)} user={user} own={player.myQuotes ?? []} /> : null}
       {page?.kind === "philoList" ? <Philosophy user={user} player={player} onClose={() => setPage(null)} onFlashcards={() => { setPage(null); setCourse("philosophy"); }} /> : null}
       {page?.kind === "paths" ? (
         <Page title={t.learn.shelves.paths.title} sub={t.learn.shelves.paths.sub} onClose={() => setPage(null)}>
@@ -363,7 +368,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
       {page?.kind === "courseList" ? (
         <Page title={t.learn.shelves.courses.title} sub={t.learn.shelves.courses.sub} onClose={() => setPage(null)}>
           <Frame cut={12} contentStyle={{ paddingHorizontal: 14, paddingVertical: 4 }}>
-            {[...COURSES].sort(byName).map((c, i) => <CourseRow key={c.id} first={i === 0} user={user} course={c} onPress={() => setCourse(c.id)} />)}
+            {[...COURSES].sort(byName).map((c, i) => <CourseRow key={c.id} first={i === 0} user={user} course={c} onPress={() => openCourse(c.id)} />)}
           </Frame>
         </Page>
       ) : null}
@@ -375,7 +380,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
         </Page>
       ) : null}
       {page?.kind === "lang" ? <LanguagePage id={page.id} user={user} onClose={() => setPage(page.back ? { kind: page.back } : null)} onWiki={openWiki} onOpenSkill={openSkill}
-        onOpenCourse={(cid) => setCourse(cid)} /> : null}
+        onOpenCourse={openCourse} /> : null}
       {page?.kind === "philo" ? <Philosophy user={user} player={player} start={page.n != null ? { kind: "lesson", id: page.id, n: page.n } : { kind: "school", id: page.id }} onClose={() => setPage(null)} /> : null}
       {page?.kind === "skills" ? <SkillsPage onClose={() => setPage(null)} onOpenSkill={openSkill} /> : null}
       {page?.kind === "workouts" ? (
@@ -407,7 +412,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
       {page?.kind === "words" ? <Page title={t.learn.shelves.words.title} sub={t.learn.shelves.words.sub} onClose={() => setPage(null)}><Glossary /></Page> : null}
       {page?.kind === "wiki" ? <Article title={page.id} onClose={() => setPage(null)} /> : null}
       {quote ? <QuotePage quote={quote} starred={favs.includes(quote.id)} onStar={() => star(quote.id)} onClose={() => setQuote(null)} /> : null}
-      {course && courseById[course] ? <Course user={user} player={player} course={courseById[course]} onClose={() => setCourse(null)} /> : null}
+      {course && courseById[course] ? <Course user={user} player={player} course={courseById[course]} onClose={closeCourse} /> : null}
     </View>
   );
 }
