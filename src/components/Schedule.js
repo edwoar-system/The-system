@@ -8,6 +8,7 @@ import { addGap, addToday, editToday, removeToday, resetToday, saveSchedule, ski
 import { SavedStamp, useSavedStamp } from "./saved";
 import { Frame, Glow, Label, SysButton } from "./sys";
 import { useTheme } from "../theme";
+import { patchProfile } from "../lib/player";
 import { t } from "../i18n";
 import SwipeBack from "./SwipeBack";
 import TimeInput from "./TimeInput";
@@ -206,6 +207,38 @@ export default function Schedule({ user, player, onClose }) {
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.schedule.addToday}</Text>
                 </Pressable>
               )}
+            </Frame>
+
+            {/* How you get to school or work: biking or walking there counts as exercise (game/nudges.js). */}
+            <Frame cut={12} contentStyle={{ padding: 14, gap: 8 }}>
+              <Label tone={color.hi}>{t.schedule.commute}</Label>
+              <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.schedule.commuteSub}</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {["bike", "walk", "none"].map((how) => {
+                  const cur = player.profile?.commute?.how ?? "none";
+                  const on = cur === how;
+                  return (
+                    <Pressable key={how} accessibilityRole="radio" accessibilityState={{ checked: on }}
+                      onPress={() => track(patchProfile(user.uid, { commute: how === "none" ? null : { how, min: player.profile?.commute?.min ?? 15 } })).catch(() => {})}
+                      style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.accent : "rgba(159,203,255,0.3)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+                      <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{t.schedule.commuteHow[how]}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              {player.profile?.commute?.how ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Text style={{ flex: 1, fontFamily: font.body, fontSize: 13, color: color.text }}>{t.schedule.commuteMin}</Text>
+                  {[-5, 5].map((d) => (
+                    <Pressable key={d} accessibilityRole="button" accessibilityLabel={`${t.schedule.commuteMin} ${d > 0 ? "+" : "−"}`}
+                      onPress={() => track(patchProfile(user.uid, { commute: { ...player.profile.commute, min: Math.max(5, Math.min(90, (player.profile.commute.min ?? 15) + d)) } })).catch(() => {})}
+                      style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame }}>
+                      <Text style={{ color: "#FFFFFF", fontSize: 16 }}>{d > 0 ? "+" : "−"}</Text>
+                    </Pressable>
+                  ))}
+                  <Text style={{ minWidth: 56, textAlign: "right", fontFamily: font.num, fontSize: 16, color: "#FFFFFF" }}>{`${player.profile.commute.min ?? 15} min`}</Text>
+                </View>
+              ) : null}
             </Frame>
 
             <Frame cut={12} contentStyle={{ padding: 14, gap: 8 }}>

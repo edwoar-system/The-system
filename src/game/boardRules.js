@@ -14,6 +14,22 @@
 import { backEasy, hurts, injuredMuscles, noSport, sickMains, sickNow } from "./sick";
 import { activeInjuries } from "./injury";
 import { activeChallenge, challengeDay, challengeIds } from "./challenges";
+import { dayNum } from "./skills";
+import { skillById } from "./guild";
+
+// Rest days: muscles grow while you rest. After strength training on each of the last REST_AFTER days, today's
+// strength main quests become mobility, a walk or stretching (one note on the board). Not during a challenge.
+export const REST_AFTER = 6;
+export function needsRest(player, date) {
+  const today = dayNum(date);
+  const trained = new Set();
+  for (const [id, e] of Object.entries(player?.skills ?? {})) {
+    if (skillById[id]?.stat !== "STR") continue;
+    for (const d of e?.days ?? []) if (d < today && d >= today - REST_AFTER) trained.add(d);
+  }
+  return trained.size >= REST_AFTER;
+}
+const REST_SWAPS = ["g:mobility", "g:stretch", "g:walk"];
 
 export const EASY_DAYS = 5; // full days (every main done) before the easy start ends
 export const EASY_MAINS = 3;
@@ -68,6 +84,16 @@ export function applyBoardRules(board, { player, date, getQuest }) {
     guild = guild.filter(ok);
     programs = programs.filter(ok);
     notes.push({ id: "injury", parts, removed, bad });
+  }
+
+  // 2b. Rest day after a week of strength training every day.
+  if (!recovery && !activeChallenge(player, date) && needsRest(player, date)) {
+    const swaps = REST_SWAPS.filter((id) => q(id) && !mains.includes(id));
+    let k = 0;
+    const before = mains;
+    mains = mains.map((id) => (q(id)?.stat === "STR" && swaps[k] ? swaps[k++] : id));
+    if (k) { notes.push({ id: "rest" }); guild = guild.filter((id) => q(id)?.stat !== "STR"); }
+    else mains = before;
   }
 
   // 3. Challenge

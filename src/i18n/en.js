@@ -1672,6 +1672,10 @@ export default {
   },
   stage: { test: "TEST VERSION" },
   schedule: {
+    commute: "HOW YOU GET THERE",
+    commuteSub: "Biking or walking to school or work is exercise. On those days the quest board asks once, one tap.",
+    commuteHow: { bike: "Bike", walk: "Walk", none: "Other / not needed" },
+    commuteMin: "One way",
     title: "[ Your week ]",
     back: "Back",
     sub: "Your usual busy blocks. Sub-scenarios and water reminders stay out of them, and your main quests get a suggested time in your free time.",
@@ -1824,6 +1828,7 @@ export default {
     easy: "Easy start: small quests first. {left} more full days and the real quests start.",
     small: "Small quests are on (Settings). Do the small version, or the whole thing if you feel like it.",
     taster: "One quest today is something new to try.",
+    rest: "Rest day: you trained strength 6 days in a row. Your muscles grow while they rest, so today is mobility, stretching or a walk.",
   },
   parts: {
     line: "{n} parts of {m} min",
@@ -2970,6 +2975,20 @@ export default {
     habit: "A habit: {n} of the last 21 days.",
     forming: "Becoming a habit: {n} of the last 21 days (14 makes it one).",
     usual: "You usually start around {time}, so its quest goes there when you're free.",
+  },
+  // The commute tap and the come-back ask (components/Nudges.js).
+  nudge: {
+    commute: { bike: "Biked to school or work and back? That's {min} minutes of cycling.", walk: "Walked to school or work and back? That's {min} minutes of walking." },
+    commuteYes: "YES, LOG IT",
+    commuteNote: "Commute",
+    commuteLogged: "Commute logged",
+    notToday: "Not today",
+    lapse: "{name}: {n} times lately, then it stopped ({days} days ago). Do it once more today?",
+    lapseYes: "YES, TODAY",
+    lapseLater: "Later",
+    lapseNo: "Not anymore",
+    lapseAdded: "{name} is today's side quest",
+    failed: "That didn't work. Check your connection and try again.",
   },
   // Spread it out (components/Spread.js).
   spread: {

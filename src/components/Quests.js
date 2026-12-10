@@ -28,6 +28,7 @@ import GymSession from "./GymSession";
 import Schedule from "./Schedule";
 import { busyBlocks, hhmm, suggestTimes } from "../game/schedule";
 import { usualHour } from "../game/rhythm";
+import Nudges from "./Nudges";
 import { SpreadCard, SpreadSheet } from "./Spread";
 import DidIt from "./DidIt";
 import Weather, { WeatherIcon } from "./Weather";
@@ -553,6 +554,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
 
         {/* Spread it out: today's loose plan (rounds every ~45 min, blocks in between), when you made one. */}
         <View style={{ marginTop: 10, marginHorizontal: 14 }}><SpreadCard user={user} player={player} onToast={showToast} /></View>
+        {/* The commute tap and the come-back ask (game/nudges.js). */}
+        <View style={{ marginTop: 10, marginHorizontal: 14 }}><Nudges user={user} player={player} onToast={showToast} /></View>
         {/* Under "what now": what matters most right now (first three), and slowly stop (today's limits, one tap). */}
         <PrioCard user={user} player={player} style={{ marginTop: 10, marginHorizontal: 14 }} />
         <TaperCard user={user} player={player} style={{ marginTop: 8, marginHorizontal: 14 }} />
