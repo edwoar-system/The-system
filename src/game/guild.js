@@ -189,7 +189,7 @@ export const DISTANCE = { running: { pace: 6, verb: "Run" }, walk: { pace: 12, v
 export function withPrefs(q, profile) {
   const pr = q?.skill ? profile?.skillPrefs?.[q.skill] : null;
   if (!pr) return q;
-  const out = { ...q, focus: pr.focus || null, limit: pr.limit || null };
+  const out = { ...q, focus: pr.focus || null, limit: pr.limit || null, method: pr.method || null, ownMethod: pr.ownMethod || null };
   const dist = DISTANCE[q.skill];
   if (dist && pr.km?.length === 2) {
     const [lo, hi] = pr.km;

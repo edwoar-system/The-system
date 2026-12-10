@@ -1,6 +1,6 @@
 // More exercises: bodyweight and home training, core, skill work (handstand, planche, front lever, fingers),
 // cardio and stretching. Same shape as the gym exercises in gym.js, plus:
-//   cat:   push | pull | legs | core | skill | grip | cardio | stretch
+//   cat:   push | pull | legs | core | skill | grip | balance | cardio | stretch
 //   place: home (also fine anywhere) | gym
 //   unit:  reps | secs (holds and stretches)
 //   side:  true = do it on each side
@@ -93,6 +93,39 @@ export const MORE_EXERCISES = [
   x("calfStretch", "Calf stretch", "stretch", "secs", 2, 30, { gastrocnemius: S, soleus: S }, "Hands on a wall, one leg back with the heel down and knee straight.", { side: true }),
   x("neckStretch", "Neck stretch", "stretch", "secs", 1, 30, { neck: S, upperTraps: S }, "Tilt your ear toward your shoulder, the hand on top gently adding weight.", { side: true }),
   x("wristStretch", "Wrist stretches", "stretch", "secs", 2, 30, { forearmFlexors: S, forearmExtensors: S }, "On your knees, palms down with fingers pointing back, then backs of the hands down. Gentle."),
+  // More push-up variations (Dec 2026)
+  x("widePushup", "Wide push-ups", "push", "reps", 3, 12, { lowerChest: 1, upperChest: 0.6, frontDelt: 0.5, tricepsLateral: 0.4 }, "Hands well wider than your shoulders, elbows out a bit. Chest to a fist's height from the floor."),
+  x("clapPushup", "Clap push-ups", "push", "reps", 3, 6, { lowerChest: 1, tricepsLateral: 0.7, frontDelt: 0.6, upperAbs: 0.3 }, "Push up so hard your hands leave the floor, clap, land with soft elbows. Start with a simple hand lift."),
+  x("hinduPushup", "Hindu push-ups", "push", "reps", 3, 8, { frontDelt: 0.9, lowerChest: 0.7, tricepsLateral: 0.7, lowerBack: 0.3, hipFlexors: 0.3 }, "From downward dog, swoop your chest low along the floor and up into upward dog, then push your hips back up."),
+  x("tigerBendPushup", "Tiger bend push-ups", "push", "reps", 3, 4, { tricepsLong: 1, tricepsLateral: 1, frontDelt: 0.6, forearmFlexors: 0.3 }, "From a forearm plank, push up onto your hands and back down to your forearms with your elbows by your sides. Start against a wall or on your knees."),
+  x("russianPushup", "Russian push-ups", "push", "reps", 3, 5, { tricepsLong: 1, tricepsLateral: 0.9, lowerChest: 0.6, frontDelt: 0.6, upperAbs: 0.3 }, "A push-up that rocks back onto your forearms at the bottom and then pushes forward and up again. Smooth, not jerky."),
+  x("typewriterPushup", "Typewriter push-ups", "push", "reps", 3, 6, { lowerChest: 1, tricepsLateral: 0.7, frontDelt: 0.6, serratus: 0.4 }, "Wide hands, lower down, then slide your chest from one hand to the other at the bottom before you push up.", { side: true }),
+  x("spidermanPushup", "Spiderman push-ups", "push", "reps", 3, 8, { lowerChest: 0.9, tricepsLateral: 0.6, obliques: 0.6, hipFlexors: 0.5 }, "As you lower, bring one knee to the elbow on the same side. Alternate legs."),
+  x("oneArmPushupNeg", "One-arm push-up negatives", "push", "reps", 3, 3, { lowerChest: 1, tricepsLateral: 0.9, frontDelt: 0.7, obliques: 0.6 }, "Feet wide, one hand under your chest. Lower as slowly as you can on one arm, then reset on two.", { side: true }),
+  x("ringPushup", "Ring push-ups", "push", "reps", 3, 8, { lowerChest: 1, serratus: 0.7, tricepsLateral: 0.6, frontDelt: 0.6, upperAbs: 0.4 }, "Hands on gymnastic rings just above the floor. Keep the rings still and close to your body; turn them out at the top."),
+  // More pull-up variations
+  x("widePullup", "Wide-grip pull-ups", "pull", "reps", 3, 6, { lats: 1, rearDelt: 0.5, rhomboids: 0.6, biceps: 0.4, lowerTraps: 0.5 }, "Hands well wider than shoulders. Pull your chest toward the bar, elbows down and out.", { place: "home" }),
+  x("closePullup", "Close-grip pull-ups", "pull", "reps", 3, 8, { lats: 0.9, biceps: 0.8, brachialis: 0.7, lowerTraps: 0.4 }, "Hands a fist's width apart, palms away. Chin over the bar, all the way down each rep."),
+  x("commandoPullup", "Commando pull-ups", "pull", "reps", 3, 6, { lats: 0.8, biceps: 0.8, brachialis: 0.7, obliques: 0.4 }, "Stand side-on under the bar, hands close and facing each other. Pull your head to one side of the bar, then the other.", { side: true }),
+  x("archerPullup", "Archer pull-ups", "pull", "reps", 3, 4, { lats: 1, biceps: 0.8, rhomboids: 0.6, forearmFlexors: 0.4 }, "Very wide grip. Pull toward one hand while the other arm slides out straight. A step toward one-arm pull-ups.", { side: true }),
+  x("lsitPullup", "L-sit pull-ups", "pull", "reps", 3, 5, { lats: 0.9, biceps: 0.6, lowerAbs: 0.9, hipFlexors: 0.8, upperAbs: 0.5 }, "Hold your legs straight out in an L the whole time. Bent knees (tuck) is the easier version."),
+  x("chestToBar", "Chest-to-bar pull-ups", "pull", "reps", 3, 5, { lats: 1, midTraps: 0.8, rhomboids: 0.8, lowerTraps: 0.7, biceps: 0.6 }, "Pull until your chest touches the bar: elbows drive down and back, chest up. Higher than a normal pull-up."),
+  x("explosivePullup", "Explosive pull-ups", "pull", "reps", 3, 4, { lats: 1, biceps: 0.7, lowerTraps: 0.6, forearmFlexors: 0.5 }, "Pull as fast and high as you can, aiming your hips toward the bar. The road to a muscle-up."),
+  x("typewriterPullup", "Typewriter pull-ups", "pull", "reps", 3, 4, { lats: 1, biceps: 0.7, rhomboids: 0.6, forearmFlexors: 0.5 }, "Wide grip. Pull up, slide across to one hand, then the other, keeping your chin over the bar.", { side: true }),
+  x("towelPullup", "Towel pull-ups", "pull", "reps", 3, 5, { forearmFlexors: 1, lats: 0.8, biceps: 0.7, brachialis: 0.6 }, "Two towels over the bar, one in each hand. Brutal on grip."),
+  x("oneArmNegative", "One-arm pull-up negatives", "pull", "reps", 3, 3, { lats: 1, biceps: 0.9, brachialis: 0.7, forearmFlexors: 0.6, obliques: 0.4 }, "Start with your chin over the bar, let go with one hand and lower as slowly as you can.", { side: true }),
+  x("weightedPullup", "Weighted pull-ups", "pull", "reps", 4, 5, { lats: 1, biceps: 0.7, rhomboids: 0.6, lowerTraps: 0.5, forearmFlexors: 0.5 }, "A backpack with books or a dip belt. Add weight only when 3 × 8 clean bodyweight reps are easy."),
+  x("muscleUp", "Muscle-ups", "pull", "reps", 3, 2, { lats: 1, tricepsLong: 0.7, lowerChest: 0.6, biceps: 0.6, frontDelt: 0.5 }, "An explosive pull past the bar, a fast turn of the wrists, then a dip to straight arms. Practise explosive pull-ups first."),
+  // Balance (cat "balance"): standing on one leg, harder step by step
+  x("oneLegStand", "One-leg stand", "balance", "secs", 2, 45, { gluteMed: 0.6, soleus: 0.4, tibialis: 0.4, upperAbs: 0.2 }, "Stand on one leg, the other knee up a little, eyes on one point in front of you. Hips level.", { side: true }),
+  x("oneLegEyesClosed", "One leg, eyes closed", "balance", "secs", 2, 20, { gluteMed: 0.6, soleus: 0.5, tibialis: 0.5, upperAbs: 0.2 }, "The same, eyes closed: much harder, because your eyes do a lot of the balancing. Near a wall.", { side: true }),
+  x("tiptoeStand", "On your toes", "balance", "secs", 2, 30, { gastrocnemius: 0.8, soleus: 0.7, tibialis: 0.3 }, "Rise onto the balls of both feet and stay up high, heels off the floor."),
+  x("oneLegTiptoe", "One leg on your toes", "balance", "secs", 2, 15, { gastrocnemius: 0.9, soleus: 0.8, gluteMed: 0.5, tibialis: 0.4 }, "On one leg, heel up, as high as you can. Hold the wall for the first tries.", { side: true }),
+  x("oneLegTiptoeEyesClosed", "One leg on your toes, eyes closed", "balance", "secs", 2, 8, { gastrocnemius: 0.9, soleus: 0.8, gluteMed: 0.6, tibialis: 0.5 }, "The hardest stand: one leg, heel up, eyes closed. Next to a wall, always.", { side: true }),
+  x("tandemStand", "Heel-to-toe stand", "balance", "secs", 2, 30, { gluteMed: 0.5, adductors: 0.3, soleus: 0.3 }, "One foot right in front of the other, heel touching toes, like on a tightrope. Then eyes closed.", { side: true }),
+  x("oneLegReach", "One-leg reaches", "balance", "reps", 2, 8, { gluteMax: 0.6, gluteMed: 0.7, hamstringInner: 0.4, soleus: 0.3 }, "On one leg, reach forward, to the side and behind you with the other foot, touching the floor lightly.", { side: true }),
+  x("singleLegRdl", "Single-leg deadlift (bodyweight)", "balance", "reps", 3, 8, { hamstringInner: 0.8, hamstringOuter: 0.8, gluteMax: 0.8, gluteMed: 0.5, lowerBack: 0.3 }, "Hinge forward on one leg, the other leg straight behind you, back flat. Slow, then back up.", { side: true }),
+
 ];
 
 // How-to lines for the gym exercises in gym.js (they had only names).

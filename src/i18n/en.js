@@ -2608,7 +2608,7 @@ export default {
     failed: "Couldn't save. Check your connection and try again.",
     finishEarly: "Finish here and log what I did",
     gymTag: "(gym)",
-    cats: { push: "PUSH", pull: "PULL", legs: "LEGS", core: "CORE AND ABS", skill: "SKILLS (HANDSTAND, PLANCHE, FRONT LEVER)", grip: "GRIP AND FINGERS", cardio: "CARDIO", stretch: "STRETCHING AND MOBILITY" },
+    cats: { push: "PUSH", pull: "PULL", legs: "LEGS", core: "CORE AND ABS", skill: "SKILLS (HANDSTAND, PLANCHE, FRONT LEVER)", grip: "GRIP AND FINGERS", balance: "BALANCE", cardio: "CARDIO", stretch: "STRETCHING AND MOBILITY" },
   },
   bestSelf: {
     ask: "What would the best version of you do right now?",
@@ -2941,6 +2941,26 @@ export default {
     failed: "Couldn't save. Check your connection and try again.",
     logged: "Evening journal",
     yesterday: "Last night you said: {text}",
+  },
+  // Training methods (game/methods.js), on the skill page under Your way and in the quest window.
+  methods: {
+    title: "Method",
+    names: { sets: "Straight sets", pyramid: "Pyramid", ladder: "Ladders", groove: "Grease the groove", emom: "EMOM", max: "Max + back-off", slow: "Slow negatives", skill: "Short tries", pomodoro: "Pomodoro", spaced: "Spaced repetition", active: "Active recall", feynman: "Feynman", own: "My own way" },
+    how: {
+      sets: "3 to 5 sets with the same reps, stopping 1 or 2 reps before you can't. Rest 1.5 to 2 minutes.",
+      pyramid: "1 rep, rest, 2 reps, rest, 3… up until a set gets hard, then back down. Short rests.",
+      ladder: "1, 2, 3, 4, 5 reps with a few breaths between, then start again at 1. Three to five ladders.",
+      groove: "Many easy sets through the day (about half your max), never to failure. Good for pull-ups and holds.",
+      emom: "At the top of every minute do a few reps, rest the rest of the minute. 10 minutes is a good start.",
+      max: "One all-out set first, then 2 or 3 sets at about half of it.",
+      slow: "Lower in 3 to 5 seconds every rep. Fewer reps, much more control.",
+      skill: "Short tries with full rest. Stop when the tries get sloppy: tired practice teaches bad habits.",
+      pomodoro: "25 minutes of focus with the phone away, 5 minutes break. Four rounds, then a long break.",
+      spaced: "Review what's due first (the cards you're about to forget), then learn new things.",
+      active: "Close the book and write or say what you remember. Then check what you missed.",
+      feynman: "Explain it in simple words, as if to a 12-year-old. Where you get stuck is what you don't understand yet.",
+    },
+    ownPh: "How you like to do it (e.g. 5 sets, add 1 rep every week)",
   },
   // The System learns your patterns (game/rhythm.js).
   rhythm: {

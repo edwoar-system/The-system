@@ -308,9 +308,10 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
             {q.at ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.accent }}>{t.gear.atLine[q.at]}</Text> : null}
             {q.gearFor ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{t.gear.afterThis}</Text> : null}
 
-            {q.focus || q.limit ? (
+            {q.focus || q.limit || q.method ? (
               <View style={{ gap: 4 }}>
                 <Label tone={color.accent}>{t.sheet.yourWay}</Label>
+                {q.method ? <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: "#CAD6EC" }}>{q.method === "own" ? q.ownMethod : `${t.methods.names[q.method]}: ${t.methods.how[q.method]}`}</Text> : null}
                 {q.focus ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 20, color: "#FFFFFF" }}>{fill(t.sheet.focusLine, { x: q.focus })}</Text> : null}
                 {q.limit ? <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: "#CAD6EC" }}>{fill(t.sheet.limitLine, { x: q.limit })}</Text> : null}
               </View>

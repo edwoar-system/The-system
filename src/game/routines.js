@@ -74,12 +74,14 @@ export const setsMuscles = (sets) => dayMuscles(Object.entries(sets).map(([id, n
 
 // Which exercises to offer when you log a skill ("what did you do?").
 const SKILL_CATS = {
-  core: ["core"], stretch: ["stretch"], yoga: ["stretch"], mobility: ["stretch"], gym: ["push", "pull", "legs", "core"],
+  balance: ["balance", "legs"], skate: ["balance", "legs"], surf: ["balance", "core"], windsurf: ["balance", "core"], snowboard: ["balance", "legs"], ski: ["balance", "legs"],
+  core: ["core"], stretch: ["stretch"], yoga: ["stretch", "balance"], mobility: ["stretch"], gym: ["push", "pull", "legs", "core"],
   pushups: ["push"], dips: ["push"], pullups: ["pull"], frontlever: ["pull", "skill"], planche: ["skill", "push"], handstand: ["skill"],
   pistol: ["legs"], fingers: ["grip"], grip: ["grip"], boulder: ["grip", "pull"], rope: ["cardio"], breakdance: ["skill", "core"], iso: ["core", "skill"],
 };
 // The exercises that belong to a skill most, shown first (the rest of its categories follow).
 const SKILL_FIRST = {
+  balance: ["oneLegStand", "oneLegEyesClosed", "tiptoeStand", "oneLegTiptoe", "oneLegTiptoeEyesClosed", "tandemStand", "oneLegReach", "singleLegRdl"],
   planche: ["tuckPlanche", "plancheLean", "frogStand", "pseudoPlanche", "wristPrep", "hollowHold"],
   frontlever: ["tuckFrontLever", "tuckFlRaise", "scapPull", "hangingRaise", "deadHang"],
   handstand: ["wallHandstand", "handstandFree", "wristPrep", "pikePushup", "wallHspu", "frogStand"],

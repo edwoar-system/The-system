@@ -27,6 +27,7 @@ import { patchProfile, setWeekPlan } from "../lib/player";
 import GearAsk from "./GearAsk";
 import { adaptView, crowdRate } from "../game/adapt";
 import { habitState, usualHour } from "../game/rhythm";
+import { methodsFor } from "../game/methods";
 import { hhmm as hhmmH } from "../game/schedule";
 import { useCrowd } from "../lib/stats";
 import { weekBefore } from "../game/gymPlus";
@@ -134,7 +135,10 @@ function MyWay({ user, player, id }) {
   const [limit, setLimit] = useState(saved.limit ?? "");
   const [maxMin, setMaxMin] = useState(saved.maxMin ?? 0);
   const [km, setKm] = useState(saved.km ?? null);
+  const [method, setMethod] = useState(saved.method ?? null); // game/methods.js, or "own"
+  const [ownMethod, setOwnMethod] = useState(saved.ownMethod ?? "");
   const [state, setState] = useState(null);
+  const methods = methodsFor(id);
   const dist = DISTANCE[id];
   const input = { minHeight: 46, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" };
   const step = (label, value, onChange, unit, min, max, d) => (
@@ -146,8 +150,9 @@ function MyWay({ user, player, id }) {
     </View>
   );
   async function save() {
-    const pr = { focus: focus.trim() || null, limit: limit.trim() || null, maxMin: maxMin || null, km: dist && km ? km : null };
-    const empty = !pr.focus && !pr.limit && !pr.maxMin && !pr.km;
+    const pr = { focus: focus.trim() || null, limit: limit.trim() || null, maxMin: maxMin || null, km: dist && km ? km : null,
+      method: method === "own" ? (ownMethod.trim() ? "own" : null) : method, ownMethod: method === "own" ? ownMethod.trim() || null : null };
+    const empty = !pr.focus && !pr.limit && !pr.maxMin && !pr.km && !pr.method;
     setState("saving");
     try { await patchProfile(user.uid, { [`skillPrefs.${id}`]: empty ? null : pr }); setState("saved"); } catch { setState("error"); }
   }
@@ -165,6 +170,21 @@ function MyWay({ user, player, id }) {
           {km ? step(t.skills.kmTo, km[1], (v) => { setKm([km[0], Math.max(km[0], v)]); setState(null); }, "km", 1, 60, 1) : null}
         </>
       ) : null}
+      {/* How you like to train it: a known method or your own. */}
+      <Text style={{ marginTop: 4, fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{t.methods.title}</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        {[...methods.map((m) => m.id), "own"].map((m) => {
+          const on = method === m;
+          return (
+            <Pressable key={m} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { setMethod(on ? null : m); setState(null); }}
+              style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: on ? color.accent : "rgba(159,203,255,0.3)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.muted }}>{t.methods.names[m]}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {method && method !== "own" ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.methods.how[method]}</Text> : null}
+      {method === "own" ? <TextInput value={ownMethod} onChangeText={(v) => { setOwnMethod(v); setState(null); }} placeholder={t.methods.ownPh} placeholderTextColor="#5A6A8A" maxLength={160} multiline accessibilityLabel={t.methods.ownPh} style={[input, { paddingTop: 10 }]} /> : null}
       <SysButton label={state === "saved" ? t.skills.myWaySaved : t.skills.myWaySave} disabled={state === "saving"} onPress={save} />
       {state === "error" ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.skills.myWayError}</Text> : null}
     </Frame>

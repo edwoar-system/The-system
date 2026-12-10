@@ -32,7 +32,7 @@ import { useRooms } from "../lib/rooms";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 import SwipeBack from "./SwipeBack";
-const EX_CATS = ["push", "pull", "legs", "core", "skill", "grip", "cardio", "stretch"];
+const EX_CATS = ["push", "pull", "legs", "core", "skill", "grip", "balance", "cardio", "stretch"];
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const has = (text, q) => String(text ?? "").toLowerCase().includes(q);
