@@ -78,7 +78,7 @@ const ALIASES = {
   writing: "write essay story blog", maths: "math mathematics algebra", spanish: "espanol", mandarin: "chinese", cook: "cooking baking", breath: "breathing breathwork",
   speaking: "presentation speech talk", docu: "documentary lecture podcast", gratitude: "thankful",
   martial: "martial arts judo bjj jiu jitsu karate taekwondo kickboxing muay thai mma wrestling", volleyball: "volleyball beach volley", hockey: "hockey field hockey ice hockey stick", tabletennis: "table tennis ping pong",
-  parkour: "parkour freerunning vault", rowing: "rowing row erg boat", deepwork: "deep work focus concentrate lock in", firstaid: "first aid cpr ehbo", debate: "debate debating argument argue",
+  parkour: "parkour freerunning vault", rowing: "rowing row erg boat", deepwork: "deep work focus concentrate lock in", firstaid: "first aid cpr ehbo", medicine: "medicine medical anatomy physiology doctor geneeskunde biology body", sheetmusic: "sheet music notes reading music score notenlezen staff clef", debate: "debate debating argument argue",
   russian: "russian russia cyrillic",
   chores: "housework household cleaning clean dishes laundry vacuum hoover mop chore", outside: "outdoors outdoor nature park fresh air sun sunlight sat sit",
   garden: "gardening plants plant watering weeding allotment balcony", hike: "hiking trail trek mountain mountains hill trekking", dance: "dancing salsa hiphop ballet choreography",

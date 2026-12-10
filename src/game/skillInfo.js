@@ -371,6 +371,15 @@ W: First aid can save a life, maybe someone you love. It takes a few hours to le
 S: Learn the emergency number, the recovery position and CPR. A real course is best.
 T: Refresh once a year: skills fade.
 !: Practise CPR on a dummy or pillow, never on a person who is breathing.
+% medicine
+W: Knowing how your body works helps you train, eat and sleep better, and it's the first step if you want to study medicine.
+S: Start with the language: most medical words are Latin and Greek parts. Then the body, then how it works.
+T: 15 minutes a day beats 3 hours on Sunday: reviews make it stick.
+!: This is general knowledge. For your own health, ask a doctor.
+% sheetmusic
+W: Reading music lets you learn any song from paper and talk with other musicians.
+S: Treble clef first (Every Good Boy Does Fine, FACE), then note lengths, then the bass clef.
+T: Read a few notes every day, and say them out loud while you look.
 % docu
 W: Documentaries and lectures teach a lot in little time.
 S: One episode, then 3 lines of notes.

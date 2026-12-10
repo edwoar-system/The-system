@@ -596,6 +596,20 @@ export const LADDERS = [
     trials: { D: "Explain CPR step by step from memory.", C: "Get a first-aid certificate.", B: "Do a refresher course a year later." },
     quests: "15 min: one first-aid skill.", earn: "One skill practised.", test: "Your certificate.", proof: "photo" },
   {
+    id: "medicine", stat: "INT", stats: "INT (main), WIL", basis: "milestone",
+    note: "The rank comes from what you understand about the body and how well you can use it.",
+    col: "Milestone",
+    ranks: ["Read 20 medical words by their parts", "Directions, the main bones and organs", "How the heart, lungs and nerves work", "The whole Medicine basics course; the ABCDE steps from memory", "An anatomy and physiology book worked through; a first-aid certificate", "A place in a medical study, or a selection test passed", "Medical student, past the first years", "Doctor"],
+    trials: { D: "Explain 10 medical words you never saw by their parts.", C: "Draw and name the organs and what they do.", B: "Pass every set of Medicine basics and its review." },
+    quests: "15 min: one set of Medicine basics, or a chapter of anatomy or physiology.", earn: "One set.", test: "Course sets passed.", proof: "log" },
+  {
+    id: "sheetmusic", stat: "INT", stats: "INT (main), CHA", basis: "milestone",
+    note: "The rank comes from how fluently you read a score.",
+    col: "Milestone",
+    ranks: ["Name the notes on the treble clef", "Note lengths and rests", "Bass clef too; count a bar in 4/4 and 3/4", "Key signatures up to 2 sharps and 2 flats", "Play or clap a simple melody straight from the page", "Sight-read an easy piece at a slow tempo", "Read for an orchestra or band", "Professional musician"],
+    trials: { D: "Name 20 random notes on the treble clef in a minute.", C: "Clap a 4-bar rhythm from the page without mistakes.", B: "Play a new simple melody from the score." },
+    quests: "10 min: one set of Reading music, or reading along with a score.", earn: "One set.", test: "Course sets passed.", proof: "log" },
+  {
     id: "docu", stat: "INT", stats: "INT (main)", basis: "milestone",
     note: "The rank comes from how much you have learned this way, with notes so it sticks.",
     col: "Milestone",

@@ -5,6 +5,7 @@
 
 import { SCHOOLS as PHILO_SCHOOLS } from "./philo";
 import { GRAMMAR, PHRASES, PHRASE_THEMES, PY_SETS, RU_ALPHABET, RU_ALPHABET_SETS, RU_WORDS } from "./courseMore";
+import { MED_SETS, SHEET_SETS } from "./courseMed";
 
 // ---- Japanese kana ----
 const ROWS = {
@@ -940,6 +941,10 @@ COURSES.push({ id: "python", name: "Programming (Python)", skill: "coding", spee
   items: g.items.map(([front, , back, note]) => ({ id: `py:${front}`, front: front.replace(/\\n/g, "\n"), back, ...(note ? { note } : {}) })),
 })) });
 COURSES.push({ id: "philosophy", name: "Philosophy: key words and thinkers", skill: "philosophy", speech: "en-US", stages: ["terms", "thinkers"], sets: [...PHILO_TERM_SETS, ...PHILO_THINKER_SETS] });
+
+// Medicine basics and reading music (game/courseMed.js): flashcards, no reading aloud.
+COURSES.push({ id: "medicine", name: "Medicine basics", skill: "medicine", speech: "none", stages: ["medterms", "body", "systems", "acute"], sets: MED_SETS });
+COURSES.push({ id: "sheetmusic", name: "Reading music", skill: "sheetmusic", speech: "none", stages: ["staff", "rhythm", "keys", "signs"], sets: SHEET_SETS });
 
 export const courseById = Object.fromEntries(COURSES.map((c) => [c.id, c]));
 export const courseForSkill = (skill) => COURSES.find((c) => c.skill === skill) ?? null;

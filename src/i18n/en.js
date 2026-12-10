@@ -2115,7 +2115,7 @@ export default {
     allDone: "Every set passed. Keep doing the reviews.",
     reviewDue: "REVIEW {n} CARDS DUE TODAY",
     noReview: "No reviews due today.",
-    stages: { hira: "HIRAGANA", kata: "KATAKANA", hangul: "HANGUL (THE ALPHABET)", alphabet: "THE ALPHABET (CYRILLIC)", terms: "KEY WORDS, SCHOOL BY SCHOOL", code: "READ THE CODE", thinkers: "THE THINKERS", words: "FIRST 100 WORDS", phrases: "USEFUL PHRASES", grammar: "GRAMMAR" },
+    stages: { hira: "HIRAGANA", kata: "KATAKANA", hangul: "HANGUL (THE ALPHABET)", alphabet: "THE ALPHABET (CYRILLIC)", terms: "KEY WORDS, SCHOOL BY SCHOOL", code: "READ THE CODE", thinkers: "THE THINKERS", words: "FIRST 100 WORDS", phrases: "USEFUL PHRASES", grammar: "GRAMMAR", medterms: "THE LANGUAGE OF MEDICINE", body: "THE BODY", systems: "HOW IT WORKS", acute: "ACUTE CARE", staff: "THE STAFF", rhythm: "RHYTHM", keys: "KEYS", signs: "SIGNS ON THE PAGE" },
     themes: { numbers: "Numbers", people: "People", time: "Time", food: "Food and drink", places: "Places and things", nature: "Body and nature", verbs: "Verbs", describe: "Describing words", little: "Little words", greet: "Greetings and manners", around: "Getting around", me: "About you", present: "Verbs: the present", be: "To be: ser and estar", basics: "Basics", sentence: "How a sentence works", endings: "Verb endings", logic: "Comparisons and if", loops: "Loops", lists: "Lists and dicts", functions: "Functions" },
     cards: "{n} cards",
     passed: "passed",

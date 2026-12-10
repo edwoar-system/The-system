@@ -18,7 +18,7 @@ export const METHODS = [
 // Which kind of skill: reps (strength), hold, skill (moves), mind (study, languages, reading, music).
 const REPS = ["pushups", "pullups", "dips", "pistol", "core", "gym", "fingers", "grip", "kettlebell"];
 const HOLD = ["planche", "frontlever", "handstand", "iso", "balance", "stretch", "splits", "mobility", "yoga"];
-const MIND = ["study", "reading", "japanese", "spanish", "french", "german", "russian", "latin", "philosophy", "music", "piano", "guitar", "coding", "chess", "newwords", "deepwork", "notes", "medicine"];
+const MIND = ["study", "reading", "japanese", "spanish", "french", "german", "russian", "latin", "philosophy", "music", "piano", "guitar", "coding", "chess", "newwords", "deepwork", "sheetmusic", "medicine"];
 export function skillKind(skill) {
   if (REPS.includes(skill)) return "reps";
   if (HOLD.includes(skill)) return "hold";

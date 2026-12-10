@@ -93,9 +93,11 @@ const RAW = {
     ["newwords", "New words", "Learn today's word and use it once", "Read the word and how it's used, write two sentences of your own, then use it today: in a conversation, a message or your journal.", 10, "easy", "study"],
     ["morse", "Morse code", "10 min: learn 5 letters", "Decode a message at the end.", 10, "easy", "language"],
     ["music", "Music", "20 min instrument or theory", "Practise, don't just play what you know.", 20, "normal", "create"],
+    ["sheetmusic", "Reading music", "10 min: the next set of Reading music", "Notes on the staff, rhythm, keys. Or read along with a simple score.", 10, "normal", "create"],
     ["crafts", "Crafts and drawing", "30 min making something", "With your hands, start to finish.", 30, "easy", "create"],
     ["photo", "Photography", "20 min: 10 photos with one idea", "Pick one idea (light, lines, people) and keep your best 3.", 20, "easy", "create"],
     ["firstaid", "First aid", "15 min: learn or practise one first-aid skill", "CPR, the recovery position, bleeding, burns. A course counts too.", 15, "normal", "study"],
+    ["medicine", "Medicine", "15 min: the next set of Medicine basics", "Word parts, the body, how it works. One set in the course, or a chapter of an anatomy or physiology book.", 15, "normal", "study"],
     ["docu", "Documentary or lecture", "One episode + 3 lines of notes", "Write down what you learned.", 30, "easy", "reading"],
   ],
   WIL: [
