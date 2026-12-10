@@ -38,7 +38,8 @@ import { fitsSituation, isOutdoor } from "../game/effort";
 import { WEATHER_BONUS } from "../game/weather";
 import { effectFactor } from "../game/effects";
 import { weatherNow } from "./weather";
-import { DIFF_TIER, difficultyOf } from "../game/difficulty";
+import { DIFF_SETS, DIFF_TIER, difficultyOf } from "../game/difficulty";
+import { setItemFor } from "../game/quick";
 import { trainMuscles } from "./muscles";
 import { CHALLENGE_COINS, CHALLENGE_XP, FULL_MORNING_COINS, FULL_MORNING_XP, isFullMorning, morningPay } from "../game/morning";
 import { plannedOn } from "../game/weekplan";
@@ -72,8 +73,16 @@ export const setGymCache = (gym) => { playerCache = { ...(playerCache ?? {}), gy
 
 // Every quest as the board shows it: "small reads" in Settings turns reading quests into 10 short minutes.
 export function getQuest(id, player = null) {
-  const q = rawQuest(id, player);
-  return q && readOf(player ?? playerCache) === "small" ? smallRead(q) : q;
+  const pl = player ?? playerCache;
+  let q = rawQuest(id, player);
+  if (q && readOf(pl) === "small") q = smallRead(q);
+  // Set-based quests count your difficulty's sets in the quest window (DIFF_SETS: 2 / 3 / 4 / 5), so the title says
+  // the same number ("3 sets of 50% of your max" said 3 while the window asked for 5).
+  if (q && typeof id === "string" && /^g:[^:]+(:0)?$/.test(id) && setItemFor(q)) {
+    const n = DIFF_SETS[difficultyOf(pl)];
+    if (n && /\b\d+ sets\b/.test(q.title ?? "")) q = { ...q, title: q.title.replace(/\b\d+ sets\b/, `${n} sets`) };
+  }
+  return q;
 }
 function rawQuest(id, player = null) {
   // The phone block when you get up, as long as you chose (game/wakeLock.js).
