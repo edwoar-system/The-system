@@ -80,7 +80,7 @@ const SKILL_CATS = {
   pistol: ["legs"], fingers: ["grip"], grip: ["grip"], boulder: ["grip", "pull"], rope: ["cardio"], breakdance: ["skill", "core"], iso: ["core", "skill"],
 };
 // The exercises that belong to a skill most, shown first (the rest of its categories follow).
-const SKILL_FIRST = {
+export const SKILL_FIRST = {
   balance: ["oneLegStand", "oneLegEyesClosed", "tiptoeStand", "oneLegTiptoe", "oneLegTiptoeEyesClosed", "tandemStand", "oneLegReach", "singleLegRdl"],
   planche: ["tuckPlanche", "plancheLean", "frogStand", "pseudoPlanche", "wristPrep", "hollowHold"],
   frontlever: ["tuckFrontLever", "tuckFlRaise", "scapPull", "hangingRaise", "deadHang"],
@@ -88,6 +88,8 @@ const SKILL_FIRST = {
   fingers: ["fingertipPushup", "pushupMix", "knucklePushup", "fourFingerPushup", "threeFingerPushup", "deadHang", "fingerExt", "riceBucket", "towelHang"],
   pushups: ["pushup", "knucklePushup", "diamondPushup", "fingertipPushup", "pushupMix", "pikePushup"],
   pullups: ["pullup", "chinup", "negativePullup", "scapPull", "invertedRow", "deadHang"],
+  // Climbing: what you'd log next to the climbs (pulling and hanging), first.
+  boulder: ["pullup", "deadHang", "chinup", "towelHang", "archerPullup", "hangingRaise"],
   core: ["crunch", "plank", "hollowHold", "legRaise", "sidePlank", "hangingRaise"],
   stretch: ["hamstringStretch", "couchStretch", "pigeon", "butterfly", "pikeFold", "frontSplit"],
   breakdance: ["frogStand", "wristPrep", "lSit", "hollowHold", "mountainClimber"],

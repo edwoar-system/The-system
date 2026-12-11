@@ -78,7 +78,7 @@ export function getQuest(id, player = null) {
   if (q && readOf(pl) === "small") q = smallRead(q);
   // Set-based quests count your difficulty's sets in the quest window (DIFF_SETS: 2 / 3 / 4 / 5), so the title says
   // the same number ("3 sets of 50% of your max" said 3 while the window asked for 5).
-  if (q && typeof id === "string" && /^g:[^:]+(:0)?$/.test(id) && setItemFor(q)) {
+  if (q && typeof id === "string" && (/^g:[^:]+(:0)?$/.test(id) || questById[id]) && setItemFor(q)) {
     const n = DIFF_SETS[difficultyOf(pl)];
     if (n && /\b\d+ sets\b/.test(q.title ?? "")) q = { ...q, title: q.title.replace(/\b\d+ sets\b/, `${n} sets`) };
   }
@@ -369,7 +369,7 @@ export async function coverMains(uid, player) {
   const check = dayCheck(day, player, (id) => getQuest(id, player));
   const out = [];
   for (const c of check.covered) {
-    try { out.push({ id: c.id, r: await completeQuest(uid, c.id, "main", null, { quick: true, covered: true }) }); } catch { /* done meanwhile */ }
+    try { out.push({ id: c.id, r: await completeQuest(uid, c.id, "main", null, { quick: true, covered: true, via: c.via }) }); } catch { /* done meanwhile */ }
   }
   return out;
 }
@@ -586,6 +586,11 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       m.done = true;
       // Covered by training of its skill today (game/dayCheck.js): its minutes are counted already (opts.quick).
       if (opts.covered) m.by = "check";
+      // Covered by exercises you logged: which sets it used, and the session they came from (game/dayCheck.js).
+      if (opts.covered && opts.via?.ex) {
+        const ex = Object.fromEntries(Object.entries(opts.via.ex).slice(0, 12).map(([id, n]) => [String(id).slice(0, 40), Math.max(0, Math.min(20, Number(n) || 0))]));
+        m.via = { ex, ...(opts.via.from ? { from: String(opts.via.from).slice(0, 40) } : {}) };
+      }
       // A hard session you logged stands in for this main (game/didit.js): it paid already, the main just counts.
       if (standIn) {
         const d = day.did?.[opts.standIn];

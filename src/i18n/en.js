@@ -3062,6 +3062,8 @@ export default {
     min: "{n}",
     typeMin: "Or exactly:",
     exercises: "WHAT DID YOU DO? (OPTIONAL)",
+    linkPart: "Counts for your main quest \"{title}\": {a} of {b} sets.",
+    linkDone: "Finishes your main quest \"{title}\" ({b} sets).",
     exercisesSub: "Tap an exercise once per set, then fill in the reps of each set. Hold to remove it. More sets and reps pay more.",
     setsN: "{n} sets",
     setsOne: "1 set",

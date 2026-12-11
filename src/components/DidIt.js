@@ -9,6 +9,7 @@ import { EXERCISES, exerciseById } from "../game/gym";
 import { effortMinutes, exSaved, exercisesFor, setReps, setsMinutes, setsMuscles } from "../game/routines";
 import { byName, skillById } from "../game/guild";
 import { questCoins, questXp } from "../game/economy";
+import { exProgress } from "../game/dayCheck";
 import { LATE_MAX, completeQuest, currentDay, getQuest, logYesterday } from "../lib/day";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Coins, Label, SysButton } from "./sys";
@@ -81,6 +82,15 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
   // More sets or reps pay more, even past the time you picked (lib/day.js does the same).
   const pay = preview && picked.length ? { ...preview, minutes: Math.max(preview.minutes, Math.min(240, Math.max(setsMinutes(ex), effortMinutes(ex, player)))) } : preview;
   const reward = pay ? { coins: questCoins(pay), xp: questXp(pay) } : null;
+  // Open set-based mains your sets here count for, with them added (game/dayCheck.js exProgress). Not the quest
+  // this entry finishes anyway (same skill), not for yesterday.
+  const linked = picked.length && day && !late ? (() => {
+    const look = (id) => getQuest(id, player);
+    const before = exProgress(day, player, look);
+    const entry = { skill, ex: Object.fromEntries(picked.map(([id, v]) => [id, exSaved(v, exerciseById[id]?.reps ?? 10)])) };
+    const after = exProgress({ ...day, did: [...(day.did ?? []), entry] }, player, look);
+    return Object.entries(after).filter(([id, v]) => id !== open?.id && v.a > (before[id]?.a ?? 0)).map(([id, v]) => ({ id, title: look(id)?.title ?? id, ...v }));
+  })() : [];
 
   function pickLevel(l) { setLevel(l); setChipMin(null); }
   // An activity brings its skill, usual level and length; an exercise brings its skill and a first set.
@@ -302,6 +312,12 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
                       </View>
                     );
                   })}
+                  {/* The main quests these sets count for (game/dayCheck.js): logged here, they tick the quest. */}
+                  {linked.map((l) => (
+                    <Text key={l.id} style={{ fontFamily: font.bodyMedium, fontSize: 13, lineHeight: 18, color: color.gold }}>
+                      {fill(l.a >= l.b ? t.did.linkDone : t.did.linkPart, { title: l.title, a: l.a, b: l.b })}
+                    </Text>
+                  ))}
                 </>
               ) : null}
               <Label tone={color.hi}>{picked.length ? t.did.howLongOpt : t.did.howLong}</Label>

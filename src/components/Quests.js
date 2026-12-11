@@ -36,7 +36,8 @@ import Evening from "./Evening";
 import { PrioCard } from "./Priorities";
 import DayReview from "./DayReview";
 import { TaperCard } from "./Taper";
-import { partProgress } from "../game/dayCheck";
+import { exProgress, partProgress } from "../game/dayCheck";
+import { DIFF_SETS, difficultyOf } from "../game/difficulty";
 import BestSelf from "./BestSelf";
 import { JOURNAL_FROM_HOUR, journaledToday, tomorrowNote } from "../game/journal";
 import Hud from "./Hud";
@@ -92,9 +93,11 @@ function useDeadline(endMs) {
 }
 
 
-function GoalRow({ questId, done, busy, onDone, onOpen, last, quick, time, notice, trained = 0 }) {
+function GoalRow({ questId, done, busy, onDone, onOpen, last, quick: quickIn, time, notice, trained = 0, sets = null }) {
   const { color, font } = useTheme();
   const q = getQuest(questId);
+  // Sets from exercises you logged show as sets, like quick taps.
+  const quick = quickIn ?? (sets ? { count: sets.a, goal: sets.b, unit: "sets" } : null);
   // Quick logs count toward the quest: show taps instead of minutes. Training of its skill some other way today
   // fills the bar too (game/dayCheck.js); enough of it completes the quest by itself.
   const a = quick ? Math.min(quick.count, quick.goal) : done ? q.minutes : Math.min(q.minutes, trained);
@@ -295,11 +298,18 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   const quickCounts = quickToday(player);
   const quickFor = (questId) => {
     const item = QUICK.find((it) => (Array.isArray(it.quest) ? it.quest : [it.quest]).includes(questId));
-    return item ? { count: quickCounts[item.id] ?? 0, goal: goalFor(item, questId), unit: item.goalUnit } : null;
+    if (!item) return null;
+    // Set-based quests: the sets your difficulty asks (as the quest window counts), and every logged set of a
+    // fitting exercise today (gym, "I did something", taps) counts (game/dayCheck.js).
+    const sets = exDone[questId];
+    if (item.goalUnit === "sets") return { count: sets?.a ?? quickCounts[item.id] ?? 0, goal: sets?.b ?? DIFF_SETS[difficultyOf(player)] ?? goalFor(item, questId), unit: item.goalUnit };
+    return { count: quickCounts[item.id] ?? 0, goal: goalFor(item, questId), unit: item.goalUnit };
   };
   const mainsDone = day.mains.filter((m) => m.done).length;
   // Minutes of each open main already done by training its skill some other way today (game/dayCheck.js).
   const partDone = partProgress(day, player, getQuest);
+  // Sets of open set-based mains done by exercises you logged (a gym session, climbing with your pull-ups…).
+  const exDone = exProgress(day, player, getQuest);
   const allDone = mainsDone === day.mains.length;
   const pct = Math.round(ECONOMY.allMainsBonus * 100);
   const openRewards = day.mains.filter((m) => !m.done).map((m) => rewardPreview(day, m.id, player.profile));
@@ -669,7 +679,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
             return (
               <View key={m.id}>
                 {head ? <Text style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 2, fontFamily: font.bold, fontSize: 10, letterSpacing: 3, color: color.muted }}>{t.now.parts[part]}</Text> : null}
-                <GoalRow questId={m.id} done={false} busy={busy} last={i === list.length - 1 && !clearedMains.length} time={m.time} trained={partDone[m.id] ?? 0}
+                <GoalRow questId={m.id} done={false} busy={busy} last={i === list.length - 1 && !clearedMains.length} time={m.time} trained={partDone[m.id] ?? 0} sets={exDone[m.id]}
                   onDone={() => complete(m.id, "main")} onOpen={() => openQuest({ id: m.id, slot: "main", done: false })} quick={quickFor(m.id)} notice={noticeFor(m.id)} />
               </View>
             );
