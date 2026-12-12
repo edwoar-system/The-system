@@ -29,6 +29,21 @@ export async function finishGym(uid, player, session) {
   const minutes = Math.max(10, Math.round(done.reduce((n, e) => n + e.sets.length, 0) * 2.5));
   const questId = session.questId ?? `did:gym:train:${minutes}`;
   const r = await completeQuest(uid, questId, session.questId ? session.slot : "did", null, { gym: { muscles, minutes } });
+  // A day of your split trained outside its quest ("Train Push now" on a rest day): the split moves on, as if
+  // it had been the quest.
+  const days = player.gym?.days?.length ?? 0;
+  const next = !session.questId && session.splitDay != null && days ? { gym: { next: (session.splitDay + 1) % days } } : {};
+  const prs = await saveGymSets(uid, player, done, next);
+  if (r.logId) {
+    setDoc(doc(db, "players", uid, "log", r.logId), { gym: done.map((e) => ({ id: e.id, sets: e.sets })) }, { merge: true }).catch(() => {});
+  }
+  return { ...r, prs };
+}
+
+// Saves sets with weights as "last time" (to pre-fill next time), your bests, the history per exercise
+// (progression), this week's totals and trained weeks. From a gym session and from "I did something" with
+// weights. done: [{ id, sets: [{ w, r }] }]. Returns the new personal records.
+export async function saveGymSets(uid, player, done, extra = {}, session = true) {
   const last = {};
   const best = {};
   const prs = [];
@@ -42,16 +57,9 @@ export async function finishGym(uid, player, session) {
     }
   });
   // History per exercise (progression), this week's totals (weekly challenge) and trained weeks (deloads).
-  const more = afterSession(player, done, todayKey(), prs.length);
-  // A day of your split trained outside its quest ("Train Push now" on a rest day): the split moves on, as if
-  // it had been the quest.
-  const days = player.gym?.days?.length ?? 0;
-  const next = !session.questId && session.splitDay != null && days ? { gym: { next: (session.splitDay + 1) % days } } : {};
-  await setDoc(doc(db, "players", uid), { gymLast: last, ...(Object.keys(best).length ? { gymBest: best } : {}), ...more, ...next, updatedAt: serverTimestamp() }, { merge: true });
-  if (r.logId) {
-    setDoc(doc(db, "players", uid, "log", r.logId), { gym: done.map((e) => ({ id: e.id, sets: e.sets })) }, { merge: true }).catch(() => {});
-  }
-  return { ...r, prs };
+  const more = afterSession(player, done, todayKey(), prs.length, session);
+  await setDoc(doc(db, "players", uid), { gymLast: last, ...(Object.keys(best).length ? { gymBest: best } : {}), ...more, ...extra, updatedAt: serverTimestamp() }, { merge: true });
+  return prs;
 }
 
 // Your own workouts (game/gymPlus.js): saved as a whole list.

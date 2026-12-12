@@ -89,6 +89,7 @@ export function exercisePool(day, player) {
   for (const d of day?.did ?? []) {
     if (!d?.ex || d.stood) continue;
     for (const [id, x] of Object.entries(d.ex)) {
+      if (x?.ws) continue; // logged with weights: also in gymHist, counted there
       const n = Math.min(20, exFromSaved(x).sets || 0);
       if (n) pool.push({ ex: id, sets: n, from: d.skill });
     }

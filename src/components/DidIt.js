@@ -6,10 +6,11 @@ import { DID_LEVELS, DID_ORDER, OWN_SKILLS, STAND_IN_MAX, cleanOwn, didId, didQu
 import { EVERYDAY, activityById, searchDid } from "../game/activities";
 import { skillAliases } from "../game/custom";
 import { EXERCISES, exerciseById } from "../game/gym";
-import { effortMinutes, exSaved, exercisesFor, setReps, setsMinutes, setsMuscles } from "../game/routines";
+import { effortMinutes, exSaved, exercisesFor, savedSets, setReps, setsMinutes, setsMuscles } from "../game/routines";
 import { byName, skillById } from "../game/guild";
 import { questCoins, questXp } from "../game/economy";
 import { exProgress } from "../game/dayCheck";
+import { saveGymSets } from "../lib/gym";
 import { FOCUS, familyById, familyIds, foldFamilies, moreThanBase, topMuscles } from "../game/exFamilies";
 import { LATE_MAX, completeQuest, currentDay, getQuest, logYesterday } from "../lib/day";
 import { doneFeel, tapFeel } from "../lib/haptics";
@@ -53,14 +54,25 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
   const picked = Object.entries(ex).filter(([, v]) => v.sets > 0);
   const minutes = Math.min(240, Math.round(Number(typedMin)) || chipMin || (movesMin || (picked.length ? setsMinutes(ex) : DID_LEVELS[level].def)));
   const setMinutes = (m) => { setChipMin(m); setTypedMin(""); };
-  // A new set starts with the reps of the set before it; each set's reps can then be changed on its own.
+  // A new set starts like the same set last time (gymLast: reps and kg), else like the set before it; each
+  // set's reps and weight can then be changed on its own. Gym exercises (not done at home) start with weights.
   const addSet = (e) => setEx((x) => withSets(x, e.id, (x[e.id]?.sets ?? 0) + 1, e.reps));
   const withSets = (x, id, n, def) => {
-    const v = x[id] ?? { sets: 0, reps: def };
+    const e = exerciseById[id];
+    const last = player?.gymLast?.[id] ?? [];
+    const v = x[id] ?? { sets: 0, reps: def, ...(e?.place !== "home" || last.some((l) => l?.w > 0) ? { kg: [] } : {}) };
     const list = setReps(v, def ?? 10);
-    const each = Array.from({ length: Math.max(0, n) }, (_, i) => list[i] ?? list[list.length - 1] ?? v.reps ?? def);
-    return { ...x, [id]: { ...v, sets: Math.max(0, n), each } };
+    const each = Array.from({ length: Math.max(0, n) }, (_, i) => (i < (v.sets ?? 0) ? list[i] : last[i]?.r || list[list.length - 1] || v.reps || def));
+    const kg = Array.isArray(v.kg) ? Array.from({ length: Math.max(0, n) }, (_, i) => (i < (v.sets ?? 0) ? v.kg[i] ?? "" : (last[i]?.w ? String(last[i].w) : v.kg[i - 1] ?? ""))) : undefined;
+    return { ...x, [id]: { ...v, sets: Math.max(0, n), each, ...(kg ? { kg } : {}) } };
   };
+  const setOneKg = (id, i, w) => setEx((x) => {
+    const v = x[id];
+    const kg = [...(v.kg ?? [])];
+    kg[i] = String(w).replace(/[^0-9.,]/g, "").slice(0, 5);
+    return { ...x, [id]: { ...v, kg } };
+  });
+  const addWeights = (id) => setEx((x) => ({ ...x, [id]: { ...x[id], kg: Array.from({ length: x[id]?.sets ?? 0 }, () => "") } }));
   const setOneRep = (id, i, r) => setEx((x) => {
     const v = x[id];
     const each = setReps(v, exerciseById[id]?.reps ?? 10);
@@ -151,6 +163,9 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
       const mv = Object.keys(moves).length ? { moves } : {};
       const r = await completeQuest(user.uid, id, open ? open.slot : "did", null, open ? { ...gym, ...mv } : { note, ex: logged, ...gym, ...mv, ...(own ? { own } : {}) });
       doneFeel();
+      // Sets with weights also go to the gym history: last time, bests, progression, the week's volume.
+      const heavy = Object.entries(logged).filter(([, x]) => x.ws).map(([eid, x]) => ({ id: eid, sets: savedSets(x).filter((z) => z.r > 0) })).filter((x) => x.sets.length);
+      if (heavy.length && !late) saveGymSets(user.uid, player, heavy, {}, false).catch(() => {});
       // First time landed or clean: say it.
       if (r?.moveFirsts?.length) {
         showSystem({ title: t.moves.firstTitle, tone: "buff", lines: r.moveFirsts.map((f) => fill(t.moves.firstLine[f.stage], { move: moveName(skill, f.id, player) })) });
@@ -348,7 +363,25 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
                             <Text style={{ fontFamily: font.bold, fontSize: 18, color: color.muted }}>+</Text>
                           </Pressable>
                         </View>
+                        {/* With weights: each set its own kg and reps (heavier and fewer, lighter and more…). */}
+                        {Array.isArray(v.kg) && !secs ? (
+                          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                            {list.map((r, i) => (
+                              <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                                <Text style={{ width: 16, fontFamily: font.num, fontSize: 13, color: color.muted }}>{i + 1}</Text>
+                                <TextInput value={v.kg[i] ?? ""} onChangeText={(x) => setOneKg(id, i, x)} keyboardType="decimal-pad" selectTextOnFocus placeholder={e?.place === "home" ? "+0" : "kg"} placeholderTextColor={color.muted}
+                                  accessibilityLabel={fill(t.did.kgN, { i: i + 1 })}
+                                  style={{ width: 56, minHeight: 40, textAlign: "center", fontFamily: font.num, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                                <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.did.kgX}</Text>
+                                <TextInput value={r ? String(r) : ""} onChangeText={(x) => setOneRep(id, i, x)} keyboardType="number-pad" selectTextOnFocus
+                                  accessibilityLabel={fill(t.did.setN, { i: i + 1 })}
+                                  style={{ width: 44, minHeight: 40, textAlign: "center", fontFamily: font.num, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                              </View>
+                            ))}
+                          </View>
+                        ) : null}
                         {/* Each set's reps (or seconds) on its own: the second set can be lower than the first. */}
+                        {Array.isArray(v.kg) && !secs ? null : (
                         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
                           <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{secs ? t.did.secsPerSet : t.did.repsPerSet}</Text>
                           {list.map((r, i) => (
@@ -356,7 +389,13 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
                               accessibilityLabel={fill(t.did.setN, { i: i + 1 })}
                               style={{ width: 48, minHeight: 40, textAlign: "center", fontFamily: font.num, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
                           ))}
+                          {!secs ? (
+                            <Pressable accessibilityRole="button" onPress={() => addWeights(id)} style={{ minHeight: 40, paddingHorizontal: 6, justifyContent: "center" }}>
+                              <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.accent }}>{t.did.addKg}</Text>
+                            </Pressable>
+                          ) : null}
                         </View>
+                        )}
                       </View>
                     );
                   })}

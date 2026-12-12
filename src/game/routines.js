@@ -125,7 +125,19 @@ export function setReps(v, def = 10) {
 export function exSaved(v, def = 10) {
   const list = setReps(v, def);
   const r = list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : 0;
-  return { s: list.length, r: r || null, ...(new Set(list).size > 1 ? { rs: list } : {}) };
+  const ws = setKg(v);
+  return { s: list.length, r: r || null, ...(new Set(list).size > 1 ? { rs: list } : {}), ...(ws.some((w) => w > 0) ? { ws } : {}) };
+}
+// Each set's weight in kg (extra weight for bodyweight exercises), or [] when you didn't add weights.
+export function setKg(v) {
+  if (!Array.isArray(v?.kg)) return [];
+  const n = Math.max(0, v?.sets ?? 0);
+  return Array.from({ length: n }, (_, i) => Math.max(0, Math.min(999, Math.round((Number(String(v.kg[i] ?? "").replace(",", ".")) || 0) * 4) / 4)));
+}
+// A saved entry back to sets with weights: [{ w, r }] (for the gym history).
+export function savedSets(x) {
+  const n = typeof x === "number" ? x : x?.s ?? 0;
+  return Array.from({ length: Math.min(20, n) }, (_, i) => ({ w: Number(x?.ws?.[i]) || 0, r: Number(x?.rs?.[i] ?? x?.r) || 0 }));
 }
 // Reps are worth as much as minutes: 20 fingertip push-ups in 2 minutes are hard work. Each set is worth
 // 1 + 8 × (how close it was to your max)^1.5 minutes of effort (a max set ≈ 9 minutes, an easy half set ≈ 4).

@@ -125,7 +125,8 @@ export function lastWeeks(player, today, n = 8) {
 export const SPORT_ACTS = ["run", "ride", "swam", "climbed", "footballed", "hockey", "hockeymatch", "tennised", "padel", "basket", "volleyball", "boxed", "martial", "golfed", "danceclass"];
 
 // After a session: the new history, this week's totals and the trained weeks (pure).
-export function afterSession(player, done, dateKey, prs = 0) {
+// session = false: sets logged from "I did something" (they add to the week's sets and volume, not a session).
+export function afterSession(player, done, dateKey, prs = 0, session = true) {
   const hist = { ...(player?.gymHist ?? {}) };
   done.forEach((e) => { hist[e.id] = [...(hist[e.id] ?? []), { d: dateKey, s: e.sets.map((x) => ({ w: x.w ?? 0, r: x.r ?? 0 })) }].slice(-HIST_MAX); });
   const key = mondayOf(dateKey);
@@ -133,7 +134,7 @@ export function afterSession(player, done, dateKey, prs = 0) {
   const sets = done.reduce((n, e) => n + e.sets.length, 0);
   const vol = done.reduce((n, e) => n + e.sets.reduce((m, x) => m + (x.w ?? 0) * (x.r ?? 0), 0), 0);
   const groups = [...new Set([...(w.groups ?? []), ...done.map((e) => regionOf(exerciseById[e.id]))])];
-  const week = { key, n: (w.n ?? 0) + 1, sets: (w.sets ?? 0) + sets, vol: Math.round((w.vol ?? 0) + vol), prs: (w.prs ?? 0) + prs, groups };
+  const week = { key, n: (w.n ?? 0) + (session ? 1 : 0), sets: (w.sets ?? 0) + sets, vol: Math.round((w.vol ?? 0) + vol), prs: (w.prs ?? 0) + prs, groups };
   const weeks = [...new Set([...(player?.gymWeeks ?? []), key])].sort().slice(-16);
   return { gymHist: hist, gymWeek: week, gymWeeks: weeks };
 }
