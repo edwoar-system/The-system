@@ -21,7 +21,8 @@ import Routine from "./Routine";
 import WordOfDay from "./WordOfDay";
 import { WORDS } from "../game/words";
 import { ROUTINES, routineMinutes } from "../game/routines";
-import { EXERCISES } from "../game/gym";
+import { EXERCISES, exerciseById } from "../game/gym";
+import { FAMILIES, FOCUS, familyIds, familyOf, moreThanBase, topMuscles } from "../game/exFamilies";
 
 import { SCHOOLS } from "../game/philo";
 import QuotePage from "./QuotePage";
@@ -230,6 +231,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
   const [q, setQ] = useState("");
   const [wiki, setWiki] = useState(null); // { q, loading, results, error }
   const [page, setPage] = useState(null); // { kind, id }
+  const [libFam, setLibFam] = useState(null); // an open exercise family in the library
   const [routine, setRoutine] = useState(null);
   const [course, setCourse] = useState(null); // course id open on top of everything
 
@@ -392,11 +394,42 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
       ) : null}
       {page?.kind === "exercises" ? (
         <Page title={t.learn.shelves.exercises.title} sub={t.learn.shelves.exercises.sub} onClose={() => setPage(null)}>
+          {/* Push-ups and pull-ups: one entry each that opens every variation, grouped, with what each works. */}
+          {FAMILIES.map((f) => {
+            const isOpen = libFam === f.id;
+            const base = exerciseById[f.base];
+            return (
+              <View key={f.id} style={{ gap: 8 }}>
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen }} onPress={() => setLibFam(isOpen ? null : f.id)} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                  <Label tone={color.hi}>{fill(t.learn.famTitle, { name: base?.name ?? f.id, n: familyIds(f).length })}</Label>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{isOpen ? t.did.famLess : t.learn.famOpen}</Text>
+                </Pressable>
+                {isOpen ? (
+                  <Frame cut={12} contentStyle={{ padding: 14, gap: 14 }}>
+                    {[{ key: "base", ids: [f.base] }, ...f.groups].map((g) => (
+                      <View key={g.key} style={{ gap: 10 }}>
+                        {g.key !== "base" ? <Text style={{ fontFamily: font.bodyBold, fontSize: 11, letterSpacing: 1, color: color.hi }}>{t.did.famGroups[g.key] ?? g.key}</Text> : null}
+                        {(g.ids ?? g.fingers.map(([, id]) => id)).map((id) => exerciseById[id]).filter(Boolean).map((e) => (
+                          <View key={e.id} style={{ gap: 2 }}>
+                            <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{e.name}</Text>
+                            <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, color: color.gold }}>{fill(t.learn.works, { list: topMuscles(e, 3).join(", ") })}</Text>
+                            {FOCUS[e.id] ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, color: color.accent }}>{FOCUS[e.id]}</Text> : null}
+                            {moreThanBase(e, 3).length ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, color: color.accent }}>{fill(t.learn.worksMore, { name: base?.name ?? "", list: moreThanBase(e, 3).join(", ") })}</Text> : null}
+                            {e.how ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{e.how}</Text> : null}
+                          </View>
+                        ))}
+                      </View>
+                    ))}
+                  </Frame>
+                ) : null}
+              </View>
+            );
+          })}
           {EX_CATS.map((c) => (
             <View key={c} style={{ gap: 8 }}>
               <Label tone={color.hi}>{t.routine.cats[c]}</Label>
               <Frame cut={12} contentStyle={{ padding: 14, gap: 12 }}>
-                {EXERCISES.filter((e) => e.cat === c).map((e) => (
+                {EXERCISES.filter((e) => e.cat === c && !familyOf(e.id)).map((e) => (
                   <View key={e.id} style={{ gap: 2 }}>
                     <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{`${e.name}${e.place === "gym" ? `  ${t.routine.gymTag}` : ""}`}</Text>
                     {e.how ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{e.how}</Text> : null}

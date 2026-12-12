@@ -23,8 +23,8 @@ const GYM_EXERCISES = [
   { id: "rearFly", name: "Rear delt fly", sets: 3, reps: 15, muscles: { rearDelt: 1, rhomboids: 0.5, midTraps: 0.5 } },
   { id: "shrug", name: "Shrugs", sets: 3, reps: 12, muscles: { upperTraps: 1, forearmFlexors: 0.4 } },
   // Back
-  { id: "pullup", name: "Pull-ups", sets: 4, reps: 8, bw: true, muscles: { lats: 1, biceps: 0.7, brachialis: 0.6, rhomboids: 0.6, lowerTraps: 0.5, rearDelt: 0.4, forearmFlexors: 0.4 } },
-  { id: "chinup", name: "Chin-ups", sets: 3, reps: 8, bw: true, muscles: { lats: 1, biceps: 0.9, brachialis: 0.6, rhomboids: 0.5 } },
+  { id: "pullup", name: "Pull-ups", sets: 4, reps: 8, bw: true, muscles: { lats: 1, biceps: 0.6, brachialis: 0.7, rhomboids: 0.6, lowerTraps: 0.6, rearDelt: 0.4, forearmFlexors: 0.4 } },
+  { id: "chinup", name: "Chin-ups", sets: 3, reps: 8, bw: true, muscles: { lats: 1, biceps: 1, brachialis: 0.6, rhomboids: 0.5, lowerChest: 0.4, lowerTraps: 0.3 } },
   { id: "latPull", name: "Lat pulldown", sets: 3, reps: 10, muscles: { lats: 1, biceps: 0.6, rhomboids: 0.5, lowerTraps: 0.4 } },
   { id: "row", name: "Barbell row", sets: 4, reps: 8, muscles: { lats: 0.9, rhomboids: 1, midTraps: 0.8, rearDelt: 0.6, biceps: 0.5, lowerBack: 0.5 } },
   { id: "cableRow", name: "Seated cable row", sets: 3, reps: 10, muscles: { rhomboids: 1, midTraps: 0.8, lats: 0.8, rearDelt: 0.5, biceps: 0.5 } },

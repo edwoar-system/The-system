@@ -10,6 +10,7 @@ import { effortMinutes, exSaved, exercisesFor, setReps, setsMinutes, setsMuscles
 import { byName, skillById } from "../game/guild";
 import { questCoins, questXp } from "../game/economy";
 import { exProgress } from "../game/dayCheck";
+import { FOCUS, familyById, familyIds, foldFamilies, moreThanBase, topMuscles } from "../game/exFamilies";
 import { LATE_MAX, completeQuest, currentDay, getQuest, logYesterday } from "../lib/day";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Coins, Label, SysButton } from "./sys";
@@ -43,6 +44,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
   const [act, setAct] = useState(a0); // an everyday activity (game/activities.js) that names the entry
   const [ex, setEx] = useState({}); // exercise id → { sets, reps } (reps = seconds for holds)
   const [allEx, setAllEx] = useState(false);
+  const [openFam, setOpenFam] = useState(null); // an open exercise family (push-ups, pull-ups): all its variations
   const [level, setLevel] = useState(a0?.level ?? "play");
   const [chipMin, setChipMin] = useState(a0Chip ? a0.minutes : null); // null = not chosen: estimated from the sets, or the level's default
   const [typedMin, setTypedMin] = useState(a0 && !a0Chip ? String(a0.minutes) : "");
@@ -91,6 +93,24 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
     const after = exProgress({ ...day, did: [...(day.did ?? []), entry] }, player, look);
     return Object.entries(after).filter(([id, v]) => id !== open?.id && v.a > (before[id]?.a ?? 0)).map(([id, v]) => ({ id, title: look(id)?.title ?? id, ...v }));
   })() : [];
+
+  // One exercise: tap = one set, hold = remove. `total` = sets of the whole family (on its base chip),
+  // `label` = a short name (finger count), `muscles` = the two muscles it works most, under the name.
+  function exChip(e, { total, label, muscles } = {}) {
+    if (!e) return null;
+    const n = total ?? ex[e.id]?.sets ?? 0;
+    return (
+      <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={fill(t.did.exSets, { name: e.name, n: ex[e.id]?.sets ?? 0 })} accessibilityHint={t.did.exHint}
+        onPress={() => { tapFeel(); addSet(e); }} onLongPress={() => clearEx(e.id)}
+        style={{ minHeight: 40, paddingHorizontal: 12, paddingVertical: muscles ? 5 : 0, justifyContent: "center", borderWidth: 1, borderColor: n ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: n ? "rgba(159,203,255,0.16)" : "transparent" }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: n ? "#FFFFFF" : color.text }}>{label ?? e.name}</Text>
+          {n ? <Text style={{ fontFamily: font.num, fontSize: 13, color: color.purple }}>{`×${n}`}</Text> : null}
+        </View>
+        {muscles ? <Text style={{ fontFamily: font.body, fontSize: 11, color: color.muted }}>{FOCUS[e.id] ?? (moreThanBase(e).length ? fill(t.did.famMoreOf, { list: moreThanBase(e).join(", ") }) : topMuscles(e).join(", "))}</Text> : null}
+      </Pressable>
+    );
+  }
 
   function pickLevel(l) { setLevel(l); setChipMin(null); }
   // An activity brings its skill, usual level and length; an exercise brings its skill and a first set.
@@ -267,21 +287,49 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
                   <Label tone={color.hi}>{t.did.exercises}</Label>
                   <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.did.exercisesSub}</Text>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                    {exercisesFor(skill, EXERCISES).slice(0, allEx ? 99 : 12).map((e) => {
-                      const n = ex[e.id]?.sets ?? 0;
+                    {foldFamilies(exercisesFor(skill, EXERCISES)).slice(0, allEx ? 99 : 12).map((it) => {
+                      if (it.ex) return exChip(it.ex);
+                      // A family (push-ups, pull-ups): the base exercise, plus a button that opens every variation.
+                      const f = it.family;
+                      const base = exerciseById[f.base];
+                      const all = familyIds(f);
+                      const n = all.reduce((a, id) => a + (ex[id]?.sets ?? 0), 0);
+                      const isOpen = openFam === f.id;
                       return (
-                        <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={fill(t.did.exSets, { name: e.name, n })} accessibilityHint={t.did.exHint}
-                          onPress={() => { tapFeel(); addSet(e); }} onLongPress={() => clearEx(e.id)}
-                          style={{ minHeight: 40, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderColor: n ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: n ? "rgba(159,203,255,0.16)" : "transparent" }}>
-                          <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: n ? "#FFFFFF" : color.text }}>{e.name}</Text>
-                          {n ? <Text style={{ fontFamily: font.num, fontSize: 13, color: color.purple }}>{`×${n}`}</Text> : null}
-                        </Pressable>
+                        <View key={f.id} style={{ flexDirection: "row" }}>
+                          {exChip(base, { total: n })}
+                          <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen }} accessibilityLabel={fill(t.did.famOpen, { name: base?.name, n: all.length - 1 })}
+                            onPress={() => setOpenFam(isOpen ? null : f.id)}
+                            style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderLeftWidth: 0, borderColor: isOpen ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: isOpen ? "rgba(159,203,255,0.12)" : "transparent" }}>
+                            <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.accent }}>{fill(isOpen ? t.did.famLess : t.did.famMore, { n: all.length - 1 })}</Text>
+                          </Pressable>
+                        </View>
                       );
                     })}
                   </View>
-                  {!allEx && exercisesFor(skill, EXERCISES).length > 12 ? (
+                  {openFam && familyById[openFam] ? (
+                    <View style={{ gap: 10, padding: 12, borderWidth: 1, borderColor: color.line, backgroundColor: "rgba(5,10,24,0.55)" }}>
+                      <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.did.famSub}</Text>
+                      {familyById[openFam].groups.map((g) => (
+                        <View key={g.key} style={{ gap: 6 }}>
+                          <Text style={{ fontFamily: font.bodyBold, fontSize: 11, letterSpacing: 1, color: color.hi }}>{t.did.famGroups[g.key] ?? g.key}</Text>
+                          {g.fingers ? (
+                            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+                              <Text style={{ fontFamily: font.body, fontSize: 13, color: color.text }}>{t.did.fingers}</Text>
+                              {g.fingers.filter(([, id]) => exerciseById[id]).map(([k, id]) => exChip(exerciseById[id], { label: fill(t.did.fingersN, { n: k }) }))}
+                            </View>
+                          ) : (
+                            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                              {g.ids.filter((id) => exerciseById[id]).map((id) => exChip(exerciseById[id], { muscles: true }))}
+                            </View>
+                          )}
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+                  {!allEx && foldFamilies(exercisesFor(skill, EXERCISES)).length > 12 ? (
                     <Pressable accessibilityRole="button" onPress={() => setAllEx(true)} style={{ minHeight: 40, justifyContent: "center" }}>
-                      <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{fill(t.did.moreEx, { n: exercisesFor(skill, EXERCISES).length - 12 })}</Text>
+                      <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{fill(t.did.moreEx, { n: foldFamilies(exercisesFor(skill, EXERCISES)).length - 12 })}</Text>
                     </Pressable>
                   ) : null}
                   {picked.map(([id, v]) => {
