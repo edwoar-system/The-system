@@ -22,6 +22,8 @@ import WordOfDay from "./WordOfDay";
 import { WORDS } from "../game/words";
 import { ROUTINES, routineMinutes } from "../game/routines";
 import { EXERCISES, exerciseById } from "../game/gym";
+import { BOOKS, POEMS } from "../game/library";
+import Library from "./Library";
 import { FAMILIES, FOCUS, familyIds, familyOf, moreThanBase, topMuscles } from "../game/exFamilies";
 
 import { SCHOOLS } from "../game/philo";
@@ -282,6 +284,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
     { id: "courses", go: () => setPage({ kind: "courseList" }), n: COURSES.length },
     { id: "quotes", go: () => setPage({ kind: "quotes" }), n: QUOTES.length },
     { id: "philosophy", go: () => setPage({ kind: "philoList" }), n: PHILOSOPHY.length },
+    { id: "library", go: () => setPage({ kind: "library" }), n: BOOKS.length + POEMS.length },
     { id: "word", go: () => setPage({ kind: "word" }), n: WORDS.length },
     { id: "workouts", go: () => setPage({ kind: "workouts" }), n: ROUTINES.length },
     { id: "exercises", go: () => setPage({ kind: "exercises" }), n: EXERCISES.length },
@@ -440,6 +443,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
           ))}
         </Page>
       ) : null}
+      {page?.kind === "library" ? <Library user={user} player={player} onClose={() => setPage(null)} /> : null}
       {page?.kind === "word" ? <WordOfDay user={user} player={player} onClose={() => setPage(null)} /> : null}
       {routine ? <Routine user={user} player={player} routine={routine} onClose={() => setRoutine(null)} /> : null}
       {page?.kind === "words" ? <Page title={t.learn.shelves.words.title} sub={t.learn.shelves.words.sub} onClose={() => setPage(null)}><Glossary /></Page> : null}

@@ -95,6 +95,22 @@ export function removeMyQuote(uid, id) {
     tx.update(ref, { myQuotes: list.filter((q) => q.id !== id), updatedAt: serverTimestamp() });
   });
 }
+// Your own poems and writing (Library → Write): players.myPoems = [{ id, title, text, at }], newest first, max 100.
+export function addMyPoem(uid, title, text) {
+  const ref = doc(db, "players", uid);
+  return runTransaction(db, async (tx) => {
+    const list = (await tx.get(ref)).data()?.myPoems ?? [];
+    const item = { id: `p${Date.now().toString(36)}`, title: String(title ?? "").trim().slice(0, 80), text: String(text ?? "").trim().slice(0, 4000), at: Date.now() };
+    tx.update(ref, { myPoems: [item, ...list].slice(0, 100), updatedAt: serverTimestamp() });
+  });
+}
+export function removeMyPoem(uid, id) {
+  const ref = doc(db, "players", uid);
+  return runTransaction(db, async (tx) => {
+    const list = (await tx.get(ref)).data()?.myPoems ?? [];
+    tx.update(ref, { myPoems: list.filter((q) => q.id !== id), updatedAt: serverTimestamp() });
+  });
+}
 export function toggleFavQuote(uid, id, on) {
   return updateDoc(doc(db, "players", uid), { favQuotes: on ? arrayUnion(id) : arrayRemove(id), updatedAt: serverTimestamp() });
 }
