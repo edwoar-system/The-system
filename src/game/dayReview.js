@@ -13,7 +13,7 @@ export const REVIEW_S_BONUS = 2;
 export const MAINS_MAX = 30; // main quests matter, but they're not the whole day
 export const EXTRA_MAX = 25; // bonus points for everything else you did
 export const EXTRA_MIN_PER_POINT = 3; // 75 minutes of extra stuff fills the bonus
-const DID_WEIGHT = { play: 0.5, train: 1, push: 1.5 };
+const DID_WEIGHT = { play: 0.5, train: 1, push: 1.5, max: 2 };
 
 // Everything you did besides the board: logged sessions ("I did…", weighted by how hard), extra quests you finished
 // and quick taps (not water: that has its own part). { minutes, n }.

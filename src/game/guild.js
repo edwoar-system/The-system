@@ -31,6 +31,7 @@ const RAW = {
     ["martial", "Martial arts", "A class or 30 min of drills", "Judo, BJJ, karate, kickboxing, taekwondo: any style. Technique before power.", 60, "hard", "sport"],
     ["volleyball", "Volleyball", "An hour of practice or a game", "Beach or indoor. Passing, setting, serving.", 60, "normal", "sport"],
     ["tabletennis", "Table tennis", "30 min: drills or games", "Pick one stroke to improve each session.", 30, "easy", "sport"],
+    ["othersport", "Other sports", "An hour of training or a match", "Rugby, handball, gymnastics, riding, any sport that isn't on the list. Log it by its name.", 60, "normal", "sport"],
     ["parkour", "Parkour", "30 min: vaults, landings and precision jumps", "Low and safe first. Land softly, roll if needed.", 30, "hard", "sport"],
     ["rowing", "Rowing", "20 min on a rowing machine or on water", "Legs, then back, then arms. Smooth, not jerky.", 20, "normal", "cardio"],
     ["rope", "Jump rope", "10 rounds of 1 min on, 30 s off", "Count rounds, not trips.", 15, "normal", "cardio"],

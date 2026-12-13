@@ -390,6 +390,13 @@ export const LADDERS = [
     trials: { D: "A 30-ball rally.", C: "Beat a club player in a game.", B: "Play a competition." },
     quests: "30 min of drills or games.", earn: "One session.", test: "Rally length, games won.", proof: "honour" },
   {
+    id: "othersport", stat: "AGI", stats: "AGI (main), STR, END", basis: "milestone",
+    note: "For any sport not on the list. The rank comes from how far you've taken it.",
+    col: "Milestone",
+    ranks: ["First session", "Trained 8 times", "Joined a club or team", "Play full matches or races", "Regular in your team", "Compete or win locally", "Regional level", "National level"],
+    trials: { D: "Train three times in two weeks.", C: "Play a full match or race.", B: "Compete." },
+    quests: "An hour of training or a match.", earn: "One session.", test: "Matches, results, your level.", proof: "honour" },
+  {
     id: "parkour", stat: "AGI", stats: "AGI (main), STR, WIL", basis: "milestone",
     note: "Safety first: the rank comes from moves you land with control, low before high.",
     col: "Milestone",

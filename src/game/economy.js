@@ -6,7 +6,7 @@ import { setupMinutes } from "./effort";
 
 export const ECONOMY = {
   coinsPerEffortMinute: 0.2, // 1 hour of real work = 12 minutes of screen time
-  difficulty: { easy: 0.8, normal: 1, hard: 1.3 },
+  difficulty: { easy: 0.8, normal: 1, hard: 1.3, extreme: 1.6 },
   urgentMultiplier: 1.5,
   choiceMultiplier: 1.2,
   allMainsBonus: 0.2, // +20% of the day's main-quest coins when all mains are done

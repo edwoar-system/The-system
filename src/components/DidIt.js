@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { DID_LEVELS, DID_ORDER, OWN_SKILLS, STAND_IN_MAX, cleanOwn, didId, didQuest, didSkills, openQuestFor, standInMains, standInOk } from "../game/didit";
+import { DID_LEVELS, DID_ORDER, OWN_SKILLS, maxNextDate, STAND_IN_MAX, cleanOwn, didId, didQuest, didSkills, openQuestFor, standInMains, standInOk } from "../game/didit";
 import { EVERYDAY, activityById, searchDid } from "../game/activities";
 import { skillAliases } from "../game/custom";
 import { EXERCISES, exerciseById } from "../game/gym";
@@ -10,6 +10,7 @@ import { effortMinutes, exSaved, exercisesFor, savedSets, setReps, setsMinutes, 
 import { byName, skillById } from "../game/guild";
 import { questCoins, questXp } from "../game/economy";
 import { exProgress } from "../game/dayCheck";
+import { todayKey } from "../game/quests";
 import { saveGymSets } from "../lib/gym";
 import { FOCUS, familyById, familyIds, foldFamilies, moreThanBase, topMuscles } from "../game/exFamilies";
 import { LATE_MAX, completeQuest, currentDay, getQuest, logYesterday } from "../lib/day";
@@ -91,7 +92,8 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
   const mine = didSkills(player);
   const found = searchDid(q, skillAliases);
   const day = currentDay(player, user.uid);
-  const open = skill && level !== "play" && !late ? openQuestFor(day, skill, (id) => getQuest(id, player)) : null;
+  // Hardest ever is always its own entry (the record book, its pay); the day check still counts it for a quest.
+  const open = skill && level !== "play" && level !== "max" && !late ? openQuestFor(day, skill, (id) => getQuest(id, player)) : null;
   const preview = skill ? didQuest(didId(skill, level, minutes, act?.id)) : null;
   // More sets or reps pay more, even past the time you picked (lib/day.js does the same).
   const pay = preview && picked.length ? { ...preview, minutes: Math.max(preview.minutes, Math.min(240, Math.max(setsMinutes(ex), effortMinutes(ex, player)))) } : preview;
@@ -287,11 +289,14 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
               </View>
               {DID_ORDER.map((l) => {
                 const on = level === l;
+                // Hardest ever: once a week; until then it says when it's back.
+                const wait = l === "max" ? maxNextDate(player, todayKey()) : null;
+                const gold = l === "max";
                 return (
-                  <Pressable key={l} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { tapFeel(); pickLevel(l); }}
-                    style={{ padding: 12, gap: 2, borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.2)", backgroundColor: on ? "rgba(159,203,255,0.12)" : "transparent" }}>
-                    <Text style={{ fontFamily: font.bold, fontSize: 15, color: on ? "#FFFFFF" : color.text }}>{t.did.levels[l]}</Text>
-                    <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.did.levelSub[l]}</Text>
+                  <Pressable key={l} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: !!wait }} disabled={!!wait} onPress={() => { tapFeel(); pickLevel(l); }}
+                    style={{ padding: 12, gap: 2, opacity: wait ? 0.5 : 1, borderWidth: 1, borderColor: on ? (gold ? color.gold : color.frame) : gold ? "rgba(240,200,110,0.35)" : "rgba(159,203,255,0.2)", backgroundColor: on ? (gold ? "rgba(240,200,110,0.12)" : "rgba(159,203,255,0.12)") : "transparent" }}>
+                    <Text style={{ fontFamily: font.bold, fontSize: 15, color: on ? "#FFFFFF" : gold ? color.gold : color.text }}>{t.did.levels[l]}</Text>
+                    <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{wait ? fill(t.did.maxWait, { date: wait.slice(8, 10) + "-" + wait.slice(5, 7) }) : t.did.levelSub[l]}</Text>
                   </Pressable>
                 );
               })}

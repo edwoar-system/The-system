@@ -11,8 +11,19 @@ export const DID_LEVELS = {
   play: { difficulty: "easy", minutes: [1, 5, 10, 20], def: 5, session: false },
   train: { difficulty: "normal", minutes: [15, 30, 45, 60], def: 30, session: true },
   push: { difficulty: "hard", minutes: [10, 20, 30, 60, 90], def: 30, session: true },
+  // Hardest ever: past your limit, the most intense session you've had. Once a week at most (players.limitLog).
+  max: { difficulty: "extreme", minutes: [20, 30, 60, 90, 120], def: 60, session: true },
 };
-export const DID_ORDER = ["play", "train", "push"];
+export const DID_ORDER = ["play", "train", "push", "max"];
+export const MAX_EVERY_DAYS = 7;
+const dayMs = 86400000;
+// When "Hardest ever" can be logged again: null = now. Dates are "YYYY-MM-DD".
+export function maxNextDate(player, today) {
+  const last = (player?.limitLog ?? []).map((x) => x.date).filter(Boolean).sort().at(-1);
+  if (!last) return null;
+  const next = new Date(Date.parse(`${last}T12:00:00Z`) + MAX_EVERY_DAYS * dayMs).toISOString().slice(0, 10);
+  return next > today ? next : null;
+}
 
 // act: an everyday activity from game/activities.js ("Did the dishes"), which names the entry; the skill still counts.
 export const didId = (skill, level, minutes, act = null) => `did:${skill}:${level}:${minutes}${act ? `:${act}` : ""}`;
@@ -54,7 +65,7 @@ export function openQuestFor(day, skill, getQuest) {
 // more, can count as one open main quest a day (it already paid its coins; the main counts as done, so the
 // all-clear and the streak work). Not the phone-free hour, not a "never miss twice" comeback.
 export const STAND_IN_MAX = 1; // a day
-export const standInOk = (d) => !!d && !d.stood && !d.penalty && ((d.level === "push" && (d.minutes ?? 0) >= 30) || (d.level === "train" && (d.minutes ?? 0) >= 60));
+export const standInOk = (d) => !!d && !d.stood && !d.penalty && (d.level === "max" && (d.minutes ?? 0) >= 20) || ((d.level === "push" && (d.minutes ?? 0) >= 30) || (d.level === "train" && (d.minutes ?? 0) >= 60));
 // The sessions today that could stand in (with their place in day.did), if today's stand-in is still free.
 export function standInChoices(day) {
   if ((day?.standIns ?? 0) >= STAND_IN_MAX) return [];

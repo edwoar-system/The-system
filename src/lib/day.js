@@ -13,6 +13,7 @@ import { PROGRAM_DONE_BONUS, dueSessions, programById, programQuest, weekKey } f
 import { OUTING, guildQuest, skillById, withPrefs } from "../game/guild";
 import { goalSkills } from "../game/goals";
 import { cleanOwn, didQuest, standInFor, standInOk, STAND_IN_MAX } from "../game/didit";
+import { activityById } from "../game/activities";
 import { canPlanInstead, cleanPlan, plannedQuest, withPlan } from "../game/planned";
 import { prioSkills, withTopPriority } from "../game/priorities";
 import { BONUS, nightKept, sleepPay } from "../game/bonusPay";
@@ -715,6 +716,8 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
     let skills = null;
     let skillUp = null;
     let habitNew = null;
+    // Hardest ever: into the record book (players.limitLog, last 50).
+    const limitNew = slot === "did" && q.did === "max" ? { date: day.date, skill: q.skill, min: q.minutes, ...(q.act ? { act: q.act } : {}), ...(cleanOwn(opts.own) ? { own: cleanOwn(opts.own) } : {}), ...(typeof opts.note === "string" && opts.note.trim() ? { note: opts.note.trim().slice(0, 80) } : {}) } : null;
     if (q.skill && ladderById[q.skill] && !opts.quick && !standIn) {
       const ladder = ladderById[q.skill];
       const skillBefore = player.skills?.[q.skill]?.rank ?? 0;
@@ -789,6 +792,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       ...(movesUp ? { moves: { ...(player.moves ?? {}), [q.skill]: movesUp.next } } : {}),
       ...(skillUp?.xp ? { skillBest: { ...(player.skillBest ?? {}), [q.skill]: skillUp.rank } } : {}),
       ...(habitNew ? { habitsSeen: [...(player.habitsSeen ?? []), habitNew].slice(-60) } : {}),
+      ...(limitNew ? { limitLog: [...(player.limitLog ?? []), limitNew].slice(-50) } : {}),
       ...(trial ? { trials: { [q.skill]: trial.complete ? deleteField() : { rank: trial.rank, started: trial.started, done: trial.done } } } : {}),
       ...(q.school ? philoProgress(player, q.school, q.reading) : {}),
       updatedAt: serverTimestamp(),
@@ -804,9 +808,13 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       undoable: true, programDone, coins, xp, bonus, levelUp: after > before ? after : null, stat: q.stat, streak, skillUp, trialDone: trial?.complete ?? false,
       loot, allClear: slot === "main" && lastAllMainsDate === day.date && (player.lastAllMainsDate ?? null) !== day.date, title: (slot === "did" && cleanOwn(opts.own)) || q.title, morningFull,
       muscles: trained ? trained.report : null, moveFirsts: movesUp?.firsts ?? [],
-      didIndex: slot === "did" ? day.did.length - 1 : null, standIn, habitNew,
+      didIndex: slot === "did" ? day.did.length - 1 : null, standIn, habitNew, limit: limitNew,
     };
   });
+  if (result.limit) {
+    const name = result.limit.own ?? (result.limit.act ? activityById[result.limit.act]?.name : null) ?? skillById[result.limit.skill]?.name ?? result.limit.skill;
+    showSystem({ title: words.did.limitTitle, tone: "buff", lines: [words.did.limitLine.split("{what}").join(name).split("{min}").join(String(result.limit.min)), words.did.limitNext] });
+  }
   if (result.habitNew) {
     const name = skillById[result.habitNew]?.name ?? result.habitNew;
     showSystem({ title: words.rhythm.habitTitle, tone: "buff", lines: [words.rhythm.habitLine.split("{skill}").join(name), words.rhythm.habitNext] });

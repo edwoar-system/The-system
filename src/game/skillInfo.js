@@ -199,6 +199,12 @@ T: Get under the ball early; pass with your legs, not arms.
 W: Reflexes and coordination with little risk of injury; you can play at any age.
 S: Rally forehand to forehand, then backhand, then add serve practice.
 T: Stay low with knees bent; use your whole body for strokes.
+% othersport
+W: Any sport you love counts: the best training is the one you keep doing.
+S: Find a club with a beginners' group or a free trial; go three times before you decide.
+T: Log it by its own name (rugby, riding, gymnastics) so you can see what you did.
+M: Only playing matches and never training the basics.
+!: Warm up properly; contact sports need the right gear and a coach.
 % parkour
 W: Moving efficiently through any environment: strength, courage and creativity.
 S: Learn landings and the roll first, then low vaults and precision jumps on the ground.
