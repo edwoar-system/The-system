@@ -330,7 +330,7 @@ function ShellBody({ user, state }) {
   }, [player, user.uid]);
   useEffect(() => onNotificationTap((data) => {
     if (data.kind === "urgent") offerNotifiedUrgent(user.uid).catch(() => {});
-    else if (data.kind === "quests") goToRef.current({ tab: "quests" });
+    else if (data.kind === "quests" || data.kind === "log") goToRef.current({ tab: "quests" });
     else if (data.kind === "unlock") setGateOpen({ pick: null });
     else if (data.kind === "status") goToRef.current({ tab: "status" });
     else if (data.kind === "skill" && data.skill) goToRef.current({ tab: "skills", skillFocus: data.skill });

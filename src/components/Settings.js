@@ -21,7 +21,7 @@ import { PRIVACY_KEYS, privacySettings } from "../game/social";
 import { loadProof } from "../lib/proof";
 import { PROOF_KINDS, proofSettings } from "../game/proof";
 import { askNotifyPermission, notifyPermission, notifySupported } from "../lib/notify";
-import { NOTIFY_KINDS, notifySettings } from "../game/notify";
+import { NOTIFY_KINDS, OFTEN, notifySettings } from "../game/notify";
 import { HARD_DAYS, HARD_EXIT_MIN, HARD_EXIT_PER_DAY, HARD_MAX_DAYS, hardDaysLeft, hardExitPrice, isHard } from "../game/hard";
 import { leaveHard, startHard } from "../lib/hard";
 import { openBlocking } from "../lib/blocking";
@@ -381,6 +381,21 @@ function Notifications({ user, player }) {
       {perm === "granted" ? <Text style={{ fontFamily: font.body, fontSize: 13, color: color.accent }}>{t.notify.allowed}</Text> : null}
       {perm === "denied" ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.dangerSoft }}>{t.notify.denied}</Text> : null}
       {perm === "undetermined" ? <SysButton label={t.notify.ask} onPress={async () => setPerm(await askNotifyPermission())} /> : null}
+      {/* How often: nudges and check-ins a day (players.notify.often). */}
+      <Text style={{ marginTop: 6, fontFamily: font.bodyBold, fontSize: 12, letterSpacing: 1, color: color.hi }}>{t.notify.often}</Text>
+      <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.notify.oftenSub}</Text>
+      <View style={{ flexDirection: "row", gap: 6, marginVertical: 6 }}>
+        {OFTEN.map((o) => {
+          const sel = (on.often ?? "normal") === o;
+          return (
+            <Pressable key={o} accessibilityRole="radio" accessibilityState={{ selected: sel, disabled: hard }} disabled={hard} onPress={() => track(setNotify(user.uid, "often", o)).catch(() => {})}
+              style={{ flex: 1, minHeight: 56, padding: 8, justifyContent: "center", borderWidth: 1, borderColor: sel ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: sel ? "rgba(159,203,255,0.14)" : "transparent" }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: sel ? "#FFFFFF" : color.text }}>{t.notify.oftens[o]}</Text>
+              <Text style={{ fontFamily: font.body, fontSize: 11, lineHeight: 15, color: color.muted }}>{t.notify.oftenWhat[o]}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
       {NOTIFY_KINDS.map((k) => (
         <View key={k} style={{ minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: color.line }}>
           <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, color: color.text }}>{t.notify.kinds[k]}</Text>

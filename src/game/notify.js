@@ -23,8 +23,12 @@ import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
-export const NOTIFY_KINDS = ["morning", "nudge", "schedule", "deadline", "bedtime", "penalty", "water", "trial", "rust", "apptime"];
-export const NOTIFY_DEFAULTS = Object.fromEntries(NOTIFY_KINDS.map((k) => [k, true]));
+export const NOTIFY_KINDS = ["morning", "nudge", "comeback", "logit", "almost", "breaks", "schedule", "deadline", "bedtime", "penalty", "water", "trial", "rust", "apptime"];
+export const NOTIFY_DEFAULTS = { ...Object.fromEntries(NOTIFY_KINDS.map((k) => [k, true])), often: "normal" };
+// How often (players.notify.often): open-quest nudges a day and "come back" check-ins after you leave the app.
+export const OFTEN = ["few", "normal", "lots"];
+const NUDGES = { few: (w) => [w + 6], normal: (w) => [w + 4, w + 8], lots: (w) => [w + 3, w + 5, w + 7, w + 9, w + 11, w + 13] };
+const COMEBACK_GAPS = { few: [7], normal: [4, 8], lots: [2.5, 5, 7.5] }; // hours after you last had the app open
 const MAX_SCHEDULED = 60; // iPhone keeps at most 64 waiting notifications
 export const WATER_HOURS = [10, 12, 14, 16, 18];
 const LOOK_AHEAD_DAYS = 2; // today and tomorrow; rescheduled every time the app opens or the player changes
@@ -104,6 +108,7 @@ export function urgentTimes(uid, dateKey, count, base, profile = null, busy = []
 export function notificationPlan(player, uid, now = new Date()) {
   if (!player) return [];
   const s = notifySettings(player);
+  const often = OFTEN.includes(s.often) ? s.often : "normal";
   const out = [];
   // After "I'm going to sleep", nothing until your wake time.
   const quiet = quietUntil(player, now.getTime());
@@ -136,7 +141,7 @@ export function notificationPlan(player, uid, now = new Date()) {
       const { wake } = dayTimes(player.profile);
       const hours = hard
         ? Array.from({ length: 24 }, (_, i) => Math.ceil(wake) + 2 + i).filter((h) => h <= end - 1.5)
-        : [Math.round(wake + 4), Math.round(wake + 8)].filter((h) => h <= end - 1.5);
+        : (NUDGES[often] ?? NUDGES.normal)(wake).map(Math.round).filter((h) => h <= end - 1.5);
       // Normal nudges move to just after a busy block; hourly Hard ones in a busy block are skipped.
       const times = hard ? hours.filter((h) => !isBusy(busy, h)) : [...new Set(hours.map((h) => outsideBusy(busy, h, end - 1.5)).filter((h) => h != null))];
       times.forEach((h, i) => add({ id: `nudge-${key}-${Math.round(h * 60)}`, date: at(base, 0, Math.floor(h), Math.round((h % 1) * 60)), title: hard ? t.notify.nudgeHardTitle : t.notify.nudgeTitle,
@@ -202,6 +207,31 @@ export function notificationPlan(player, uid, now = new Date()) {
       if (!Number.isFinite(hh) || !Number.isFinite(mm)) return;
       add({ id: `rem-${r.id}-${key}`, date: at(base, 0, hh, mm), title: t.notify.reminderTitle, body: r.text, data: { kind: "status" } });
     });
+    // Check-ins (each its own switch). The plan is rebuilt whenever the app opens or your data changes, so
+    // "now" is when you were last here.
+    const { wake } = dayTimes(player.profile);
+    const doneSomething = d === 0 && day ? (day.did ?? []).length > 0 || day.mains.some((m) => m.done) : false;
+    const lineOf = (list, n) => pickLine(list, `${key}:${n}`, n) ?? list?.[0] ?? "";
+    const inDay = (date) => { const h = date.getHours() + date.getMinutes() / 60; return h >= wake + 1 && h < Math.min(end - 1, evening) && !isBusy(busy, h); }; // not in your evening wind-down
+    // Come back: you left the app and quests are still open. Pleading, funny, soft: one line per check-in.
+    if (s.comeback && d === 0 && mainsOpen > 0) {
+      (COMEBACK_GAPS[often] ?? COMEBACK_GAPS.normal).forEach((g, i) => {
+        const date = new Date(now.getTime() + g * 3600000);
+        if (todayKey(date) === key && inDay(date)) add({ id: `back-${key}-${i}`, date, title: t.notify.backTitle, body: lineOf(t.notify.back, i + now.getHours()), data: { kind: "quests" } });
+      });
+    }
+    // Log it: nothing logged yet by the evening. Did you do something? Ten seconds.
+    if (s.logit && !doneSomething) {
+      const h = Math.min(19.5, end - 2);
+      const date = at(base, 0, Math.floor(h), Math.round((h % 1) * 60));
+      if (inDay(date)) add({ id: `logit-${key}`, date, title: t.notify.logTitle, body: lineOf(t.notify.logLines, d + 3), data: { kind: "log" } });
+    }
+    // Almost: one main quest left (of 2+), then you can chill.
+    if (s.almost && d === 0 && day && mainsOpen === 1 && day.mains.length > 1) {
+      const date = new Date(now.getTime() + 90 * 60000);
+      if (todayKey(date) === key && inDay(date)) add({ id: `almost-${key}`, date, title: t.notify.almostTitle, body: fill(lineOf(t.notify.almostLines, now.getHours()), { quest: openTitles[0] ?? t.notify.yourQuests }), data: { kind: "quests" } });
+    }
+
     // Morning: the day's quote and your start quest, around your wake time (never the exact same minute).
     if (s.morning) {
       const { wake } = dayTimes(player.profile);
@@ -234,6 +264,16 @@ export function notificationPlan(player, uid, now = new Date()) {
       .slice(0, MAX_RUST)
       .forEach((v) => add({ id: `rust-${v.id}`, date: fromDayNum(todayN + v.rustIn - 2, 18), title: t.notify.rustTitle,
         body: fill(t.notify.rustBody, { skill: skillById[v.id]?.name ?? v.id }), data: { kind: "skill", skill: v.id } }));
+  }
+
+  // Breaks: during a long "Lock in now" (an hour or more), a short break every 50 minutes.
+  const lock = player.blocking?.lockNow;
+  if (s.breaks && lock?.until && lock.until - (lock.from ?? 0) >= 60 * 60000 && lock.why !== "nophone") {
+    for (let k = 1; k < 8; k++) {
+      const date = new Date((lock.from ?? 0) + k * 50 * 60000);
+      if (date.getTime() >= lock.until - 10 * 60000) break;
+      add({ id: `break-${lock.from}-${k}`, date, title: t.notify.breakTitle, body: pickLine(t.notify.breakLines, `${lock.from}`, k) ?? "", data: { kind: "status" } });
+    }
   }
 
   // App time from the shop: a warning 5 minutes before the end, and when it's over.
