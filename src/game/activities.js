@@ -166,7 +166,8 @@ const RAW = [
   ["calisthenics", "Calisthenics session", "pushups", "h", 45, "calisthenics bar street workout park"],
   ["pushdone", "Did push-ups", "pushups", "t", 10, "push ups pushups press ups"],
   ["pulldone", "Did pull-ups", "pullups", "t", 10, "pull ups pullups chin ups"],
-  ["abs", "Ab workout", "core", "t", 15, "abs core sit ups crunches plank six pack"],
+  ["abs", "Ab workout", "core", "t", 15, "abs core sit ups situps crunches plank six pack"],
+  ["situps", "Did sit-ups", "core", "t", 10, "situps sit ups crunches"],
   ["handstanded", "Handstand practice", "handstand", "t", 15, "handstand wall inversion"],
   ["planched", "Planche practice", "planche", "h", 15, "planche lean tuck"],
   ["levered", "Front lever practice", "frontlever", "h", 15, "front lever tuck"],
@@ -295,11 +296,22 @@ export const exerciseSkill = (e) => EX_EXACT[e.id] ?? (e.place === "gym" ? "gym"
 const stem = (w) => w.replace(/ies$/, "y").replace(/(ings?|ed|es|s)$/, (m) => (w.length - m.length >= 3 ? "" : m));
 const words = (s) => String(s ?? "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").split(/[^a-z0-9]+/).filter(Boolean);
 
+// Words people type around what they did ("I learned Japanese for 30 min", "ran 5k"): ignored when matching,
+// unless that's all there is.
+const FILLER = new Set(["i", "a", "an", "the", "my", "some", "for", "with", "and", "did", "do", "went", "had", "have", "was", "learned", "learning", "learnt", "practised", "practiced", "practice", "practise", "today", "min", "mins", "minutes", "hour", "hours", "h", "km", "k", "bit", "little", "again"]);
+const queryWords = (query) => {
+  const all = words(query);
+  const kept = all.filter((w) => !FILLER.has(w) && !/^\d+(k|km|m|min|mins|h|x)?$/.test(w));
+  return kept.length ? kept : all;
+};
+
 // How well a query fits a name plus extra words: 0 = name starts with it … 3 = an extra word starts with it.
 // Every word you type has to fit something. null = no match.
 function fit(query, name, extra) {
-  const q = words(query);
+  const q = queryWords(query);
   if (!q.length) return null;
+  // "benchpress" fits "Bench press".
+  if (q.length === 1 && q[0].length >= 5 && words(name).join("").startsWith(q[0])) return 0;
   const nw = words(name);
   const all = [...nw, ...words(extra)];
   const stems = all.map(stem);
@@ -307,11 +319,14 @@ function fit(query, name, extra) {
   for (const w of q) {
     const s = stem(w);
     if (nw.some((x) => x.startsWith(w))) continue;
-    if (all.some((x) => x.startsWith(w)) || stems.some((x) => x === s || (s.length >= 3 && x.startsWith(s)))) { score = Math.max(score, 2); continue; }
+    // A short stem only counts when it's the whole word ("sing" isn't "single").
+    if (all.some((x) => (w.length >= 4 ? x.startsWith(w) : x === w)) || stems.some((x) => x === s || (s.length >= 5 && x.startsWith(s)))) { score = Math.max(score, 2); continue; }
     return null;
   }
-  if (score === 0 && String(name).toLowerCase().startsWith(String(query).trim().toLowerCase())) return 0;
-  return score || 1;
+  // A whole word of the name ("ski" → Skiing, "gym" → Gym) beats a word that only starts like it (Skipped…).
+  const exact = q.every((w) => nw.some((x) => stem(x) === stem(w))) ? 0.5 : 0;
+  if (score === 0 && String(name).toLowerCase().startsWith(String(query).trim().toLowerCase())) return 0 - exact;
+  return (score || 1) - exact;
 }
 
 // Search everything you can log: activities, skills and single exercises. Best first.

@@ -4,6 +4,7 @@ import { Pressable, Text, View } from "react-native";
 import { commuteToday, lapsedSkill } from "../game/nudges";
 import { skillById } from "../game/guild";
 import { boardKey } from "../game/penalty";
+import { getQuest } from "../lib/day";
 import { answerLapse, logCommute } from "../lib/nudges";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Frame } from "./sys";
@@ -28,7 +29,9 @@ export default function Nudges({ user, player, onToast }) {
   const [gone, setGone] = useState({});
   const date = boardKey(player ?? {});
   const c = commuteToday(player, date);
-  const lapse = lapsedSkill(player, date);
+  const day = player?.day?.date === date ? player.day : null;
+  const onBoard = new Set([...(day?.mains ?? []), ...(day?.guild ?? []), ...(day?.side ? [day.side] : [])].map((m) => getQuest(m.id, player)?.skill).filter(Boolean));
+  const lapse = lapsedSkill(player, date, onBoard);
   const run = async (key, fn, text) => {
     if (busy) return;
     setBusy(true);

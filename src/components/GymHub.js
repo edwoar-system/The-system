@@ -350,6 +350,10 @@ export default function GymHub({ user, player, onClose, onGymQuest }) {
                   <SysButton label={t.gymPlus.setUp} onPress={() => setSetup(true)} />
                 </>
               )}
+              {/* Just train: an empty session, exercises added as you go (GymSession "+ Add exercise"). */}
+              <Pressable accessibilityRole="button" onPress={() => setSession({ workout: { id: "free", name: t.gymPlus.freeName, ex: [] } })} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{t.gymPlus.freeStart}</Text>
+              </Pressable>
               <Text style={{ marginTop: 4, fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.gymPlus.weekLine, { sessions: week.n === 1 ? t.gymPlus.sessionsOne : fill(t.gymPlus.sessionsN, { n: week.n ?? 0 }), sets: week.sets === 1 ? t.gymPlus.setsOne : fill(t.gymPlus.setsN, { n: week.sets ?? 0 }), kg: kg(week.vol) })}</Text>
               {/* The last 8 weeks: a square per week you trained. */}
               <View accessibilityLabel={`${t.gymPlus.weeks}: ${lastWeeks(player, today).filter((w) => w.trained).length} / 8`} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>

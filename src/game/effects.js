@@ -18,7 +18,8 @@ export function statusEffects(player, now = new Date()) {
   const glasses = quickToday(player).water ?? 0;
   const goal = player?.profile?.waterGoal ?? WATER_GOAL;
   if (glasses >= goal) out.push({ id: "hydrated", kind: "buff", pct: 5 });
-  else if (hour >= 15 && glasses < goal * 0.4) out.push({ id: "thirsty", kind: "debuff", pct: -5, vars: { n: glasses } });
+  // Not for a new player still setting up: no minus on day one.
+  else if (hour >= 15 && glasses < goal * 0.4 && player?.firstDone) out.push({ id: "thirsty", kind: "debuff", pct: -5, vars: { n: glasses } });
 
   // Last night's sleep (logged on the morning you woke up)
   const night = player?.sleepLog?.[todayKey(now)];

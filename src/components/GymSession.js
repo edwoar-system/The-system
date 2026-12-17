@@ -7,7 +7,7 @@ import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "r
 import Svg, { Path, Polygon } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { exerciseById } from "../game/gym";
-import { DELOAD_LOAD, DELOAD_SETS, deloadDue, deloadNow, suggestNext } from "../game/gymPlus";
+import { DELOAD_LOAD, DELOAD_SETS, deloadDue, deloadNow, searchBank, suggestNext } from "../game/gymPlus";
 import { todayKey } from "../game/quests";
 import { fatigueNow, muscleById, recoveryState } from "../game/muscles";
 import { getQuest } from "../lib/day";
@@ -74,6 +74,8 @@ export default function GymSession({ user, player, questId, slot, workout = null
   const [restUntil, setRestUntil] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false); // "+ Add exercise" open
+  const [addQ, setAddQ] = useState("");
   const [error, setError] = useState(null);
   const [prs, setPrs] = useState(null);
   const mode = player.gym?.log ?? "sets";
@@ -97,6 +99,7 @@ export default function GymSession({ user, player, questId, slot, workout = null
     const rows = Array.from({ length: Math.max(1, Math.min(10, n)) }, (_, j) => e.rows[j] ?? { ...e.rows[e.rows.length - 1], done: false });
     return { ...e, rows };
   }) }));
+  const addEx = (x) => { setDraft((d) => ({ ...d, exercises: [...d.exercises, exDraft({ id: x.id, sets: 3, reps: x.reps ?? 10 }, player, d.light)] })); setAddQ(""); setAdding(false); };
   const swapEx = (ei, id) => setDraft((d) => ({ ...d, exercises: d.exercises.map((e, i) => (i !== ei ? e : exDraft({ id, sets: e.target.sets, reps: e.target.reps }, player, d.light))) }));
   const tick = (ei, ri, wasDone) => { if (!wasDone) { tapFeel(); setRestUntil(Date.now() + rest * 1000); } setRow(ei, ri, { done: !wasDone }); };
   const addSet = (ei) => setDraft((d) => ({ ...d, exercises: d.exercises.map((e, i) => (i !== ei ? e : { ...e, rows: [...e.rows, { ...e.rows[e.rows.length - 1], done: false }] })) }));
@@ -240,6 +243,25 @@ export default function GymSession({ user, player, questId, slot, workout = null
               </Frame>
             );
           })}
+          {/* Add an exercise on the spot: search the bank, tap to add (pre-filled from last time). */}
+          {adding ? (
+            <Frame kind="plain" cut={12} contentStyle={{ padding: 14, gap: 8 }}>
+              <TextInput value={addQ} onChangeText={setAddQ} autoFocus placeholder={t.gymPlus.addPh} placeholderTextColor={color.muted} accessibilityLabel={t.gymPlus.addPh}
+                style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+              {searchBank({ q: addQ }).filter((x) => !draft.exercises.some((e) => e.id === x.id)).slice(0, addQ.trim() ? 8 : 0).map((x) => (
+                <Pressable key={x.id} accessibilityRole="button" onPress={() => { tapFeel(); addEx(x); }} style={{ minHeight: 44, justifyContent: "center", borderTopWidth: 1, borderTopColor: color.line }}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{x.name}</Text>
+                </Pressable>
+              ))}
+              <Pressable accessibilityRole="button" onPress={() => { setAdding(false); setAddQ(""); }} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.muted }}>{t.gymPlus.addClose}</Text>
+              </Pressable>
+            </Frame>
+          ) : (
+            <Pressable accessibilityRole="button" onPress={() => setAdding(true)} style={{ minHeight: 48, justifyContent: "center", alignItems: "center", borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(159,203,255,0.35)" }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{t.gymPlus.addEx}</Text>
+            </Pressable>
+          )}
         </ScrollView>
         <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 12), backgroundColor: "rgba(3,6,13,0.96)", borderTopWidth: 1, borderTopColor: color.line }}>
           <View style={{ maxWidth: 520, width: "100%", alignSelf: "center", gap: 6 }}>

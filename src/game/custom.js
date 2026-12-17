@@ -70,12 +70,12 @@ export function registerCustomSkills(custom = {}) {
 // Other words people use for a skill.
 export const skillAliases = (id) => ALIASES[id] ?? "";
 const ALIASES = {
-  gym: "weights weightlifting lifting fitness stronger strength muscle", running: "run jogging jog marathon ironman triathlon", boulder: "climbing climb rock", swim: "swimming ironman triathlon",
+  gym: "weights weightlifting lifting fitness stronger strength muscle", running: "run ran jogging jog marathon ironman triathlon 5k 10k", boulder: "climbing climb rock", swim: "swimming ironman triathlon",
   cycle: "bike biking cycling ironman triathlon", boxing: "fight fighting kickboxing mma martial", study: "school homework exam exams test tests biology chemistry physics maths", reading: "read books book",
-  japanese: "japan kana hiragana", snowboard: "snowboarding snow", ski: "skiing", skate: "skating skateboard", stretch: "flexibility mobility splits",
+  japanese: "japan kana hiragana duolingo", snowboard: "snowboarding snow", ski: "skiing", skate: "skating skateboard", stretch: "flexibility mobility splits",
   meditation: "meditate mindfulness", coldshower: "cold", water: "drink hydration food diet", sleep: "bed", windsurf: "surfing wind",
   music: "guitar piano drums singing sing instrument violin bass ukulele", crafts: "draw drawing art paint painting sketch", coding: "code programming python javascript app",
-  writing: "write essay story blog", maths: "math mathematics algebra", spanish: "espanol", mandarin: "chinese", cook: "cooking baking", breath: "breathing breathwork",
+  writing: "write essay story blog", maths: "math mathematics algebra", spanish: "espanol duolingo", mandarin: "chinese", cook: "cooking baking", breath: "breathing breathwork",
   speaking: "presentation speech talk", docu: "documentary lecture podcast", gratitude: "thankful",
   martial: "martial arts judo bjj jiu jitsu karate taekwondo kickboxing muay thai mma wrestling", volleyball: "volleyball beach volley", othersport: "other sport sports rugby handball cricket baseball lacrosse water polo gymnastics archery horse riding karting motocross dodgeball", hockey: "hockey field hockey ice hockey stick", tabletennis: "table tennis ping pong",
   parkour: "parkour freerunning vault", rowing: "rowing row erg boat", deepwork: "deep work focus concentrate lock in", firstaid: "first aid cpr ehbo", medicine: "medicine medical anatomy physiology doctor geneeskunde biology body", sheetmusic: "sheet music notes reading music score notenlezen staff clef", debate: "debate debating argument argue",

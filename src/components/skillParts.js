@@ -31,7 +31,7 @@ export function skillStatus(v) {
   if (v.draining) return { text: t.skills.rusting, tone: "amber" };
   if (v.since === 0) return { text: t.skills.fresh, tone: "hi" };
   if (v.since === 1) return { text: t.skills.freshYesterday, tone: "hi" };
-  if (v.rustIn <= 3) return { text: fill(t.skills.rustSoon, { n: v.rustIn }), tone: "amber" };
+  if (v.rustIn <= 3) return { text: v.rustIn <= 0 ? t.skills.rustToday : v.rustIn === 1 ? t.skills.rustTomorrow : fill(t.skills.rustSoon, { n: v.rustIn }), tone: "amber" };
   return { text: fill(t.skills.freshDays, { n: v.since }), tone: "muted" };
 }
 

@@ -35,7 +35,7 @@ import { useWeather } from "../lib/weather";
 import { useAgendaSync } from "../lib/calendar";
 import SystemPopup from "./SystemPopup";
 import QuestClear from "./QuestClear";
-import Welcome from "./Welcome";
+import Welcome, { needsWelcome } from "./Welcome";
 import ErrorCatcher from "./ErrorCatcher";
 import { useReminderAlerts } from "../lib/reminders";
 import { useLevelRewards } from "../lib/level";
@@ -193,11 +193,13 @@ function ShellBody({ user, state }) {
   const [barH, setBarH] = useState(64);
   // A new player's first open: the tour, once (createPlayer sets tour: "new").
   const tourAsked = useRef(false);
+  // Not on top of the welcome screen or the first quests: the tour starts once the real board is there.
+  const tourDue = player?.tour === "new" && !!player?.firstDone && !needsWelcome(player);
   useEffect(() => {
-    if (tourAsked.current || player?.tour !== "new") return;
+    if (tourAsked.current || !tourDue) return;
     tourAsked.current = true;
     setTourOpen(true);
-  }, [player?.tour]);
+  }, [tourDue]);
   const closeTour = () => {
     setTourOpen(false);
     setTab("quests");

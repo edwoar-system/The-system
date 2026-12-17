@@ -34,6 +34,15 @@ export default function DayReview({ user, player, day, now = new Date(), style }
   }
   if (!canReview(player, day, now)) return null;
   const r = dayReview(player, day, { getQuest: (id) => getQuest(id, player), now });
+  // Nothing yet: no "D" and nothing to claim. A slow day isn't over; one small thing still counts.
+  if (r.score === 0) {
+    return (
+      <Frame kind="quiet" style={style} contentStyle={{ padding: 14, gap: 4 }}>
+        <Label tone={color.hi}>{t.review.title}</Label>
+        <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>{t.review.empty}</Text>
+      </Frame>
+    );
+  }
   async function claim() {
     setBusy(true);
     setError(null);

@@ -19,9 +19,10 @@ export function commuteToday(player, date) {
 
 export const LAPSE_AFTER = 10; // days without it
 export const LAPSE_SEEN = 3; // sessions in the last 60 days
-export function lapsedSkill(player, date) {
+// onBoard: skills already on today's board (no point asking "do it once more today?" for those).
+export function lapsedSkill(player, date, onBoard = new Set()) {
   const today = dayNum(date);
-  const skip = new Set(["water", "sleep", "walk", "winddown"]);
+  const skip = new Set(["water", "sleep", "walk", "winddown", ...onBoard]);
   const out = Object.entries(player?.skills ?? {})
     .filter(([id]) => skillById[id] && !skip.has(id) && !((player?.lapse?.[id] ?? 0) > today))
     .map(([id, e]) => {
