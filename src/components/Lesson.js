@@ -8,7 +8,7 @@ import { useMemo, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { optionsFor } from "../game/courses";
-import { passSet, saveReview } from "../lib/courses";
+import { passExam, passSet, saveReview } from "../lib/courses";
 import { canSpeak, say } from "../lib/speech";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { showSystem } from "../lib/popup";
@@ -47,11 +47,16 @@ function Big({ item, onSay, course }) {
   );
 }
 
-export default function Lesson({ user, course, set, review = null, onClose }) {
+// exam (course.exams): test only, no mistakes allowed; ordered = every card in order first (front → back), then
+// all of them mixed both ways. Passing ticks the rank-trial part when that trial runs (lib/courses.js passExam).
+export default function Lesson({ user, course, set, review = null, exam = null, onClose }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const started = useRef(Date.now());
-  const items = review ?? set.items;
+  const examItems = useMemo(() => (exam ? course.sets.filter((s) => exam.stages.includes(s.stage)).flatMap((s) => s.items) : null), [exam, course]);
+  const items = review ?? examItems ?? set.items;
+  // In order once, then 50 mixed both ways (all of them, mixed, when there's no "in order" part).
+  const examQueue = () => [...(exam?.ordered ? items.map((it) => ({ it, dir: "fb" })) : []), ...shuffle(items).slice(0, exam?.ordered ? 50 : items.length).map((it) => ({ it, dir: Math.random() < 0.5 ? "fb" : "bf" }))];
   // Wrong answers come from the same part of the course (kana with kana, words with words), and from
   // sets you have already met where possible, so a choice is never easy because it looks out of place.
   const poolFor = useMemo(() => {
@@ -66,14 +71,15 @@ export default function Lesson({ user, course, set, review = null, onClose }) {
     });
     return (it) => pools[stageOf[it.id]] ?? [];
   }, [course, set]);
-  const writes = !review && items.some((it) => it.write);
+  const writes = !review && !exam && items.some((it) => it.write);
 
-  const [phase, setPhase] = useState(review ? "quiz" : "learn"); // learn | write | quiz | test | done | failed
+  const [phase, setPhase] = useState(review ? "quiz" : exam ? "test" : "learn"); // learn | write | quiz | test | done | failed
   const [i, setI] = useState(0);
   const [writeStep, setWriteStep] = useState("trace"); // trace | memory | check
   const [writeQueue, setWriteQueue] = useState(() => items.filter((it) => it.write));
   const [padKey, setPadKey] = useState(0);
-  const [queue, setQueue] = useState(() => (review ? shuffle(items).map((it) => ({ it, dir: Math.random() < 0.5 ? "fb" : "bf" })) : questions(items)));
+  const [queue, setQueue] = useState(() => (review ? shuffle(items).map((it) => ({ it, dir: Math.random() < 0.5 ? "fb" : "bf" })) : exam ? examQueue() : questions(items)));
+  const [examResult, setExamResult] = useState(null); // "ticked" | "none"
   const [picked, setPicked] = useState(null);
   const [mistakes, setMistakes] = useState(0);
   const [results, setResults] = useState({}); // review: id -> right
@@ -93,9 +99,16 @@ export default function Lesson({ user, course, set, review = null, onClose }) {
   async function finish(passed, res) {
     setBusy(true);
     try {
-      if (review) {
+      if (exam) {
+        const r = await passExam(user.uid, course, exam, minutes());
+        doneFeel();
+        setReward({ xp: r.xp, coins: r.coins });
+        setExamResult(r.trial);
+        showSystem({ title: t.course.examPassed, lines: [t.course.examResult[r.trial] ?? t.course.examResult.none], tone: "buff" });
+        setPhase("done");
+      } else if (review) {
         const r = await saveReview(user.uid, course, res, minutes());
-        setReward({ xp: r?.xp ?? 0, coins: r?.coins ?? 0 });
+        setReward({ xp: r?.xp ?? 0, coins: r?.coins ?? 0, quest: r?.quest ?? null });
         setPhase("done");
       } else if (passed) {
         const r = await passSet(user.uid, course, set, minutes());
@@ -138,7 +151,7 @@ export default function Lesson({ user, course, set, review = null, onClose }) {
   }
 
   const total = phase === "learn" ? items.length : phase === "write" ? writeQueue.length : null;
-  const head = review ? t.course.review : fill(t.course.setTitle, { n: course.sets.indexOf(set) + 1, of: course.sets.length });
+  const head = review ? t.course.review : exam ? t.course.exams[exam.id] : fill(t.course.setTitle, { n: course.sets.indexOf(set) + 1, of: course.sets.length });
 
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
@@ -154,7 +167,7 @@ export default function Lesson({ user, course, set, review = null, onClose }) {
           </View>
 
           {/* Steps */}
-          {!review ? (
+          {!review && !exam ? (
             <View style={{ flexDirection: "row", gap: 4 }}>
               {["learn", ...(writes ? ["write"] : []), "quiz", "test"].map((p) => {
                 const order = ["learn", "write", "quiz", "test", "failed", "done"];
@@ -250,13 +263,15 @@ export default function Lesson({ user, course, set, review = null, onClose }) {
             <Frame cut={14} contentStyle={{ padding: 18, gap: 12 }}>
               <Label tone="#F6B45A">{t.course.failedTitle}</Label>
               <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>{t.course.failedLine}</Text>
-              <SysButton label={t.course.againQuiz} onPress={() => { setQueue(questions(items)); setPhase("quiz"); }} />
+              {exam ? <SysButton label={t.course.examAgain} onPress={() => { setQueue(examQueue()); setMistakes(0); setPhase("test"); }} />
+                : <SysButton label={t.course.againQuiz} onPress={() => { setQueue(questions(items)); setPhase("quiz"); }} />}
             </Frame>
           ) : null}
 
           {phase === "done" ? (
             <Frame cut={14} contentStyle={{ padding: 18, gap: 12, alignItems: "center" }}>
-              <Label tone={reward?.error ? "#F6B45A" : color.hi}>{reward?.error ? t.course.saveFailed : review ? t.course.reviewDone : t.course.passedTitle}</Label>
+              <Label tone={reward?.error ? "#F6B45A" : color.hi}>{reward?.error ? t.course.saveFailed : review ? t.course.reviewDone : exam ? t.course.examPassed : t.course.passedTitle}</Label>
+              {exam && examResult ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 20, color: color.accent, textAlign: "center" }}>{t.course.examResult[examResult] ?? t.course.examResult.none}</Text> : null}
               {reward?.error ? <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text, textAlign: "center" }}>{t.course.saveFailedLine}</Text> : null}
               {reward?.retry ? <SysButton label={t.course.tryAgain} onPress={reward.retry} disabled={busy} /> : null}
               {!reward?.error ? <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text, textAlign: "center" }}>

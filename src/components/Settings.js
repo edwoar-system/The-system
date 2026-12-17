@@ -891,7 +891,15 @@ export default function Settings({ user, player, synced, onTour, openSection, on
       </Section>
 
       <GroupLabel text={t.settings.groups.game} />
-      <Section title={t.settings.system} {...fold("s5")}>
+      <Section title={t.settings.system} sub={t.settings.systemSub} {...fold("s5")}>
+        {/* The Penalty Zone first: it's what people come here for. */}
+        <View style={{ gap: 8, marginBottom: 8 }}>
+          <Label>{t.settings.severity.toUpperCase()}</Label>
+          <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.settings.severitySub}</Text>
+          <SeverityChips value={pendingSeverity ?? severity} onChange={(s) => { if (!isHard(player)) track(scheduleSeverity(user.uid, s)).catch(() => {}); }} />
+          {isHard(player) ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.hard.settingsLocked}</Text> : null}
+          {pendingSeverity ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, color: color.frame }}>{fill(t.settings.severityNext, { sev: t.penalty.severities[pendingSeverity] })}</Text> : null}
+        </View>
         <Pressable accessibilityRole="switch" accessibilityState={{ checked: player.simple === true }}
           onPress={() => track(setSimple(user.uid, player.simple !== true)).catch(() => {})}
           style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 }}>
@@ -940,12 +948,6 @@ export default function Settings({ user, player, synced, onTour, openSection, on
           <Label>{t.settings.urgent.toUpperCase()}</Label>
           <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.settings.urgentSub}</Text>
           <UrgentChips value={urgentPerDayOf(player)} onChange={(n) => { if (!isHard(player)) track(setUrgentPerDay(user.uid, n)).catch(() => {}); }} />
-        </View>
-        <View style={{ gap: 8 }}>
-          <Label>{t.settings.severity.toUpperCase()}</Label>
-          <SeverityChips value={pendingSeverity ?? severity} onChange={(s) => { if (!isHard(player)) track(scheduleSeverity(user.uid, s)).catch(() => {}); }} />
-          {isHard(player) ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.hard.settingsLocked}</Text> : null}
-          {pendingSeverity ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, color: color.frame }}>{fill(t.settings.severityNext, { sev: t.penalty.severities[pendingSeverity] })}</Text> : null}
         </View>
       </Section>
       <Section title={t.connect.title} sub={t.connect.sectionSub} {...fold("links")}>

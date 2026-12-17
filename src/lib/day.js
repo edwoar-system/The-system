@@ -51,6 +51,7 @@ import { behindSkills, mondayOf as mondayOfKey, recordActivity } from "../game/a
 import { keepStreak, sickNow } from "../game/sick";
 import { applyBoardRules, easyStartOn, partsOf, smallOn } from "../game/boardRules";
 import { rehabQuest } from "../game/injury";
+import { awayQuest, lifeDay } from "../game/away";
 import { challengeQuest, markDay } from "../game/challenges";
 import { t as words } from "../i18n";
 import { showSystem } from "./popup";
@@ -97,6 +98,7 @@ function rawQuest(id, player = null) {
   if (id.startsWith("cb:")) return comebackQuest(id);
   if (id.startsWith("did:")) return didQuest(id);
   if (id.startsWith("rh:")) return rehabQuest(id, words.injury);
+  if (id.startsWith("aw:")) return awayQuest(id, words.away);
   if (id.startsWith("ch:") || id.startsWith("chs:")) return challengeQuest(id, player ?? playerCache, words.challenge);
   // Something else you planned today, in place of a main quest (game/planned.js).
   if (id.startsWith("pl:")) return plannedQuest(id, (player ?? playerCache)?.day, skillById, words.planned.how);
@@ -297,7 +299,9 @@ export async function ensureDay(uid) {
     const shield = covered ? { streakShields: player.streakShields - 1, lastAllMainsDate: covered, shieldUsed: covered } : {};
     // Sick: today is a sick day, and the streak stays where it was.
     const today = todayKey();
-    const sickKeep = sickNow(player) ? { sickLog: [...new Set([...(player.sickLog ?? []), today])].slice(-60), ...(keepStreak(player, today) ?? {}) } : {};
+    const sickKeep = sickNow(player) ? { sickLog: [...new Set([...(player.sickLog ?? []), today])].slice(-60), ...(keepStreak(player, today) ?? {}) }
+      // Away or the morning after a night out (game/away.js): the streak holds too.
+      : lifeDay(player, today) ? (keepStreak(player, today) ?? {}) : {};
     // The System learns from the last board: which quests got done, per skill (game/adapt.js). Not sick days.
     const last = player.day && player.day.date < today ? player.day : null;
     const adapt = last ? recordDay(player.adapt, last, (id) => getQuest(id, player), { sick: (player.sickLog ?? []).includes(last.date) || !!last.rules?.some((n) => n.id === "sick"), week: mondayOf(today) }) : null;

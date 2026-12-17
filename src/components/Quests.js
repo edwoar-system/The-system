@@ -51,6 +51,7 @@ import ActivityWeek from "./ActivityWeek";
 import PhiloMorning from "./PhiloMorning";
 import MorningCourse from "./MorningCourse";
 import { SickCard } from "./Sick";
+import { AwayCard, AwaySheet } from "./Away";
 import { InjuryCard } from "./Injury";
 import { BoardWhy, ChallengeCard } from "./Challenges";
 import { partMinutes, partsOf } from "../game/boardRules";
@@ -233,6 +234,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   const [fab, setFab] = useState(false);
   const [didOpen, setDidOpen] = useState(false);
   const [spreadOpen, setSpreadOpen] = useState(false);
+  const [awayOpen, setAwayOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
   const sit = useSituation(player)?.id ?? null;
   const weather = useWeather(player);
@@ -570,7 +572,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         <PrioCard user={user} player={player} style={{ marginTop: 10, marginHorizontal: 14 }} />
         <TaperCard user={user} player={player} style={{ marginTop: 8, marginHorizontal: 14 }} />
 
-        <View style={{ marginHorizontal: 14, marginTop: 10, gap: 8 }}><DuelNotice user={user} player={player} /><SickCard user={user} player={player} /><InjuryCard user={user} player={player} /><ChallengeCard user={user} player={player} /><PhiloMorning user={user} player={player} /><MorningCourse user={user} player={player} /><ActivityWeek user={user} player={player} /></View>
+        <View style={{ marginHorizontal: 14, marginTop: 10, gap: 8 }}><DuelNotice user={user} player={player} /><SickCard user={user} player={player} /><AwayCard user={user} player={player} /><InjuryCard user={user} player={player} /><ChallengeCard user={user} player={player} /><PhiloMorning user={user} player={player} /><MorningCourse user={user} player={player} /><ActivityWeek user={user} player={player} /></View>
         <TodayGoals user={user} day={day} />
         {day.checkin?.plan && !(day.goals ?? []).length ? (
           <Text style={{ marginTop: 10, marginHorizontal: 18, fontFamily: font.bodyMedium, fontSize: 13, color: color.text }}>
@@ -900,6 +902,15 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
                   <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.spread.buttonSub}</Text>
                 </View>
               </Pressable>
+              {/* Something's different: travel, a holiday, a night out (game/away.js). */}
+              <Pressable accessibilityRole="button" onPress={() => { setFab(false); setAwayOpen(true); }}
+                style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(12,24,50,0.98)" }}>
+                <View style={{ width: 8, height: 8, backgroundColor: color.purple, transform: [{ rotate: "45deg" }] }} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{t.away.button}</Text>
+                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.away.buttonSub}</Text>
+                </View>
+              </Pressable>
               <Pressable accessibilityRole="button" disabled={busy || urgentOpen} onPress={async () => {
                 setFab(false);
                 setBusy(true);
@@ -947,6 +958,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
       {schedOpen ? <Schedule user={user} player={player} onClose={() => setSchedOpen(false)} /> : null}
       {weatherOpen ? <Weather user={user} player={player} onClose={() => setWeatherOpen(false)} /> : null}
       {spreadOpen ? <SpreadSheet user={user} player={player} onClose={() => setSpreadOpen(false)} /> : null}
+      {awayOpen ? <AwaySheet user={user} onClose={() => setAwayOpen(false)} /> : null}
       {didOpen ? <DidIt user={user} player={player} onClose={() => setDidOpen(false)} onDone={(r, id) => { setDidOpen(false); onResult(r, id); }} /> : null}
       {sidePick ? <SidePicker user={user} player={player} onClose={() => setSidePick(false)} /> : null}
       {sheet && sheet.id.startsWith("gs:") && !sheet.done ? (

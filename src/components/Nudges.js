@@ -5,6 +5,7 @@ import { commuteToday, lapsedSkill } from "../game/nudges";
 import { skillById } from "../game/guild";
 import { boardKey } from "../game/penalty";
 import { getQuest } from "../lib/day";
+import { lifeDay } from "../game/away";
 import { answerLapse, logCommute } from "../lib/nudges";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Frame } from "./sys";
@@ -28,10 +29,12 @@ export default function Nudges({ user, player, onToast }) {
   const [busy, setBusy] = useState(false);
   const [gone, setGone] = useState({});
   const date = boardKey(player ?? {});
-  const c = commuteToday(player, date);
+  const c = lifeDay(player, date) ? null : commuteToday(player, date);
   const day = player?.day?.date === date ? player.day : null;
   const onBoard = new Set([...(day?.mains ?? []), ...(day?.guild ?? []), ...(day?.side ? [day.side] : [])].map((m) => getQuest(m.id, player)?.skill).filter(Boolean));
-  const lapse = lapsedSkill(player, date, onBoard);
+  // Away, travelling or recovering (game/away.js): no commute or come-back asks today.
+  const off = lifeDay(player, date);
+  const lapse = off ? null : lapsedSkill(player, date, onBoard);
   const run = async (key, fn, text) => {
     if (busy) return;
     setBusy(true);

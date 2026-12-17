@@ -78,6 +78,24 @@ export default function Course({ user, player = null, course, onClose }) {
             ) : st.passed ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.course.noReview}</Text> : null}
           </Frame>
 
+          {/* Exams: the tests a rank trial asks for (no mistakes). */}
+          {course.exams?.length ? (
+            <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
+              <Label tone={color.gold}>{t.course.examsTitle}</Label>
+              {course.exams.map((ex) => {
+                const n = course.sets.filter((s) => ex.stages.includes(s.stage)).reduce((a, s) => a + s.items.length, 0);
+                const passedOn = player?.exams?.[course.id]?.[ex.id];
+                return (
+                  <Pressable key={ex.id} accessibilityRole="button" onPress={() => setLesson({ exam: ex })}
+                    style={({ pressed }) => ({ minHeight: 56, padding: 12, gap: 2, borderWidth: 1, borderColor: "rgba(240,200,110,0.4)", backgroundColor: pressed ? "rgba(240,200,110,0.1)" : "transparent" })}>
+                    <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{t.course.exams[ex.id]}</Text>
+                    <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{fill(ex.ordered ? t.course.examSubOrdered : t.course.examSub, { n, rank: ["F", "E", "D", "C"][ex.rank] })}{passedOn ? `  ·  ${t.course.examPassedTag}` : ""}</Text>
+                  </Pressable>
+                );
+              })}
+            </Frame>
+          ) : null}
+
           {stages.map((stage) => {
             const sets = course.sets.filter((s) => s.stage === stage);
             return (
@@ -108,7 +126,7 @@ export default function Course({ user, player = null, course, onClose }) {
             );
           })}
         </ScrollView>
-        {lesson ? <Lesson user={user} course={course} set={lesson.set ?? null} review={lesson.review ?? null} onClose={() => setLesson(null)} /> : null}
+        {lesson ? <Lesson user={user} course={course} set={lesson.set ?? null} review={lesson.review ?? null} exam={lesson.exam ?? null} onClose={() => setLesson(null)} /> : null}
       </View>
           </SwipeBack>
     </Modal>

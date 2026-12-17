@@ -13,6 +13,7 @@
 // Pure: `getQuest` comes in through ctx (lib/day.js), so nothing here touches the database.
 import { backEasy, hurts, injuredMuscles, noSport, sickMains, sickNow } from "./sick";
 import { activeInjuries } from "./injury";
+import { awayBoard } from "./away";
 import { activeChallenge, challengeDay, challengeIds } from "./challenges";
 import { dayNum } from "./skills";
 import { skillById } from "./guild";
@@ -69,6 +70,10 @@ export function applyBoardRules(board, { player, date, getQuest }) {
   guild = guild.filter((id) => !recovery && okSick(id));
   if (recovery || noSport(sick)) programs = [];
 
+  // 1b. Away (game/away.js): a travel day, a holiday or the morning after a night out has its own board.
+  const aw = recovery ? null : awayBoard({ mains, side, guild, programs }, { player, date, getQuest });
+  if (aw) { ({ mains, side, guild, programs } = aw); notes.push(aw.note); }
+
   // 2. Injuries (while not resting sick)
   const inj = recovery ? [] : activeInjuries(player);
   if (inj.length) {
@@ -87,7 +92,7 @@ export function applyBoardRules(board, { player, date, getQuest }) {
   }
 
   // 2b. Rest day after a week of strength training every day.
-  if (!recovery && !activeChallenge(player, date) && needsRest(player, date)) {
+  if (!recovery && !aw && !activeChallenge(player, date) && needsRest(player, date)) {
     const swaps = REST_SWAPS.filter((id) => q(id) && !mains.includes(id));
     let k = 0;
     const before = mains;
@@ -97,7 +102,7 @@ export function applyBoardRules(board, { player, date, getQuest }) {
   }
 
   // 3. Challenge
-  const ch = recovery ? null : activeChallenge(player, date);
+  const ch = recovery || aw ? null : activeChallenge(player, date);
   if (ch) {
     const muscles = injuredMuscles(inj.map((x) => x.part));
     const items = challengeIds(ch).filter((id) => !hurts(q(id), muscles));
@@ -109,8 +114,8 @@ export function applyBoardRules(board, { player, date, getQuest }) {
   }
 
   // 4. Easy start (new players), 5. small quests (Settings)
-  const easy = !recovery && !ch && easyStartOn(player);
-  const small = !recovery && !ch && !easy && !!player?.profile?.small;
+  const easy = !recovery && !aw && !ch && easyStartOn(player);
+  const small = !recovery && !aw && !ch && !easy && !!player?.profile?.small;
   if (easy || small) {
     mains = mains.slice(0, EASY_MAINS);
     if (easy) side = null;
