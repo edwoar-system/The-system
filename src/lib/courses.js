@@ -83,6 +83,11 @@ export async function passSet(uid, course, set, minutes) {
   return { xp: r?.xp ?? 0, coins: r?.coins ?? 0, quest };
 }
 
+// Per course: sound (read each new card aloud) and reading (romaji, pinyin…) on or off: players.courseOpts.
+export function setCourseOpt(uid, courseId, key, on) {
+  return setDoc(playerRef(uid), { courseOpts: { [courseId]: { [key]: !!on } }, updatedAt: serverTimestamp() }, { merge: true });
+}
+
 // An exam (course.exams: the kana test, the 100-word test) passed without a mistake: counts as practice, is
 // remembered (players.exams[course][exam] = day), and ticks the rank-trial part it stands for when that trial runs.
 export async function passExam(uid, course, exam, minutes) {

@@ -64,6 +64,42 @@ service cloud.firestore {
       allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }
 
+    // Ask a friend to open your apps: you write it; friends in `to` (in the app), or anyone with the link (the id is
+    // a long random key), answer once: yes (at most the minutes you asked) or no, with a reason. You can only
+    // cancel it while it's open, or mark a yes as used.
+    match /unlockAsks/{id} {
+      allow get: if true;
+      allow list: if request.auth != null && (resource.data.uid == request.auth.uid || request.auth.uid in resource.data.to);
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+        && id.size() >= 20
+        && request.resource.data.status == "open"
+        && request.resource.data.link == true
+        && request.resource.data.reason is string && request.resource.data.reason.size() > 0 && request.resource.data.reason.size() <= 200
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.apps is string && request.resource.data.apps.size() <= 80
+        && request.resource.data.minutes is int && request.resource.data.minutes >= 1 && request.resource.data.minutes <= 60
+        && request.resource.data.expiresMs is int && request.resource.data.expiresMs <= request.time.toMillis() + 7200000
+        && request.resource.data.to is list && request.resource.data.to.size() <= 20
+        && (!("photo" in request.resource.data) || (request.resource.data.photo is string && request.resource.data.photo.size() <= 700000));
+      allow update: if resource.data.status == "open"
+        && request.time.toMillis() < resource.data.expiresMs
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "answer"])
+        && request.resource.data.status in ["yes", "no"]
+        && request.resource.data.answer.text is string && request.resource.data.answer.text.size() <= 200
+        && request.resource.data.answer.name is string && request.resource.data.answer.name.size() <= 40
+        && request.resource.data.answer.minutes is int && request.resource.data.answer.minutes >= 0
+        && request.resource.data.answer.minutes <= resource.data.minutes
+        && (request.resource.data.status == "no" || request.resource.data.answer.minutes >= 1)
+        && ((request.auth == null && request.resource.data.answer.by == "link")
+          || (request.auth != null && request.auth.uid != resource.data.uid && request.resource.data.answer.by == request.auth.uid));
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid
+        && ((resource.data.status == "open" && request.resource.data.status == "cancelled"
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"]))
+          || (resource.data.status == "yes" && request.resource.data.used == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["used"])));
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+
     match /duels/{id} {
       allow read: if request.auth != null && request.auth.uid in resource.data.players;
       allow create: if request.auth != null && request.resource.data.a == request.auth.uid

@@ -24,12 +24,12 @@ const shuffle = (a) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--
 // A quiz question: dir "fb" shows the sign/word and asks its meaning; "bf" the other way.
 const questions = (items) => shuffle(items.flatMap((it) => [{ it, dir: "fb" }, { it, dir: "bf" }]));
 
-function Big({ item, onSay, course }) {
+function Big({ item, onSay, course, opts = {} }) {
   const { color, font } = useTheme();
   return (
     <View style={{ alignItems: "center", gap: 6 }}>
       <Text style={{ fontFamily: course.speech === "none" ? font.num : undefined, fontSize: item.front.length > 14 ? 28 : item.front.length > 3 ? 44 : 84, lineHeight: item.front.length > 14 ? 36 : item.front.length > 3 ? 54 : 100, color: "#FFFFFF", textAlign: "center" }}>{item.front}</Text>
-      {item.reading ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 16, color: color.accent }}>{item.reading}</Text> : null}
+      {item.reading && opts.reading !== false ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 16, color: color.accent }}>{item.reading}</Text> : null}
       {onSay && canSpeak() && course.speech !== "none" ? (
         <Pressable accessibilityRole="button" accessibilityLabel={t.course.listen} onPress={() => say(item.say ?? item.front, course.speech)} hitSlop={8}
           style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: pressed ? "rgba(159,203,255,0.15)" : "transparent" })}>
@@ -49,7 +49,7 @@ function Big({ item, onSay, course }) {
 
 // exam (course.exams): test only, no mistakes allowed; ordered = every card in order first (front → back), then
 // all of them mixed both ways. Passing ticks the rank-trial part when that trial runs (lib/courses.js passExam).
-export default function Lesson({ user, course, set, review = null, exam = null, onClose }) {
+export default function Lesson({ user, course, set, review = null, exam = null, opts: courseOpts = {}, onClose }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const started = useRef(Date.now());
@@ -187,11 +187,11 @@ export default function Lesson({ user, course, set, review = null, exam = null, 
             <Frame cut={14} contentStyle={{ padding: 18, gap: 16 }}>
               <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted, textAlign: "center" }}>{fill(t.course.cardOf, { n: i + 1, of: total })}</Text>
               {i === 0 && set.note ? <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 21, color: color.text, borderLeftWidth: 2, borderLeftColor: color.frame, paddingLeft: 10 }}>{set.note}</Text> : null}
-              <Big item={items[i]} onSay course={course} />
+              <Big item={items[i]} onSay course={course} opts={courseOpts} />
               <Text style={{ fontFamily: font.bold, fontSize: 20, color: color.text, textAlign: "center" }}>{items[i].back}</Text>
               {items[i].note ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted, textAlign: "center" }}>{items[i].note}</Text> : null}
               <SysButton label={i + 1 < items.length ? t.course.next : writes ? t.course.toWrite : t.course.toQuiz} onPress={() => {
-                if (i + 1 < items.length) { setI(i + 1); say(items[i + 1].say ?? items[i + 1].front, course.speech); return; }
+                if (i + 1 < items.length) { setI(i + 1); if (courseOpts.sound !== false) say(items[i + 1].say ?? items[i + 1].front, course.speech); return; }
                 setI(0);
                 setPhase(writes ? "write" : "quiz");
               }} />
@@ -237,7 +237,7 @@ export default function Lesson({ user, course, set, review = null, exam = null, 
               <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted, textAlign: "center" }}>
                 {phase === "test" ? fill(t.course.testLeft, { n: queue.length }) : review ? fill(t.course.reviewLeft, { n: queue.length }) : fill(t.course.quizLeft, { n: queue.length })}
               </Text>
-              {q.dir === "fb" ? <Big item={q.it} onSay course={course} /> : <Text style={{ fontFamily: font.bold, fontSize: 26, color: "#FFFFFF", textAlign: "center" }}>{q.it.back}</Text>}
+              {q.dir === "fb" ? <Big item={q.it} onSay course={course} opts={courseOpts} /> : <Text style={{ fontFamily: font.bold, fontSize: 26, color: "#FFFFFF", textAlign: "center" }}>{q.it.back}</Text>}
               <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted, textAlign: "center" }}>{q.dir === "fb" ? t.course.askMeaning : t.course.askSign}</Text>
               <View style={{ gap: 8 }}>
                 {opts.map((o) => {

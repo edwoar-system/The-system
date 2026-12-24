@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import SwipeBack from "./SwipeBack";
 import { Frame, Label, SysButton } from "./sys";
 import { BOOKS, POEMS, WRITE, bookById, poemById } from "../game/library";
+import { GUIDES, guideById, promptFor } from "../game/poemGuides";
+import PoemGuide from "./PoemGuide";
 import { didId } from "../game/didit";
 import { completeQuest } from "../lib/day";
 import { addMyPoem, removeMyPoem } from "../lib/player";
@@ -127,15 +129,38 @@ function Write({ user, mine }) {
   const [text, setText] = useDraft("poem:text");
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(null); // an exercise id
+  const [guide, setGuide] = useState(null); // { id, prompt? }
+  const [seed, setSeed] = useState(() => Math.floor(Date.now() / 1000));
   const save = async () => {
     if (busy || text.trim().length < 3 || !user) return;
     setBusy(true);
     try { await addMyPoem(user.uid, title, text); doneFeel(); setTitle(""); setText(""); clearDraft("poem:title"); clearDraft("poem:text"); } catch { /* banner */ } finally { setBusy(false); }
   };
   const input = { minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" };
+  if (guide && guideById[guide.id]) return <PoemGuide key={guide.id + (guide.prompt ?? "")} user={user} guide={guideById[guide.id]} prompt={guide.prompt} onBack={() => setGuide(null)} />;
+  const prompt = promptFor(seed);
   return (
     <View style={{ gap: 12 }}>
       <Para muted>{t.library.writeSub}</Para>
+      {/* A random prompt, and guided poems you write step by step (with a playthrough of an example). */}
+      <Frame cut={10} contentStyle={{ padding: 14, gap: 8 }}>
+        <Label tone={color.gold}>{t.poemGuide.randomTitle}</Label>
+        <Text style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 24, color: "#FFFFFF" }}>{prompt}</Text>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <SysButton label={t.poemGuide.withSteps} onPress={() => setGuide({ id: prompt.startsWith("A twist") && prompt.includes("person") ? "twist" : prompt.includes("Christmas tree") ? "lights" : "free", prompt })} style={{ flex: 1 }} />
+          <Pressable accessibilityRole="button" onPress={() => setSeed((x) => x + 7)} style={{ minHeight: 48, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" }}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.poemGuide.anotherPrompt}</Text>
+          </Pressable>
+        </View>
+      </Frame>
+      <Label tone={color.hi}>{t.poemGuide.guidedTitle}</Label>
+      {GUIDES.filter((g) => g.id !== "free").map((g) => (
+        <Pressable key={g.id} accessibilityRole="button" onPress={() => setGuide({ id: g.id })} style={{ paddingVertical: 10, borderTopWidth: 1, borderTopColor: color.line, gap: 4 }}>
+          <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{`${g.t} ›`}</Text>
+          <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{g.idea}</Text>
+        </Pressable>
+      ))}
+      <Label tone={color.hi}>{t.poemGuide.shortTitle}</Label>
       {WRITE.map((w) => (
         <Pressable key={w.id} accessibilityRole="button" accessibilityState={{ expanded: open === w.id }} onPress={() => setOpen(open === w.id ? null : w.id)}
           style={{ paddingVertical: 10, borderTopWidth: 1, borderTopColor: color.line, gap: 4 }}>

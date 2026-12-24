@@ -1,6 +1,6 @@
 // Building blocks for the System look (design v0.1): cut-corner frames, hexagons, the coin mark.
 import { memo, useEffect, useRef, useState } from "react";
-import { Animated, Easing, Platform, Pressable, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, Easing, Platform, Pressable, Text, View } from "react-native";
 import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from "react-native-svg";
 import { useTheme } from "../theme";
 
@@ -195,6 +195,62 @@ export function Glow({ height = 520, at = 0.24 }) {
           <Backdrop kind={backdrop} w={w} h={height} at={at} tone={color.spark ?? color.frame} />
         </Svg>
       ) : null}
+      {w && MOVING[backdrop] ? <Moving kind={backdrop} w={w} h={height} tone={color.spark ?? color.frame} /> : null}
+    </View>
+  );
+}
+
+// Skins that move (Dec 2026): Night Sakura's petals fall and sway, embers drift up, stars twinkle. Each mark is a
+// plain View on the native driver (no JS per frame), a few only, and still when Reduce motion is on.
+const MOVING = { petals: 11, embers: 9, stars: 8 };
+function Moving({ kind, w, h, tone }) {
+  const n = MOVING[kind];
+  const [still, setStill] = useState(false);
+  useEffect(() => {
+    let live = true;
+    AccessibilityInfo.isReduceMotionEnabled?.().then((on) => { if (live) setStill(!!on); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  const vals = useRef(Array.from({ length: n }, () => new Animated.Value(0))).current;
+  const rnd = (k, j) => { const x = Math.sin(k * 91.17 + j * 47.3 + n) * 15731.743; return x - Math.floor(x); };
+  useEffect(() => {
+    if (still) return undefined;
+    const loops = vals.map((v, k) => {
+      const dur = (kind === "stars" ? 2600 : kind === "embers" ? 9000 : 11000) + rnd(k, 1) * (kind === "stars" ? 2400 : 7000);
+      v.setValue(rnd(k, 2)); // start somewhere along the way, so they don't all begin at the top
+      const run = Animated.sequence([
+        Animated.timing(v, { toValue: 1, duration: dur * (1 - rnd(k, 2)), easing: Easing.linear, useNativeDriver: nativeDriver }),
+        Animated.loop(Animated.sequence([
+          Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: nativeDriver }),
+          Animated.timing(v, { toValue: 1, duration: dur, easing: Easing.linear, useNativeDriver: nativeDriver }),
+        ])),
+      ]);
+      run.start();
+      return run;
+    });
+    return () => loops.forEach((l) => l.stop());
+  }, [still, kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (still) return null;
+  return (
+    <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: w, height: h, overflow: "hidden" }}>
+      {vals.map((v, k) => {
+        const x = rnd(k, 3) * w;
+        const size = kind === "petals" ? 6 + rnd(k, 4) * 5 : kind === "embers" ? 2 + rnd(k, 4) * 2 : 1.5 + rnd(k, 4) * 1.5;
+        const sway = (kind === "petals" ? 18 : 8) * (0.5 + rnd(k, 5));
+        const transform = kind === "stars" ? [{ translateX: x }, { translateY: rnd(k, 6) * h * 0.8 }]
+          : [
+            { translateX: v.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [x, x + sway, x, x - sway, x] }) },
+            { translateY: v.interpolate({ inputRange: [0, 1], outputRange: kind === "embers" ? [h, -12] : [-16, h] }) },
+            ...(kind === "petals" ? [{ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ["0deg", `${rnd(k, 7) > 0.5 ? 360 : -360}deg`] }) }] : []),
+          ];
+        const opacity = kind === "stars" ? v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.08, 0.7, 0.08] })
+          : v.interpolate({ inputRange: [0, 0.1, 0.75, 1], outputRange: [0, 0.55, 0.35, 0] });
+        return (
+          <Animated.View key={k} style={{ position: "absolute", left: 0, top: 0, width: size, height: kind === "petals" ? size * 0.6 : size,
+            borderRadius: kind === "petals" ? size : size / 2, borderTopLeftRadius: kind === "petals" ? 1 : size / 2,
+            backgroundColor: tone, opacity, transform }} />
+        );
+      })}
     </View>
   );
 }

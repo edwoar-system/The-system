@@ -5,7 +5,7 @@ import { asReplace, completeQuest, currentDay, getQuest } from "./day";
 import { applyCheck, dayCheck } from "../game/dayCheck";
 import { nextStreak } from "../game/streak";
 import { todayKey } from "../game/quests";
-import { camProved, penaltyDue, penaltyUntil, redemptionById, redemptionReadyAt, redemptionSession, severityFor } from "../game/penalty";
+import { DEADLINES, MIN_WAYS, REDEMPTIONS, camProved, deadlineFor, penaltyDue, penaltyUntil, redemptionById, redemptionReadyAt, redemptionSession, severityFor } from "../game/penalty";
 import { didId } from "../game/didit";
 import { setsMuscles } from "../game/routines";
 import { saveProof } from "./proof";
@@ -103,6 +103,25 @@ export const scheduleSeverity = (uid, s) => update(uid, (player) => {
   const d = new Date();
   d.setDate(d.getDate() + 1);
   return { penaltySeverity: now, penaltySeverityNext: s, penaltySeverityFrom: todayKey(d) };
+});
+
+// Your deadline (21:00 … midnight): a change counts from tomorrow, so you can't dodge tonight's deadline.
+export const scheduleDeadline = (uid, h) => update(uid, (player) => {
+  if (!DEADLINES.includes(h)) return null;
+  const today = todayKey();
+  const now = deadlineFor(player.profile, today);
+  if (h === now) return { profile: { deadline: now, deadlineNext: null, deadlineFrom: null } };
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return { profile: { deadline: now, deadlineNext: h, deadlineFrom: todayKey(d) } };
+});
+// Switch a way out (redemption quest) off or back on. At least MIN_WAYS stay on.
+export const setWayOff = (uid, id, off) => update(uid, (player) => {
+  if (!redemptionById[id]) return null;
+  const was = new Set(player.waysOff ?? []);
+  if (off) was.add(id); else was.delete(id);
+  if (REDEMPTIONS.length - was.size < MIN_WAYS) return null;
+  return { waysOff: [...was] };
 });
 
 // No coins, only freedom. But the work counts: the redemption is logged as a session of its skill (EXP, minutes,

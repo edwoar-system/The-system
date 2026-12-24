@@ -101,5 +101,83 @@ export const GUIDES = {
   },
 };
 
+
+// Starter guides (Dec 2026): the first weeks of a skill, so you can start it right here.
+Object.assign(GUIDES, {
+  running: {
+    intro: "From nothing to 5 km in about 8 weeks, three runs a week. The secret is running slower than you think: slow enough to talk in full sentences.",
+    video: yt("how to start running beginner form"),
+    steps: [
+      { title: "1. Slow is the pace", body: "Any comfortable trainers are fine to start. Run so slowly that you could talk; if you can't, walk. Short, quick steps under your hips; land softly. Walk 5 minutes first, every time.", practice: "One 20-minute walk with three 1-minute jogs in it." },
+      { title: "2. Weeks 1–2: run, walk", body: "1 minute running, 2 minutes walking, 8 times (24 minutes). Three times a week with a day off in between.", practice: "Three run-walks this week." },
+      { title: "3. Weeks 3–4: longer runs", body: "3 minutes running, 1–2 minutes walking, 6 times. If a session felt hard, repeat that week: that's normal, not failing.", practice: "Three sessions; note how the last one felt (easy, okay, hard)." },
+      { title: "4. Weeks 5–6: a few long ones", body: "Runs of 5, 8, then 10 minutes with 2–3 minutes walking between. Your breathing should still let you talk.", practice: "Run 10 minutes without stopping." },
+      { title: "5. Weeks 7–8: 5 km", body: "20, 25, then 30 minutes of easy running. At an easy pace that's about 4–5 km. Then run 5 km once, as slowly as you like.", practice: "Your first 5 km. Log it with the time." },
+      { title: "Rules that keep you running", body: "Add at most about 10% a week. Sore muscles are fine; a sharp pain, or pain that changes how you run, means stop and rest (shins and knees complain first when you add too fast). Sleep and a rest day are part of the plan.", practice: "Keep one rest day after every run day for the first two months." },
+      { title: "What's next", body: "Strides (four 20-second fast runs at the end of an easy run), one slightly faster run a week, then 10 km. Most of your running stays easy, even for fast runners.", practice: "Add 4 strides to one run this week." },
+    ],
+  },
+  meditation: {
+    intro: "Two weeks to a habit. Meditation is not emptying your mind: it's noticing you drifted and coming back. Every return is one rep.",
+    video: yt("how to meditate for beginners breath"),
+    steps: [
+      { title: "1. Sit", body: "On a chair or cushion, back upright but not stiff, hands resting. Eyes closed or looking softly at the floor. Set a timer for 5 minutes so you never check the clock.", practice: "5 minutes, once, today." },
+      { title: "2. The breath as an anchor", body: "Feel the breath where it's clearest: the nose, the chest or the belly. Count each out-breath, 1 to 10, then start again. Lost count? Start at 1. No judging.", practice: "5 minutes of counting, every day this week." },
+      { title: "3. Drifting is the exercise", body: "Your mind will wander a hundred times. When you notice, say 'thinking' in your head and go back to the breath. That moment of noticing is the whole skill getting stronger.", practice: "Count how many times you came back. More is good." },
+      { title: "4. A body scan for the evening", body: "Lying down, move your attention slowly from your toes to your head, a few breaths per part. Notice, don't fix. Great before sleep.", practice: "One 10-minute scan this week." },
+      { title: "5. Same time, a little longer", body: "Hang it on something you already do (after brushing your teeth). Go from 5 to 10 minutes after a week or two, then 15. Daily and short beats long and rare.", practice: "7 days in a row, any length." },
+      { title: "What's next", body: "Walking meditation (feel each step), loving-kindness (wishing yourself and others well), and open awareness (noticing sounds and thoughts come and go without picking one).", practice: "Try one new kind for a week." },
+    ],
+  },
+  boulder: {
+    intro: "Your first month of bouldering: falling safely, using your feet, and climbing with straight arms. Technique beats strength for a long time.",
+    video: yt("bouldering technique for beginners footwork"),
+    steps: [
+      { title: "1. Falling and climbing down", body: "Before anything: land on both feet with bent knees and roll back onto your bum, arms in. Climb down when you can instead of jumping. Look below you before you fall.", practice: "Three practice falls from low on the wall." },
+      { title: "2. Easiest colours first", body: "Start on the easiest grades in the gym and climb lots of them. Volume on easy routes teaches movement much faster than fighting one hard one.", practice: "10 easy problems in a session." },
+      { title: "3. Feet first", body: "Look at the foothold until your toe is on it. Use the tip of the shoe, not the middle. Quiet feet: if your foot makes a noise, you placed it sloppily.", practice: "Climb an easy problem making no noise with your feet." },
+      { title: "4. Straight arms, hips in", body: "Hang on straight arms (bones, not muscles) and push with your legs. Keep your hips close to the wall; turn a hip in to reach further.", practice: "Climb three problems with your arms as straight as you can." },
+      { title: "5. Read it first, rest between", body: "From the ground, plan where each hand and foot goes. Rest 3–5 minutes between hard tries. Your fingers' tendons get strong slowly: no hangboard or campusing in your first year, and finger pain means stop.", practice: "Plan one problem from the ground, then climb it." },
+      { title: "What's next", body: "Flagging (a leg out for balance), heel hooks, drop knees and toe hooks, then slabs (balance) and overhangs (body tension).", practice: "Pick one technique and look for problems that need it." },
+    ],
+  },
+  rope: {
+    intro: "Jump rope basics: the right length, small jumps, wrists doing the work. Then intervals and tricks.",
+    video: yt("jump rope for beginners technique"),
+    steps: [
+      { title: "1. Rope length", body: "Stand on the middle of the rope: the handles should reach your armpits. Too long and it hits the floor early; too short and it catches your feet.", practice: "Adjust it once, properly." },
+      { title: "2. The basic bounce", body: "Jump only 2–3 cm, on the balls of your feet, knees soft. Elbows close to your sides; the wrists turn the rope, not your arms.", practice: "30 seconds of jumping without the rope, then 20 jumps with it." },
+      { title: "3. Build to a minute", body: "Sets of 20, 30, 50 jumps. When you trip, just start again. Rhythm comes in a few days.", practice: "One minute without stopping." },
+      { title: "4. Intervals", body: "30 seconds on, 30 seconds off, 10 times. That's a real cardio session in 10 minutes.", practice: "One interval session this week." },
+      { title: "5. Easy tricks", body: "The boxer skip (shift from foot to foot), side swings, running in place, then criss-cross. Double unders (the rope passes twice per jump) come last: jump a bit higher and spin faster for one turn.", practice: "Learn the boxer skip." },
+      { title: "Go easy on your calves", body: "Calves and shins are sore the first weeks: start with 5–10 minutes, on a wooden floor or a mat rather than concrete.", practice: "Stretch your calves after each session." },
+    ],
+  },
+  pullups: {
+    intro: "Your first pull-up, then five. Hang, lower slowly, row: in a few weeks the pull-up comes.",
+    video: yt("first pull up progression negatives"),
+    steps: [
+      { title: "1. Hang and pull your shoulders down", body: "Dead hang with straight arms, then scapula pulls: pull your shoulder blades down without bending your arms, so your body rises a little.", practice: "3 hangs of 20–30 s and 3 × 8 scapula pulls." },
+      { title: "2. Negatives", body: "Jump or step up so your chin is over the bar. Lower yourself as slowly as you can, 3–5 seconds, all the way to straight arms.", practice: "3 sets of 3–5 slow negatives, twice a week." },
+      { title: "3. Rows", body: "Under a sturdy table or a low bar, body straight, pull your chest to it. The lower your body, the harder.", practice: "3 × 8–12 rows." },
+      { title: "4. Help from a band or a friend", body: "A resistance band under one foot or knee, or a friend holding your feet, takes some weight. Use the lightest help you can.", practice: "3 × 5 assisted pull-ups." },
+      { title: "5. Test every two weeks", body: "From a dead hang, chin over the bar, no kicking. One counts. Not yet? Keep the plan: it usually takes 4–10 weeks.", practice: "Test, log it, and keep going." },
+      { title: "After the first one", body: "Grease the groove: single pull-ups a few times through the day, never to failure. Then sets of 2–3. Goal: 3 × 5. Then try the variations (chin-ups, wide, archer).", practice: "5 single pull-ups spread over a day." },
+    ],
+  },
+  cook: {
+    intro: "Five basics that cover most home cooking: knife, heat, salt and acid, five base dishes, and planning.",
+    video: yt("basic cooking skills for beginners"),
+    steps: [
+      { title: "1. The knife", body: "Claw grip: fingertips curled in, knuckles guiding the blade. Rock the knife instead of chopping. Learn to dice an onion: halve it, slice toward the root, then across.", practice: "Dice one onion slowly and evenly." },
+      { title: "2. Heat", body: "Heat the pan before the oil, and the oil before the food. Don't crowd the pan: food steams instead of browning. Golden brown is flavour.", practice: "Fry something until it's properly golden, not grey." },
+      { title: "3. Salt and acid", body: "Salt a little at every stage and taste as you go. A squeeze of lemon or a dash of vinegar at the end wakes a flat dish up.", practice: "Taste a dish before and after a little lemon." },
+      { title: "4. Five base dishes", body: "An omelette, rice with a stir-fry, pasta with a tomato sauce, roast vegetables, and a soup. Each one teaches a technique you'll reuse everywhere.", practice: "Cook one of the five this week." },
+      { title: "5. Plan and cook double", body: "Plan three meals, shop once, cook twice the amount and keep leftovers. Cooking gets easy when it's a routine.", practice: "One meal cooked double this week." },
+      { title: "What's next", body: "One new recipe a week. Change one thing each time you repeat a dish (a spice, an herb), and you'll start cooking without recipes.", practice: "Pick next week's new recipe now." },
+    ],
+  },
+});
+
 export const guideFor = (skill) => GUIDES[skill] ?? null;
 export const moveById = (skill, id) => GUIDES[skill]?.moves?.find((m) => m.id === id) ?? null;

@@ -23,8 +23,34 @@
 //   last = when the last "free every" open started (ms) · cool = sealed until (ms) · tot = minutes open today
 // and blocking.bonus = { date, quests: minutes of the all-quests gift used, earn: times earned }.
 
+import { friendOf } from "./friendAsk";
+
 export const DEFAULT_DEAL = { on: true, pct: 10, max: 50, free: 15 };
-export const DEFAULT_EARN = { on: true, reps: 20, min: 10, perDay: 3 };
+export const DEFAULT_EARN = { on: true, reps: 20, min: 10, perDay: 3, ex: "pushup" };
+// Earn it with other exercises (earn.ex: one of these, or "any" = you pick each time). `reps` is in push-ups;
+// per = how many of this one count as one push-up. Plank counts seconds. parts: injuries that rule it out.
+export const EARN_EXERCISES = [
+  { id: "pushup", per: 1, cam: "pushup", parts: ["wrist", "elbow", "shoulder"] },
+  { id: "squat", per: 1.5, cam: "squat", parts: ["knee", "hip", "ankle"] },
+  { id: "situp", per: 1.5, parts: ["back", "neck"] },
+  { id: "lunge", per: 1.5, parts: ["knee", "hip", "ankle"] },
+  { id: "jack", per: 2.5, parts: ["knee", "ankle"] },
+  { id: "burpee", per: 0.5, parts: ["wrist", "shoulder", "knee", "ankle"] },
+  { id: "pullup", per: 0.25, parts: ["shoulder", "elbow", "wrist"] },
+  { id: "plank", per: 3, unit: "s", parts: ["shoulder", "back", "elbow"] },
+  { id: "wallsit", per: 3, unit: "s", parts: ["knee", "hip"] },
+];
+export const earnExById = Object.fromEntries(EARN_EXERCISES.map((e) => [e.id, e]));
+// How many of an exercise you need (at least 3; seconds for the holds).
+export const earnTarget = (earn, exId) => Math.max(3, Math.round((earn?.reps ?? DEFAULT_EARN.reps) * (earnExById[exId]?.per ?? 1)));
+// The exercises you can earn it with now: the one you set, or all of them ("any"), minus what loads an injury.
+// If the one you set would hurt, the others open up.
+export function earnChoices(earn, injuredParts = []) {
+  const safe = EARN_EXERCISES.filter((e) => !e.parts.some((p) => injuredParts.includes(p)));
+  const set = earn?.ex ?? DEFAULT_EARN.ex;
+  if (set !== "any" && safe.some((e) => e.id === set)) return [earnExById[set]];
+  return safe;
+}
 export const DEFAULT_READ = { on: true, min: 5, free: 10, perDay: 3 };
 
 // Choices shown in the editor.
@@ -71,7 +97,7 @@ export function usageOf(limits, date) {
 }
 export function bonusOf(limits, date) {
   const b = limits?.bonus?.date === date ? limits.bonus : {};
-  return { date, quests: b.quests ?? 0, earn: b.earn ?? 0, read: b.read ?? 0 };
+  return { date, quests: b.quests ?? 0, earn: b.earn ?? 0, read: b.read ?? 0, friend: b.friend ?? 0 };
 }
 
 // One rule now: { freeLeft, freeMin, cycleMin, cycleAt, coolUntil, capLeft, freeNow, freeHow }.
@@ -128,7 +154,7 @@ export function readNow(limits, bonus) {
 }
 
 // The ways to open an option, in the order the unlock screen shows them.
-export const HOWS = ["free", "quests", "earn", "read", "pay"];
+export const HOWS = ["free", "quests", "earn", "read", "friend", "pay"];
 
 // Book an unlock (pure): the new usage and bonus. how: free | quests | earn | read | pay. Only pay counts as a paid
 // unlock (the rise, the daily limit); earn and read count their own uses.
@@ -152,6 +178,7 @@ export function bookUnlock(usage, bonus, { rules, how, minutes, freeHow, now, un
   if (how === "quests") b.quests = (b.quests ?? 0) + minutes;
   if (how === "earn") b.earn = (b.earn ?? 0) + 1;
   if (how === "read") b.read = (b.read ?? 0) + 1;
+  if (how === "friend") b.friend = (b.friend ?? 0) + 1;
   return { usage: u, bonus: b };
 }
 
@@ -173,6 +200,8 @@ export function bonusesLooser(o = {}, n = {}) {
   if (b.deal.on && (!a.deal.on || b.deal.pct > a.deal.pct || b.deal.max > a.deal.max || b.deal.free > a.deal.free)) return true;
   if (b.earn.on && (!a.earn.on || b.earn.reps < a.earn.reps || b.earn.min > a.earn.min || b.earn.perDay > a.earn.perDay)) return true;
   if (b.read.on && (!a.read.on || b.read.min < a.read.min || b.read.free > a.read.free || b.read.perDay > a.read.perDay)) return true;
+  const fa = friendOf(o), fb = friendOf(n);
+  if (fb.on && (!fa.on || fb.max > fa.max || fb.perDay > fa.perDay)) return true;
   return false;
 }
 

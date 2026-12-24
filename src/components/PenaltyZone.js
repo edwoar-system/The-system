@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Image, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import Svg, { Path, Polygon, Rect, Line } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { REDEMPTIONS, camProved, redemptionById, redemptionMinutes, redemptionReadyAt, redemptionReps, redemptionTitle } from "../game/penalty";
+import { camProved, waysOut, redemptionById, redemptionMinutes, redemptionReadyAt, redemptionReps, redemptionTitle } from "../game/penalty";
 import { questById } from "../game/quests";
+import { activeInjuries } from "../game/injury";
 import { addCamReps, changeRedemption, chooseRedemption, finishRedemption, markPenaltySeen } from "../lib/penalty";
 import RepCamera from "./RepCamera";
 import { cameraCounts } from "../lib/repCamera";
@@ -183,7 +184,7 @@ export default function PenaltyZone({ user, player, onClose, intro }) {
                       </Pressable>
                     </>
                   ) : (
-                    REDEMPTIONS.map((r) => (
+                    waysOut(player, activeInjuries(player).map((x) => x.part)).map((r) => (
                       <Pressable key={r.id} accessibilityRole="button" disabled={busy} onPress={() => act(() => chooseRedemption(user.uid, r.id))}
                         style={{ minHeight: 56, paddingHorizontal: 12, paddingVertical: 10, justifyContent: "center", gap: 3, borderWidth: 1, borderColor: "rgba(255,90,107,0.22)" }}>
                         <Text style={{ fontFamily: font.bold, fontSize: 16, color: "#F4E9EA" }}>{redemptionTitle(r, p.severity)}</Text>

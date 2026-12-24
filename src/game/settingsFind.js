@@ -1,0 +1,60 @@
+// Search in Settings: type "time limit", "penalty", "alarm"… and jump to the right place.
+// Each entry: id (its label is t.settings.find.items[id]), words to match, and where it goes:
+// a Settings section id (fold), or "blocking" | "health" | "check" | "links" (pages opened from Settings).
+export const FIND = [
+  { id: "penalty", go: "s5", words: ["penalty", "zone", "punishment", "punish", "severity", "harsh", "light", "pressure", "off"] },
+  { id: "deadline", go: "s5", words: ["deadline", "midnight", "due", "time", "late", "end of day", "penalty"] },
+  { id: "ways", go: "s5", words: ["redemption", "ways out", "escape", "penalty task"] },
+  { id: "difficulty", go: "s5", words: ["difficulty", "hard", "easy", "harder", "easier", "level"] },
+  { id: "pace", go: "s5", words: ["how much", "pace", "chill", "steady", "driven", "quests a day", "number of quests", "fewer", "more"] },
+  { id: "reading", go: "s5", words: ["reading", "books", "read"] },
+  { id: "small", go: "s5", words: ["small quests", "tiny", "2 minute", "two minute", "bad day"] },
+  { id: "simple", go: "s5", words: ["simple mode", "simple", "less", "clutter"] },
+  { id: "urgent", go: "s5", words: ["sub-scenario", "sub scenario", "urgent", "pop up", "popup"] },
+  { id: "blocking", go: "blocking", words: ["app blocking", "block", "blocking", "screen time", "apps", "instagram", "tiktok", "youtube", "social", "phone", "seal"] },
+  { id: "limits", go: "blocking", words: ["time limit", "limit", "limits", "daily limit", "minutes a day", "how long", "max", "cap", "cooldown"] },
+  { id: "unlock", go: "blocking", words: ["unlock", "open apps", "price", "coins", "earn it", "push-ups", "pushups", "ask a friend", "friend", "read first"] },
+  { id: "websites", go: "blocking", words: ["website", "websites", "sites", "safari", "adult", "browser"] },
+  { id: "commit", go: "blocking", words: ["commitment", "commit", "wait to edit", "lock settings", "lock"] },
+  { id: "hard", go: "s4", words: ["hard mode", "no way out", "strict", "lock in"] },
+  { id: "notify", go: "s12", words: ["notifications", "notification", "nudges", "how often", "quiet", "messages", "voice", "lines"] },
+  { id: "reminders", go: "s10", words: ["reminders", "reminder", "remind"] },
+  { id: "sleep", go: "health", words: ["sleep", "bedtime", "bed", "wake", "wake up", "alarm", "alarms", "night"] },
+  { id: "health", go: "health", words: ["health", "steps", "step goal", "apple health", "watch"] },
+  { id: "morning", go: "morning", words: ["morning", "check-in", "check in", "routine", "journal"] },
+  { id: "tune", go: "s2", words: ["tune", "goals", "skills", "interests", "focus", "activity", "what drives"] },
+  { id: "gym", go: "s7", words: ["gym", "split", "workout", "rest timer", "weights"] },
+  { id: "schedule", go: "s6", words: ["schedule", "busy", "school", "work", "commute", "timetable", "week"] },
+  { id: "agenda", go: "agenda", words: ["calendar", "agenda", "events"] },
+  { id: "places", go: "s3", words: ["places", "home", "location", "where", "weather"] },
+  { id: "proof", go: "s8", words: ["proof", "photo", "camera", "honesty"] },
+  { id: "feel", go: "s11", words: ["sound", "sounds", "haptics", "vibration", "feel", "animation", "motion"] },
+  { id: "privacy", go: "s9", words: ["privacy", "friends see", "public", "card", "private"] },
+  { id: "tour", go: "s14", words: ["tour", "how it works", "help", "explain", "glossary", "words"] },
+  { id: "history", go: "s15", words: ["history", "log", "past"] },
+  { id: "feedback", go: "s13", words: ["feedback", "idea", "ideas", "bug", "problem", "tip"] },
+  { id: "account", go: "s16", words: ["account", "password", "email", "log out", "logout", "sign out", "delete", "google", "apple", "login"] },
+  { id: "name", go: "profile", words: ["name", "profile", "nickname"] },
+  { id: "links", go: "links", words: ["connected apps", "chess.com", "github", "strava", "spotify", "connect"] },
+  { id: "check", go: "check", words: ["system check", "not working", "debug", "broken", "report"] },
+];
+
+const norm = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9.\- ]+/g, " ").replace(/\s+/g, " ").trim();
+
+// The best matches for a query: every word of it must start a word in the entry (or its label).
+export function findSettings(q, labels = {}, max = 6) {
+  const words = norm(q).split(" ").filter((w) => w.length >= 2);
+  if (!words.length) return [];
+  const scored = FIND.map((e) => {
+    const hay = [...e.words, labels[e.id] ?? ""].map(norm);
+    const tokens = hay.flatMap((h) => h.split(" "));
+    let score = 0;
+    for (const w of words) {
+      if (hay.some((h) => h === w || h === norm(q))) score += 3;
+      else if (tokens.some((tk) => tk.startsWith(w))) score += 1;
+      else return null;
+    }
+    return { ...e, score };
+  }).filter(Boolean);
+  return scored.sort((a, b) => b.score - a.score).slice(0, max);
+}

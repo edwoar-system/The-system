@@ -29,6 +29,12 @@ export function useDraft(key, initial = "") {
   return [value, set];
 }
 
+// A draft's text right now (this session first, else what's stored), for screens that put several together.
+export async function readDraft(key) {
+  if (memory.has(key)) return memory.get(key) ?? "";
+  try { return (await AsyncStorage.getItem(PREFIX + key)) ?? ""; } catch { return ""; }
+}
+
 export function clearDraft(...keys) {
   for (const key of keys) {
     memory.delete(key);

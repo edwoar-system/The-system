@@ -8,13 +8,16 @@ import { Image, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import SwipeBack from "./SwipeBack";
 import Unlock from "./Unlock";
+import { FriendAskFlow } from "./FriendAsk";
+import { pendingAskId } from "../game/friendAsk";
 import RepCamera from "./RepCamera";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
 import { cameraCounts } from "../lib/repCamera";
 import { spendPass, unlockCtx, unlockFor } from "../lib/blocking";
 import { completeQuest } from "../lib/day";
 import { DEFAULT_LIMITS, UNLOCK_STEPS, blockedNow, howMax, makePlan, unlockActive, unlockPrice, unlockQuote, waysOf } from "../game/blocking";
-import { allowOf, ruleAllow, usageOf } from "../game/allowance";
+import { allowOf, earnChoices, earnTarget, ruleAllow, usageOf } from "../game/allowance";
+import { activeInjuries } from "../game/injury";
 import { PASS_DAYS, PASS_MIN, passState } from "../game/pass";
 import { todayKey } from "../game/quests";
 import { QUOTES } from "../game/quotes";
@@ -57,7 +60,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(id); }, []);
   const [pick, setPick] = useState(initialPick);
   const [minutes, setMinutes] = useState(15);
-  const [step, setStep] = useState(null); // null | "read" | "earn"
+  const [step, setStep] = useState(null); // null | "read" | "earn" | "friend"
   const [seal, setSeal] = useState(null); // { how, minutes, cost, proof }
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -91,6 +94,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   const capRule = chosenRules.find((r) => allowOf(r).cap);
   const remain = Math.max(0, ctx.mainsAll - ctx.mainsDone);
   const camera = cameraCounts();
+  const injured = activeInjuries(player).map((x) => x.part);
 
   const errText = (code) => t.gate.errors[code] ?? t.gate.errors.failed;
   async function usePass() {
@@ -98,11 +102,12 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
     try { await spendPass(user.uid); doneFeel(); setMsg(fill(t.pass.used, { min: PASS_MIN })); } catch (e) { setMsg(errText(e?.message)); } finally { setBusy(false); }
   }
   // The last step of every way: the seal you hold.
-  const openSeal = (h, proof = {}) => { setMsg(null); const x = minsFor(h); setSeal({ how: h, minutes: x, cost: unlockPrice(quote, x, h), proof }); };
+  const openSeal = (h, proof = {}) => { setMsg(null); const x = h === "friend" ? Math.min(minsFor(h), proof.minutes ?? 0) : minsFor(h); setSeal({ how: h, minutes: x, cost: unlockPrice(quote, x, h), proof }); };
   const choose = (h) => {
     tapFeel();
     if (h === "read") setStep("read");
     else if (h === "earn") setStep("earn");
+    else if (h === "friend") setStep("friend");
     else openSeal(h);
   };
 
@@ -128,8 +133,14 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
     const x = minsFor(h);
     if (h === "free") return <Row key={h} id={h} title={`${t.gate.ways.free} · ${mins(x)} min`} sub={freeSub()} right={t.gate.free} />;
     if (h === "quests") return <Row key={h} id={h} title={`${t.gate.ways.quests} · ${mins(x)} min`} sub={fill(t.gate.subQuests, { m: quote.deal.free })} right={t.gate.free} />;
-    if (h === "earn") return <Row key={h} id={h} title={`${t.gate.ways.earn} · ${fill(t.gate.reps, { n: quote.earn.reps })}`} sub={fill(camera ? t.gate.subEarnCam : t.gate.subEarn, { left: quote.earn.left })} right={fill(t.gate.freeMin, { m: mins(x) })} />;
+    if (h === "earn") {
+      const ch = earnChoices(quote.earn, injured);
+      const one = ch.length === 1 ? ch[0] : null;
+      const what = one ? fill(t.gate.earnEx[one.id], { n: earnTarget(quote.earn, one.id) }) : t.gate.earnAny;
+      return <Row key={h} id={h} title={`${t.gate.ways.earn} · ${what}`} sub={fill(one?.cam && camera ? t.gate.subEarnCam : one ? t.gate.subEarn : t.gate.subEarnAny, { left: quote.earn.left })} right={fill(t.gate.freeMin, { m: mins(x) })} />;
+    }
     if (h === "read") return <Row key={h} id={h} title={`${t.gate.ways.read} · ${fill(t.gate.readMins, { m: quote.read.min })}`} sub={fill(t.gate.subRead, { m: quote.read.min, left: quote.read.left })} right={fill(t.gate.freeMin, { m: mins(x) })} />;
+    if (h === "friend") return <Row key={h} id={h} title={`${t.gate.ways.friend} · ${fill(t.gate.upTo, { m: mins(x) })}`} sub={pendingAskId(player, now) ? t.gate.subFriendWaiting : fill(t.gate.subFriend, { left: quote.friend.left })} right={t.gate.free} />;
     const price = quote.coins ? unlockPrice(quote, x, "pay") : 0;
     return <Row key={h} id={h} title={`${t.gate.ways.pay} · ${mins(x)} min`} sub={quote.coins ? fill(t.gate.subPay, { n: Math.max(0, coins - price) }) : t.gate.subPayFree} right={quote.coins ? price : t.gate.free} />;
   }) : null;
@@ -276,15 +287,20 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
         </View>
       </SwipeBack>
 
+      {step === "friend" && quote?.ok ? (
+        <FriendAskFlow user={user} player={player} max={howMax(quote, "friend")}
+          apps={chosenRules.map((r) => r.name || t.blocking.kinds[r.kind]).join(", ") || sealedNames.join(", ")}
+          onBack={() => setStep(null)} onYes={(m, askId) => { setStep(null); openSeal("friend", { askId, minutes: m }); }} />
+      ) : null}
       {step === "earn" && quote?.ok ? (
-        <EarnIt reps={quote.earn.reps} minutes={howMax(quote, "earn")} camera={camera}
-          onBack={() => setStep(null)} onDone={(reps) => { setStep(null); openSeal("earn", { reps }); }} />
+        <EarnIt earn={quote.earn} choices={earnChoices(quote.earn, injured)} minutes={howMax(quote, "earn")} camera={camera}
+          onBack={() => setStep(null)} onDone={(reps, ex) => { setStep(null); openSeal("earn", { reps, ex }); }} />
       ) : null}
       {seal ? (
         <Unlock kind={chosenRules.map((r) => r.name || t.blocking.kinds[r.kind]).join(", ") || sealedNames.join(", ")} minutes={mins(seal.minutes)} cost={seal.cost}
           question={words.question} quote={words.quote} errorText={errText}
           /* The wait is for coins and free opens. Push-ups, reading or something useful already took time: no wait. */
-          pause={seal.how === "earn" || seal.how === "read" ? 0 : limits.pause ?? 5}
+          pause={seal.how === "earn" || seal.how === "read" || seal.how === "friend" ? 0 : limits.pause ?? 5}
           note={seal.how === "pay" ? null : t.gate.ways[seal.how]}
           onConfirm={async () => { await unlockFor(user.uid, seal.minutes, quote?.chosen ?? null, seal.how, seal.proof); granted.current = true; }}
           onClose={() => { setSeal(null); if (granted.current) onClose(); }} />
@@ -369,24 +385,38 @@ function ReadFirst({ player, minutes, free, seed, onSkip, onDone, onClose }) {
   );
 }
 
-// Earn it: push-ups, counted by the camera where the build has it, or tapped one by one (at least a second each).
-function EarnIt({ reps, minutes, camera, onBack, onDone }) {
+// Earn it: push-ups (or the exercise you set, or any you pick), counted by the camera where the build has it, or
+// tapped one by one (at least a second each). Holds (plank, wall sit) are a timer you keep going.
+function EarnIt({ earn, choices, minutes, camera, onBack, onDone }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
+  const [exId, setExId] = useState(choices[0]?.id ?? "pushup");
+  const ex = choices.find((e) => e.id === exId) ?? choices[0] ?? { id: "pushup", per: 1, cam: "pushup" };
+  const reps = earnTarget(earn, ex.id);
+  const hold = ex.unit === "s";
   const [cam, setCam] = useState(false);
   const [n, setN] = useState(0);
   const [msg, setMsg] = useState(null);
   const first = useRef(0);
   const [, tick] = useState(0);
   const tap = () => { tapFeel(); if (!first.current) first.current = Date.now(); setN((x) => x + 1); };
-  // Tapped them all very fast: the button opens once at least a second per push-up has gone by.
+  const [holdAt, setHoldAt] = useState(0);
+  const pickEx = (id) => { tapFeel(); setExId(id); setN(0); first.current = 0; setHoldAt(0); setMsg(null); };
+  // A hold: press start, the seconds count while the screen is open.
   useEffect(() => {
-    if (n < reps) return undefined;
+    if (!hold || !holdAt) return undefined;
+    const id = setInterval(() => setN(Math.floor((Date.now() - holdAt) / 1000)), 250);
+    return () => clearInterval(id);
+  }, [hold, holdAt]);
+  // Tapped them all very fast: the button opens once at least a second per rep has gone by.
+  useEffect(() => {
+    if (hold || n < reps) return undefined;
     const id = setInterval(() => tick((x) => x + 1), 500);
     return () => clearInterval(id);
-  }, [n, reps]);
+  }, [n, reps, hold]);
   const longEnough = first.current && Date.now() - first.current >= (reps - 1) * 1000;
-  const ready = n >= reps && longEnough;
+  const ready = n >= reps && (hold || longEnough);
+  const exName = (e) => t.gate.earnExName[e.id];
   return (
     <Modal animationType="fade" visible onRequestClose={onBack}>
       <View style={{ flex: 1, backgroundColor: color.bg, paddingTop: insets.top + 10, paddingBottom: insets.bottom + 20, paddingHorizontal: 18, gap: 14 }}>
@@ -395,22 +425,38 @@ function EarnIt({ reps, minutes, camera, onBack, onDone }) {
           <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{`‹ ${t.gate.back}`}</Text>
         </Pressable>
         <Label tone={color.hi}>{t.gate.earnTitle}</Label>
-        <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>{fill(t.gate.earnSub, { reps, m: minutes })}</Text>
+        {choices.length > 1 ? (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {choices.map((e) => {
+              const on = e.id === ex.id;
+              return (
+                <Pressable key={e.id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => pickEx(e.id)}
+                  style={{ minHeight: 38, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.text }}>{exName(e)}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+        <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>{fill(t.gate.earnSubEx, { what: fill(t.gate.earnEx[ex.id], { n: reps }), m: minutes })}</Text>
         {msg ? <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.gold }}>{msg}</Text> : null}
-        {camera ? <SysButton label={t.gate.earnCam} onPress={() => setCam(true)} /> : null}
-        <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.gate.earnTap}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={fill(t.gate.earnCount, { n, reps })} onPress={tap}
+        {camera && ex.cam ? <SysButton label={t.gate.earnCam} onPress={() => setCam(true)} /> : null}
+        <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{hold ? t.gate.earnHold : fill(t.gate.earnTapEx, { name: t.gate.earnExOne[ex.id] ?? exName(ex).toLowerCase() })}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={hold ? (holdAt ? fill(t.gate.earnHoldCount, { n, reps }) : t.gate.earnHoldStart) : fill(t.gate.earnCount, { n, reps })}
+          onPress={hold ? () => { if (!holdAt) { tapFeel(); setN(0); setHoldAt(Date.now()); } } : tap}
           style={({ pressed }) => ({ flex: 1, minHeight: 200, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.14)" : "rgba(159,203,255,0.04)" })}>
-          <Text style={{ fontFamily: font.num, fontSize: 64, color: n >= reps ? color.accent : "#FFFFFF" }}>{fill(t.gate.earnCount, { n, reps })}</Text>
+          <Text style={{ fontFamily: font.num, fontSize: hold && !holdAt ? 28 : 64, color: n >= reps ? color.accent : "#FFFFFF" }}>
+            {hold ? (holdAt ? fill(t.gate.earnHoldCount, { n: Math.min(n, reps), reps }) : t.gate.earnHoldStart) : fill(t.gate.earnCount, { n, reps })}
+          </Text>
         </Pressable>
-        <SysButton label={fill(t.gate.earnDone, { m: minutes })} disabled={!ready} onPress={() => { doneFeel(); onDone(n); }} />
+        <SysButton label={fill(t.gate.earnDone, { m: minutes })} disabled={!ready} onPress={() => { doneFeel(); onDone(Math.max(n, reps), ex.id); }} />
       </View>
       {cam ? (
-        <RepCamera ex="pushup" mode="attempt" limitSec={600} target={reps} fixable title={fill(t.gate.earnSub, { reps, m: minutes })} onClose={() => setCam(false)}
+        <RepCamera ex={ex.cam ?? "pushup"} mode="attempt" limitSec={600} target={reps} fixable title={fill(t.gate.earnSubEx, { what: fill(t.gate.earnEx[ex.id], { n: reps }), m: minutes })} onClose={() => setCam(false)}
           onDone={(r) => {
             setCam(false);
             const got = r.reps ?? 0;
-            if (got >= reps) { doneFeel(); onDone(got); return; }
+            if (got >= reps) { doneFeel(); onDone(got, ex.id); return; }
             // Short: what the camera saw carries over to the tap box, so you only tap the ones it missed.
             if (got > 0) { setN((x) => Math.max(x, got)); if (!first.current) first.current = Date.now() - (r.seconds ?? 0) * 1000; }
             setMsg(fill(t.gate.earnShort, { n: got, reps, left: Math.max(0, reps - Math.max(n, got)) }));

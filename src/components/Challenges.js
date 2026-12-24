@@ -162,6 +162,7 @@ export function BoardWhy({ day }) {
   const line = (n) => {
     if (n.id === "injury") {
       const parts = (n.parts ?? []).map((p) => t.injury.parts[p]).join(", ");
+      if (n.easy) return fill(t.boardWhy.injuryEasy, { parts });
       return n.removed ? fill(t.boardWhy.injury, { parts, n: n.removed }) : fill(t.boardWhy.injuryNone, { parts });
     }
     if (n.id === "challenge") return fill(t.boardWhy.challenge, { name: n.name, day: n.day, of: n.of });

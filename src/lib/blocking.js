@@ -9,9 +9,10 @@ import { db } from "./firebase";
 import { currentDay } from "./day";
 import { ALLOWED_SEL, DEFAULT_LIMITS, LOCK_SEL, priceFactor, howMax, waysOf, actionsFor, blockedNow, exemptionsDue, lockActive, makePlan, offBlocked, planMonitors, selOf, stateAt, syncPlan, unlockPrice, unlockQuote } from "../game/blocking";
 import { todayKey } from "../game/quests";
-import { bonusOf, bookUnlock, usageOf } from "../game/allowance";
+import { bonusOf, bookUnlock, earnTarget, usageOf } from "../game/allowance";
 import { commitGate, duePatch, loosens, splitPatch } from "../game/commit";
 import { PASS_MIN, passState } from "../game/pass";
+import { askState } from "../game/friendAsk";
 import { MORNING_DEFAULT } from "../game/morning";
 import { QUOTES } from "../game/quotes";
 import { lockReward } from "../game/bonusPay";
@@ -396,14 +397,25 @@ export async function unlockFor(uid, minutes, pick = null, how = "pay", proof = 
     const snap = await tx.get(ref(uid));
     const p = snap.data() ?? {};
     const now = Date.now();
+    // Ask a friend: only with a yes that isn't used yet; it opens for the minutes they gave.
+    let askRef = null;
+    let given = Infinity;
+    if (how === "friend") {
+      if (!proof.askId) throw new Error("friend");
+      askRef = doc(db, "unlockAsks", proof.askId);
+      const a = (await tx.get(askRef)).data();
+      if (!a || a.uid !== uid || askState(a, now) !== "yes") throw new Error("friend");
+      given = a.answer?.minutes ?? 0;
+      if (given < 1) throw new Error("friend");
+    }
     const date = todayKey();
     const plan = makePlan(p.blocking, p.profile, now);
     const quote = unlockQuote(plan, p.blocking, now, date, p.profile, pick, unlockCtx(p, uid));
     if (!quote.ok) throw new Error(quote.reason);
     if (!waysOf(quote).includes(how)) throw new Error(how === "pay" ? "limit" : "gone");
     if (how === "read" && (proof.readMs ?? 0) < (quote.read?.min ?? 0) * 60000 - 1500) throw new Error("read");
-    if (how === "earn" && (proof.reps ?? 0) < (quote.earn?.reps ?? 0)) throw new Error("earn");
-    const m = Math.max(1, Math.min(Number(minutes) || 0, howMax(quote, how)));
+    if (how === "earn" && (proof.reps ?? 0) < earnTarget(quote.earn, proof.ex ?? "pushup")) throw new Error("earn");
+    const m = Math.max(1, Math.min(Number(minutes) || 0, howMax(quote, how), given));
     const price = unlockPrice(quote, m, how);
     if ((p.coins ?? 0) < price) throw new Error("coins");
     const paid = quote.coins && how === "pay";
@@ -420,9 +432,11 @@ export async function unlockFor(uid, minutes, pick = null, how = "pay", proof = 
       ruleUnlocks: booked.usage, // rise per paid unlock, free opens, minutes towards the cap, cooldowns
       bonus: booked.bonus, // the all-quests gift and earn-it uses today
       used: { date, min: usedMin + m }, // unlocked minutes today (for the "more you use, the dearer" surcharge)
+      ...(askRef ? { asking: null } : {}),
     };
     if (planMonitors(makePlan(blocking, p.profile, now), now).error) throw new Error("full");
     tx.set(ref(uid), { blocking, coins: (p.coins ?? 0) - price, updatedAt: serverTimestamp() }, { merge: true });
+    if (askRef) tx.update(askRef, { used: true });
     return { price, until, how, minutes: m };
   });
 }

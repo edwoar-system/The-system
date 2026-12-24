@@ -12,7 +12,7 @@
 //   5. small       "Small quests" in Settings, or a rough morning (check-in 1–2): small versions first
 // Pure: `getQuest` comes in through ctx (lib/day.js), so nothing here touches the database.
 import { backEasy, hurts, injuredMuscles, noSport, sickMains, sickNow } from "./sick";
-import { activeInjuries } from "./injury";
+import { activeInjuries, injuryEasy } from "./injury";
 import { awayBoard } from "./away";
 import { activeChallenge, challengeDay, challengeIds } from "./challenges";
 import { dayNum } from "./skills";
@@ -83,12 +83,13 @@ export function applyBoardRules(board, { player, date, getQuest }) {
     const kept = mains.filter(ok);
     const removed = mains.length - kept.length;
     const bad = inj.some((x) => x.level === "bad");
+    const easy = injuryEasy(player);
     const rehab = parts.slice(0, 2).map((p) => `rh:${p}`).filter((id) => !kept.includes(id));
-    mains = [...rehab, ...(bad ? kept.slice(0, 2) : kept)];
-    if (side && !ok(side)) side = null;
+    mains = [...rehab, ...(bad || easy ? kept.slice(0, 2) : kept)];
+    if (side && (!ok(side) || easy)) side = null;
     guild = guild.filter(ok);
     programs = programs.filter(ok);
-    notes.push({ id: "injury", parts, removed, bad });
+    notes.push({ id: "injury", parts, removed, bad, ...(easy ? { easy: true } : {}) });
   }
 
   // 2b. Rest day after a week of strength training every day.

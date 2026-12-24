@@ -13,6 +13,7 @@ import NameText from "./NameText";
 import PartySection from "./Party";
 import DuelsSection from "./Duels";
 import AsksSection from "./Asks";
+import { UnlockAsksSection } from "./FriendAsk";
 import { RankHex } from "./skillParts";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
 import { useTheme } from "../theme";
@@ -386,6 +387,7 @@ export default function Friends({ user, player }) {
         {/* Party quests are switched off for now (they need the newest Firestore rules). Set PARTIES_ON to bring them back. */}
         {PARTIES_ON ? <PartySection user={user} player={player} friends={friends ?? []} /> : null}
         <DuelsSection user={user} player={player} friends={friends ?? []} preset={challenge} onPreset={() => setChallenge(null)} />
+        <UnlockAsksSection user={user} />
         <AsksSection user={user} player={player} friends={friends ?? []} />
 
         {requests?.length ? (

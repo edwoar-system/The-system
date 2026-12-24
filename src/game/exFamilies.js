@@ -94,3 +94,30 @@ export function moreThanBase(e, n = 2) {
   return Object.entries(e.muscles ?? {}).map(([m, w]) => [m, w - (b[m] ?? 0)]).filter(([, d]) => d >= 0.25)
     .sort((a, c) => c[1] - a[1]).slice(0, n).map(([m]) => muscleById[m]?.name ?? m);
 }
+
+// Variation of the day (Dec 2026): push-up and pull-up quests suggest one variation to do a set of, picked by
+// your max (`maxes`) so it's within reach, and different every day (`shift` = "another one").
+const DAY_POOLS = {
+  pushups: { family: "pushup", tiers: [[0, ["easier"]], [10, ["hands", "angle"]], [25, ["hands", "angle", "power", "fingers5"]], [40, ["hard", "power", "fingers", "hands"]]] },
+  pullups: { family: "pullup", tiers: [[0, ["easier"]], [3, ["grip"]], [8, ["grip", "hard"]], [15, ["hard", "top"]]] },
+};
+const hashStr = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+export function variationPool(skill, max = 0) {
+  const p = DAY_POOLS[skill];
+  if (!p) return [];
+  const f = familyById[p.family];
+  const keys = [...p.tiers].reverse().find(([from]) => (max ?? 0) >= from)?.[1] ?? p.tiers[0][1];
+  const ids = keys.flatMap((k) => {
+    if (k === "fingers5") return ["fingertipPushup"];
+    const g = f.groups.find((x) => x.key === k);
+    if (!g) return [];
+    return g.fingers ? g.fingers.map(([, id]) => id) : g.ids;
+  });
+  return [...new Set(ids)].filter((id) => exerciseById[id]);
+}
+export function variationOfDay(skill, player, date, shift = 0) {
+  const pool = variationPool(skill, player?.maxes?.[skill]);
+  if (!pool.length) return null;
+  const id = pool[(hashStr(`${date}:${skill}`) + shift) % pool.length];
+  return { id, name: exerciseById[id].name, focus: FOCUS[id] ?? null, more: moreThanBase(exerciseById[id]) };
+}

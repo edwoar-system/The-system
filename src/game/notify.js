@@ -126,7 +126,7 @@ export function notificationPlan(player, uid, now = new Date()) {
     // Evening (bedtime quest) an hour before bed; the main-quest deadline at midnight (+ any extra time).
     const evening = dayEndHour(player.profile);
     const eveningAt = at(base, 0, Math.floor(evening), Math.round((evening % 1) * 60));
-    const end = deadlineHour(d === 0 ? day : null);
+    const end = deadlineHour(d === 0 ? day : { date: key }, player.profile);
     const endAt = at(base, 0, Math.floor(end), Math.round((end % 1) * 60));
     const hard = isHard(player, base.getTime());
     const busy = busyBlocks(player, key);
@@ -185,7 +185,7 @@ export function notificationPlan(player, uid, now = new Date()) {
     // The day ends: get ready for bed (and a reminder of anything you forgot).
     if (s.bedtime && !(d === 0 && day?.end?.done)) {
       add({ id: `bedtime-${key}`, date: eveningAt, title: t.notify.bedTitle,
-        body: `${mainsOpen > 0 && openTitles.length ? `${fill(t.notify.forgot, { list: listOf(openTitles) })} ` : ""}${t.notify.bedBody}\n${voiceLine(key, 9, player)}`, data: { kind: "quests" } });
+        body: `${mainsOpen > 0 && openTitles.length ? `${fill(t.notify.forgot, { list: listOf(openTitles), time: end >= 24 ? t.settings.deadlines[24].toLowerCase() : hhmm(end) })} ` : ""}${t.notify.bedBody}\n${voiceLine(key, 9, player)}`, data: { kind: "quests" } });
       if (hard) add({ id: `bedtime2-${key}`, date: new Date(eveningAt.getTime() + 30 * 60000), title: t.notify.bedTitle2, body: t.notify.bedBody2, data: { kind: "quests" } });
     }
     if (s.penalty && mainsOpen > 0 && penaltyOn(player, key) && !(d === 0 && (isInPenalty(player) || day?.first))) {

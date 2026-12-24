@@ -10,7 +10,8 @@ import NumberField from "./NumberField";
 import UnlockSheet from "./UnlockSheet";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
 import { ALLOWED_SEL, PickerSheet, addListTo, authorize, authorized, cancelPending, cancelSel, commitPick, commitSave, endLock, endLockPrice, listSel, lockNow, pendingSels, pickSize, queueSel, restoreSel, saveBlocking, savePickCounts, screenTimeAvailable, selLooser, selToken, syncPhone, unlockCtx } from "../lib/blocking";
-import { CAP_AFTER, CAP_COOL, CYCLE_EVERY, CYCLE_MIN, EARN_MIN, EARN_REPS, FREE_MIN, FREE_N, READ_FREE, READ_MIN, allowLine, allowOf, dealOf, earnOf, readOf } from "../game/allowance";
+import { FRIEND_MAX, friendOf } from "../game/friendAsk";
+import { CAP_AFTER, CAP_COOL, CYCLE_EVERY, CYCLE_MIN, EARN_EXERCISES, EARN_MIN, EARN_REPS, FREE_MIN, FREE_N, READ_FREE, READ_MIN, allowLine, allowOf, dealOf, earnOf, earnTarget, readOf } from "../game/allowance";
 import { COMMIT_CHOICES, COMMIT_KEY, COMMIT_MODES, EDIT_OPEN_MIN, commitGate, commitOf, commitLooser, committed, loosens } from "../game/commit";
 import { ALL_DAYS, DEFAULT_LIMITS, LOCK_SEL, RECOMMENDED_PRICING, RULE_SLOTS, STRENGTHS, WEEKDAYS, blockedNow, limitsLooser, changeBlocked, lockActive, offBlocked, duplicateRules, rulePrice, ruleKey, MAX_SITES, parseSites, makePlan, makeRule, monitorCount, preset, resolveRule, selOf, unlockActive, unlockQuote, waysOf, windowAt } from "../game/blocking";
 import { dayTimes } from "../game/profile";
@@ -660,6 +661,7 @@ export default function Blocking({ user, player, onClose, onQuests }) {
               const deal = dealOf(b);
               const earn = earnOf(b);
               const read = readOf(b);
+              const friend = friendOf(b);
               const toggle = (label, on, flip) => (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                   <Text style={{ flex: 1, fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{label}</Text>
@@ -686,8 +688,17 @@ export default function Blocking({ user, player, onClose, onQuests }) {
                   {toggle(t.blocking.bonus.earn, earn.on, () => saveLimits({ earn: { ...earn, on: !earn.on } }))}
                   {earn.on ? (
                     <>
-                      <Small>{fill(t.blocking.bonus.earnSub, { reps: earn.reps, min: earn.min, n: earn.perDay })}</Small>
-                      {chips(EARN_REPS, earn.reps, t.blocking.bonus.reps, (n) => saveLimits({ earn: { ...earn, reps: n } }))}
+                      <Small>{fill(t.blocking.bonus.earnSubEx, { what: earn.ex === "any" ? fill(t.blocking.bonus.earnAnyWhat, { n: earn.reps }) : fill(t.gate.earnEx[earn.ex] ?? t.gate.earnEx.pushup, { n: earnTarget(earn, earn.ex) }), min: earn.min, n: earn.perDay })}</Small>
+                      <Small>{t.blocking.bonus.earnWith}</Small>
+                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                        {[{ id: "any" }, ...EARN_EXERCISES].map((e) => <Chip key={e.id} on={(earn.ex ?? "pushup") === e.id} label={e.id === "any" ? t.blocking.bonus.earnAny : t.gate.earnExName[e.id]} onPress={() => saveLimits({ earn: { ...earn, ex: e.id } })} />)}
+                      </View>
+                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                        {EARN_REPS.map((n) => {
+                          const ex = earn.ex && earn.ex !== "any" ? earn.ex : "pushup";
+                          return <Chip key={n} on={earn.reps === n} label={fill(t.gate.earnEx[ex], { n: earnTarget({ reps: n }, ex) }).replace(/^a /, "")} onPress={() => saveLimits({ earn: { ...earn, reps: n } })} />;
+                        })}
+                      </View>
                       {chips(EARN_MIN, earn.min, t.blocking.bonus.minFree, (n) => saveLimits({ earn: { ...earn, min: n } }))}
                       {chips([1, 2, 3, 5], earn.perDay, t.blocking.bonus.perDay, (n) => saveLimits({ earn: { ...earn, perDay: n } }))}
                     </>
@@ -701,6 +712,14 @@ export default function Blocking({ user, player, onClose, onQuests }) {
                       {chips([1, 2, 3, 5], read.perDay, t.blocking.bonus.perDay, (n) => saveLimits({ read: { ...read, perDay: n } }))}
                     </>
                   ) : null}
+                  {toggle(t.blocking.bonus.friend, friend.on, () => saveLimits({ friend: { ...friend, on: !friend.on } }))}
+                  {friend.on ? (
+                    <>
+                      <Small>{fill(t.blocking.bonus.friendSub, { max: friend.max, n: friend.perDay })}</Small>
+                      {chips(FRIEND_MAX, friend.max, t.blocking.bonus.upTo, (n) => saveLimits({ friend: { ...friend, max: n } }))}
+                      {chips([1, 2, 3, 5], friend.perDay, t.blocking.bonus.perDay, (n) => saveLimits({ friend: { ...friend, perDay: n } }))}
+                    </>
+                  ) : <Small>{t.blocking.bonus.friendOff}</Small>}
                 </Frame>
               );
             })()}

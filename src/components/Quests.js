@@ -290,7 +290,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   const busyToday = busyBlocks(player, day.date);
   const nowD = new Date();
   // The bedtime quest shows up an hour before bed (and after midnight while your extra time runs).
-  const endH = deadlineHour(day);
+  const endH = deadlineHour(day, player.profile);
   const bedtime = day.date < todayKey() || nowD.getHours() + nowD.getMinutes() / 60 >= dayEndHour(player.profile);
   const [askMore, setAskMore] = useState(false);
   const extraCost = extraPrice(day, isHard(player));

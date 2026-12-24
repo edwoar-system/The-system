@@ -1,9 +1,10 @@
 // Quest details: what counts, the reward, and an optional log (a rep counter or a timer) before you complete it.
+import { variationOfDay } from "../game/exFamilies";
 import { boardKey } from "../game/penalty";
 import { useEffect, useState } from "react";
 import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { SMALL_FACTOR, TINY_FACTOR, completeQuest, currentDay, feelQuest, getQuest, markPart, rewardPreview, swapMain, undoLastQuest, dropSkill } from "../lib/day";
+import { FREE_FIT_SWAPS, SMALL_FACTOR, TINY_FACTOR, completeQuest, currentDay, feelQuest, getQuest, markPart, rewardPreview, swapMain, swapToFit, undoLastQuest, dropSkill } from "../lib/day";
 import { partMinutes, partsOf, smallOn } from "../game/boardRules";
 import { undoState } from "../game/undo";
 import { skillById } from "../game/guild";
@@ -14,7 +15,9 @@ import { Coins, Frame, Label, SysButton } from "./sys";
 import { swapPrice } from "../game/shop";
 import { isHard } from "../game/hard";
 import { setupMinutes } from "../game/effort";
-import { questPlace } from "../game/courses";
+import { courseForSkill, questPlace } from "../game/courses";
+import { guideFor } from "../game/guides";
+import Guide from "./Guide";
 import { todayKey } from "../game/quests";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
@@ -150,6 +153,9 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [cantOpen, setCantOpen] = useState(false);
+  const [varShift, setVarShift] = useState(0);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   useEffect(() => {
     if (runningSince == null) return;
@@ -247,6 +253,17 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
             {!done && !q.trial && onOpenCourse && questPlace(q.skill) ? (
               <SysButton label={q.skill === "philosophy" ? t.course.openPhilosophy : t.course.openCourse} onPress={() => onOpenCourse(questPlace(q.skill).id)} />
             ) : null}
+            {/* New to it? The skill's starter guide (or its course) is right here. */}
+            {!done && q.skill && guideFor(q.skill) ? (
+              <Pressable accessibilityRole="button" onPress={() => setGuideOpen(true)} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.sheet.learnHere}</Text>
+              </Pressable>
+            ) : !done && q.skill && onOpenCourse && !questPlace(q.skill) && courseForSkill(q.skill) ? (
+              <Pressable accessibilityRole="button" onPress={() => onOpenCourse(courseForSkill(q.skill).id)} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.sheet.learnCourse}</Text>
+              </Pressable>
+            ) : null}
+            {guideOpen ? <Guide user={user} player={player} skill={q.skill} onClose={() => setGuideOpen(false)} /> : null}
 
             {/* What the quest does for you, and the 2-minute version for days without time or energy. */}
             {q.why && (done || !needsWhy(q)) ? (
@@ -316,6 +333,24 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
                 {q.limit ? <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: "#CAD6EC" }}>{fill(t.sheet.limitLine, { x: q.limit })}</Text> : null}
               </View>
             ) : null}
+
+            {/* Variation of the day: one set of something different (game/exFamilies.js variationOfDay). */}
+            {!done && (q.skill === "pushups" || q.skill === "pullups") && !q.trial ? (() => {
+              const v = variationOfDay(q.skill, player, todayKey(), varShift);
+              if (!v) return null;
+              return (
+                <View style={{ gap: 4, paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: color.accent }}>
+                  <Label tone={color.accent}>{t.sheet.variationTitle}</Label>
+                  <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{v.name}</Text>
+                  <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>
+                    {[v.focus, v.more.length ? fill(t.sheet.variationMore, { list: v.more.join(", ").toLowerCase() }) : null, t.sheet.variationHow].filter(Boolean).join(" ")}
+                  </Text>
+                  <Pressable accessibilityRole="button" onPress={() => { tapFeel(); setVarShift((x) => x + 1); }} hitSlop={6} style={{ minHeight: 36, justifyContent: "center", alignSelf: "flex-start" }}>
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.accent }}>{t.sheet.variationAnother}</Text>
+                  </Pressable>
+                </View>
+              );
+            })() : null}
 
             {q.counts ? (
               <View style={{ gap: 4 }}>
@@ -425,6 +460,28 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
             )}
             {/* Something else planned today, or a hard session you did that stands in for this main. */}
             {slot === "main" && !done ? <PlanInstead user={user} player={player} day={day} questId={questId} onClose={onClose} onResult={onResult} /> : null}
+            {/* Can't today (not home, already done, not possible): a free swap for one that fits, 3 a day. */}
+            {slot === "main" && !done && !isHard(player) && !questId.startsWith("pl:") ? (
+              cantOpen ? (
+                <View style={{ gap: 6, padding: 10, borderWidth: 1, borderColor: color.line }}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.text }}>{fill(t.sheet.cantWhy, { n: Math.max(0, FREE_FIT_SWAPS - (day?.fitSwaps ?? 0)) })}</Text>
+                  {["away", "done", "other"].map((k) => (
+                    <Pressable key={k} accessibilityRole="button" disabled={busy || (day?.fitSwaps ?? 0) >= FREE_FIT_SWAPS} onPress={async () => {
+                      setBusy(true); setError(null);
+                      try { await swapToFit(user.uid, questId, k === "away" ? "out" : null); tapFeel(); onClose(); }
+                      catch (e) { setError(e.message === "no-free" ? t.sheet.cantNoFree : e.message === "no-other" ? t.sheet.swapNone : t.quests.error); }
+                      finally { setBusy(false); }
+                    }} style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.24)" }}>
+                      <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{t.sheet.cant[k]}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : (
+                <Pressable accessibilityRole="button" onPress={() => setCantOpen(true)} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.sheet.cantOpen}</Text>
+                </Pressable>
+              )
+            ) : null}
             {slot === "main" && !done && questId.startsWith("pl:") ? null : slot === "main" && !done && isHard(player) ? (
               <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted, textAlign: "center" }}>{t.hard.noSwap}</Text>
             ) : slot === "main" && !done ? (

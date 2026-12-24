@@ -15,7 +15,7 @@ import { hhmm } from "../game/schedule";
 import { changeName } from "../lib/shop";
 import { isTester, testerFill, testerReset, testerResetCommit } from "../lib/tester";
 import { NAME_CHANGE_PRICE } from "../game/shop";
-import { setFeel, doneFeel } from "../lib/haptics";
+import { setFeel, doneFeel, tapFeel } from "../lib/haptics";
 import { SavedStamp, useSavedStamp, useTrack } from "./saved";
 import { PRIVACY_KEYS, privacySettings } from "../game/social";
 import { loadProof } from "../lib/proof";
@@ -25,16 +25,17 @@ import { NOTIFY_KINDS, OFTEN, notifySettings } from "../game/notify";
 import { HARD_DAYS, HARD_EXIT_MIN, HARD_EXIT_PER_DAY, HARD_MAX_DAYS, hardDaysLeft, hardExitPrice, isHard } from "../game/hard";
 import { leaveHard, startHard } from "../lib/hard";
 import { openBlocking } from "../lib/blocking";
+import { findSettings } from "../game/settingsFind";
 import HealthPage from "./HealthPage";
 import SystemCheck from "./SystemCheck";
 import Connections from "./Connections";
 import { askLocation, savePlace, setLocationOn } from "../lib/location";
 import { calendarPermission, listCalendars, setCalendarOn } from "../lib/calendar";
 import { setUrgentPerDay } from "../lib/urgent";
-import { scheduleSeverity } from "../lib/penalty";
+import { scheduleDeadline, scheduleSeverity, setWayOff } from "../lib/penalty";
 import { useHistory } from "../lib/history";
 import { urgentPerDayOf } from "../game/urgent";
-import { severityFor } from "../game/penalty";
+import { DEADLINES, MIN_WAYS, REDEMPTIONS, deadlineFor, redemptionTitle, severityFor } from "../game/penalty";
 import { todayKey } from "../game/quests";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
 import { COIN_PILL_W } from "./CoinPill";
@@ -685,6 +686,38 @@ function Choice({ title, sub, options, value, onPick }) {
   );
 }
 
+// The Penalty Zone's own rules: deadline (from tomorrow) and the ways out you get (right away).
+function ZoneRules({ user, player, track }) {
+  const { color, font } = useTheme();
+  const today = todayKey();
+  const nowH = deadlineFor(player.profile, today);
+  const nextH = player.profile?.deadlineNext && player.profile?.deadlineFrom > today ? player.profile.deadlineNext : null;
+  const off = new Set(player.waysOff ?? []);
+  const sev = severityFor(player, today) === "harsh" ? "harsh" : "normal";
+  return (
+    <View style={{ gap: 8, marginBottom: 8 }}>
+      <Choice title={t.settings.deadline} sub={nextH ? fill(t.settings.deadlineNext, { time: t.settings.deadlines[nextH] }) : t.settings.deadlineSub}
+        options={DEADLINES.map((h) => [h, t.settings.deadlines[h]])} value={nextH ?? nowH}
+        onPick={(h) => { if (!isHard(player)) track(scheduleDeadline(user.uid, h)).catch(() => {}); }} />
+      <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.settings.ways}</Text>
+      <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.settings.waysSub}</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        {REDEMPTIONS.map((r) => {
+          const on = !off.has(r.id);
+          const last = on && REDEMPTIONS.length - off.size <= MIN_WAYS;
+          return (
+            <Pressable key={r.id} accessibilityRole="switch" accessibilityState={{ checked: on, disabled: last }} disabled={last}
+              onPress={() => track(setWayOff(user.uid, r.id, on)).catch(() => {})}
+              style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: on ? color.accent : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.12)" : "transparent", opacity: last ? 0.6 : 1 }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.muted, textDecorationLine: on ? "none" : "line-through" }}>{redemptionTitle(r, sev)}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 function Feel({ user, player }) {
   const { color, font } = useTheme();
   const track = useTrack();
@@ -824,6 +857,18 @@ export default function Settings({ user, player, synced, onTour, openSection, on
   const [linksOpen, setLinksOpen] = useState(false);
   const [schedOpen, setSchedOpen] = useState(false);
   const { stamp, track, Provider } = useSavedStamp();
+  const [find, setFind] = useState("");
+  const found = findSettings(find, t.settings.find.items);
+  const jump = (go) => {
+    setFind("");
+    if (go === "blocking") return openBlocking();
+    if (go === "health") return setHealthOpen(true);
+    if (go === "check") return setCheckOpen(true);
+    if (go === "links") return setLinksOpen(true);
+    setOpenGroup(go);
+    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, (sectionY.current[go] ?? 0) - 8), animated: true }), 80);
+    return null;
+  };
 
   // Changing your name: the first change is free, then it costs coins (so it means something).
   const [nameError, setNameError] = useState(null);
@@ -849,6 +894,21 @@ export default function Settings({ user, player, synced, onTour, openSection, on
         <View style={{ width: COIN_PILL_W, height: 32 }} />
       </View>
       <Text accessibilityRole="header" style={{ marginTop: 20, marginBottom: 6, textAlign: "center", fontFamily: font.bold, fontSize: 26, letterSpacing: 1, color: "#FFFFFF" }}>{t.settings.title}</Text>
+      {/* Search: "time limit", "penalty", "alarm"… jumps to the place (game/settingsFind.js). */}
+      <TextInput value={find} onChangeText={setFind} placeholder={t.settings.find.hint} placeholderTextColor={color.muted} accessibilityLabel={t.settings.find.label}
+        autoCorrect={false} autoCapitalize="none" returnKeyType="search" onSubmitEditing={() => found[0] && jump(found[0].go)}
+        style={{ marginTop: 8, minHeight: 44, borderWidth: 1, borderColor: color.line, paddingHorizontal: 12, color: "#FFFFFF", fontFamily: font.body, fontSize: 15 }} />
+      {find.trim().length >= 2 ? (
+        <View style={{ marginTop: 6, borderWidth: 1, borderColor: "rgba(159,203,255,0.2)" }}>
+          {found.length ? found.map((f) => (
+            <Pressable key={f.id} accessibilityRole="button" onPress={() => { tapFeel(); jump(f.go); }}
+              style={({ pressed }) => ({ minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, justifyContent: "center", borderTopWidth: 1, borderTopColor: "rgba(159,203,255,0.1)", backgroundColor: pressed ? "rgba(159,203,255,0.08)" : "transparent" })}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.settings.find.items[f.id]}</Text>
+              <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.settings.find.where[f.go] ?? ""}</Text>
+            </Pressable>
+          )) : <Text style={{ padding: 12, fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.settings.find.none}</Text>}
+        </View>
+      ) : null}
 
       <GroupLabel text={t.settings.groups.you} />
       <Section title={t.settings.profile} {...fold("profile")}>
@@ -900,6 +960,7 @@ export default function Settings({ user, player, synced, onTour, openSection, on
           {isHard(player) ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.hard.settingsLocked}</Text> : null}
           {pendingSeverity ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, color: color.frame }}>{fill(t.settings.severityNext, { sev: t.penalty.severities[pendingSeverity] })}</Text> : null}
         </View>
+        {(pendingSeverity ?? severity) !== "off" ? <ZoneRules user={user} player={player} track={track} /> : null}
         <Pressable accessibilityRole="switch" accessibilityState={{ checked: player.simple === true }}
           onPress={() => track(setSimple(user.uid, player.simple !== true)).catch(() => {})}
           style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 }}>

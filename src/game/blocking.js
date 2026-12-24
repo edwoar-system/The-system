@@ -29,6 +29,7 @@
 // know the rules; temporary things (unlock, lock now, a lifted rule) get one-off monitors of their own.
 import { dayTimes } from "./profile";
 import { allowLooser, bonusOf, bonusesLooser, earnNow, optionAllow, questDeal, readNow, usageOf } from "./allowance";
+import { friendNow } from "./friendAsk";
 
 export const MAX_MONITORS = 20; // Apple's limit per app
 export const RULE_SLOTS = 15; // the rules may use 15; 5 stay free for unlocks, lock-nows and lifted rules
@@ -421,13 +422,14 @@ export function unlockQuote(plan, limits, t = Date.now(), date, profile, pick = 
   const deal = chosen.coins ? questDeal(limits, ctx, bonus) : null;
   const earn = chosen.coins ? earnNow(limits, bonus) : null;
   const read = chosen.coins ? readNow(limits, bonus) : null;
-  const anyFree = chosen.free > 0 || (deal?.free ?? 0) > 0 || earn?.ok || read?.ok;
+  const friend = chosen.coins ? friendNow(limits, bonus) : null;
+  const anyFree = chosen.free > 0 || (deal?.free ?? 0) > 0 || earn?.ok || read?.ok || friend?.ok;
   if (!paidOk && !anyFree) return { ok: false, reason: "limit", max: l.maxUnlocks, options };
   const stillBlocked = active.length > chosen.ruleIds.length || s.lock;
   const f = chosen.coins ? priceFactor(limits, profile, t, date) : { factor: 1, parts: [] };
   return { ok: true, options, chosen: chosen.id, ruleIds: chosen.ruleIds, coins: chosen.coins, pricePer15: chosen.per15, factor: f.factor, parts: f.parts,
     max: Math.max(1, Math.min(l.unlockMax, chosen.capLeft)), capLeft: chosen.capLeft, stillBlocked, left: l.maxUnlocks > 0 ? l.maxUnlocks - used : null,
-    free: chosen.free, freeHow: chosen.freeHow, nextFree: chosen.nextFree, through: chosen.through ?? null, deal, earn, read, paidOk };
+    free: chosen.free, freeHow: chosen.freeHow, nextFree: chosen.nextFree, through: chosen.through ?? null, deal, earn, read, friend, paidOk };
 }
 // Coins for `minutes` (any number, 8.5 too): the price per 15 minutes, pro rata, times the surcharges, minus the
 // quest deal. how: pay (default) | free | quests | earn | read (no coins).
@@ -443,6 +445,7 @@ export function howMax(quote, how) {
   if (how === "quests") return Math.min(quote.max, quote.deal?.free ?? 0);
   if (how === "earn") return Math.min(quote.max, quote.earn?.min ?? 0);
   if (how === "read") return Math.min(quote.max, quote.read?.free ?? 0);
+  if (how === "friend") return Math.min(quote.max, quote.friend?.max ?? 0);
   return quote.max;
 }
 // Which ways are open now, in the order the unlock screen shows them.
@@ -454,6 +457,7 @@ export function waysOf(quote) {
   if ((quote.deal?.free ?? 0) > 0) out.push("quests");
   if (quote.earn?.ok) out.push("earn");
   if (quote.read?.ok) out.push("read");
+  if (quote.friend?.ok) out.push("friend");
   if (quote.paidOk) out.push("pay");
   return out;
 }

@@ -114,10 +114,54 @@ const SKILL_MUSCLES = {
   footwork: { calves: 0.8, quads: 0.5, glutes: 0.3 },
   balance: { calves: 0.5, abs: 0.4, gluteMed: 0.6, tibialis: 0.4 },
   golf: { obliques: 0.6, forearms: 0.4, abs: 0.3, lats: 0.3 },
+  // Sports added Dec 2026: fighting, team and other sports count for your body map too.
+  martial: { quads: 0.7, hipFlexors: 0.7, glutes: 0.6, obliques: 0.7, shoulders: 0.6, abs: 0.5, calves: 0.5, adductors: 0.4 },
+  othersport: { quads: 0.6, glutes: 0.5, hamstrings: 0.5, calves: 0.5, shoulders: 0.4, abs: 0.4 },
+  volleyball: { calves: 0.8, quads: 0.7, glutes: 0.6, shoulders: 0.7, abs: 0.4, forearms: 0.3 },
+  tabletennis: { forearms: 0.5, shoulders: 0.4, obliques: 0.5, calves: 0.5, quads: 0.4 },
+  parkour: { quads: 0.8, glutes: 0.7, calves: 0.7, shoulders: 0.5, triceps: 0.4, lats: 0.4, abs: 0.5, forearms: 0.5 },
+  rowing: { lats: 0.9, rhomboids: 0.7, quads: 0.8, glutes: 0.6, hamstrings: 0.5, biceps: 0.5, lowerBack: 0.5, forearms: 0.5 },
+  dance: { calves: 0.6, quads: 0.5, glutes: 0.5, abs: 0.4, hipFlexors: 0.3 },
+  hike: { quads: 0.7, glutes: 0.7, calves: 0.6, hamstrings: 0.4 },
   // VIT
   walk: { calves: 0.4, quads: 0.3, glutes: 0.3 },
   zone2: { quads: 0.5, calves: 0.5, glutes: 0.3, hamstrings: 0.3 },
   posture: { rhomboids: 0.4, midTraps: 0.4, lowerTraps: 0.3, neck: 0.3 },
+};
+
+// A named sport ("did:<skill>:<level>:<min>:<act>") can work other muscles than its skill in general.
+const ACT_MUSCLES = {
+  kickbox: { quads: 0.9, hipFlexors: 0.9, glutes: 0.7, obliques: 0.8, shoulders: 0.7, calves: 0.6, abs: 0.6, adductors: 0.5 },
+  muaythai: { quads: 0.8, hipFlexors: 0.8, obliques: 0.8, shoulders: 0.7, neck: 0.6, upperTraps: 0.5, calves: 0.6, abs: 0.6 },
+  mma: { shoulders: 0.7, obliques: 0.7, quads: 0.7, hipFlexors: 0.6, forearms: 0.7, lats: 0.5, neck: 0.5, abs: 0.6 },
+  bjj: { forearms: 1, lats: 0.7, biceps: 0.6, adductors: 0.7, hipFlexors: 0.6, neck: 0.6, abs: 0.7, glutes: 0.5 },
+  judo: { forearms: 1, lats: 0.7, upperTraps: 0.6, quads: 0.7, glutes: 0.6, lowerBack: 0.6, abs: 0.5, neck: 0.5 },
+  wrestling: { neck: 0.8, upperTraps: 0.7, lats: 0.7, quads: 0.8, glutes: 0.7, forearms: 0.7, abs: 0.6, lowerBack: 0.5 },
+  karate: { quads: 0.7, hipFlexors: 0.7, glutes: 0.5, obliques: 0.6, shoulders: 0.5, calves: 0.5 },
+  taekwondo: { hipFlexors: 0.9, quads: 0.8, adductors: 0.7, glutes: 0.6, calves: 0.6, obliques: 0.5 },
+  capoeira: { shoulders: 0.7, quads: 0.7, glutes: 0.6, abs: 0.6, triceps: 0.5, hipFlexors: 0.5 },
+  kendo: { shoulders: 0.6, forearms: 0.6, calves: 0.6, quads: 0.5 },
+  fencing: { quads: 0.8, glutes: 0.6, calves: 0.6, shoulders: 0.4, forearms: 0.4 },
+  sparring: { shoulders: 0.9, obliques: 0.7, calves: 0.6, abs: 0.5, triceps: 0.4, neck: 0.3 },
+  rugby: { quads: 0.8, glutes: 0.8, hamstrings: 0.6, shoulders: 0.7, neck: 0.6, upperTraps: 0.6, calves: 0.5, abs: 0.5 },
+  handball: { shoulders: 0.7, quads: 0.6, calves: 0.6, glutes: 0.5, obliques: 0.5 },
+  amfootball: { quads: 0.8, glutes: 0.8, hamstrings: 0.7, shoulders: 0.6, neck: 0.5, calves: 0.5 },
+  lacrosse: { shoulders: 0.6, forearms: 0.5, obliques: 0.5, quads: 0.6, calves: 0.5 },
+  cricket: { shoulders: 0.5, obliques: 0.5, quads: 0.4, forearms: 0.4 },
+  baseball: { shoulders: 0.6, obliques: 0.6, forearms: 0.5, quads: 0.4, glutes: 0.4 },
+  waterpolo: { lats: 0.8, shoulders: 0.8, adductors: 0.7, quads: 0.6, abs: 0.5, triceps: 0.4 },
+  gymnastics: { shoulders: 0.9, triceps: 0.7, abs: 0.9, lats: 0.6, forearms: 0.6, quads: 0.5, hipFlexors: 0.5 },
+  archery: { rhomboids: 0.7, midTraps: 0.6, rearDelt: 0.6, forearms: 0.5, shoulders: 0.4 },
+  riding: { adductors: 0.9, abs: 0.6, lowerBack: 0.5, quads: 0.4, glutes: 0.4 },
+  karting: { neck: 0.6, forearms: 0.5, shoulders: 0.3 },
+  motocross: { forearms: 0.9, quads: 0.7, shoulders: 0.5, abs: 0.5, neck: 0.4 },
+  crossfit: { quads: 0.8, glutes: 0.8, shoulders: 0.7, lats: 0.6, abs: 0.6, hamstrings: 0.5, forearms: 0.5 },
+  bootcamp: { quads: 0.7, glutes: 0.6, shoulders: 0.5, chest: 0.5, abs: 0.6, calves: 0.4 },
+  hyrox: { quads: 0.9, glutes: 0.8, calves: 0.6, shoulders: 0.6, hamstrings: 0.6, forearms: 0.5, abs: 0.5 },
+  ropeclimb: { forearmFlexors: 1, lats: 0.9, biceps: 0.6, shoulders: 0.5, abs: 0.4, calves: 0.3 },
+  sup: { abs: 0.6, obliques: 0.6, lats: 0.5, shoulders: 0.5, quads: 0.4, calves: 0.3 },
+  squash: { quads: 0.7, glutes: 0.6, calves: 0.7, shoulders: 0.5, forearms: 0.5, obliques: 0.5 },
+  badminton: { calves: 0.7, quads: 0.6, shoulders: 0.6, forearms: 0.4, obliques: 0.4 },
 };
 
 // Old gym sessions (push, pull, legs, full body, upper / lower), for gym quests without a split.
@@ -134,6 +178,7 @@ const GYM_MUSCLES = [
 export function questMuscles(q) {
   if (!q?.skill) return null;
   if (q.muscles) return q.muscles;
+  if (q.act && ACT_MUSCLES[q.act]) return expand(ACT_MUSCLES[q.act]);
   if (q.skill === "gym") return expand(GYM_MUSCLES[q.session] ?? GYM_MUSCLES[3]);
   return SKILL_MUSCLES[q.skill] ? expand(SKILL_MUSCLES[q.skill]) : null;
 }

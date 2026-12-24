@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { courseStats, currentSet, dueCards, isOpen, setPassed } from "../game/courses";
 import { dayNum } from "../game/skills";
 import { todayKey } from "../game/quests";
-import { useCourse } from "../lib/courses";
+import { setCourseOpt, useCourse } from "../lib/courses";
 import Lesson from "./Lesson";
 import { Frame, Glow, Label, SysButton } from "./sys";
 import { useTheme } from "../theme";
@@ -40,6 +40,8 @@ export default function Course({ user, player = null, course, onClose }) {
   const insets = useSafeAreaInsets();
   const progress = useCourse(user.uid, course.id);
   const [lesson, setLesson] = useState(null); // { set } | { review: [items] }
+  const opts = player?.courseOpts?.[course.id] ?? {};
+  const hasReading = course.sets.some((s) => s.items.some((it) => it.reading));
   if (!progress) return null;
   const st = courseStats(course, progress);
   const cur = currentSet(course, progress);
@@ -60,6 +62,17 @@ export default function Course({ user, player = null, course, onClose }) {
           {course.skill ? <QuestsToggle user={user} player={player} skill={course.skill} /> : null}
           {course.skill ? <SkillLink skill={course.skill} from={{ tab: "learn", course: course.id }} style={{ alignSelf: "center" }} /> : null}
           {player ? <MorningToggle user={user} player={player} id={course.id} /> : null}
+          {/* Sound (reading each new card aloud) and the pronunciation line (romaji, pinyin…), each on or off. */}
+          {player && course.speech !== "none" ? (
+            <View style={{ flexDirection: "row", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
+              {[["sound", opts.sound !== false], ...(hasReading ? [["reading", opts.reading !== false]] : [])].map(([k, on]) => (
+                <Pressable key={k} accessibilityRole="switch" accessibilityState={{ checked: on }} onPress={() => setCourseOpt(user.uid, course.id, k, !on).catch(() => {})}
+                  style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: on ? "rgba(159,203,255,0.12)" : "transparent" }}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{fill(on ? t.course.optOn : t.course.optOff, { what: k === "sound" ? t.course.optSound : t.course.readingName[course.id] ?? t.course.readingName.other })}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
 
           <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
@@ -126,7 +139,7 @@ export default function Course({ user, player = null, course, onClose }) {
             );
           })}
         </ScrollView>
-        {lesson ? <Lesson user={user} course={course} set={lesson.set ?? null} review={lesson.review ?? null} exam={lesson.exam ?? null} onClose={() => setLesson(null)} /> : null}
+        {lesson ? <Lesson user={user} course={course} set={lesson.set ?? null} review={lesson.review ?? null} exam={lesson.exam ?? null} opts={opts} onClose={() => setLesson(null)} /> : null}
       </View>
           </SwipeBack>
     </Modal>

@@ -78,9 +78,25 @@ export function morningToday(player, day) {
 export function wantsCheckin(player, day, now = new Date()) {
   if (!day || day.checkin) return false;
   if (player?.morning?.checkin === false) return false;
+  // "Still night, back to sleep": it waits until the time you set then.
+  const nt = player?.morning?.notYet;
+  if (nt?.date === day.date && now.getTime() < (nt.until ?? 0)) return false;
   const h = now.getHours() + now.getMinutes() / 60;
   const wake = dayTimes(player?.profile, now.getTime()).wake;
   return h >= 4 && h < Math.max(12, wake + 5);
+}
+
+// Opened well before your wake time (more than 1.5 h early, or before 5:00): ask first whether the day starts.
+export function tooEarly(player, now = new Date()) {
+  const h = now.getHours() + now.getMinutes() / 60;
+  const wake = dayTimes(player?.profile, now.getTime()).wake;
+  return h < 5 || h < wake - 1.5;
+}
+// When a "back to sleep" check-in comes back: half an hour before your wake time, at least 1 hour from now.
+export function notYetUntil(player, now = new Date()) {
+  const wake = dayTimes(player?.profile, now.getTime()).wake;
+  const at = new Date(now); at.setHours(Math.floor(wake - 0.5), Math.round(((wake - 0.5) % 1) * 60), 0, 0);
+  return Math.max(at.getTime(), now.getTime() + 3600000);
 }
 
 // Hours of sleep to bed time, for the sleep log: woke at `wake`, slept `hours`.

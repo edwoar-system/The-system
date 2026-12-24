@@ -5,8 +5,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import SwipeBack from "./SwipeBack";
 import KeyboardFit from "./KeyboardFit";
 import { Frame, Label, SysButton } from "./sys";
-import { INJURY_LEVELS, INJURY_PARTS, MAX_INJURIES, activeInjuries, checkDue, injuryDays, seeSomeone } from "../game/injury";
-import { answerInjury, deleteInjury, saveInjury } from "../lib/injury";
+import { INJURY_LEVELS, INJURY_MODES, INJURY_PARTS, MAX_INJURIES, activeInjuries, checkDue, injuryDays, seeSomeone } from "../game/injury";
+import { answerInjury, deleteInjury, saveInjury, setInjuryMode } from "../lib/injury";
 import { todayKey } from "../game/quests";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { useTheme } from "../theme";
@@ -31,6 +31,7 @@ export function InjurySheet({ user, player, onClose }) {
   const list = activeInjuries(player);
   const [part, setPart] = useState(null);
   const [level, setLevel] = useState("mild");
+  const [mode, setMode] = useState(player?.injuryMode === "easy" ? "easy" : "push");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const today = todayKey();
@@ -47,6 +48,16 @@ export function InjurySheet({ user, player, onClose }) {
               </Pressable>
               <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 26, color: "#FFFFFF" }}>{t.injury.title}</Text>
               <Text style={{ ...text, color: color.muted }}>{t.injury.sub}</Text>
+
+              {list.length ? (
+                <Frame cut={12} contentStyle={{ padding: 14, gap: 8 }}>
+                  <Label tone={color.hi}>{t.injury.modeTitle}</Label>
+                  <View style={{ gap: 6 }}>
+                    {INJURY_MODES.map((m) => <Choice key={m} on={(player?.injuryMode === "easy" ? "easy" : "push") === m} label={t.injury.modes[m]} onPress={() => go(() => setInjuryMode(user.uid, m))} />)}
+                  </View>
+                  <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.injury.modeSub}</Text>
+                </Frame>
+              ) : null}
 
               {list.map((x) => (
                 <Frame key={x.id} cut={12} contentStyle={{ padding: 14, gap: 8 }}>
@@ -75,9 +86,17 @@ export function InjurySheet({ user, player, onClose }) {
                   <View style={{ gap: 6 }}>
                     {INJURY_LEVELS.map((l) => <Choice key={l} on={level === l} label={t.injury.levels[l]} onPress={() => setLevel(l)} />)}
                   </View>
+                  {!list.length ? (
+                    <>
+                      <Label tone={color.hi}>{t.injury.modeTitle}</Label>
+                      <View style={{ gap: 6 }}>
+                        {INJURY_MODES.map((m) => <Choice key={m} on={mode === m} label={t.injury.modes[m]} onPress={() => setMode(m)} />)}
+                      </View>
+                    </>
+                  ) : null}
                   <TextInput value={note} onChangeText={(v) => setNote(v.slice(0, 120))} placeholder={t.injury.note} placeholderTextColor={color.muted} accessibilityLabel={t.injury.note}
                     style={{ minHeight: 44, borderWidth: 1, borderColor: color.line, paddingHorizontal: 10, color: "#FFFFFF", fontFamily: font.body, fontSize: 14 }} />
-                  <SysButton label={t.injury.save} disabled={!part || busy} onPress={() => go(async () => { await saveInjury(user.uid, { part, level, note: note.trim() }); setPart(null); setNote(""); setLevel("mild"); })} />
+                  <SysButton label={t.injury.save} disabled={!part || busy} onPress={() => go(async () => { await saveInjury(user.uid, { part, level, note: note.trim(), ...(!list.length ? { mode } : {}) }); setPart(null); setNote(""); setLevel("mild"); })} />
                 </Frame>
               ) : <Text style={{ ...text, color: color.muted }}>{t.injury.max}</Text>}
               <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 18, color: color.muted }}>{t.injury.redFlags}</Text>
@@ -104,6 +123,7 @@ export function InjuryCard({ user, player }) {
       <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={{ gap: 4 }}>
         <Label tone={color.gold}>{t.injury.cardTitle}</Label>
         {list.map((x) => <Text key={x.id} style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{fill(t.injury.cardLine, { part: t.injury.partsTitle[x.part] })}</Text>)}
+        <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{player?.injuryMode === "easy" ? t.injury.cardEasy : t.injury.cardPush}</Text>
       </Pressable>
       {due ? (
         <View style={{ gap: 6 }}>

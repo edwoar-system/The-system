@@ -459,6 +459,12 @@ export async function markPart(uid, questId) {
 }
 
 // The morning check-in: how you slept, what today is, whether there's time for the morning quests, your plan.
+// Opened the app in the night and it's not morning yet: the check-in waits (players.morning.notYet) instead of
+// being skipped, and comes back at `until` (ms).
+export function notYetMorning(uid, until) {
+  return setDoc(doc(db, "players", uid), { morning: { notYet: { date: todayKey(), until } }, updatedAt: serverTimestamp() }, { merge: true });
+}
+
 export async function saveCheckin(uid, checkin) {
   const ref = doc(db, "players", uid);
   return runTransaction(db, async (tx) => {

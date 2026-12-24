@@ -15,6 +15,10 @@ export const PHYSIO_DAYS = 21; // still there after three weeks: see someone (a 
 const daysBetween = (a, b) => Math.round((new Date(`${b}T12:00:00`) - new Date(`${a}T12:00:00`)) / 86400000);
 
 export const activeInjuries = (player) => (player?.injuries ?? []).filter((x) => x && INJURY_PARTS.includes(x.part));
+// How you play while injured (players.injuryMode): "push" keeps the normal board minus what hurts (the default);
+// "easy" = at most 2 normal quests besides the mobility, no side quest, and no penalty while it lasts.
+export const INJURY_MODES = ["push", "easy"];
+export const injuryEasy = (player) => player?.injuryMode === "easy" && activeInjuries(player).length > 0;
 export const injuryDays = (inj, today) => daysBetween(inj.since, today) + 1;
 export const checkDue = (inj, today) => daysBetween(inj.checked ?? inj.since, today) >= CHECK_DAYS;
 export const seeSomeone = (inj, today) => injuryDays(inj, today) > (inj.level === "bad" ? 7 : PHYSIO_DAYS) || inj.trend === "worse";

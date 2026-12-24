@@ -3,10 +3,10 @@
 // Sleep goes into the sleep log (buffs and debuffs); the rest shapes today's morning block.
 import { useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { saveCheckin } from "../lib/day";
+import { notYetMorning, saveCheckin } from "../lib/day";
 import { authorized, lockNow, screenTimeAvailable } from "../lib/blocking";
 import { logSleep } from "../lib/habits";
-import { bedFrom, morningItems } from "../game/morning";
+import { bedFrom, morningItems, notYetUntil, tooEarly } from "../game/morning";
 import { dayTimes } from "../game/profile";
 import { todayKey } from "../game/quests";
 import { fmtDur, fmtHM, nightSummary } from "../game/alarms";
@@ -54,6 +54,7 @@ export default function MorningCheckin({ user, player }) {
   const [goals, setGoals] = useState([""]);
   const [busy, setBusy] = useState(false);
   const [gone, setGone] = useState(false);
+  const [early, setEarly] = useState(() => tooEarly(player, now));
   // Phone-free first hour: on when you committed last night; your apps lock for an hour (no way out),
   // except Phone, Messages, Maps and your always-allowed apps.
   const promised = promisedWake(player, todayKey()); // minutes promised last night, or null
@@ -85,6 +86,27 @@ export default function MorningCheckin({ user, player }) {
   }
 
   const H = ({ children }) => <Text style={{ marginTop: 6, fontFamily: font.bold, fontSize: 11, letterSpacing: 3, color: color.hi }}>{children}</Text>;
+  // Opened in the night (woke up, or just checking): the day doesn't start and the check-in isn't skipped.
+  const backToSleep = () => { setGone(true); notYetMorning(user.uid, notYetUntil(player, new Date())).catch(() => {}); };
+  if (early) {
+    return (
+      <Modal transparent animationType="fade" visible onRequestClose={backToSleep}>
+        <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.85)", justifyContent: "center", padding: 18 }}>
+          <View style={{ maxWidth: 420, width: "100%", alignSelf: "center", padding: 18, gap: 12, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(4,10,24,0.98)" }}>
+            <Text style={{ fontFamily: font.bold, fontSize: 12, letterSpacing: 4, color: color.accent, textAlign: "center" }}>{fill(t.morning.earlyHeader, { time: clock(now.getTime()) })}</Text>
+            <Text style={{ fontFamily: font.bold, fontSize: 20, color: "#FFFFFF", textAlign: "center" }}>{t.morning.earlyTitle}</Text>
+            <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.muted, textAlign: "center" }}>{t.morning.earlySub}</Text>
+            <Pressable accessibilityRole="button" onPress={backToSleep} style={{ minHeight: 52, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(159,203,255,0.12)" }}>
+              <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{t.morning.earlySleep}</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => setEarly(false)} style={{ minHeight: 48, alignItems: "center", justifyContent: "center" }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{t.morning.earlyStart}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    );
+  }
   return (
     <Modal transparent animationType="fade" visible onRequestClose={() => save(true)}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.8)", justifyContent: "center", padding: 14 }}>

@@ -5,6 +5,7 @@ import { needsFirst } from "./firstQuests";
 import { dayTimes } from "./profile";
 import { sickOn } from "./sick";
 import { lifeDay } from "./away";
+import { injuryEasy } from "./injury";
 import { todayKey } from "./quests";
 
 export const PENALTY = {
@@ -58,6 +59,27 @@ export const redemptionReadyAt = (penalty) => {
 export const redemptionById = Object.fromEntries(REDEMPTIONS.map((r) => [r.id, r]));
 export const redemptionTitle = (r, severity) => (severity === "harsh" ? r.harsh : r.normal);
 
+// Your own Penalty Zone rules (Settings): the deadline and which ways out you get.
+// profile.deadline: 21 | 22 | 23 | 24 (midnight, the default). A change counts from tomorrow, like the severity:
+// profile.deadlineNext + profile.deadlineFrom ("YYYY-MM-DD").
+export const DEADLINES = [21, 22, 23, 24];
+export function deadlineFor(profile, dateKey) {
+  if (profile?.deadlineNext && profile.deadlineFrom && dateKey && profile.deadlineFrom <= dateKey) return profile.deadlineNext;
+  return DEADLINES.includes(profile?.deadline) ? profile.deadline : PENALTY.deadlineHour;
+}
+// Ways out you switched off (player.waysOff), and the ones that would load an injury, step aside. At least
+// MIN_WAYS stay: the calm ones (study, meditate, read) come back first.
+export const MIN_WAYS = 2;
+const WAY_PARTS = { pushups: ["wrist", "elbow", "shoulder"], squats: ["knee", "hip", "ankle", "back"], run: ["knee", "ankle", "hip"], cycle: ["knee"] };
+export function waysOut(player, injuredParts = []) {
+  const off = new Set(player?.waysOff ?? []);
+  const hurt = (r) => (WAY_PARTS[r.id] ?? []).some((p) => injuredParts.includes(p));
+  const ways = REDEMPTIONS.filter((r) => !off.has(r.id) && !hurt(r));
+  if (ways.length >= MIN_WAYS) return ways;
+  const calm = REDEMPTIONS.filter((r) => !hurt(r) && !ways.includes(r));
+  return [...ways, ...calm].slice(0, Math.max(MIN_WAYS, ways.length));
+}
+
 const at = (dateKey, hour, addDays = 0) => {
   const [y, m, d] = dateKey.split("-").map(Number);
   return new Date(y, m - 1, d + addDays, hour, 0, 0, 0).getTime();
@@ -67,9 +89,10 @@ const at = (dateKey, hour, addDays = 0) => {
 export function dayEndHour(profile) {
   return Math.min(23, Math.max(20, dayTimes(profile).bed - 1));
 }
-// The deadline for your main quests is midnight. extraMin: time you gave yourself (past midnight, up to 02:00).
-export const deadlineHour = (day) => PENALTY.deadlineHour + (day?.extraMin ?? 0) / 60;
-export const deadlineOf = (dateKey, profile = null, extraMin = 0) => at(dateKey, PENALTY.deadlineHour) + extraMin * 60000;
+// The deadline for your main quests: midnight, or earlier if you set it (Settings). extraMin: time you gave
+// yourself (30 minutes at a time, up to 2 hours past it).
+export const deadlineHour = (day, profile = null) => deadlineFor(profile, day?.date) + (day?.extraMin ?? 0) / 60;
+export const deadlineOf = (dateKey, profile = null, extraMin = 0) => at(dateKey, deadlineFor(profile, dateKey)) + extraMin * 60000;
 
 // More time: 30 minutes at a time, four times at most (so until 02:00). Not recommended, so it costs a little:
 // 10 coins, then 20, 30, 40; double in Hard mode.
@@ -85,7 +108,7 @@ export const extraPrice = (day, hard = false) => {
 export function boardKey(player, now = Date.now()) {
   const today = todayKey(new Date(now));
   const d = player?.day;
-  if (d?.date && d.date < today && d.extraMin && !d.penaltyChecked && now < deadlineOf(d.date, null, d.extraMin)) return d.date;
+  if (d?.date && d.date < today && d.extraMin && !d.penaltyChecked && now < deadlineOf(d.date, player?.profile, d.extraMin)) return d.date;
   return today;
 }
 
@@ -113,7 +136,7 @@ export const isInPenalty = (player, now = Date.now()) =>
 // Pressure is opt-in: no Penalty Zone until the player has locked in their setup, or when it's set to off.
 export const setupDone = (player) => !!(player?.setupLocked || player?.penaltySeverity);
 // No penalty on a sick day (game/sick.js).
-export const penaltyOn = (player, dateKey) => setupDone(player) && severityFor(player, dateKey) !== "off" && !sickOn(player, dateKey) && !lifeDay(player, dateKey);
+export const penaltyOn = (player, dateKey) => setupDone(player) && severityFor(player, dateKey) !== "off" && !sickOn(player, dateKey) && !lifeDay(player, dateKey) && !injuryEasy(player);
 
 // A severity change made after setup counts from the next day, so you can't soften tonight's penalty at 20:59.
 export function severityFor(player, dateKey) {
