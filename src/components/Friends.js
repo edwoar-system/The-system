@@ -17,9 +17,10 @@ import { UnlockAsksSection } from "./FriendAsk";
 import { RankHex } from "./skillParts";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
 import { useTheme } from "../theme";
-import { REACTIONS, SPONSOR_AMOUNTS, eventLine, observerName, reactFriend, sponsorFriend, useObservers, watchFriend } from "../lib/observers";
+import { REACTIONS, SPONSOR_AMOUNTS, eventLine, observerHint, reactFriend, sponsorFriend, useObservers, watchFriend } from "../lib/observers";
+import { auraPower } from "../game/nameStyles";
+import { todayKey } from "../game/quests";
 import { shownTitle } from "../game/titles";
-import { showSystem } from "../lib/popup";
 import { t } from "../i18n";
 import SwipeBack from "./SwipeBack";
 
@@ -168,21 +169,38 @@ function TrollSection({ me, myName, myCoins, trollsDone, friend }) {
   );
 }
 
+// A System message drawn in place (on full-screen pages, where the popup would sit underneath).
+function SysLines({ msg }) {
+  const { color, font } = useTheme();
+  return (
+    <View style={{ marginTop: 8, alignSelf: "stretch", marginHorizontal: 18, gap: 4 }}>
+      {[msg.title, ...(msg.lines ?? [])].map((l, i) => (
+        <View key={i} style={{ borderWidth: 1, borderColor: color.frame, borderLeftWidth: 3, borderLeftColor: color.accent, backgroundColor: "rgba(0,0,0,0.5)", paddingVertical: 7, paddingHorizontal: 10 }}>
+          <Text style={{ textAlign: "center", fontFamily: i === 0 ? font.bold : font.bodyMedium, fontSize: i === 0 ? 14 : 13, lineHeight: 18, letterSpacing: i === 0 ? 1.5 : 0, color: color.hi }}>{`[${l}]`}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 // React to a friend (once a day): an emotion they see under your title, like a Constellation's message.
-function ReactSection({ me, myTitle, friend }) {
+function ReactSection({ me, myTitle, myHint, friend }) {
   const { color, font } = useTheme();
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(null);
+  const theirName = friend.card?.name ?? friend.name ?? "";
   async function send(emotion) {
     setBusy(true);
     try {
-      await reactFriend(me, myTitle, friend.uid, emotion);
+      const atMs = Date.now();
+      await reactFriend(me, myTitle, friend.uid, emotion, myHint);
       tapFeel();
-      setSent(fill(t.observers.reacted, { line: eventLine({ kind: "react", emotion, title: myTitle }) }));
-    } catch (e) { setSent(e.message === "already" ? t.observers.reactedAlready : t.observers.reactFailed); } finally { setBusy(false); }
+      // What they'll see, word for word (the same line their System message shows).
+      setSent({ line: eventLine({ kind: "react", emotion, title: myTitle, hint: myHint, id: `r-${me}-${todayKey()}`, atMs }) });
+    } catch (e) { setSent({ msg: e.message === "already" ? t.observers.reactedAlready : t.observers.reactFailed }); } finally { setBusy(false); }
   }
   return (
-    <Section title={t.observers.reactTitle} sub={fill(t.observers.reactSub, { who: observerName(myTitle) })}>
+    <Section title={t.observers.reactTitle} sub={myTitle ? fill(t.observers.reactSub, { title: String(myTitle).replace(/^the\s+/i, "") }) : t.observers.reactSubNameless}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         {REACTIONS.map((r) => (
           <Pressable key={r} accessibilityRole="button" disabled={busy || !!sent} onPress={() => send(r)}
@@ -192,25 +210,34 @@ function ReactSection({ me, myTitle, friend }) {
           </Pressable>
         ))}
       </View>
-      {sent ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.accent }}>{sent}</Text> : null}
+      {sent?.line ? (
+        <View style={{ gap: 6 }}>
+          <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.observers.reacted, { name: theirName })}</Text>
+          <View style={{ borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(0,0,0,0.35)", paddingVertical: 10, paddingHorizontal: 12 }}>
+            <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 20, color: color.hi }}>{`[${sent.line}]`}</Text>
+          </View>
+        </View>
+      ) : sent?.msg ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.accent }}>{sent.msg}</Text> : null}
     </Section>
   );
 }
 
 // Sponsor a friend: some of your coins, sent under your title.
-function SponsorSection({ me, myTitle, myCoins, friend }) {
-  const { color } = useTheme();
+function SponsorSection({ me, myTitle, myHint, myCoins, friend }) {
+  const { color, font } = useTheme();
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(null);
   async function send(n) {
     setBusy(true);
     try {
-      await sponsorFriend(me, myTitle, friend.uid, n);
+      await sponsorFriend(me, myTitle, friend.uid, n, myHint);
       doneFeel();
-      showSystem({ title: fill(t.observers.youSponsored, { name: friend.card?.name ?? friend.name, n }), lines: [fill(t.observers.asWho, { who: observerName(myTitle) })], tone: "buff" });
-    } catch { showSystem({ title: t.observers.noCoins, tone: "debuff" }); } finally { setBusy(false); }
+      // Shown in place: a System message would sit under this full-screen page.
+      setSent({ title: fill(t.observers.youSponsored, { name: friend.card?.name ?? friend.name, n }), line: eventLine({ kind: "sponsor", title: myTitle, hint: myHint, amount: n, atMs: Date.now() }) });
+    } catch { setSent({ title: t.observers.noCoins }); } finally { setBusy(false); }
   }
   return (
-    <Section title={t.observers.sponsorTitle} sub={fill(t.observers.sponsorSub, { who: observerName(myTitle) })}>
+    <Section title={t.observers.sponsorTitle} sub={myTitle ? fill(t.observers.sponsorSub, { title: String(myTitle).replace(/^the\s+/i, "") }) : t.observers.sponsorSubNameless}>
       <View style={{ flexDirection: "row", gap: 8 }}>
         {SPONSOR_AMOUNTS.map((n) => (
           <Pressable key={n} accessibilityRole="button" disabled={busy || myCoins < n} onPress={() => send(n)}
@@ -220,6 +247,16 @@ function SponsorSection({ me, myTitle, myCoins, friend }) {
           </Pressable>
         ))}
       </View>
+      {sent ? (
+        <View style={{ gap: 6 }}>
+          <Text style={{ fontFamily: font.body, fontSize: 12, color: sent.line ? color.muted : color.accent }}>{sent.title}</Text>
+          {sent.line ? (
+            <View style={{ borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(0,0,0,0.35)", paddingVertical: 10, paddingHorizontal: 12 }}>
+              <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 20, color: color.hi }}>{`[${sent.line}]`}</Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
     </Section>
   );
 }
@@ -254,12 +291,16 @@ function ObserverList({ uid, friends }) {
 }
 
 // One friend, full screen.
-export function FriendPage({ friend, me, myName, myTitle = null, myCoins = 0, trollsDone = 0, onClose, onChallenge }) {
+export function FriendPage({ friend, me, myName, myTitle = null, myHint = null, myCoins = 0, trollsDone = 0, onClose, onChallenge }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const [info, setInfo] = useState(null);
+  const [aura, setAura] = useState(null);
+  const auraTimer = useRef(null);
+  const showAura = (msg) => { clearTimeout(auraTimer.current); setAura(msg); auraTimer.current = setTimeout(() => setAura(null), 5000); };
+  useEffect(() => () => clearTimeout(auraTimer.current), []);
   // Opening a profile = watching: they get "an observer is watching you" with your title (once a day).
-  useEffect(() => { watchFriend(me, myTitle, friend.uid).catch(() => {}); }, [me, myTitle, friend.uid]);
+  useEffect(() => { watchFriend(me, myTitle, friend.uid, myHint).catch(() => {}); }, [me, myTitle, friend.uid]); // eslint-disable-line react-hooks/exhaustive-deps
   const c = friend.card;
   const shown = c?.shown ?? {};
   const fact = (label, value) => (
@@ -285,8 +326,12 @@ export function FriendPage({ friend, me, myName, myTitle = null, myCoins = 0, tr
               <StatInfo stat={info} value={info ? c.stats?.[info] : null} onClose={() => setInfo(null)} />
               <View style={{ alignItems: "center", gap: 2, marginTop: c.stats ? 10 : 30 }}>
                 <Label>{fill(t.friends.level, { n: c.level })}</Label>
-                <NameText effect={c.nameEffect} live style={{ fontFamily: font.displayHeavy, fontSize: 30, letterSpacing: 3, color: color.hi }}>{(c.name ?? friend.name).toUpperCase()}</NameText>
+                <NameText effect={c.nameEffect} tint={c.nameColor} whose="theirs" live onReadout={showAura}
+                  power={auraPower({ done: c.today?.date === todayKey() ? c.today.done : 0, of: c.today?.date === todayKey() ? c.today.of : 0, streak: c.streak ?? 0 })}
+                  style={{ fontFamily: font.displayHeavy, fontSize: 30, letterSpacing: 3, color: color.hi }}>{(c.name ?? friend.name).toUpperCase()}</NameText>
                 {c.title ? <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 2, color: color.gold }}>{c.title.toUpperCase()}</Text> : null}
+                {/* Holding their name: the System reads out their aura (shown here, a System message would sit under this page). */}
+                {aura ? <SysLines msg={aura} /> : null}
                 <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{lastSeen(c)}</Text>
               </View>
 
@@ -323,8 +368,8 @@ export function FriendPage({ friend, me, myName, myTitle = null, myCoins = 0, tr
               <SysButton label={fill(t.duel.challenge, { name: friend.card?.name ?? friend.name ?? "" })} onPress={() => onChallenge(friend)} />
             </View>
           ) : null}
-          <ReactSection me={me} myTitle={myTitle} friend={friend} />
-          <SponsorSection me={me} myTitle={myTitle} myCoins={myCoins} friend={friend} />
+          <ReactSection me={me} myTitle={myTitle} myHint={myHint} friend={friend} />
+          <SponsorSection me={me} myTitle={myTitle} myHint={myHint} myCoins={myCoins} friend={friend} />
           <TrollSection me={me} myName={myName} myCoins={myCoins} trollsDone={trollsDone} friend={friend} />
           <View style={{ marginTop: 30, marginHorizontal: 14 }}>
             <HoldButton label={t.friends.remove} tone="#F6B45A" onDone={() => { removeFriend(me, friend.uid).catch(() => {}); onClose(); }} />
@@ -421,7 +466,7 @@ export default function Friends({ user, player }) {
                   <Text style={{ fontFamily: font.bold, fontSize: 9, letterSpacing: 1, color: color.muted }}>{t.status.lv}</Text>
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <NameText effect={c?.nameEffect} style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{c?.name ?? f.name}</NameText>
+                  <NameText effect={c?.nameEffect} tint={c?.nameColor} style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{c?.name ?? f.name}</NameText>
                   <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>
                     {[lastSeen(c), c?.streak != null ? fill(t.friends.streakShort, { n: c.streak }) : null, today ? fill(t.friends.todayShort, { x: today }) : null].filter(Boolean).join("  ·  ")}
                   </Text>
@@ -456,7 +501,7 @@ export default function Friends({ user, player }) {
           </View>
         </Section>
       </ScrollView>
-      {open ? <FriendPage friend={friends?.find((f) => f.uid === open.uid) ?? open} me={user.uid} myName={name} myTitle={shownTitle(player)?.name ?? null} myCoins={player.coins ?? 0} trollsDone={player.trollsDone ?? 0} onClose={() => setOpen(null)} onChallenge={(f) => { setOpen(null); setChallenge(f); }} /> : null}
+      {open ? <FriendPage friend={friends?.find((f) => f.uid === open.uid) ?? open} me={user.uid} myName={name} myTitle={shownTitle(player)?.name ?? null} myHint={observerHint(player)} myCoins={player.coins ?? 0} trollsDone={player.trollsDone ?? 0} onClose={() => setOpen(null)} onChallenge={(f) => { setOpen(null); setChallenge(f); }} /> : null}
     </View>
   );
 }

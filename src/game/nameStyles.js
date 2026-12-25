@@ -1,83 +1,133 @@
 // Name styles from the shop: how your name looks on Status, on your friend page and in your friends' lists.
 // Pure data; components/NameText.js draws it.
 //
-// v2 (Dec 25, Edward: "it looks too AI"). The first set was glow + gradient + sparkles on everything: purple-to-blue
-// gradient text, neon glows and aurora light are exactly what AI-made design defaults to. These follow a few rules:
-//   1. One idea per style, taken from something real: a print technique (riso, a hard offset shadow, a stamp),
-//      a material (gold leaf, ice), or the System windows from the manhwa itself (a blue window with white text;
-//      black with yellow for the Shadow Monarch; gold for the last form).
-//   2. Colour for dark screens: off-white instead of pure white, colours a bit lighter and less saturated, and one
-//      accent per style (dark background 60 %, the letters 30 %, one accent 10 %).
-//   3. No purple-to-blue gradients, no neon glow, no sparkles. Metal only where it's metal: a short palette and one
-//      bright line, the way light really sits on gold.
-//   4. One motion per style, a physical one: a window opening and typing, a stamp pressing, two inks drifting out of
-//      register, a light passing over gold. Lists stay still; only your own name on Status (and a friend's page) moves.
-// Colours: Solo Leveling's windows, traditional Japanese colours (shu vermilion, ai indigo, sumi ink, sakura, kinari
-// off-white, yamabuki yellow), real riso inks (Medium Blue #3255A4, Fluorescent Pink #FF48B0).
+// v3 (Dec 25 night). v1 glowed but read as AI-made in the shop grid; v2 went flat (print, paper, a seal) and lost
+// what Edward liked: colour and glow (his favourite was v1's glowing violet Shadow Monarch on Status). So v3 keeps
+// the glow and does it like real light:
+//   - Three layers of light around the letters: a tight bright glow, a softer halo and a wide bloom (how a neon
+//     tube or a magic light looks: a pale hot core, then colour spreading out).
+//   - Real colour: one clear colour per style, rich on a dark screen.
+//   - Reactive: press and hold your name and it charges up (brighter, wider); let go for a flare and a System
+//     readout of your aura. A quick tap plays the style's own moment.
+//   - It grows with you (`auraPower`): brighter as you clear today's main quests, a wider aura as your streak grows,
+//     and once every main quest is done it blazes. Status shows yours; a friend's page shows theirs.
+// Commons glow and react to a press but don't move by themselves; rare ones move; legendary ones have a big moment.
 //
 // A style can have:
-//   fill: the letters' colour; stops: [[from 0–1, colour], …] hard-edged bands top → bottom (metal, ice, a split); each runs to the next;
-//   glow: { color, r } a tight glow (only Glow keeps one); shadow: { color, x, y } a hard offset copy behind;
-//   plate: { kind: window | black | paper, … } a panel the name sits in; seal: { char, bg, color } a hanko after it;
-//   misprint: { color, x, y } a second ink, out of register; sheen: { every } light passing over metal;
-//   rules: { color } thin lines above and below; slip: { color } slices that slip sideways now and then;
-//   typeIn: the name types itself in; sink: the name sinks into the dark a little now and then (the Monarch);
-//   crackle: the shadow lights up for a moment now and then (far-off lightning); particles: { kind, color, n }; tap: what a tap does.
-// Old ids stay valid. Retired ones aren't sold any more, but whoever has one keeps it.
+//   fill: the letters' colour | bands: colours top → bottom (smooth, drawn in slices) | stops: crisp bands (metal)
+//   glow: the tight glow colour · aura: the wide bloom colour
+//   pulse: the bloom breathes · flicker: "flame" | "storm" | "neon" (a neon tube: it lights up flickering, buzzes)
+//   shimmer: { every } a light sweep over the letters · glitch: red/cyan copies jump out and slices slip sideways
+//   particles: { kind, color } embers | motes | snow | smoke | petals · plate: "window" (a System window)
+//   seal: { char, bg, color } a hanko after the name · rules: { color } thin lines above and below
+//   typeIn: the name types itself in · tint: "neon" (you pick the colour) | "stat" (your strongest attribute)
+//   tap: what a tap does · burst: { kind, color, ring } what flies out on a tap or after a full charge
+// Every id ever sold stays valid.
 
 export const NAME_TIERS = ["common", "rare", "legendary"];
 export const NAME_PRICES = { common: 100, rare: 300, legendary: 800 };
 
-const OFF_WHITE = "#ECEAE4"; // kinari-like: white without the glare
-const SHU = "#D9583A"; // vermilion, a little softer for a dark screen
-const AI = "#3D5F86"; // indigo, lifted so it reads on black
-const YAMABUKI = "#EDC152"; // the Shadow Monarch's yellow, softened
-const GOLD = [[0, "#F2E2B0"], [0.44, "#FFF7DE"], [0.52, "#C99A47"]];
+// Neon colours you can pick for the Neon style: [letters, glow, bloom], like the gases and coatings of real tubes.
+export const NEON_COLORS = {
+  pink: ["#FFE8F8", "#FF5FD2", "#C2188F"],
+  blue: ["#EAF6FF", "#4FB6FF", "#1257D6"],
+  green: ["#EAFFF1", "#4DFF95", "#0B9F4E"],
+  red: ["#FFEAE5", "#FF5A3C", "#C2200C"],
+  yellow: ["#FFFBE5", "#FFD84A", "#C98A00"],
+  violet: ["#F3EBFF", "#AE80FF", "#5B1FD6"],
+  white: ["#FFFFFF", "#E2E9FF", "#6F82C0"],
+};
+export const NEON_IDS = Object.keys(NEON_COLORS);
+// Aura: the colour of your strongest attribute.
+export const STAT_AURA = {
+  STR: ["#FFEDE6", "#FF7A4D", "#C2300C"],
+  AGI: ["#EBFFF2", "#56F0A0", "#0C9A55"],
+  VIT: ["#FFF6E5", "#FFC24D", "#C27A06"],
+  INT: ["#EAF4FF", "#62B8FF", "#1450D0"],
+  WIL: ["#F2EBFF", "#B08CFF", "#5420C8"],
+  CHA: ["#FFEAF4", "#FF7EC0", "#C21E72"],
+};
+
+const GOLD = [[0, "#FFF4D2"], [0.44, "#FFFBEA"], [0.52, "#E0B154"], [0.78, "#C9923A"]];
 
 export const NAME_STYLES = {
   none: { name: "Plain", tier: "common" },
-  glow: { name: "Glow", tier: "common", fill: "#E6EFFC", glow: { color: "#6F9BD6", r: 0.2 } },
-  shadow: { name: "Shadow", tier: "common", fill: OFF_WHITE, shadow: { color: AI, x: 0.07, y: 0.07 } },
-  frost: { name: "Frost", tier: "common", stops: [[0, "#FFFFFF"], [0.36, "#C9E4EE"]], shadow: { color: "#2F5568", x: 0, y: 0.05 } },
-  flame: { name: "Flame", tier: "common", stops: [[0, "#F3BE62"], [0.5, "#E06A45"]], shadow: { color: "#3D1408", x: 0, y: 0.05 } },
-  gold: { name: "Gold", tier: "common", stops: GOLD, shadow: { color: "#3E2A0C", x: 0, y: 0.05 } },
-  blood: { name: "Crimson", tier: "common", retired: true, fill: "#D9505E", shadow: { color: "#3B0B12", x: 0.06, y: 0.06 } },
+  glow: { name: "Glow", tier: "common", fill: "#F4F9FF", glow: "#8CC4FF", aura: "#2F6FE0" },
+  shadow: { name: "Shadow", tier: "common", fill: "#F3EBFF", glow: "#A98BFF", aura: "#5A22D0" },
+  frost: { name: "Frost", tier: "common", fill: "#F0FDFF", glow: "#6FE6F8", aura: "#1592B8" },
+  flame: { name: "Flame", tier: "common", fill: "#FFF4E6", glow: "#FFA35C", aura: "#D9480F" },
+  jade: { name: "Jade", tier: "common", fill: "#EEFFF6", glow: "#66EBA8", aura: "#0F8F5C" },
+  gold: { name: "Gold", tier: "common", stops: GOLD, glow: "#F7C95A", aura: "#8A5A12" },
+  blood: { name: "Crimson", tier: "common", bands: ["#FFE6E6", "#FF9E9E", "#F24E4E", "#D6343F"], glow: "#FF5A64", aura: "#8A0A16" },
 
-  mana: { name: "System", tier: "rare", fill: "#EEF4FF", plate: { kind: "window" }, typeIn: true, tap: "type" },
-  holo: { name: "Riso", tier: "rare", fill: "#3255A4", plate: { kind: "paper", color: "#E9E0CC", edge: "#D2C5AB" }, misprint: { color: "#FF48B0", x: 0.07, y: 0.05 }, tap: "snap" },
-  hanko: { name: "Hanko", tier: "rare", fill: OFF_WHITE, seal: { char: "道", bg: SHU, color: "#F6EFE4" }, tap: "stamp" },
-  sakura: { name: "Sakura", tier: "rare", fill: "#F7DADF", shadow: { color: "#8C3A55", x: 0.05, y: 0.05 }, particles: { kind: "petals", color: "#F4C3CE", n: 4 }, tap: "petals" },
-  glitch: { name: "Error", tier: "rare", fill: OFF_WHITE, slip: { color: "#E5484D" }, tap: "glitch" },
-  inferno: { name: "Ember", tier: "rare", retired: true, stops: [[0, "#F3BE62"], [0.5, "#E06A45"]], particles: { kind: "embers", color: "#F0A25A", n: 6 }, tap: "embers" },
-  glacier: { name: "Ice", tier: "rare", retired: true, stops: [[0, "#FFFFFF"], [0.36, "#C9E4EE"]], particles: { kind: "snow", color: "#EAF6FA", n: 6 }, tap: "snow" },
+  mana: { name: "System", tier: "rare", fill: "#F2F8FF", glow: "#8FD0FF", aura: "#2F7DFF", plate: "window", typeIn: true, pulse: true, tap: "type",
+    burst: { kind: "motes", color: "#CFEAFF", ring: "#6FB6FF" } },
+  holo: { name: "Neon", tier: "rare", tint: "neon", flicker: "neon", tap: "neon" },
+  sakura: { name: "Sakura", tier: "rare", bands: ["#FFF3F8", "#FFD3E5", "#FFA9CC", "#EE77AB"], glow: "#FFA3C9", aura: "#C8397A",
+    particles: { kind: "petals", color: "#FFB9D4" }, tap: "burst", burst: { kind: "petals", color: "#FFC6DC", ring: "#FF9EC6" } },
+  inferno: { name: "Inferno", tier: "rare", bands: ["#FFF6C4", "#FFD866", "#FF9F3D", "#F2552C", "#DA3F22"], glow: "#FF8A3D", aura: "#C9300F", flicker: "flame",
+    particles: { kind: "embers", color: "#FFB35C" }, tap: "burst", burst: { kind: "embers", color: "#FFC46B", ring: "#FF7A2F" } },
+  glacier: { name: "Glacier", tier: "rare", bands: ["#FFFFFF", "#E2FCFF", "#AEEFFF", "#6FD3F2", "#4AB0DC"], glow: "#A6F2FF", aura: "#1C9CC9",
+    shimmer: { every: 4200 }, particles: { kind: "snow", color: "#EAFDFF" }, tap: "burst", burst: { kind: "snow", color: "#E6FBFF", ring: "#8FE9F5" } },
+  glitch: { name: "System Error", tier: "rare", fill: "#EAF4FF", glow: "#7CC4FF", aura: "#1F5FD0", glitch: true, tap: "glitch" },
+  hanko: { name: "Hanko", tier: "rare", fill: "#F5EFE6", glow: "#F2B8A0", aura: "#8E2A16", seal: { char: "道", bg: "#D9583A", color: "#F6EFE4" }, tap: "stamp" },
 
-  monarch: { name: "Shadow Monarch", tier: "legendary", fill: YAMABUKI, plate: { kind: "black", color: YAMABUKI }, sink: true, tap: "rise" },
-  sovereign: { name: "Sovereign", tier: "legendary", stops: GOLD, shadow: { color: "#3E2A0C", x: 0, y: 0.05 }, rules: { color: "#D9B45E" }, sheen: { every: 5200 }, tap: "gild" },
-  thunder: { name: "Thunder", tier: "legendary", fill: "#F3F6FC", shadow: { color: "#4F7FD9", x: 0, y: 0.09 }, crackle: true, tap: "bolt" },
+  monarch: { name: "Shadow Monarch", tier: "legendary", bands: ["#F5EEFF", "#DCC6FF", "#B488FF", "#9563F5", "#7E4AEC"], glow: "#B48CFF", aura: "#4A12A8", pulse: true,
+    particles: { kind: "smoke", color: "#8A4DFF" }, tap: "rise", burst: { kind: "smoke", color: "#A672FF", ring: "#8B55F0" } },
+  sovereign: { name: "Sovereign", tier: "legendary", stops: GOLD, glow: "#FFE08A", aura: "#A57414", shimmer: { every: 3600 }, rules: { color: "#E9C46A" },
+    particles: { kind: "motes", color: "#FFE9A8" }, tap: "gild", burst: { kind: "motes", color: "#FFF1B8", ring: "#F5D57A" } },
+  thunder: { name: "Thunder", tier: "legendary", bands: ["#FFFFFF", "#E6F5FF", "#A8D8FF", "#5AA8FF", "#3A78E6"], glow: "#9FD8FF", aura: "#2459E0", flicker: "storm",
+    tap: "bolt", burst: { kind: "motes", color: "#E2F4FF", ring: "#9FD8FF" } },
+  aura: { name: "Aura", tier: "legendary", tint: "stat", pulse: true, grows: true, particles: { kind: "motes" }, tap: "burst", burst: { kind: "motes", ring: true } },
 };
 
 export const NAME_IDS = Object.keys(NAME_STYLES);
-// What the shop sells: everything but the retired ones (unless you own one).
+// What the shop sells (all of them; kept as a function so a style can be retired later without breaking owners).
 export const shopNames = (owned = []) => NAME_IDS.filter((id) => !NAME_STYLES[id].retired || owned.includes(id));
 export const nameStyleOf = (id) => NAME_STYLES[id] ?? NAME_STYLES.none;
 export const namePrice = (id) => (id === "none" || !NAME_STYLES[id] ? 0 : NAME_PRICES[NAME_STYLES[id].tier] ?? NAME_PRICES.common);
-// Moves at all (the rare and legendary ones): only these get a motion and a tap.
-export const nameMoves = (id) => {
-  const s = NAME_STYLES[id];
-  return !!(s && (s.typeIn || s.misprint || s.sheen || s.slip || s.sink || s.crackle || s.particles || s.seal || s.tap));
-};
+// Glows at all (everything but Plain): these react to a press.
+export const nameGlows = (id) => !!NAME_STYLES[id] && id !== "none";
+// Moves by itself (rare and legendary).
+export const nameMoves = (id) => !!NAME_STYLES[id] && NAME_STYLES[id].tier !== "common";
 
-// Hard-edged bands: the colour of each of n slices (top → bottom) from stops [[from, colour], …].
-export function stepSlices(stops, n = 12) {
-  if (!Array.isArray(stops) || !stops.length) return [];
-  return Array.from({ length: n }, (_, i) => {
-    const p = (i + 0.5) / n;
-    let c = stops[0][1];
-    for (const [at, col] of stops) if (at <= p) c = col;
-    return c;
-  });
+// A style with its colours filled in: Neon takes the colour you picked, Aura the colour of your strongest attribute.
+export function styleFor(id, tint) {
+  const s = nameStyleOf(id);
+  if (!s.tint) return s;
+  const set = s.tint === "neon" ? NEON_COLORS[tint] ?? NEON_COLORS.pink : STAT_AURA[tint] ?? STAT_AURA.INT;
+  const [fill, glow, aura] = set;
+  return { ...s, fill, glow, aura, particles: s.particles ? { ...s.particles, color: glow } : undefined, burst: s.burst ? { ...s.burst, color: fill, ring: glow } : undefined };
 }
-// The same stops as crisp bands: [{ from, to, color }] (0–1, top → bottom), touching bands of one colour merged.
+// Your strongest attribute (for Aura), from the attribute EXP.
+export function topStat(statXp) {
+  let best = "INT";
+  let max = -1;
+  for (const k of Object.keys(STAT_AURA)) { const v = Number(statXp?.[k] ?? 0); if (v > max) { max = v; best = k; } }
+  return best;
+}
+// A player's name colour for their card: the Neon colour they picked, or their strongest attribute for Aura.
+export function tintOf(player) {
+  const s = NAME_STYLES[player?.nameEffect];
+  if (s?.tint === "neon") return NEON_COLORS[player?.nameColor] ? player.nameColor : "pink";
+  if (s?.tint === "stat") return topStat(player?.statXp);
+  return null;
+}
+
+// How strong your name glows: brighter with today's main quests (done / of), a wider aura with your streak
+// (3, 7, 14, 30 days), and it blazes once every main quest is done. Level 1–6 for the System readout.
+export const AURA_STREAKS = [3, 7, 14, 30];
+export function auraPower({ done = 0, of = 0, streak = 0 } = {}) {
+  const today = of > 0 ? Math.max(0, Math.min(1, done / of)) : 0;
+  const tier = AURA_STREAKS.filter((n) => streak >= n).length;
+  const cleared = of > 0 && done >= of;
+  return { done, of, streak, today, tier, cleared, level: 1 + tier + (cleared ? 1 : 0), glow: 0.45 + 0.55 * today, size: 1 + tier * 0.16, nextStreak: AURA_STREAKS[tier] ?? null };
+}
+// The look in lists and shop chips (no player behind it): a good steady glow.
+export const PREVIEW_POWER = { today: 0.8, tier: 1, cleared: false, level: 2, glow: 0.92, size: 1.1, nextStreak: 7 };
+export const FULL_POWER = auraPower({ done: 3, of: 3, streak: 30 });
+
+// Hard-edged bands from stops: [{ from, to, color }] (0–1, top → bottom), touching bands of one colour merged.
 export function stopBands(stops) {
   if (!Array.isArray(stops) || !stops.length) return [];
   const out = [];
@@ -90,7 +140,17 @@ export function stopBands(stops) {
   });
   return out;
 }
-// Smooth bands (kept for anything that wants a soft gradient).
+// Hard bands as n slice colours (top → bottom).
+export function stepSlices(stops, n = 12) {
+  if (!Array.isArray(stops) || !stops.length) return [];
+  return Array.from({ length: n }, (_, i) => {
+    const p = (i + 0.5) / n;
+    let c = stops[0][1];
+    for (const [at, col] of stops) if (at <= p) c = col;
+    return c;
+  });
+}
+// Smooth bands: the colour of each of n slices (more slices than colours = smoother).
 export function bandSlices(bands, n = 8) {
   if (!Array.isArray(bands) || !bands.length) return [];
   if (bands.length === 1) return [bands[0]];

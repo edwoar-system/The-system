@@ -326,7 +326,7 @@ export default function Shop({ user, player, onClose }) {
                 onPick={(id, owned) => { stopTry(); run(() => buySkin(user.uid, id, fill(t.shop.skinLog, { name: SKINS[id].name })), owned ? t.shop.skinOn : fill(t.shop.skinBought, { name: SKINS[id].name })); }} />
 
               <NameShop player={player} coins={coins} busy={busy}
-                onPick={(id, owned) => run(() => buyEffect(user.uid, id, fill(t.shop.effectLog, { name: NAME_EFFECTS[id].name })), owned ? t.shop.effectOn : fill(t.shop.effectBought, { name: NAME_EFFECTS[id].name }))} />
+                onPick={(id, owned, extra) => run(() => buyEffect(user.uid, id, fill(t.shop.effectLog, { name: NAME_EFFECTS[id].name }), extra), owned ? t.shop.effectOn : fill(t.shop.effectBought, { name: NAME_EFFECTS[id].name }))} />
             </>
           ) : null}
 

@@ -21,6 +21,7 @@ import QuotePage from "./QuotePage";
 import StatInfo from "./StatInfo";
 import Shop from "./Shop";
 import NameText from "./NameText";
+import { auraPower, tintOf } from "../game/nameStyles";
 import { shownTitle } from "../game/titles";
 import { TitlesSheet } from "./Titles";
 import { FeedbackButton } from "./Feedback";
@@ -207,7 +208,9 @@ export default function Status({ user, player, error, onOpenQuests, onOpenSettin
 
       <View style={{ alignItems: "center", gap: 2, marginTop: 10 }}>
         <Label>{t.status.player}</Label>
-        <NameText effect={player.nameEffect} live style={{ fontFamily: font.displayHeavy, fontSize: 32, letterSpacing: 3, color: color.hi }}>
+        {/* Your name glows brighter with today's main quests and wider with your streak; hold it to see your aura. */}
+        <NameText effect={player.nameEffect} tint={tintOf(player)} power={auraPower({ done: mainsDone, of: day.mains.length, streak: currentStreak(player) })} live
+          style={{ fontFamily: font.displayHeavy, fontSize: 32, letterSpacing: 3, color: color.hi }}>
           {(player.name || t.home.defaultName).toUpperCase()}
         </NameText>
         {/* Your title (tap to pick another or see how to earn the rest). */}

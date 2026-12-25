@@ -9,6 +9,7 @@ import { DIFF_FACTOR, MAX_PUSHUPS, RANK_FACTOR, RUN_KM, difficultyOf, nice } fro
 import { skillById } from "./guild";
 import { TROLL_TITLES, shownTitle } from "./titles";
 import { interestSkills } from "./profile";
+import { tintOf } from "./nameStyles";
 
 export const PRIVACY_KEYS = ["stats", "skills", "streak", "today", "honesty"];
 export const PRIVACY_DEFAULTS = { stats: true, skills: true, streak: true, today: true, honesty: false };
@@ -40,6 +41,7 @@ export function publicCard(player, { streak = 0, mainsDone = 0, mainsOf = 0, cod
     shown: p,
     title: shownTitle(player)?.name ?? null,
     nameEffect: player?.nameEffect && player.nameEffect !== "none" ? player.nameEffect : null,
+    nameColor: tintOf(player),
   };
   if (p.stats) card.stats = Object.fromEntries(STATS.map((s) => [s, statValue(player?.statXp?.[s] ?? 0)]));
   if (p.skills) {
