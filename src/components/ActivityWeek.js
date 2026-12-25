@@ -59,7 +59,7 @@ export default function ActivityWeek({ user, player }) {
       <Pressable accessibilityRole="button" onPress={() => setEdit(true)}>
         <Frame kind="quiet" cut={10} contentStyle={{ padding: 12, gap: 8 }}>
           <Label tone={color.hi}>{t.activity.title}</Label>
-          {rows.map(([a, s]) => (
+          {rows.map(([a, s], idx) => (
             <View key={a} style={{ gap: 4 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <Text style={{ flex: 1, fontFamily: font.bodyBold, fontSize: 14, color: s.done >= s.target ? color.accent : "#FFFFFF" }}>
@@ -73,7 +73,7 @@ export default function ActivityWeek({ user, player }) {
                 </View>
               </View>
               {s.done >= s.target ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.accent }}>{t.activity.made}</Text>
-                : s.behind ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, color: color.gold }}>{fill(t.activity.behind, { n: s.need, left: s.left })}</Text> : null}
+                : s.behind && rows.findIndex(([, x]) => x.behind && x.done < x.target) === idx ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, color: color.gold }}>{fill(t.activity.behind, { n: s.need, left: s.left })}</Text> : null}
             </View>
           ))}
         </Frame>

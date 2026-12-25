@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { SITUATIONS } from "../game/situation";
 import { askLocation, chooseSituation, refreshSituation, setLocationOn } from "../lib/location";
+import { doc, setDoc } from "firebase/firestore";
+import { db } from "../lib/firebase";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 
@@ -22,11 +24,17 @@ export default function SituationLine({ user, player, situation, weather }) {
   }
 
   if (!player.locationOn) {
+    if (player.locationAsk === "no") return null;
     return (
       <View style={{ alignItems: "center", marginTop: 8, paddingHorizontal: 18, gap: 4 }}>
-        <Pressable accessibilityRole="button" onPress={turnOn} hitSlop={6}>
-          <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.accent, textAlign: "center" }}>{t.fit.turnOn}</Text>
-        </Pressable>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+          <Pressable accessibilityRole="button" onPress={turnOn} hitSlop={6}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.accent, textAlign: "center" }}>{t.fit.turnOn}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setDoc(doc(db, "players", user.uid), { locationAsk: "no" }, { merge: true }).catch(() => {})} hitSlop={8}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{t.fit.locationLater}</Text>
+          </Pressable>
+        </View>
         {msg ? <Text style={{ fontFamily: font.body, fontSize: 12, color: "#F6B45A", textAlign: "center" }}>{msg}</Text> : null}
       </View>
     );

@@ -153,7 +153,7 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const [cantOpen, setCantOpen] = useState(false);
+  const [changeOpen, setChangeOpen] = useState(false);
   const [varShift, setVarShift] = useState(0);
   const [guideOpen, setGuideOpen] = useState(false);
 
@@ -230,6 +230,18 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
       setBusy(false);
     }
   }
+
+  // "Not for me: stop giving me X" (open mains: inside the Change panel).
+  const notForMe = canDrop ? (
+    <Pressable accessibilityRole="button" disabled={busy} onPress={async () => {
+      setBusy(true);
+      try { await dropSkill(user.uid, questId); tapFeel(); onClose(); }
+      catch { setError(t.quests.error); }
+      finally { setBusy(false); }
+    }} style={{ minHeight: 40, alignItems: "center", justifyContent: "center" }}>
+      <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{fill(t.sheet.notForMe, { skill: skillName })}</Text>
+    </Pressable>
+  ) : null;
 
   return (
     <Modal transparent animationType="slide" visible onRequestClose={onClose}><KeyboardFit>
@@ -431,16 +443,7 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
             {/* How was it? The System adjusts this skill's quests (game/adapt.js). */}
             {done && q.skill && !q.did && !q.trial && !q.planned && !q.challenge && !q.rehab ? <FeelRow user={user} player={player} skill={q.skill} /> : null}
             {!done && q.adapted ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted, textAlign: "center" }}>{fill(q.adapted < 1 ? t.adapt.shorter : t.adapt.longer, { base: q.baseMinutes, min: q.minutes })}</Text> : null}
-            {canDrop ? (
-              <Pressable accessibilityRole="button" disabled={busy} onPress={async () => {
-                setBusy(true);
-                try { await dropSkill(user.uid, questId); tapFeel(); onClose(); }
-                catch { setError(t.quests.error); }
-                finally { setBusy(false); }
-              }} style={{ minHeight: 40, alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{fill(t.sheet.notForMe, { skill: skillName })}</Text>
-              </Pressable>
-            ) : null}
+            {canDrop && !(slot === "main" && !done) ? notForMe : null}
             {done && undoState(player, questId).ok ? (
               <Pressable accessibilityRole="button" disabled={busy} onPress={async () => {
                 setBusy(true);
@@ -458,38 +461,43 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
             ) : (
               <SysButton label={q.trial ? t.sheet.completeTrial : nParts > 1 ? t.sheet.completeAll : t.sheet.complete} onPress={complete} disabled={busy} />
             )}
-            {/* Something else planned today, or a hard session you did that stands in for this main. */}
-            {slot === "main" && !done ? <PlanInstead user={user} player={player} day={day} questId={questId} onClose={onClose} onResult={onResult} /> : null}
-            {/* Can't today (not home, already done, not possible): a free swap for one that fits, 3 a day. */}
-            {slot === "main" && !done && !isHard(player) && !questId.startsWith("pl:") ? (
-              cantOpen ? (
-                <View style={{ gap: 6, padding: 10, borderWidth: 1, borderColor: color.line }}>
-                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.text }}>{fill(t.sheet.cantWhy, { n: Math.max(0, FREE_FIT_SWAPS - (day?.fitSwaps ?? 0)) })}</Text>
-                  {["away", "done", "other"].map((k) => (
-                    <Pressable key={k} accessibilityRole="button" disabled={busy || (day?.fitSwaps ?? 0) >= FREE_FIT_SWAPS} onPress={async () => {
-                      setBusy(true); setError(null);
-                      try { await swapToFit(user.uid, questId, k === "away" ? "out" : null); tapFeel(); onClose(); }
-                      catch (e) { setError(e.message === "no-free" ? t.sheet.cantNoFree : e.message === "no-other" ? t.sheet.swapNone : t.quests.error); }
-                      finally { setBusy(false); }
-                    }} style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.24)" }}>
-                      <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{t.sheet.cant[k]}</Text>
-                    </Pressable>
-                  ))}
+            {/* KISS: every way out of an open main quest behind one link: swap it, can't today (free, fits where you
+                are), something else planned / a hard session stands in, or stop getting this skill. */}
+            {slot === "main" && !done ? (
+              changeOpen ? (
+                <View style={{ gap: 6, padding: 12, borderWidth: 1, borderColor: color.line }}>
+                  <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 1.5, color: color.hi }}>{t.sheet.changeTitle}</Text>
+                  {isHard(player) ? (
+                    <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.hard.noSwap}</Text>
+                  ) : !questId.startsWith("pl:") ? (
+                    <>
+                      <Pressable accessibilityRole="button" disabled={busy} onPress={swap} style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.24)" }}>
+                        <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{swapCost ? fill(t.sheet.swapCost, { n: swapCost }) : t.sheet.swapFree}</Text>
+                      </Pressable>
+                      <Text style={{ marginTop: 6, fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{fill(t.sheet.cantWhy, { n: Math.max(0, FREE_FIT_SWAPS - (day?.fitSwaps ?? 0)) })}</Text>
+                      {["away", "done", "other"].map((k) => (
+                        <Pressable key={k} accessibilityRole="button" disabled={busy || (day?.fitSwaps ?? 0) >= FREE_FIT_SWAPS} onPress={async () => {
+                          setBusy(true); setError(null);
+                          try { await swapToFit(user.uid, questId, k === "away" ? "out" : null); tapFeel(); onClose(); }
+                          catch (e) { setError(e.message === "no-free" ? t.sheet.cantNoFree : e.message === "no-other" ? t.sheet.swapNone : t.quests.error); }
+                          finally { setBusy(false); }
+                        }} style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.24)", opacity: (day?.fitSwaps ?? 0) >= FREE_FIT_SWAPS ? 0.5 : 1 }}>
+                          <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{t.sheet.cant[k]}</Text>
+                        </Pressable>
+                      ))}
+                    </>
+                  ) : null}
+                  <PlanInstead user={user} player={player} day={day} questId={questId} onClose={onClose} onResult={onResult} />
+                  {notForMe}
+                  <Pressable accessibilityRole="button" onPress={() => setChangeOpen(false)} style={{ minHeight: 40, alignItems: "center", justifyContent: "center" }}>
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{t.sheet.changeClose}</Text>
+                  </Pressable>
                 </View>
               ) : (
-                <Pressable accessibilityRole="button" onPress={() => setCantOpen(true)} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
-                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.sheet.cantOpen}</Text>
+                <Pressable accessibilityRole="button" onPress={() => { tapFeel(); setChangeOpen(true); }} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.sheet.changeOpen}</Text>
                 </Pressable>
               )
-            ) : null}
-            {slot === "main" && !done && questId.startsWith("pl:") ? null : slot === "main" && !done && isHard(player) ? (
-              <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted, textAlign: "center" }}>{t.hard.noSwap}</Text>
-            ) : slot === "main" && !done ? (
-              <Pressable accessibilityRole="button" disabled={busy} onPress={swap} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.muted }}>
-                  {swapCost ? fill(t.sheet.swapCost, { n: swapCost }) : t.sheet.swapFree}
-                </Text>
-              </Pressable>
             ) : null}
           </ScrollView>
         </View>

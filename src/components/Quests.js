@@ -638,7 +638,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
                 </Pressable>
               </View>
             </View>
-          ) : mainsDone < day.mains.length ? (
+          ) : mainsDone < day.mains.length && (penaltyOn(player, day.date) || day.extraMin) ? (
+            // KISS: the deadline only matters when something happens at it (the Penalty Zone is on).
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: color.line }}>
               <Text style={{ flex: 1, fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>
                 {fill(day.extraMin ? t.board.endsExtra : t.board.ends, { time: hhmm(endH), n: day.extraMin ?? 0 })}
