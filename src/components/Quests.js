@@ -33,7 +33,6 @@ import { SpreadCard, SpreadSheet } from "./Spread";
 import DidIt from "./DidIt";
 import Weather, { WeatherIcon } from "./Weather";
 import Evening from "./Evening";
-import { PrioCard } from "./Priorities";
 import DayReview from "./DayReview";
 import { TaperCard } from "./Taper";
 import { exProgress, partProgress } from "../game/dayCheck";
@@ -44,8 +43,7 @@ import Hud from "./Hud";
 import { questPlace } from "../game/courses";
 import { needsWelcome } from "./Welcome";
 import FirstQuests from "./FirstQuests";
-import Todos from "./Todos";
-import TodayGoals from "./TodayGoals";
+import YourList from "./YourList";
 import { DuelNotice } from "./Duels";
 import ActivityWeek from "./ActivityWeek";
 import PhiloMorning from "./PhiloMorning";
@@ -55,7 +53,7 @@ import { AwayCard, AwaySheet } from "./Away";
 import { InjuryCard } from "./Injury";
 import { BoardWhy, ChallengeCard } from "./Challenges";
 import { partMinutes, partsOf } from "../game/boardRules";
-import WeekCard, { SidePicker } from "./Week";
+import { SidePicker } from "./Week";
 import { needsFirst } from "../game/firstQuests";
 import NewThing from "./NewThing";
 import { shows } from "../game/reveal";
@@ -549,17 +547,6 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         <Glow height={440} at={0.26} />
 
         <Hud user={user} player={player} />
-        {sh("weather") ? (
-          <>
-            <SituationLine user={user} player={player} situation={sit} weather={weather} />
-            <Pressable accessibilityRole="button" accessibilityLabel={t.weatherPage.open} onPress={() => setWeatherOpen(true)} hitSlop={6}
-              style={{ alignSelf: "center", minHeight: 36, flexDirection: "row", alignItems: "center", gap: 6 }}>
-              {weather ? <WeatherIcon code={weather.code} size={18} /> : null}
-              <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.accent }}>{weather ? fill(t.weatherPage.chip, { temp: Math.round(weather.temp) }) : t.weatherPage.open}</Text>
-            </Pressable>
-          </>
-        ) : null}
-        {!needsFirst(player) && sh("bestself") ? <BestSelf user={user} player={player} onLog={() => setDidOpen(true)} style={{ marginTop: 8, marginHorizontal: 18 }} /> : null}
 
         {/* Last night's "one thing for tomorrow". */}
         {tomorrowNote(player, nowD) ? (
@@ -573,47 +560,6 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         ) : null}
         {/* Grows with you: something new came today, said once (Got it / Not for me). */}
         <NewThing user={user} player={player} date={day.date} style={{ marginTop: 10, marginHorizontal: 14 }} />
-
-        {/* Spread it out: today's loose plan (rounds every ~45 min, blocks in between), when you made one. */}
-        <View style={{ marginTop: 10, marginHorizontal: 14 }}><SpreadCard user={user} player={player} onToast={showToast} /></View>
-        {/* The commute tap and the come-back ask (game/nudges.js). */}
-        {sh("nudges") ? <View style={{ marginTop: 10, marginHorizontal: 14 }}><Nudges user={user} player={player} onToast={showToast} /></View> : null}
-        {/* Under "what now": what matters most right now (first three), and slowly stop (today's limits, one tap). */}
-        <PrioCard user={user} player={player} style={{ marginTop: 10, marginHorizontal: 14 }} />
-        <TaperCard user={user} player={player} style={{ marginTop: 8, marginHorizontal: 14 }} />
-
-        <View style={{ marginHorizontal: 14, marginTop: 10, gap: 8 }}><DuelNotice user={user} player={player} /><SickCard user={user} player={player} /><AwayCard user={user} player={player} /><InjuryCard user={user} player={player} /><ChallengeCard user={user} player={player} /><PhiloMorning user={user} player={player} /><MorningCourse user={user} player={player} />{sh("week") ? <ActivityWeek user={user} player={player} /> : null}</View>
-        {sh("goals") ? <TodayGoals user={user} day={day} /> : null}
-        {day.checkin?.plan && !(day.goals ?? []).length ? (
-          <Text style={{ marginTop: 10, marginHorizontal: 18, fontFamily: font.bodyMedium, fontSize: 13, color: color.text }}>
-            <Text style={{ fontFamily: font.bold, fontSize: 10, letterSpacing: 2, color: color.accent }}>{`${t.morning.planLabel}  `}</Text>{day.checkin.plan}
-          </Text>
-        ) : null}
-        {/* Your morning (Settings → Morning), as much as the check-in said there's time for. */}
-        {/* The morning routine only in the morning (until 14:00): it makes no sense at night. */}
-        {sh("routine") && !day.start.done && nowD.getHours() < 14 && (morningNow.items.length || morningNow.challenge) ? checklist("start", morningNow.items, day.startTicks) : null}
-        {sh("routine") && day.start.done && morningNow.challenge && !day.challengeDone && nowD.getHours() < 13 ? checklist("start", [], day.startTicks) : null}
-
-        {/* Your own reminders for today (Settings), to tick off. */}
-        {todaysReminders.length ? (
-          <Frame kind="quiet" style={{ marginTop: 14, marginHorizontal: 14 }} cut={10} contentStyle={{ paddingVertical: 10, paddingHorizontal: 16, gap: 4 }}>
-            <Label tone={color.accent}>{t.reminders.board}</Label>
-            {todaysReminders.map((r) => {
-              const on = reminderDone(player, r.id);
-              const due = !on && minutesOf(r.time) <= nowD.getHours() * 60 + nowD.getMinutes();
-              return (
-                <View key={r.id} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 }}>
-                  <Text style={{ width: 48, fontFamily: font.num, fontSize: 15, color: due ? "#F6B45A" : on ? color.muted : color.accent }}>{r.time}</Text>
-                  <Text style={{ flex: 1, fontFamily: font.bodyMedium, fontSize: 15, color: on ? color.muted : color.text, textDecorationLine: on ? "line-through" : "none" }}>{r.text}</Text>
-                  <HexCheck size={30} done={on} disabled={on} onPress={() => { tapFeel(); tickReminder(user.uid, player, r.id).catch(() => showToast({ error: true })); }}
-                    label={fill(on ? t.board.isDone : t.board.markDone, { title: r.text })} />
-                </View>
-              );
-            })}
-          </Frame>
-        ) : null}
-        {sh("evening") && bedtime && !day.end?.done ? checklist("end", END_PARTS, day.endTicks) : null}
-
 
         <Frame kind="hero" cut={16} style={{ marginTop: 14, marginHorizontal: 14 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "rgba(159,203,255,0.18)" }}>
@@ -743,19 +689,66 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
           )}
         </Frame>
 
+        {/* Extra quests you asked for (Request a quest): quests too, so right under the main ones. */}
+        {day.guild.length ? <View style={{ marginTop: 12, marginHorizontal: 14 }}>{questList(t.board.guildQuests, day.guild, "guild", t.board.guildHint)}</View> : null}
+        {/* What's different today (sick, away, injured, a duel, a challenge): right under the main quests it changes. */}
+        <View style={{ marginHorizontal: 14, marginTop: 10, gap: 8 }}><DuelNotice user={user} player={player} /><SickCard user={user} player={player} /><AwayCard user={user} player={player} /><InjuryCard user={user} player={player} /><ChallengeCard user={user} player={player} /></View>
+        {/* Your morning (Settings → Morning), as much as the check-in said there's time for. */}
+        {/* The morning routine only in the morning (until 14:00): it makes no sense at night. */}
+        {sh("routine") && !day.start.done && nowD.getHours() < 14 && (morningNow.items.length || morningNow.challenge) ? checklist("start", morningNow.items, day.startTicks) : null}
+        {sh("routine") && day.start.done && morningNow.challenge && !day.challengeDone && nowD.getHours() < 13 ? checklist("start", [], day.startTicks) : null}
+
+        {/* Your own reminders for today (Settings), to tick off. */}
+        {todaysReminders.length ? (
+          <Frame kind="quiet" style={{ marginTop: 14, marginHorizontal: 14 }} cut={10} contentStyle={{ paddingVertical: 10, paddingHorizontal: 16, gap: 4 }}>
+            <Label tone={color.accent}>{t.reminders.board}</Label>
+            {todaysReminders.map((r) => {
+              const on = reminderDone(player, r.id);
+              const due = !on && minutesOf(r.time) <= nowD.getHours() * 60 + nowD.getMinutes();
+              return (
+                <View key={r.id} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 }}>
+                  <Text style={{ width: 48, fontFamily: font.num, fontSize: 15, color: due ? "#F6B45A" : on ? color.muted : color.accent }}>{r.time}</Text>
+                  <Text style={{ flex: 1, fontFamily: font.bodyMedium, fontSize: 15, color: on ? color.muted : color.text, textDecorationLine: on ? "line-through" : "none" }}>{r.text}</Text>
+                  <HexCheck size={30} done={on} disabled={on} onPress={() => { tapFeel(); tickReminder(user.uid, player, r.id).catch(() => showToast({ error: true })); }}
+                    label={fill(on ? t.board.isDone : t.board.markDone, { title: r.text })} />
+                </View>
+              );
+            })}
+          </Frame>
+        ) : null}
+        {sh("evening") && bedtime && !day.end?.done ? checklist("end", END_PARTS, day.endTicks) : null}
+        {day.checkin?.plan && !(day.goals ?? []).length ? (
+          <Text style={{ marginTop: 10, marginHorizontal: 18, fontFamily: font.bodyMedium, fontSize: 13, color: color.text }}>
+            <Text style={{ fontFamily: font.bold, fontSize: 10, letterSpacing: 2, color: color.accent }}>{`${t.morning.planLabel}  `}</Text>{day.checkin.plan}
+          </Text>
+        ) : null}
+        {/* KISS: one list (today / this week / big goals) instead of priorities, goals, to-dos and week plans. */}
+        <YourList user={user} player={player} day={day} sh={sh} style={{ marginTop: 14, marginHorizontal: 14 }} />
         {/* The evening journal and the day review come after the main quests, so they never push the board down. */}
         {sh("evening") && (bedtime || nowD.getHours() >= JOURNAL_FROM_HOUR) && !journaledToday(day) ? (
           <Evening user={user} done={eveningDone(player, day)} style={{ marginTop: 14, marginHorizontal: 14 }} />
         ) : null}
         {/* The day review: the whole day, a grade and a reward (from 19:00 or after the journal). */}
         {sh("review") ? <DayReview user={user} player={player} day={day} now={nowD} style={{ marginTop: 14, marginHorizontal: 14 }} /> : null}
+        {/* Extras for later in the screen: today's loose plan, small asks, slowly stop, the morning cards, active days. */}
+        <View style={{ marginTop: 10, marginHorizontal: 14 }}><SpreadCard user={user} player={player} onToast={showToast} /></View>
+        {sh("nudges") ? <View style={{ marginTop: 10, marginHorizontal: 14 }}><Nudges user={user} player={player} onToast={showToast} /></View> : null}
+        <TaperCard user={user} player={player} style={{ marginTop: 8, marginHorizontal: 14 }} />
+        <View style={{ marginHorizontal: 14, marginTop: 10, gap: 8 }}><PhiloMorning user={user} player={player} /><MorningCourse user={user} player={player} />{sh("week") ? <ActivityWeek user={user} player={player} /> : null}</View>
+        {/* Where you are, the weather and the best-version question: useful, not urgent, so lower down. */}
+        <View style={{ marginTop: 12 }} />
+        {sh("weather") ? (
+          <>
+            <SituationLine user={user} player={player} situation={sit} weather={weather} />
+            <Pressable accessibilityRole="button" accessibilityLabel={t.weatherPage.open} onPress={() => setWeatherOpen(true)} hitSlop={6}
+              style={{ alignSelf: "center", minHeight: 36, flexDirection: "row", alignItems: "center", gap: 6 }}>
+              {weather ? <WeatherIcon code={weather.code} size={18} /> : null}
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.accent }}>{weather ? fill(t.weatherPage.chip, { temp: Math.round(weather.temp) }) : t.weatherPage.open}</Text>
+            </Pressable>
+          </>
+        ) : null}
+        {!needsFirst(player) && sh("bestself") ? <BestSelf user={user} player={player} onLog={() => setDidOpen(true)} style={{ marginTop: 8, marginHorizontal: 18 }} /> : null}
         <View style={{ marginTop: 18, marginHorizontal: 14, gap: 12 }}>
-          {/* Your own to-dos: one line to add, rolls over until done. */}
-          {sh("todos") ? <Todos user={user} player={player} /> : null}
-          {/* This week: plans without a fixed time ("climb once"), optionally on a day. */}
-          {sh("week") ? <WeekCard user={user} player={player} /> : null}
-          {/* Guild quests you took sit right under your goals, not at the bottom. */}
-          {day.guild.length ? questList(t.board.guildQuests, day.guild, "guild", t.board.guildHint) : null}
           {/* Program sessions: extra side quests from the programs you follow (they don't count for the streak). */}
           {programList.length && !simple && sh("programs") ? questList(t.board.programQuests, programList, "program", t.board.programHint) : null}
           {trials.length && !simple && sh("programs") ? (

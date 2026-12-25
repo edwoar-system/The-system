@@ -462,6 +462,13 @@ export function waysOf(quote) {
   return out;
 }
 
+// KISS (Dec 25): the unlock screen shows the best ways first (waysOf's order: free now, the quest gift, earn it,
+// read first, a friend, paying last) and folds the rest under "More ways". Three or fewer: nothing folds.
+export function splitWays(ways, show = 3) {
+  const list = ways ?? [];
+  return list.length <= show ? { top: list, more: [] } : { top: list.slice(0, show), more: list.slice(show) };
+}
+
 // In Hard mode limits only get stricter: a dearer price, fewer unlocks, shorter unlocks, surcharges kept.
 export function limitsLooser(old = {}, next = {}) {
   const o = { ...DEFAULT_LIMITS, ...old };

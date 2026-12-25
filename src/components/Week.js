@@ -155,7 +155,7 @@ function TextLink({ label, onPress, tone }) {
   );
 }
 
-export default function WeekCard({ user, player }) {
+export default function WeekCard({ user, player, bare = false }) {
   const { color, font } = useTheme();
   const [adding, setAdding] = useState(false);
   const items = weekItems(player);
@@ -168,11 +168,12 @@ export default function WeekCard({ user, player }) {
     doneFeel();
     showSystem({ title: fill(t.week.ticked, { name: nameOf(x) }), lines: [fill(t.week.tickedLine, { n: r.n, of: r.of, c: r.coins })], tone: "buff" });
   }).catch(() => {});
+  const Wrap = bare ? View : Frame;
   return (
-    <Frame kind="quiet" cut={12} contentStyle={{ paddingVertical: 4 }}>
+    <Wrap {...(bare ? { style: { paddingVertical: 4 } } : { kind: "quiet", cut: 12, contentStyle: { paddingVertical: 4 } })}>
       <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingTop: 10, paddingBottom: 4, gap: 10 }}>
         <View style={{ flex: 1, gap: 2 }}>
-          <Label tone={color.hi}>{t.week.title}</Label>
+          {bare ? null : <Label tone={color.hi}>{t.week.title}</Label>}
           {!items.length ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.week.empty}</Text> : null}
         </View>
         <TextLink label={t.week.addShort} onPress={() => setAdding(true)} />
@@ -206,6 +207,6 @@ export default function WeekCard({ user, player }) {
         );
       })}
       {adding ? <AddWeek user={user} onClose={() => setAdding(false)} /> : null}
-    </Frame>
+    </Wrap>
   );
 }

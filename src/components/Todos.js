@@ -11,7 +11,7 @@ import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
-export default function Todos({ user, player }) {
+export default function Todos({ user, player, bare = false }) {
   const { color, font } = useTheme();
   const [text, setText] = useState("");
   const [tomorrow, setTomorrow] = useState(false);
@@ -28,12 +28,15 @@ export default function Todos({ user, player }) {
     addTodo(user.uid, v, tomorrow ? todayKey(new Date(Date.now() + 86400000)) : today).catch(() => {});
   }
 
+  const Wrap = bare ? View : Frame;
   return (
-    <Frame kind="quiet" cut={12} contentStyle={{ paddingVertical: 4 }}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingHorizontal: 14, paddingTop: 10, paddingBottom: 6 }}>
-        <Label tone={color.hi}>{t.todos.title}</Label>
-        <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{left ? fill(t.todos.pays, { c: TODO_COINS, n: left }) : t.todos.paysDone}</Text>
-      </View>
+    <Wrap {...(bare ? {} : { kind: "quiet", cut: 12, contentStyle: { paddingVertical: 4 } })}>
+      {bare ? null : (
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingHorizontal: 14, paddingTop: 10, paddingBottom: 6 }}>
+          <Label tone={color.hi}>{t.todos.title}</Label>
+          <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{left ? fill(t.todos.pays, { c: TODO_COINS, n: left }) : t.todos.paysDone}</Text>
+        </View>
+      )}
       {list.map((x) => (
         <View key={x.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 50, paddingLeft: 14, paddingRight: 8, borderTopWidth: 1, borderTopColor: color.line }}>
           <Pressable accessibilityRole="button" accessibilityLabel={fill(t.todos.remove, { title: x.title })} onLongPress={() => removeTodo(user.uid, x.id).catch(() => {})} style={{ flex: 1, gap: 1 }}>
@@ -58,6 +61,7 @@ export default function Todos({ user, player }) {
         </Pressable>
       </View>
       {later.length ? <Text style={{ paddingHorizontal: 14, paddingBottom: 10, fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.todos.later, { n: later.length })}</Text> : null}
-    </Frame>
+      {bare ? <Text style={{ paddingHorizontal: 14, paddingBottom: 10, fontFamily: font.body, fontSize: 12, color: color.muted }}>{left ? fill(t.todos.pays, { c: TODO_COINS, n: left }) : t.todos.paysDone}</Text> : null}
+    </Wrap>
   );
 }

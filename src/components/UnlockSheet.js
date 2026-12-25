@@ -15,7 +15,7 @@ import { Coins, Frame, Glow, Label, SysButton } from "./sys";
 import { cameraCounts } from "../lib/repCamera";
 import { spendPass, unlockCtx, unlockFor } from "../lib/blocking";
 import { completeQuest } from "../lib/day";
-import { DEFAULT_LIMITS, UNLOCK_STEPS, blockedNow, howMax, makePlan, unlockActive, unlockPrice, unlockQuote, waysOf } from "../game/blocking";
+import { DEFAULT_LIMITS, UNLOCK_STEPS, blockedNow, howMax, makePlan, splitWays, unlockActive, unlockPrice, unlockQuote, waysOf } from "../game/blocking";
 import { allowOf, earnChoices, earnTarget, ruleAllow, usageOf } from "../game/allowance";
 import { activeInjuries } from "../game/injury";
 import { PASS_DAYS, PASS_MIN, passState } from "../game/pass";
@@ -64,6 +64,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   const [seal, setSeal] = useState(null); // { how, minutes, cost, proof }
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const granted = useRef(false);
 
   const b = player?.blocking ?? {};
@@ -74,9 +75,12 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   const ctx = unlockCtx(player, user.uid);
   const quote = blocked ? unlockQuote(plan, b, now, date, player?.profile, pick, ctx) : null;
   const ways = waysOf(quote);
+  // The best ways first; the rest wait under "More ways" (KISS, Dec 25).
+  const { top, more } = splitWays(ways);
   // Free opens, the quest gift, earn it and read first give their own length; paying takes the length you pick.
   const minsFor = (h) => (h === "pay" ? Math.min(minutes, howMax(quote, h)) : howMax(quote, h));
-  const timed = ways.includes("pay");
+  // Paying is on screen (the chips and the coin notes only matter then).
+  const payShown = top.includes("pay") || (more.includes("pay") && moreOpen);
   const coins = player?.coins ?? 0;
   const usage = usageOf(b, date);
   const seed = Math.floor(now / 60000);
@@ -129,7 +133,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
     const a = ruleAllow(r, usage, now);
     return a.freeHow === "cycle" ? fill(t.gate.subFreeCycle, { every: a.cycle.every }) : a.free ? fill(t.gate.subFreeOpens, { left: a.freeLeft, n: a.free.n }) : null;
   };
-  const rows = quote?.ok ? ways.map((h) => {
+  const rowOf = (h) => {
     const x = minsFor(h);
     if (h === "free") return <Row key={h} id={h} title={`${t.gate.ways.free} · ${mins(x)} min`} sub={freeSub()} right={t.gate.free} />;
     if (h === "quests") return <Row key={h} id={h} title={`${t.gate.ways.quests} · ${mins(x)} min`} sub={fill(t.gate.subQuests, { m: quote.deal.free })} right={t.gate.free} />;
@@ -143,7 +147,27 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
     if (h === "friend") return <Row key={h} id={h} title={`${t.gate.ways.friend} · ${fill(t.gate.upTo, { m: mins(x) })}`} sub={pendingAskId(player, now) ? t.gate.subFriendWaiting : fill(t.gate.subFriend, { left: quote.friend.left })} right={t.gate.free} />;
     const price = quote.coins ? unlockPrice(quote, x, "pay") : 0;
     return <Row key={h} id={h} title={`${t.gate.ways.pay} · ${mins(x)} min`} sub={quote.coins ? fill(t.gate.subPay, { n: Math.max(0, coins - price) }) : t.gate.subPayFree} right={quote.coins ? price : t.gate.free} />;
-  }) : null;
+  };
+  // How long, for paying: right above the pay row, wherever it is (first = nothing above it in the card).
+  const howLong = (first) => (
+    <View key="howLong" style={[{ paddingHorizontal: 14, paddingTop: first ? (quote.options.length > 1 ? 0 : 14) : 12, paddingBottom: 12, gap: 8 },
+      first ? null : { borderTopWidth: 1, borderTopColor: "rgba(159,203,255,0.12)" }]}>
+      <Label tone={color.hi}>{t.gate.howLong}</Label>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        {[...new Set([5, ...UNLOCK_STEPS])].filter((x) => x <= quote.max).map((x) => {
+          const on = Math.min(minutes, quote.max) === x;
+          return (
+            <Pressable key={x} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setMinutes(x)}
+              style={{ minHeight: 40, minWidth: 56, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{`${x} min`}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+  const rowsOf = (list, firstInCard) => list.flatMap((h, i) => (h === "pay" ? [howLong(firstInCard && i === 0), rowOf(h)] : [rowOf(h)]));
+  const rows = quote?.ok ? rowsOf(top, true) : null;
 
   // ---- Read first: one lesson, a few minutes ----
   if (step === "read" && quote?.ok) {
@@ -225,36 +249,27 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
                     </View>
                   </View>
                 ) : null}
-                {timed ? (
-                  <View style={{ paddingHorizontal: 14, paddingTop: quote.options.length > 1 ? 0 : 14, paddingBottom: 12, gap: 8 }}>
-                    <Label tone={color.hi}>{t.gate.howLong}</Label>
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                      {[...new Set([5, ...UNLOCK_STEPS])].filter((x) => x <= quote.max).map((x) => {
-                        const on = Math.min(minutes, quote.max) === x;
-                        return (
-                          <Pressable key={x} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setMinutes(x)}
-                            style={{ minHeight: 40, minWidth: 56, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
-                            <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{`${x} min`}</Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </View>
-                ) : null}
                 {rows}
+                {more.length ? (
+                  <Pressable accessibilityRole="button" accessibilityState={{ expanded: moreOpen }} onPress={() => { tapFeel(); setMoreOpen((v) => !v); }}
+                    style={{ minHeight: 48, paddingHorizontal: 14, justifyContent: "center", borderTopWidth: 1, borderTopColor: "rgba(159,203,255,0.12)" }}>
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{moreOpen ? t.gate.fewerWays : fill(t.gate.moreWays, { n: more.length })}</Text>
+                  </Pressable>
+                ) : null}
+                {more.length && moreOpen ? rowsOf(more, false) : null}
               </Brackets>
             ) : null}
 
             {quote?.ok ? (
               <View style={{ gap: 4 }}>
-                {quote.deal && quote.deal.all > 0 ? (
+                {payShown && quote.deal && quote.deal.all > 0 ? (
                   <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: quote.deal.pct ? color.gold : color.muted }}>
                     {quote.deal.pct ? fill(t.gate.deal, { done: quote.deal.done, all: quote.deal.all, pct: quote.deal.pct }) : fill(t.gate.dealNone, { pct: (b.deal?.pct ?? 10), max: (b.deal?.max ?? 50) })}
                   </Text>
                 ) : null}
-                {quote.coins && quote.parts?.length ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.gold }}>{quote.parts.map((x) => fill(t.blocking.surcharge[x.kind], { pct: x.pct, used: x.used })).join(" · ")}</Text> : null}
-                {quote.coins && !quote.free && Number.isFinite(quote.nextFree) && quote.nextFree > now ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.gate.nextFree, { time: hm(quote.nextFree) })}</Text> : null}
-                {quote.left != null && quote.coins ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.blocking.unlocksLeft, { n: quote.left })}</Text> : null}
+                {payShown && quote.coins && quote.parts?.length ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.gold }}>{quote.parts.map((x) => fill(t.blocking.surcharge[x.kind], { pct: x.pct, used: x.used })).join(" · ")}</Text> : null}
+                {payShown && quote.coins && !quote.free && Number.isFinite(quote.nextFree) && quote.nextFree > now ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.gate.nextFree, { time: hm(quote.nextFree) })}</Text> : null}
+                {payShown && quote.left != null && quote.coins ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.blocking.unlocksLeft, { n: quote.left })}</Text> : null}
                 {quote.through ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{fill(t.gate.onlyThis, { name: optName({ id: quote.chosen }) })}</Text>
                   : quote.stillBlocked ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.gate.stillBlocked}</Text> : null}
               </View>

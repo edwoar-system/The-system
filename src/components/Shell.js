@@ -151,7 +151,8 @@ export default function Shell({ user }) {
 function ShellBody({ user, state }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
-  const [tab, setTab] = useState("status");
+  // KISS (Dec 25): the app opens on what to do now, the quest board (Status is one tap away).
+  const [tab, setTab] = useState("quests");
   const [penaltyView, setPenaltyView] = useState(null); // null | "intro" | "manual"
   const [focus, setFocus] = useState(null); // a quest to open on the board: { id, slot }
   const [skillFocus, setSkillFocus] = useState(null); // a skill page to open in the Skills tab
@@ -164,7 +165,7 @@ function ShellBody({ user, state }) {
   // a move from a link or the back pill (open) starts the tab you land on fresh and drops the others (no stale sheets);
   // tapping the tab you're on starts only that one fresh. Friends isn't kept (its live listeners stop when you leave).
   const navSeq = useRef(0);
-  const [alive, setAlive] = useState({ status: 0 });
+  const [alive, setAlive] = useState({ quests: 0 });
   const fresh = (id, only) => {
     navSeq.current += 1;
     const k = navSeq.current;
@@ -216,14 +217,17 @@ function ShellBody({ user, state }) {
   }, [color.bg]);
   const inPenalty = isInPenalty(player);
 
+  // A place without a tab stays on this one, except a Settings section (that means the Settings tab).
+  const tabOf = (place) => place.tab ?? (place.settings ? "settings" : tab);
   const open = (place) => {
-    fresh(place.tab ?? tab, true);
+    const to = tabOf(place);
+    fresh(to, true);
     // Leaving for another place closes the big sheets on top (blocking, shop, unlock), unless you go to one.
     setBlockingOpen(!!place.blocking);
     setShopOpen(!!place.shop);
     setGateOpen(null);
     if (place.blocking || place.shop) { if (place.tab) setTab(place.tab); return; }
-    setTab(place.tab);
+    setTab(to);
     if (place.settings) setSettingsFocus(place.settings);
     if (place.focus) setFocus(place.focus);
     if (place.skillFocus) setSkillFocus(place.skillFocus);
@@ -232,7 +236,7 @@ function ShellBody({ user, state }) {
     if (place.gym) setGymFocus(true);
   };
   // from: the exact place you're leaving (defaults to the current tab).
-  const goTo = (place, from) => { if (place.tab) setTrail((tr) => [...tr, from ?? { tab }].slice(-8)); open(place); };
+  const goTo = (place, from) => { if (place.tab || place.settings) setTrail((tr) => [...tr, from ?? { tab }].slice(-8)); open(place); };
   const goBack = () => {
     const last = trail[trail.length - 1];
     if (!last) return;

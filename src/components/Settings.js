@@ -28,7 +28,7 @@ import { openBlocking } from "../lib/blocking";
 import { FEATURES, REVEAL_MODES, playDay, revealMode, shows } from "../game/reveal";
 import { setReveal, setShow } from "../lib/reveal";
 import SealLook from "./SealLook";
-import { findSettings } from "../game/settingsFind";
+import { findSettings, sectionOf } from "../game/settingsFind";
 import HealthPage from "./HealthPage";
 import SystemCheck from "./SystemCheck";
 import Connections from "./Connections";
@@ -102,6 +102,24 @@ function Section({ title, sub, children, open = true, onToggle, onLayout }) {
       ) : head}
       {open ? children : null}
     </Frame>
+    </View>
+  );
+}
+
+// A part of a bigger section (KISS, Dec 25: 23 sections became 12): a small heading, a line under it, and a
+// thin rule above (except the first). onPart records where it sits so search and links can scroll right to it.
+function Part({ id, title, sub, first = false, onPart, children }) {
+  const { color, font } = useTheme();
+  return (
+    <View onLayout={(e) => onPart?.(id, e.nativeEvent.layout.y)}
+      style={[{ gap: 10 }, first ? null : { marginTop: 4, paddingTop: 14, borderTopWidth: 1, borderTopColor: "rgba(159,203,255,0.14)" }]}>
+      {title ? (
+        <View style={{ gap: 3 }}>
+          <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 2, color: color.accent }}>{String(title).toUpperCase()}</Text>
+          {sub ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{sub}</Text> : null}
+        </View>
+      ) : null}
+      {children}
     </View>
   );
 }
@@ -871,10 +889,18 @@ export default function Settings({ user, player, synced, onTour, openSection, on
   // One section open at a time; opening one scrolls it to the top so you don't hunt for it.
   const scrollRef = useRef(null);
   const sectionY = useRef({});
+  // Parts of a section (game/settingsFind.js PART_OF): where they sit inside it (the frame starts 6 below the section).
+  const partY = useRef({});
+  const onPart = (id, y) => { partY.current[id] = y; };
+  const yOf = (id) => {
+    const sec = sectionOf(id);
+    return (sectionY.current[sec] ?? 0) + (sec !== id && partY.current[id] != null ? 6 + partY.current[id] : 0);
+  };
+  const scrollToPlace = (id) => scrollRef.current?.scrollTo({ y: Math.max(0, yOf(id) - 8), animated: true });
   useEffect(() => {
     if (!openSection) return undefined;
-    setOpenGroup(openSection);
-    const id = setTimeout(() => { scrollRef.current?.scrollTo({ y: Math.max(0, (sectionY.current[openSection] ?? 0) - 8), animated: true }); onSectionDone?.(); }, 350);
+    setOpenGroup(sectionOf(openSection));
+    const id = setTimeout(() => { scrollToPlace(openSection); onSectionDone?.(); }, 350);
     return () => clearTimeout(id);
   }, [openSection]); // eslint-disable-line react-hooks/exhaustive-deps
   const fold = (id) => ({
@@ -895,6 +921,7 @@ export default function Settings({ user, player, synced, onTour, openSection, on
   const [checkOpen, setCheckOpen] = useState(false);
   const [linksOpen, setLinksOpen] = useState(false);
   const [schedOpen, setSchedOpen] = useState(false);
+  const [wordsOpen, setWordsOpen] = useState(false);
   const { stamp, track, Provider } = useSavedStamp();
   const [find, setFind] = useState("");
   const found = findSettings(find, t.settings.find.items);
@@ -904,8 +931,8 @@ export default function Settings({ user, player, synced, onTour, openSection, on
     if (go === "health") return setHealthOpen(true);
     if (go === "check") return setCheckOpen(true);
     if (go === "links") return setLinksOpen(true);
-    setOpenGroup(go);
-    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, (sectionY.current[go] ?? 0) - 8), animated: true }), 80);
+    setOpenGroup(sectionOf(go));
+    setTimeout(() => scrollToPlace(go), 120);
     return null;
   };
 
@@ -962,9 +989,26 @@ export default function Settings({ user, player, synced, onTour, openSection, on
       <Section title={t.tune.title} sub={t.tune.sub} {...fold("s2")}>
         <Tune user={user} player={player} />
       </Section>
-      <Section title={t.morning.section} sub={t.morning.sectionSub} {...fold("morning")}>
-        <Morning user={user} player={player} />
+      {/* Your day (KISS, Dec 25): your week, morning, reminders, calendar and places in one section. */}
+      <Section title={t.settings.dayTitle} sub={t.settings.daySub} {...fold("day")}>
+        <Part id="s6" first title={t.schedule.section} sub={t.schedule.sectionSub} onPart={onPart}>
+          <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, color: color.text }}>{fill(t.schedule.summary, { n: (player.schedule ?? []).length })}</Text>
+          <SysButton label={t.schedule.open} onPress={() => setSchedOpen(true)} />
+        </Part>
+        <Part id="morning" title={t.morning.section} sub={t.morning.sectionSub} onPart={onPart}>
+          <Morning user={user} player={player} />
+        </Part>
+        <Part id="s10" title={t.reminders.title} sub={t.reminders.sub} onPart={onPart}>
+          <Reminders user={user} player={player} />
+        </Part>
+        <Part id="agenda" title={t.agenda.title} sub={t.agenda.sub} onPart={onPart}>
+          <Agenda user={user} player={player} />
+        </Part>
+        <Part id="s3" title={t.places.title} sub={t.places.sub} onPart={onPart}>
+          <Places user={user} player={player} />
+        </Part>
       </Section>
+      {schedOpen ? <Schedule user={user} player={player} onClose={() => setSchedOpen(false)} /> : null}
       <Section title={t.gym.section} sub={t.gym.sectionSub} {...fold("s7")}>
         <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, color: color.text }}>
           {player.gym ? fill(t.gym.summary, { name: TEMPLATES[player.gym.template]?.name ?? t.gymPlus.ownSplit, days: player.gym.mode === "free" ? fill(t.gymPlus.perWeekShort, { n: player.gym.perWeek ?? 3 }) : player.gym.weekdays.map((d) => t.gym.weekdays[d]).join(" ") || t.gym.noDays }) : t.gym.none}
@@ -973,106 +1017,95 @@ export default function Settings({ user, player, synced, onTour, openSection, on
       </Section>
       {gymOpen ? <GymSetup user={user} player={player} onClose={() => setGymOpen(false)} /> : null}
 
-      <GroupLabel text={t.settings.groups.day} />
-      <Section title={t.schedule.section} sub={t.schedule.sectionSub} {...fold("s6")}>
-        <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, color: color.text }}>{fill(t.schedule.summary, { n: (player.schedule ?? []).length })}</Text>
-        <SysButton label={t.schedule.open} onPress={() => setSchedOpen(true)} />
-      </Section>
-      {schedOpen ? <Schedule user={user} player={player} onClose={() => setSchedOpen(false)} /> : null}
-      <Section title={t.agenda.title} sub={t.agenda.sub} {...fold("agenda")}>
-        <Agenda user={user} player={player} />
-      </Section>
-      <Section title={t.reminders.title} sub={t.reminders.sub} {...fold("s10")}>
-        <Reminders user={user} player={player} />
-      </Section>
-      <Section title={t.places.title} sub={t.places.sub} {...fold("s3")}>
-        <Places user={user} player={player} />
-      </Section>
-
       <GroupLabel text={t.settings.groups.game} />
       <Section title={t.settings.system} sub={t.settings.systemSub} {...fold("s5")}>
-        {/* The Penalty Zone first: it's what people come here for. */}
-        <View style={{ gap: 8, marginBottom: 8 }}>
-          <Label>{t.settings.severity.toUpperCase()}</Label>
-          <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.settings.severitySub}</Text>
-          <SeverityChips value={pendingSeverity ?? severity} onChange={(s) => { if (!isHard(player)) track(scheduleSeverity(user.uid, s)).catch(() => {}); }} />
-          {isHard(player) ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.hard.settingsLocked}</Text> : null}
-          {pendingSeverity ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, color: color.frame }}>{fill(t.settings.severityNext, { sev: t.penalty.severities[pendingSeverity] })}</Text> : null}
-        </View>
-        {(pendingSeverity ?? severity) !== "off" ? <ZoneRules user={user} player={player} track={track} /> : null}
-        <WhatShows user={user} player={player} track={track} />
-        <Pressable accessibilityRole="switch" accessibilityState={{ checked: player.simple === true }}
-          onPress={() => track(setSimple(user.uid, player.simple !== true)).catch(() => {})}
-          style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 }}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.settings.simple}</Text>
-            <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.settings.simpleSub}</Text>
+        <Part id="s5" first onPart={onPart}>
+          {/* The Penalty Zone first: it's what people come here for. */}
+          <View style={{ gap: 8, marginBottom: 8 }}>
+            <Label>{t.settings.severity.toUpperCase()}</Label>
+            <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.settings.severitySub}</Text>
+            <SeverityChips value={pendingSeverity ?? severity} onChange={(s) => { if (!isHard(player)) track(scheduleSeverity(user.uid, s)).catch(() => {}); }} />
+            {isHard(player) ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.hard.settingsLocked}</Text> : null}
+            {pendingSeverity ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, color: color.frame }}>{fill(t.settings.severityNext, { sev: t.penalty.severities[pendingSeverity] })}</Text> : null}
           </View>
-          <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: player.simple ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: player.simple ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
-            <View style={{ width: 18, height: 18, backgroundColor: player.simple ? "#FFFFFF" : color.muted, alignSelf: player.simple ? "flex-end" : "flex-start" }} />
+          {(pendingSeverity ?? severity) !== "off" ? <ZoneRules user={user} player={player} track={track} /> : null}
+        </Part>
+        <Part id="s4" title={t.hard.title} sub={t.hard.sub} onPart={onPart}>
+          <HardMode user={user} player={player} />
+        </Part>
+        <Part id="s5q" title={t.settings.parts.quests} onPart={onPart}>
+          <View style={{ gap: 8 }}>
+            <Label>{t.difficulty.title}</Label>
+            <DifficultyChips value={difficultyOf(player)} onChange={(d) => { if (!isHard(player)) track(setDifficulty(user.uid, d)).catch(() => {}); }} />
           </View>
-        </Pressable>
-        {/* How much you want, and reading (game/pace.js). */}
-        <Choice title={t.pace.title} sub={t.pace.sub[paceOf(player)]} options={PACES.map((id) => [id, t.pace.names[id]])} value={paceOf(player)}
-          onPick={(id) => track(setPace(user.uid, id)).catch(() => {})} />
-        <Choice title={t.pace.readTitle} sub={t.pace.readSub[readOf(player)]} options={READS.map((id) => [id, t.pace.readNames[id]])} value={readOf(player)}
-          onPick={(id) => track(setRead(user.uid, id)).catch(() => {})} />
-        {/* Small quests: every quest starts as its 2-minute version, at most 3 a day (game/boardRules.js). */}
-        <Pressable accessibilityRole="switch" accessibilityState={{ checked: player.profile?.small === true }}
-          onPress={() => track(setSmallQuests(user.uid, player.profile?.small !== true)).catch(() => {})}
-          style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 }}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.smallSetting.title}</Text>
-            <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.smallSetting.sub}</Text>
+          {/* How much you want, and reading (game/pace.js). */}
+          <Choice title={t.pace.title} sub={t.pace.sub[paceOf(player)]} options={PACES.map((id) => [id, t.pace.names[id]])} value={paceOf(player)}
+            onPick={(id) => track(setPace(user.uid, id)).catch(() => {})} />
+          <Choice title={t.pace.readTitle} sub={t.pace.readSub[readOf(player)]} options={READS.map((id) => [id, t.pace.readNames[id]])} value={readOf(player)}
+            onPick={(id) => track(setRead(user.uid, id)).catch(() => {})} />
+          {/* Small quests: every quest starts as its 2-minute version, at most 3 a day (game/boardRules.js). */}
+          <Pressable accessibilityRole="switch" accessibilityState={{ checked: player.profile?.small === true }}
+            onPress={() => track(setSmallQuests(user.uid, player.profile?.small !== true)).catch(() => {})}
+            style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.smallSetting.title}</Text>
+              <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.smallSetting.sub}</Text>
+            </View>
+            <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: player.profile?.small ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: player.profile?.small ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
+              <View style={{ width: 18, height: 18, backgroundColor: player.profile?.small ? "#FFFFFF" : color.muted, alignSelf: player.profile?.small ? "flex-end" : "flex-start" }} />
+            </View>
+          </Pressable>
+          <View style={{ gap: 8 }}>
+            <Label>{t.settings.urgent.toUpperCase()}</Label>
+            <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.settings.urgentSub}</Text>
+            <UrgentChips value={urgentPerDayOf(player)} onChange={(n) => { if (!isHard(player)) track(setUrgentPerDay(user.uid, n)).catch(() => {}); }} />
           </View>
-          <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: player.profile?.small ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: player.profile?.small ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
-            <View style={{ width: 18, height: 18, backgroundColor: player.profile?.small ? "#FFFFFF" : color.muted, alignSelf: player.profile?.small ? "flex-end" : "flex-start" }} />
-          </View>
-        </Pressable>
-        {/* The System learns (game/adapt.js): level 1 is always on; level 2 shares anonymous counts, only if you say so. */}
-        <Pressable accessibilityRole="switch" accessibilityState={{ checked: player.shareStats === true }}
-          onPress={() => track(setShareStats(user.uid, player.shareStats !== true)).catch(() => {})}
-          style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 }}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.adapt.shareTitle}</Text>
-            <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.adapt.shareSub}</Text>
-          </View>
-          <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: player.shareStats ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: player.shareStats ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
-            <View style={{ width: 18, height: 18, backgroundColor: player.shareStats ? "#FFFFFF" : color.muted, alignSelf: player.shareStats ? "flex-end" : "flex-start" }} />
-          </View>
-        </Pressable>
-        <View style={{ gap: 8 }}>
-          <Label>{t.difficulty.title}</Label>
-          <DifficultyChips value={difficultyOf(player)} onChange={(d) => { if (!isHard(player)) track(setDifficulty(user.uid, d)).catch(() => {}); }} />
-        </View>
-        <View style={{ gap: 8 }}>
-          <Label>{t.settings.urgent.toUpperCase()}</Label>
-          <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.settings.urgentSub}</Text>
-          <UrgentChips value={urgentPerDayOf(player)} onChange={(n) => { if (!isHard(player)) track(setUrgentPerDay(user.uid, n)).catch(() => {}); }} />
-        </View>
+          {/* The System learns (game/adapt.js): level 1 is always on; level 2 shares anonymous counts, only if you say so. */}
+          <Pressable accessibilityRole="switch" accessibilityState={{ checked: player.shareStats === true }}
+            onPress={() => track(setShareStats(user.uid, player.shareStats !== true)).catch(() => {})}
+            style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.adapt.shareTitle}</Text>
+              <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.adapt.shareSub}</Text>
+            </View>
+            <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: player.shareStats ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: player.shareStats ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
+              <View style={{ width: 18, height: 18, backgroundColor: player.shareStats ? "#FFFFFF" : color.muted, alignSelf: player.shareStats ? "flex-end" : "flex-start" }} />
+            </View>
+          </Pressable>
+        </Part>
+        <Part id="s5v" title={t.settings.parts.view} onPart={onPart}>
+          <WhatShows user={user} player={player} track={track} />
+          <Pressable accessibilityRole="switch" accessibilityState={{ checked: player.simple === true }}
+            onPress={() => track(setSimple(user.uid, player.simple !== true)).catch(() => {})}
+            style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.settings.simple}</Text>
+              <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.settings.simpleSub}</Text>
+            </View>
+            <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: player.simple ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: player.simple ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
+              <View style={{ width: 18, height: 18, backgroundColor: player.simple ? "#FFFFFF" : color.muted, alignSelf: player.simple ? "flex-end" : "flex-start" }} />
+            </View>
+          </Pressable>
+        </Part>
+        <Part id="s8" title={t.proof.title} sub={t.proof.sub} onPart={onPart}>
+          <ProofChoice user={user} player={player} />
+        </Part>
       </Section>
-      <Section title={t.connect.title} sub={t.connect.sectionSub} {...fold("links")}>
-        <SysButton label={t.health.open} onPress={() => setLinksOpen(true)} />
-      </Section>
-      {linksOpen ? <Connections user={user} player={player} onClose={() => setLinksOpen(false)} /> : null}
-      <Section title={t.check.title} sub={t.check.sectionSub} {...fold("check")}>
-        <SysButton label={t.health.open} onPress={() => setCheckOpen(true)} />
-      </Section>
-      {checkOpen ? <SystemCheck user={user} player={player} onClose={() => setCheckOpen(false)} /> : null}
-      <Section title={t.health.section} sub={t.health.sectionSub} {...fold("health")}>
-        <SysButton label={t.health.open} onPress={() => setHealthOpen(true)} />
-      </Section>
-      {healthOpen ? <HealthPage user={user} player={player} onClose={() => setHealthOpen(false)} /> : null}
       <Section title={t.blocking.section} sub={t.blocking.sectionSub} {...fold("block")}>
         <Text style={{ fontFamily: font.body, fontSize: 13, color: color.text }}>{player?.blocking?.on ? fill(t.blocking.summaryOn, { n: (player.blocking.rules ?? []).filter((r) => r.on).length }) : t.blocking.summaryOff}</Text>
         <SysButton label={t.blocking.open} onPress={openBlocking} />
       </Section>
-      <Section title={t.hard.title} sub={t.hard.sub} {...fold("s4")}>
-        <HardMode user={user} player={player} />
+      {/* Health and connected apps: both open their own page. */}
+      <Section title={t.settings.healthTitle} sub={t.settings.healthSub} {...fold("health")}>
+        <Part id="healthPage" first title={t.health.section} sub={t.health.sectionSub} onPart={onPart}>
+          <SysButton label={t.health.open} onPress={() => setHealthOpen(true)} />
+        </Part>
+        <Part id="links" title={t.connect.title} sub={t.connect.sectionSub} onPart={onPart}>
+          <SysButton label={t.health.open} onPress={() => setLinksOpen(true)} />
+        </Part>
       </Section>
-      <Section title={t.proof.title} sub={t.proof.sub} {...fold("s8")}>
-        <ProofChoice user={user} player={player} />
-      </Section>
+      {healthOpen ? <HealthPage user={user} player={player} onClose={() => setHealthOpen(false)} /> : null}
+      {linksOpen ? <Connections user={user} player={player} onClose={() => setLinksOpen(false)} /> : null}
 
       <GroupLabel text={t.settings.groups.app} />
       <Section title={t.notify.section} {...fold("s12")}>
@@ -1088,16 +1121,26 @@ export default function Settings({ user, player, synced, onTour, openSection, on
       </Section>
 
       <GroupLabel text={t.settings.groups.more} />
-      <Section title={t.explain.section} sub={t.explain.sectionSub} {...fold("s14")}>
-        {onTour ? <SysButton label={t.tour.start} onPress={onTour} /> : null}
-        <Glossary />
+      {/* Help (KISS, Dec 25): how it works, a tip, the system check and the quest log in one section. */}
+      <Section title={t.settings.helpTitle} sub={t.settings.helpSub} {...fold("help")}>
+        <Part id="s14" first title={t.explain.section} sub={t.explain.sectionSub} onPart={onPart}>
+          {onTour ? <SysButton label={t.tour.start} onPress={onTour} /> : null}
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: wordsOpen }} onPress={() => setWordsOpen((v) => !v)} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{wordsOpen ? t.settings.wordsClose : t.settings.words}</Text>
+          </Pressable>
+          {wordsOpen ? <Glossary /> : null}
+        </Part>
+        <Part id="s13" title={t.feedback.section} sub={t.feedback.sectionSub} onPart={onPart}>
+          <SysButton label={t.feedback.open} onPress={() => setFeedback(true)} />
+        </Part>
+        <Part id="check" title={t.check.title} sub={t.check.sectionSub} onPart={onPart}>
+          <SysButton label={t.health.open} onPress={() => setCheckOpen(true)} />
+        </Part>
+        <Part id="s15" title={t.settings.history} onPart={onPart}>
+          <History uid={user.uid} honesty={player.honesty} />
+        </Part>
       </Section>
-      <Section title={t.settings.history} {...fold("s15")}>
-        <History uid={user.uid} honesty={player.honesty} />
-      </Section>
-      <Section title={t.feedback.section} sub={t.feedback.sectionSub} {...fold("s13")}>
-        <SysButton label={t.feedback.open} onPress={() => setFeedback(true)} />
-      </Section>
+      {checkOpen ? <SystemCheck user={user} player={player} onClose={() => setCheckOpen(false)} /> : null}
       {feedback ? <FeedbackSheet user={user} player={player} onClose={() => setFeedback(false)} /> : null}
       <Section title={t.settings.account} {...fold("s16")}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>

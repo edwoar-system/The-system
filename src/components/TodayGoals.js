@@ -9,7 +9,7 @@ import { doneFeel } from "../lib/haptics";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 
-export default function TodayGoals({ user, day }) {
+export default function TodayGoals({ user, day, bare = false }) {
   const { color, font } = useTheme();
   const goals = day?.goals ?? [];
   const [adding, setAdding] = useState(false);
@@ -34,13 +34,14 @@ export default function TodayGoals({ user, day }) {
     } catch { setErr(true); }
   }
 
+  if (bare && !goals.length) return null;
   return (
-    <View style={{ marginTop: 12, marginHorizontal: 14, backgroundColor: "rgba(9,16,32,0.62)", borderLeftWidth: 2, borderLeftColor: "rgba(240,196,92,0.45)", padding: 12, gap: 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
+    <View style={bare ? { paddingHorizontal: 14, paddingVertical: 8, gap: 8 } : { marginTop: 12, marginHorizontal: 14, backgroundColor: "rgba(9,16,32,0.62)", borderLeftWidth: 2, borderLeftColor: "rgba(240,196,92,0.45)", padding: 12, gap: 8 }}>
+      {bare ? null : <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
         <Text style={{ flex: 1, fontFamily: font.bold, fontSize: 11, letterSpacing: 3, color: color.hi }}>{t.dayGoals.title}</Text>
         {goals.length ? <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: reached ? color.gold : color.muted }}>{`${reached}/${goals.length}`}</Text> : null}
-      </View>
-      {!goals.length && !adding ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{t.dayGoals.empty}</Text> : null}
+      </View>}
+      {!bare && !goals.length && !adding ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{t.dayGoals.empty}</Text> : null}
       {goals.map((g) => (
         <View key={g.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: !!g.done }} accessibilityLabel={g.text} onPress={() => tick(g)} hitSlop={6}
@@ -55,7 +56,7 @@ export default function TodayGoals({ user, day }) {
           </Pressable>
         </View>
       ))}
-      {adding ? (
+      {bare ? null : adding ? (
         <TextInput autoFocus value={text} onChangeText={setText} onSubmitEditing={add} onBlur={add} placeholder={t.dayGoals.placeholder} placeholderTextColor="#4A5A7A" maxLength={80} returnKeyType="done"
           style={{ minHeight: 42, paddingHorizontal: 10, fontFamily: font.body, fontSize: 14, color: "#FFFFFF", borderWidth: 1, borderColor: color.line }} />
       ) : goals.length < GOALS_MAX ? (

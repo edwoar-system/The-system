@@ -1,17 +1,17 @@
 // Search in Settings: type "time limit", "penalty", "alarm"… and jump to the right place.
 // Each entry: id (its label is t.settings.find.items[id]), words to match, and where it goes:
-// a Settings section id (fold), or "blocking" | "health" | "check" | "links" (pages opened from Settings).
+// a Settings section or part id (see PART_OF), or "blocking" | "health" | "check" | "links" (pages opened from Settings).
 export const FIND = [
   { id: "penalty", go: "s5", words: ["penalty", "zone", "punishment", "punish", "severity", "harsh", "light", "pressure", "off"] },
   { id: "deadline", go: "s5", words: ["deadline", "midnight", "due", "time", "late", "end of day", "penalty"] },
   { id: "ways", go: "s5", words: ["redemption", "ways out", "escape", "penalty task"] },
-  { id: "difficulty", go: "s5", words: ["difficulty", "hard", "easy", "harder", "easier", "level"] },
-  { id: "pace", go: "s5", words: ["how much", "pace", "chill", "steady", "driven", "quests a day", "number of quests", "fewer", "more"] },
-  { id: "reading", go: "s5", words: ["reading", "books", "read"] },
-  { id: "small", go: "s5", words: ["small quests", "tiny", "2 minute", "two minute", "bad day"] },
-  { id: "simple", go: "s5", words: ["simple mode", "simple", "less", "clutter"] },
-  { id: "reveal", go: "s5", words: ["what it shows", "show", "hidden", "hide", "features", "grow", "everything", "overwhelm", "too much", "new"] },
-  { id: "urgent", go: "s5", words: ["sub-scenario", "sub scenario", "urgent", "pop up", "popup"] },
+  { id: "difficulty", go: "s5q", words: ["difficulty", "hard", "easy", "harder", "easier", "level"] },
+  { id: "pace", go: "s5q", words: ["how much", "pace", "chill", "steady", "driven", "quests a day", "number of quests", "fewer", "more"] },
+  { id: "reading", go: "s5q", words: ["reading", "books", "read"] },
+  { id: "small", go: "s5q", words: ["small quests", "tiny", "2 minute", "two minute", "bad day"] },
+  { id: "simple", go: "s5v", words: ["simple mode", "simple", "less", "clutter"] },
+  { id: "reveal", go: "s5v", words: ["what it shows", "show", "hidden", "hide", "features", "grow", "everything", "overwhelm", "too much", "new"] },
+  { id: "urgent", go: "s5q", words: ["urgent quests", "urgent", "sub-scenario", "sub scenario", "pop up", "popup"] },
   { id: "blocking", go: "blocking", words: ["app blocking", "block", "blocking", "screen time", "apps", "instagram", "tiktok", "youtube", "social", "phone", "seal"] },
   { id: "limits", go: "blocking", words: ["time limit", "limit", "limits", "daily limit", "minutes a day", "how long", "max", "cap", "cooldown"] },
   { id: "unlock", go: "blocking", words: ["unlock", "open apps", "price", "coins", "earn it", "push-ups", "pushups", "ask a friend", "friend", "read first"] },
@@ -33,13 +33,23 @@ export const FIND = [
   { id: "seal", go: "s11", words: ["seal", "seal break", "break", "glass", "shatter", "unlock animation", "heat", "ice", "pixels", "honeycomb"] },
   { id: "privacy", go: "s9", words: ["privacy", "friends see", "public", "card", "private"] },
   { id: "tour", go: "s14", words: ["tour", "how it works", "help", "explain", "glossary", "words"] },
-  { id: "history", go: "s15", words: ["history", "log", "past"] },
-  { id: "feedback", go: "s13", words: ["feedback", "idea", "ideas", "bug", "problem", "tip"] },
+  { id: "history", go: "s15", words: ["quest log", "history", "log", "past"] },
+  { id: "feedback", go: "s13", words: ["feedback", "idea", "ideas", "bug", "problem", "tip", "help"] },
   { id: "account", go: "s16", words: ["account", "password", "email", "log out", "logout", "sign out", "delete", "google", "apple", "login"] },
   { id: "name", go: "profile", words: ["name", "profile", "nickname"] },
   { id: "links", go: "links", words: ["connected apps", "chess.com", "github", "strava", "spotify", "connect"] },
   { id: "check", go: "check", words: ["system check", "not working", "debug", "broken", "report"] },
 ];
+
+// KISS (Dec 25): Settings went from 23 sections to 12. The old ones live on as parts of a bigger section
+// (Your day, Penalty Zone and difficulty, Health and connected apps, Help); this says which section holds a part.
+export const PART_OF = {
+  s4: "s5", s8: "s5", s5q: "s5", s5v: "s5",
+  s6: "day", morning: "day", s10: "day", agenda: "day", s3: "day",
+  links: "health",
+  check: "help", s13: "help", s14: "help", s15: "help",
+};
+export const sectionOf = (id) => PART_OF[id] ?? id;
 
 const norm = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9.\- ]+/g, " ").replace(/\s+/g, " ").trim();
 
