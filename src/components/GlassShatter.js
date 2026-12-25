@@ -61,7 +61,7 @@ function Piece({ s, i, id, seal, progress, frame, purple, tint, kind }) {
       {/* Heat: the piece glows hot just before it goes, then cools as it drips away. */}
       {kind.glow ? <Animated.View style={{ position: "absolute", left: 0, top: 0, width: s.w, height: s.h,
         opacity: progress.interpolate({ inputRange: [0, Math.max(0.001, go - 0.14), go, Math.min(0.999, go + 0.12), 1], outputRange: [0, 0, 0.95, 0.3, 0.06] }) }}>
-        <Svg width={s.w} height={s.h}><Polygon points={s.pts} fill={tint} fillOpacity={0.6} stroke="#FFE2B8" strokeOpacity={0.95} strokeWidth={1.4} /></Svg>
+        <Svg width={s.w} height={s.h}><Polygon points={s.pts} fill={tint} fillOpacity={0.28} stroke="#FFD9A0" strokeOpacity={1} strokeWidth={1.8} strokeLinejoin="round" /></Svg>
       </Animated.View> : null}
       {/* Tiles: the wave lights each edge as it passes, just before the tile goes. */}
       {kind.geo === "tiles" ? <Animated.View style={{ position: "absolute", left: 0, top: 0, width: s.w, height: s.h,
