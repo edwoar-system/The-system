@@ -8,6 +8,7 @@ import { liveStreak, missedYesterday, streakOnTheLine } from "../game/streak";
 import { isHard } from "../game/hard";
 import { COIN_PILL_W } from "./CoinPill";
 import { HelpDot } from "./Explain";
+import { alpha } from "./sys";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 
@@ -45,7 +46,7 @@ export default function Hud({ user, player }) {
             <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 2, color: color.hi }}>{fill(t.hud.level, { n: level })}</Text>
             <Text style={{ fontFamily: font.num, fontSize: 12, color: color.muted }}>{`${xpIntoLevel} / ${xpForLevel} ${t.status.exp}`}</Text>
           </View>
-          <View style={{ height: 6, backgroundColor: "rgba(168,126,255,0.14)", borderWidth: 1, borderColor: "rgba(168,126,255,0.3)" }}>
+          <View style={{ height: 6, backgroundColor: alpha(color.purple, 0.14), borderWidth: 1, borderColor: alpha(color.purple, 0.3) }}>
             <View style={{ width: `${Math.min(100, (xpIntoLevel / xpForLevel) * 100)}%`, height: "100%", backgroundColor: color.purple }} />
           </View>
         </View>

@@ -2,7 +2,7 @@
 // see it big and moving (tap your name there to see what a tap does), then buy or wear it from there.
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { NAME_IDS, NAME_PRICES, NAME_STYLES, NAME_TIERS, nameMoves, namePrice } from "../game/nameStyles";
+import { NAME_PRICES, NAME_STYLES, NAME_TIERS, nameMoves, namePrice, shopNames } from "../game/nameStyles";
 import NameText from "./NameText";
 import { Coins, Frame, Label, SysButton } from "./sys";
 import { useTheme } from "../theme";
@@ -23,7 +23,8 @@ export default function NameShop({ player, coins, busy, onPick }) {
       <Label tone={color.hi}>{t.nameShop.title}</Label>
       <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{t.nameShop.sub}</Text>
       {NAME_TIERS.map((tier) => {
-        const ids = NAME_IDS.filter((id) => NAME_STYLES[id].tier === tier);
+        // Retired styles only show for whoever has one.
+        const ids = shopNames(player.nameEffects ?? []).filter((id) => NAME_STYLES[id].tier === tier);
         return (
           <View key={tier} style={{ gap: 8 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -41,7 +42,7 @@ export default function NameShop({ player, coins, busy, onPick }) {
                     onPress={() => setSel(sel === id ? null : id)}
                     style={{ width: "48%", flexGrow: 1, gap: 4, paddingVertical: 10, paddingHorizontal: 8, borderWidth: 1, backgroundColor: "rgba(0,0,0,0.28)",
                       borderColor: sel === id || on ? TIER_TONE[tier] : "rgba(159,203,255,0.16)" }}>
-                    <View style={{ height: 34, alignItems: "center", justifyContent: "center" }}>
+                    <View style={{ height: 44, alignItems: "center", justifyContent: "center" }}>
                       <NameText effect={id} style={{ fontFamily: font.displayHeavy, fontSize: 18, letterSpacing: 2, color: color.hi }}>{short}</NameText>
                     </View>
                     <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 12, color: "#FFFFFF" }}>{NAME_STYLES[id].name}</Text>

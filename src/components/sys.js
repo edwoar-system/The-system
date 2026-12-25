@@ -1,9 +1,9 @@
 // Building blocks for the System look (design v0.1): cut-corner frames, hexagons, the coin mark.
 import { memo, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, Text, View } from "react-native";
-import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from "react-native-svg";
+import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop, Text as SvgText } from "react-native-svg";
 import { useTheme } from "../theme";
-import { Mark } from "./shapes";
+import { Lightning, Mark } from "./shapes";
 
 export const nativeDriver = Platform.OS !== "web";
 let gid = 0;
@@ -171,6 +171,13 @@ export function HexCheck({ done, onPress, disabled, label, size = 40 }) {
   );
 }
 
+// "#RRGGBB" + opacity → "rgba(…)", so a skin's colours can be used see-through (bar tracks, washes).
+export const alpha = (hex, a) => {
+  const h = String(hex ?? "").replace("#", "");
+  if (h.length !== 6) return hex;
+  return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${a})`;
+};
+
 // Reduce motion (read once, and again when it changes): moving skins and name styles stand still then.
 export function useStill() {
   const [still, setStill] = useState(false);
@@ -186,7 +193,7 @@ export function useStill() {
 // Black screen with one blue glow at the top and a small white light in its centre. Skins add a backdrop: a still
 // part drawn here (Backdrop) and a moving part (Moving) on the native driver; Reduce motion keeps only the still one.
 export function Glow({ height = 520, at = 0.24 }) {
-  const { color, backdrop = "glow" } = useTheme();
+  const { color, backdrop = "glow", glowOff } = useTheme();
   const still = useStill();
   const [w, setW] = useState(0);
   const a = useId("ga");
@@ -207,19 +214,19 @@ export function Glow({ height = 520, at = 0.24 }) {
               <Stop offset="1" stopColor="#EAF4FF" stopOpacity="0" />
             </RadialGradient>
           </Defs>
-          <Rect x="0" y="0" width={w} height={height} fill={`url(#${a})`} />
-          <Rect x="0" y="0" width={w} height={height} fill={`url(#${b})`} />
-          <Backdrop kind={backdrop} w={w} h={height} at={at} tone={tone} moving={moving} />
+          {glowOff ? null : <Rect x="0" y="0" width={w} height={height} fill={`url(#${a})`} />}
+          {glowOff ? null : <Rect x="0" y="0" width={w} height={height} fill={`url(#${b})`} />}
+          <Backdrop kind={backdrop} w={w} h={height} tone={tone} moving={moving} />
         </Svg>
       ) : null}
-      {w && moving ? <Moving kind={backdrop} w={w} h={height} at={at} tone={tone} /> : null}
+      {w && moving ? <Moving kind={backdrop} w={w} h={height} tone={tone} /> : null}
     </View>
   );
 }
 
 // ---- Moving backdrops (Dec 2026: every rare and legendary skin moves) ----
 // Each mark is a plain View or a small Svg moved by transform/opacity on the native driver: no JS per frame.
-const MOVING = { petals: 1, embers: 1, stars: 1, snow: 1, storm: 1, aurora: 1, grid: 1, runes: 1, rays: 1 };
+const MOVING = { petals: 1, embers: 1, stars: 1, snow: 1, storm: 1, aurora: 1, grid: 1, rays: 1, shadows: 1, ink: 1 };
 const rndB = (k, j, n = 1) => { const x = Math.sin(k * 91.17 + j * 47.3 + n) * 15731.743; return x - Math.floor(x); };
 const T = (v, toValue, duration, easing = Easing.linear) => Animated.timing(v, { toValue, duration, easing, useNativeDriver: nativeDriver });
 // 0 → 1 forever, starting part-way (phase) so marks don't all begin together.
@@ -235,9 +242,10 @@ function useRun(make, deps) {
 }
 const useVals = (n) => useRef(Array.from({ length: n }, () => new Animated.Value(0))).current;
 
-function Moving({ kind, w, h, at, tone }) {
+function Moving({ kind, w, h, tone }) {
   let inner;
-  if (kind === "runes") inner = <Runes w={w} h={h} at={at} tone={tone} />;
+  if (kind === "shadows") inner = <Shadows w={w} h={h} tone={tone} />;
+  else if (kind === "ink") inner = <Mist w={w} h={h} tone={tone} />;
   else if (kind === "rays") inner = <><Rays w={w} h={h} tone={tone} /><Drift kind="motes" w={w} h={h} tone={tone} /></>;
   else if (kind === "grid") inner = <Scan w={w} h={h} tone={tone} />;
   else if (kind === "aurora") inner = <><Aurora w={w} h={h} /><Drift kind="stars" w={w} h={h} tone="#EAFFF8" /></>;
@@ -247,7 +255,7 @@ function Moving({ kind, w, h, at, tone }) {
 }
 
 // Petals fall and turn, embers and gold dust rise, snow drifts down, stars twinkle.
-const DRIFT_N = { petals: 11, embers: 10, stars: 9, snow: 16, motes: 8 };
+const DRIFT_N = { petals: 11, embers: 10, stars: 9, snow: 16, motes: 6 };
 const DRIFT_DUR = { petals: [11000, 7000], embers: [9000, 6000], stars: [2600, 2400], snow: [11000, 7000], motes: [12000, 6000] };
 function Drift({ kind, w, h, tone }) {
   const n = DRIFT_N[kind] ?? 8;
@@ -302,58 +310,51 @@ function Shooting({ w, h, tone }) {
   );
 }
 
-// Shadow Monarch: the summoning circle turns (the outer ring one way, the inner star the other) and breathes,
-// and violet smoke rises out of it.
-function Runes({ w, h, at, tone }) {
-  const [spin, spin2, breath] = useVals(3);
-  useRun(() => [Animated.loop(T(spin, 1, 60000)), Animated.loop(Animated.sequence([T(spin2, 1, 42000), T(spin2, 0, 0)])), pingPong(breath, 5200)], []);
-  const cx = w / 2;
-  const cy = h * at;
-  const R = 150;
-  const S1 = 2 * (R + 10);
-  const S2 = 2 * 126;
-  const ring = (rad, n, len, o, c) => Array.from({ length: n }, (_, k) => {
-    const a = (k / n) * Math.PI * 2;
-    return <Line key={`${rad}-${k}`} x1={c + Math.cos(a) * rad} y1={c + Math.sin(a) * rad} x2={c + Math.cos(a) * (rad + len)} y2={c + Math.sin(a) * (rad + len)} stroke={tone} strokeOpacity={o} strokeWidth={1} />;
+// Shadow Monarch: shadow rising. Soft dark-grey smoke climbs slowly out of the dark below and thins out.
+function Shadows({ w, h, tone }) {
+  const vals = useVals(7);
+  useRun(() => vals.map((v, k) => loopFrom(v, 15000 + rndB(k, 1, 7) * 8000, rndB(k, 2, 7))), []);
+  return vals.map((v, k) => {
+    // Kept inside the backdrop's height while it shows (the edge would cut a cloud off in a straight line).
+    const size = h * (0.28 + rndB(k, 4, 7) * 0.2);
+    const x = -w * 0.15 + rndB(k, 3, 7) * w * 1.3 - size / 2;
+    const io = (a, o) => v.interpolate({ inputRange: a, outputRange: o });
+    return (
+      <Animated.View key={k} style={{ position: "absolute", left: 0, top: 0, opacity: io([0, 0.35, 0.7, 1], [0, 0.9, 0.5, 0]),
+        transform: [{ translateX: io([0, 1], [x, x + (rndB(k, 5, 7) - 0.5) * w * 0.2]) }, { translateY: io([0, 1], [h * 0.82 - size / 2, h * 0.1 - size / 2]) },
+          { scaleX: io([0, 1], [0.7, 1.4]) }, { scaleY: io([0, 1], [0.8, 1.6]) }] }}>
+        <Mark kind="soft" size={size} color={tone} />
+      </Animated.View>
+    );
   });
-  const glow = breath.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] });
-  return (
-    <>
-      <Animated.View style={{ position: "absolute", left: cx - S1 / 2, top: cy - S1 / 2, width: S1, height: S1, opacity: glow,
-        transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }}>
-        <Svg width={S1} height={S1}>
-          <Circle cx={S1 / 2} cy={S1 / 2} r={R} fill="none" stroke={tone} strokeOpacity={0.18} strokeWidth={1} />
-          <Circle cx={S1 / 2} cy={S1 / 2} r={R - 28} fill="none" stroke={tone} strokeOpacity={0.12} strokeWidth={1} strokeDasharray="2 6" />
-          {ring(R, 48, 7, 0.2, S1 / 2)}
-        </Svg>
-      </Animated.View>
-      <Animated.View style={{ position: "absolute", left: cx - S2 / 2, top: cy - S2 / 2, width: S2, height: S2, opacity: glow,
-        transform: [{ rotate: spin2.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "-360deg"] }) }] }}>
-        <Svg width={S2} height={S2}>
-          <Polygon points={Array.from({ length: 6 }, (_, k) => { const a = (k / 6) * Math.PI * 2 - Math.PI / 2; return `${S2 / 2 + Math.cos(a) * 122},${S2 / 2 + Math.sin(a) * 122}`; }).join(" ")}
-            fill="none" stroke={tone} strokeOpacity={0.11} strokeWidth={1} />
-          <Polygon points={Array.from({ length: 6 }, (_, k) => { const a = (k / 6) * Math.PI * 2 - Math.PI / 2 + Math.PI / 6; return `${S2 / 2 + Math.cos(a) * 122},${S2 / 2 + Math.sin(a) * 122}`; }).join(" ")}
-            fill="none" stroke={tone} strokeOpacity={0.06} strokeWidth={1} />
-          <Circle cx={S2 / 2} cy={S2 / 2} r={60} fill="none" stroke={tone} strokeOpacity={0.14} strokeWidth={1} />
-          {ring(60, 6, 62, 0.09, S2 / 2)}
-        </Svg>
-      </Animated.View>
-      <Smoke w={w} h={h} cx={cx} cy={cy} tone={tone} />
-    </>
-  );
 }
 
-// Soft violet clouds rising from the circle.
-function Smoke({ cx, cy, tone }) {
-  const vals = useVals(6);
-  useRun(() => vals.map((v, k) => loopFrom(v, 7000 + rndB(k, 1, 6) * 4000, rndB(k, 2, 6))), []);
-  return vals.map((v, k) => {
-    const size = 26 + rndB(k, 4, 6) * 30;
-    const x = cx - 110 + rndB(k, 3, 6) * 220 - size / 2;
-    const io = (a, o) => v.interpolate({ inputRange: a, outputRange: o });
-    return <Animated.View key={k} style={{ position: "absolute", left: 0, top: 0, width: size, height: size, borderRadius: size / 2, backgroundColor: tone,
-      opacity: io([0, 0.3, 1], [0, 0.09, 0]), transform: [{ translateX: x }, { translateY: io([0, 1], [cy + 60, cy - 170]) }, { scale: io([0, 1], [0.6, 1.8]) }] }} />;
-  });
+// Sumi: mist drifting slowly sideways between the ink-wash mountains.
+const MIST = [[0.39, 0.11, 26000], [0.48, 0.08, 34000], [0.57, 0.06, 30000]];
+function Mist({ w, h, tone }) {
+  const vals = useVals(MIST.length);
+  useRun(() => vals.map((v, k) => pingPong(v, MIST[k][2])), []);
+  return MIST.map(([y, o], k) => (
+    <Animated.View key={k} style={{ position: "absolute", left: -w * 0.3, top: h * y - h * 0.05, width: w * 1.6, height: h * 0.1,
+      transform: [{ translateX: vals[k].interpolate({ inputRange: [0, 1], outputRange: [-w * 0.12 * (k % 2 ? -1 : 1), w * 0.12 * (k % 2 ? -1 : 1)] }) }] }}>
+      <MistBand w={w * 1.6} h={h * 0.1} tone={tone} o={o} />
+    </Animated.View>
+  ));
+}
+function MistBand({ w, h, tone, o }) {
+  const id = useId("mi");
+  return (
+    <Svg width={w} height={h}>
+      <Defs>
+        <RadialGradient id={id} cx="50%" cy="50%" rx="50%" ry="50%">
+          <Stop offset="0" stopColor={tone} stopOpacity={o} />
+          <Stop offset="0.6" stopColor={tone} stopOpacity={o * 0.5} />
+          <Stop offset="1" stopColor={tone} stopOpacity="0" />
+        </RadialGradient>
+      </Defs>
+      <Ellipse cx={w / 2} cy={h / 2} rx={w / 2} ry={h / 2} fill={`url(#${id})`} />
+    </Svg>
+  );
 }
 
 // Sovereign: the light from above sways a little and breathes.
@@ -369,7 +370,7 @@ function Rays({ w, h, tone }) {
       <Svg width={S} height={S}>
         {Array.from({ length: 13 }, (_, k) => {
           const a = Math.PI * (0.12 + (k / 12) * 0.76);
-          return <Line key={k} x1={c} y1={c} x2={c + Math.cos(a) * h * 1.4} y2={c + Math.sin(a) * h * 1.4} stroke={tone} strokeOpacity={k % 2 ? 0.06 : 0.11} strokeWidth={k % 3 ? 1 : 2} />;
+          return <Line key={k} x1={c} y1={c} x2={c + Math.cos(a) * h * 1.4} y2={c + Math.sin(a) * h * 1.4} stroke={tone} strokeOpacity={k % 2 ? 0.04 : 0.075} strokeWidth={k % 3 ? 1 : 1.5} />;
         })}
       </Svg>
     </Animated.View>
@@ -400,8 +401,8 @@ function Scan({ w, h, tone }) {
   );
 }
 
-// Aurora: three soft ribbons of light that drift sideways and breathe.
-const AURORA = ["#5CFFB0", "#3FD9E0", "#A78BFF"];
+// Aurora: three soft green ribbons of light that drift sideways and breathe (the real thing is mostly green).
+const AURORA = ["#5CDB9C", "#43C49A", "#2F9E86"];
 function auroraPath(W, H, k) {
   const n = 24;
   const top = [];
@@ -464,22 +465,21 @@ function Storm({ w, h, tone }) {
           transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [x, x - h * 0.28] }) }, { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-len, h] }) }, { rotate: "15deg" }] }} />;
       })}
       <Animated.View style={{ position: "absolute", left: 0, top: 0, width: w, height: h, backgroundColor: tone, opacity: flash.interpolate({ inputRange: [0, 1], outputRange: [0, 0.16] }) }} />
-      <Animated.View style={{ position: "absolute", left: w * 0.66, top: -h * 0.04, opacity: flash }}>
-        <Mark kind="bolt" size={h * 0.42} color={tone} />
+      <Animated.View style={{ position: "absolute", left: w * 0.56, top: -h * 0.02, opacity: flash }}>
+        <Lightning w={w * 0.3} h={h * 0.5} seed={5} branches={2} width={1.6} edge={tone} />
       </Animated.View>
     </>
   );
 }
 
 // The theme's backdrop over the glow: a few quiet marks that fade out downwards. Same places every time. When the
-// moving part draws a piece itself (the turning circle, the swaying rays, the ribbons), it's left out here.
-function Backdrop({ kind, w, h, at, tone, moving }) {
+// moving part draws a piece itself (the swaying rays, the ribbons, the mist), it's left out here.
+function Backdrop({ kind, w, h, tone, moving }) {
   if (!kind || kind === "glow") return null;
   // A fixed pseudo-random number for mark k, value j.
   const rnd = (k, j) => { const x = Math.sin(k * 12.9898 + j * 78.233 + kind.length) * 43758.5453; return x - Math.floor(x); };
   const fade = (y) => Math.max(0, 1 - y / h);
   const cx = w / 2;
-  const cy = h * at;
   if (kind === "grid") {
     const step = 28;
     const lines = [];
@@ -487,31 +487,15 @@ function Backdrop({ kind, w, h, at, tone, moving }) {
     for (let y = step; y < h * 0.8; y += step) lines.push(<Line key={`h${y}`} x1={0} y1={y} x2={w} y2={y} stroke={tone} strokeOpacity={0.09 * fade(y)} strokeWidth={1} />);
     return <G>{lines}</G>;
   }
-  if (kind === "runes") {
-    if (moving) return null;
-    const ring = (rad, n, len, o) => Array.from({ length: n }, (_, k) => {
-      const a = (k / n) * Math.PI * 2;
-      return <Line key={`${rad}-${k}`} x1={cx + Math.cos(a) * rad} y1={cy + Math.sin(a) * rad} x2={cx + Math.cos(a) * (rad + len)} y2={cy + Math.sin(a) * (rad + len)} stroke={tone} strokeOpacity={o} strokeWidth={1} />;
-    });
-    return (
-      <G>
-        <Circle cx={cx} cy={cy} r={150} fill="none" stroke={tone} strokeOpacity={0.16} strokeWidth={1} />
-        <Circle cx={cx} cy={cy} r={122} fill="none" stroke={tone} strokeOpacity={0.1} strokeWidth={1} strokeDasharray="2 6" />
-        <Circle cx={cx} cy={cy} r={60} fill="none" stroke={tone} strokeOpacity={0.12} strokeWidth={1} />
-        {ring(150, 48, 7, 0.18)}
-        {ring(60, 6, 62, 0.08)}
-        <Polygon points={Array.from({ length: 6 }, (_, k) => { const a = (k / 6) * Math.PI * 2 - Math.PI / 2; return `${cx + Math.cos(a) * 122},${cy + Math.sin(a) * 122}`; }).join(" ")}
-          fill="none" stroke={tone} strokeOpacity={0.09} strokeWidth={1} />
-      </G>
-    );
-  }
+  if (kind === "shadows") return <ShadowFloor w={w} h={h} tone={tone} moving={moving} rnd={rnd} />;
+  if (kind === "ink") return <Ink w={w} h={h} tone={tone} moving={moving} />;
   if (kind === "rays") {
     if (moving) return null;
     return (
       <G>
         {Array.from({ length: 13 }, (_, k) => {
           const a = Math.PI * (0.12 + (k / 12) * 0.76);
-          return <Line key={k} x1={cx} y1={-20} x2={cx + Math.cos(a) * h * 1.4} y2={-20 + Math.sin(a) * h * 1.4} stroke={tone} strokeOpacity={k % 2 ? 0.05 : 0.09} strokeWidth={k % 3 ? 1 : 2} />;
+          return <Line key={k} x1={cx} y1={-20} x2={cx + Math.cos(a) * h * 1.4} y2={-20 + Math.sin(a) * h * 1.4} stroke={tone} strokeOpacity={k % 2 ? 0.035 : 0.065} strokeWidth={k % 3 ? 1 : 1.5} />;
         })}
       </G>
     );
@@ -569,6 +553,73 @@ function Backdrop({ kind, w, h, at, tone, moving }) {
     </G>
   );
 }
+
+// Shadow Monarch, still part: nothing but a little soft dark low down (the shadow rises from there in Shadows);
+// with Reduce motion a few soft clouds of it stand still instead.
+function ShadowFloor({ w, h, tone, moving, rnd }) {
+  const id = useId("sf");
+  return (
+    <G>
+      <Defs>
+        <RadialGradient id={id} cx="50%" cy="50%" rx="50%" ry="50%">
+          <Stop offset="0" stopColor={tone} stopOpacity="0.5" />
+          <Stop offset="1" stopColor={tone} stopOpacity="0" />
+        </RadialGradient>
+      </Defs>
+      {[0.2, 0.75].map((x, k) => <Ellipse key={k} cx={w * x} cy={h * 0.8} rx={w * 0.55} ry={h * 0.1} fill={`url(#${id})`} />)}
+      {moving ? null : Array.from({ length: 5 }, (_, k) => <Ellipse key={`s${k}`} cx={rnd(k, 1) * w} cy={h * (0.3 + rnd(k, 2) * 0.45)} rx={h * 0.16} ry={h * 0.22} fill={`url(#${id})`} />)}
+    </G>
+  );
+}
+
+// Sumi: three ridges of mountains in ink wash, the far ones lighter (more water, more mist), each fading into the
+// dark below; mist between them (it drifts in Mist; drawn still here with Reduce motion); one small red seal.
+const ridgePath = (w, base, amp, seed) => {
+  // A few steep peaks (the highest wins where they overlap), a low floor between them, a little brush wobble.
+  let x0 = Math.sin(seed * 12.9898) * 43758.5453;
+  const r = () => { x0 = Math.sin(x0) * 10000; return x0 - Math.floor(x0); };
+  const peaks = Array.from({ length: 4 + Math.floor(r() * 3) }, () => ({ x: r() * w * 1.1 - w * 0.05, a: amp * (0.4 + r() * 0.6), s: w * (0.09 + r() * 0.15) }));
+  const step = Math.max(3, w / 90);
+  let d = `M0 ${(base + amp).toFixed(1)}`;
+  for (let x = 0; x <= w + step / 2; x += step) {
+    let y = amp * 0.1;
+    for (const p of peaks) { const t = 1 - Math.abs(x - p.x) / p.s; if (t > 0) y = Math.max(y, p.a * t ** 1.3); }
+    y += amp * (0.035 * Math.sin(x * 0.13 + seed) + 0.02 * Math.sin(x * 0.41 + seed * 3));
+    d += ` L${Math.min(x, w).toFixed(1)} ${(base - y).toFixed(1)}`;
+  }
+  return `${d} L${w} ${(base + amp).toFixed(1)} Z`;
+};
+function Ink({ w, h, tone, moving }) {
+  const { color } = useTheme();
+  const ids = [useId("ik"), useId("ik"), useId("ik")];
+  // [foot, height, seed, ink]: the far range is tallest and lightest (most mist), the near one low and dark.
+  const layers = [[0.36, 0.22, 1.3, 0.15], [0.45, 0.15, 2.7, 0.095], [0.54, 0.1, 4.1, 0.055]];
+  const seal = Math.max(12, Math.min(20, h * 0.04));
+  return (
+    <G>
+      <Defs>
+        {layers.map(([, , , t], k) => (
+          <LinearGradient key={k} id={ids[k]} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={mixHex(color.bg, tone, t)} stopOpacity="1" />
+            <Stop offset="1" stopColor={color.bg} stopOpacity="1" />
+          </LinearGradient>
+        ))}
+      </Defs>
+      {layers.map(([base, amp, seed], k) => <Path key={k} d={ridgePath(w, h * base, h * amp, seed)} fill={`url(#${ids[k]})`} />)}
+      {moving ? null : MIST.map(([y, o], k) => <Ellipse key={`m${k}`} cx={w / 2} cy={h * y} rx={w * 0.8} ry={h * 0.05} fill={tone} fillOpacity={o * 0.6} />)}
+      <G transform={`translate(${w - seal * 2.2} ${h * 0.17}) rotate(-4)`}>
+        <Rect x={0} y={0} width={seal} height={seal} fill="#C8553A" fillOpacity={0.85} />
+        <SvgText x={seal / 2} y={seal * 0.78} fontSize={seal * 0.7} fontWeight="700" fill="#F3ECE0" fillOpacity={0.9} textAnchor="middle">墨</SvgText>
+      </G>
+    </G>
+  );
+}
+const mixHex = (a, b, t) => {
+  const p = (c) => [1, 3, 5].map((i) => parseInt(String(c).slice(i, i + 2), 16) || 0);
+  const x = p(a);
+  const y = p(b);
+  return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("")}`;
+};
 
 // Small letter-spaced label ("SYSTEM", "GOALS").
 export function Label({ children, style, tone }) {

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { APP_KINDS, CAPPED, LENGTHS, MAX_SHIELDS, NAME_EFFECTS, SHIELD_PRICE, RARITIES, SKINS, SKIN_IDS, SKIN_PRICES, skinPrice, activeAppTime, lateExtra, priceFor, rateAt, refundFor, usedToday } from "../game/shop";
+import { APP_KINDS, CAPPED, LENGTHS, MAX_SHIELDS, NAME_EFFECTS, SHIELD_PRICE, RARITIES, SKINS, SKIN_PRICES, shopSkins, skinPrice, activeAppTime, lateExtra, priceFor, rateAt, refundFor, usedToday } from "../game/shop";
 import { todayKey } from "../game/quests";
 import { trollQueue } from "../game/social";
 import { buyAppTime, buyEffect, buyPass, buyShield, buySkin, endAppTime } from "../lib/shop";
@@ -66,7 +66,8 @@ function Themes({ player, coins, busy, onPick }) {
       <Label tone={color.hi}>{t.shop.skinsTitle}</Label>
       <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{t.shop.skinsSub}</Text>
       {RARITIES.map((rar) => {
-        const ids = SKIN_IDS.filter((id) => SKINS[id].rarity === rar);
+        // Retired skins only show for whoever has one.
+        const ids = shopSkins(player.skins ?? []).filter((id) => SKINS[id].rarity === rar);
         return (
           <View key={rar} style={{ gap: 8 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>

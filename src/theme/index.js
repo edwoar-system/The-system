@@ -12,7 +12,7 @@ export function ThemeProvider({ name = DEFAULT_THEME, children }) {
 const skinCache = {};
 export function SkinProvider({ skin, id, children }) {
   const base = themes[DEFAULT_THEME];
-  const value = id && skin ? (skinCache[id] ??= { ...base, color: { ...base.color, ...skin.color }, shape: skin.shape ?? base.shape, backdrop: skin.backdrop ?? base.backdrop }) : base;
+  const value = id && skin ? (skinCache[id] ??= { ...base, color: { ...base.color, ...skin.color }, shape: skin.shape ?? base.shape, backdrop: skin.backdrop ?? base.backdrop, glowOff: skin.glow === false }) : base;
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 

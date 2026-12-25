@@ -57,7 +57,7 @@ export default function StatShape({ values, onStat }) {
             <Stop offset="1" stopColor={color.purple} stopOpacity="0.35" />
           </LinearGradient>
         </Defs>
-        <Polygon points={ring(1)} fill="rgba(8,16,32,0.7)" stroke={color.accent} strokeOpacity={0.5} strokeWidth={1} />
+        <Polygon points={ring(1)} fill={color.panelBottom} fillOpacity={0.7} stroke={color.accent} strokeOpacity={0.5} strokeWidth={1} />
         <Polygon points={ring(0.66)} fill="none" stroke={color.accent} strokeOpacity={0.2} strokeWidth={1} />
         <Polygon points={ring(0.33)} fill="none" stroke={color.accent} strokeOpacity={0.2} strokeWidth={1} />
         <Path d={axes} stroke={color.accent} strokeOpacity={0.2} strokeWidth={1} />

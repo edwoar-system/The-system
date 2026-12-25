@@ -44,5 +44,44 @@ function Puff({ size, color, opacity }) {
   );
 }
 
+// Lightning the way it looks: a thin jagged channel (white core, a pale blue edge) with a branch or two, not an icon.
+// From top to bottom, or (`across`) from left to right for a small crackle. The same seed always draws the same bolt.
+const rand = (seed) => { let x = Math.sin(seed * 9301 + 49297) * 233280; return () => { x = Math.sin(x) * 10000; return x - Math.floor(x); }; };
+export function boltPoints(seed, w, h, across = false, steps = 7) {
+  const r = rand(seed);
+  const len = across ? w : h;
+  const room = across ? h : w;
+  const pts = [];
+  let side = room * (0.4 + r() * 0.2);
+  for (let i = 0; i <= steps; i++) {
+    const along = (len * i) / steps;
+    if (i > 0) side = Math.max(room * 0.08, Math.min(room * 0.92, side + (r() - 0.5) * room * 0.55));
+    pts.push(across ? [along, side] : [side, along]);
+  }
+  return pts;
+}
+const toD = (pts) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+export const Lightning = memo(function Lightning({ w, h, seed = 1, across = false, branches = 1, core = "#FFFFFF", edge = "#9CC2FF", width = 1.6 }) {
+  const main = boltPoints(seed, w, h, across);
+  const r = rand(seed + 7);
+  const forks = Array.from({ length: branches }, (_, k) => {
+    const from = main[2 + ((k * 2) % (main.length - 4))];
+    const dir = r() > 0.5 ? 1 : -1;
+    const pts = [from];
+    for (let i = 1; i <= 3; i++) {
+      const [x, y] = pts[i - 1];
+      pts.push(across ? [x + w * 0.09, y + dir * h * (0.15 + r() * 0.15)] : [x + dir * w * (0.12 + r() * 0.12), y + h * 0.09]);
+    }
+    return pts;
+  });
+  return (
+    <Svg width={w} height={h}>
+      <Path d={toD(main)} stroke={edge} strokeOpacity={0.35} strokeWidth={width * 3.2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+      {forks.map((f, k) => <Path key={k} d={toD(f)} stroke={core} strokeOpacity={0.7} strokeWidth={width * 0.6} fill="none" strokeLinejoin="bevel" />)}
+      <Path d={toD(main)} stroke={core} strokeWidth={width} fill="none" strokeLinejoin="bevel" strokeLinecap="round" />
+    </Svg>
+  );
+});
+
 // The mark each particle kind uses.
 export const MARK_OF = { embers: "dot", motes: "dot", snow: "dot", smoke: "soft", sparkles: "sparkle", petals: "petal", bolts: "bolt", shards: "shard", glitch: "dot" };
