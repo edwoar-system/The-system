@@ -1,3 +1,4 @@
+import { playDayUp } from "../game/reveal";
 import { collection, deleteDoc, deleteField, doc, runTransaction, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { gearQuest } from "../game/gear";
 import { weekToday } from "../game/week";
@@ -83,6 +84,11 @@ export function getQuest(id, player = null) {
   if (q && typeof id === "string" && (/^g:[^:]+(:0)?$/.test(id) || questById[id]) && setItemFor(q)) {
     const n = DIFF_SETS[difficultyOf(pl)];
     if (n && /\b\d+ sets\b/.test(q.title ?? "")) q = { ...q, title: q.title.replace(/\b\d+ sets\b/, `${n} sets`) };
+  }
+  // "50% of your max": the number when your max is known, else what to do without one (a new player has none).
+  if (q?.title?.includes(" of 50% of your max") && q.skill) {
+    const max = Number(pl?.maxes?.[q.skill]) || 0;
+    q = { ...q, title: q.title.replace(" of 50% of your max", max >= 2 ? ` of ${Math.max(1, Math.round(max / 2))}` : `, ${words.board.noMax}`) };
   }
   return q;
 }
@@ -803,6 +809,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       ...(skillUp?.xp ? { skillBest: { ...(player.skillBest ?? {}), [q.skill]: skillUp.rank } } : {}),
       ...(habitNew ? { habitsSeen: [...(player.habitsSeen ?? []), habitNew].slice(-60) } : {}),
       ...(limitNew ? { limitLog: [...(player.limitLog ?? []), limitNew].slice(-50) } : {}),
+      ...(playDayUp(player, day.date) ?? {}),
       ...(trial ? { trials: { [q.skill]: trial.complete ? deleteField() : { rank: trial.rank, started: trial.started, done: trial.done } } } : {}),
       ...(q.school ? philoProgress(player, q.school, q.reading) : {}),
       updatedAt: serverTimestamp(),

@@ -16,8 +16,25 @@ export default function SystemPopup() {
   const wide = useRef(new Animated.Value(0)).current; // the window opens from a line of light
   const flick = useRef(new Animated.Value(0)).current; // then its text flickers on
   const timer = useRef(null);
+  const queue = useRef([]);
+  const showing = useRef(false);
 
+  const current = useRef(null);
+  // One at a time: a message that comes while another is up waits its turn. The same kind again (another glass of
+  // water) replaces it instead of queueing.
   useEffect(() => onSystem((m) => {
+    if (showing.current && current.current?.title === m.title) { open(m); return; }
+    if (showing.current) {
+      const i = queue.current.findIndex((x) => x.title === m.title);
+      if (i >= 0) queue.current[i] = m; else queue.current.push(m);
+      return;
+    }
+    open(m);
+  }), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function open(m) {
+    showing.current = true;
+    current.current = m;
     clearTimeout(timer.current);
     setMsg(m);
     anim.setValue(0);
@@ -31,11 +48,16 @@ export default function SystemPopup() {
       ]),
     ]).start();
     timer.current = setTimeout(() => hide(), 3600 + (m.lines?.length ?? 0) * 700);
-  }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  }
 
   function hide() {
     clearTimeout(timer.current);
-    Animated.timing(anim, { toValue: 0, duration: 180, useNativeDriver: nativeDriver }).start(() => setMsg(null));
+    Animated.timing(anim, { toValue: 0, duration: 180, useNativeDriver: nativeDriver }).start(() => {
+      setMsg(null);
+      showing.current = false;
+      const next = queue.current.shift();
+      if (next) setTimeout(() => open(next), 250);
+    });
   }
 
   if (!msg) return null;

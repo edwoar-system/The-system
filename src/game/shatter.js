@@ -173,3 +173,128 @@ export function inside([px, py], poly) {
   }
   return hit;
 }
+
+// ---- Other ways to break (Dec 2026, game/breakStyles.js) ----
+// The same screen, cut into tiles (hexagons, triangles, squares) instead of glass, and other motions for the glass
+// pieces (a burst, melting heat, sliding ice). Every piece keeps the fields Piece (GlassShatter.js) draws, plus
+// optional ends: turnEnd (turning done by then), scaleEnd, fadeEnd (gone by then).
+const box = (poly, pad) => {
+  const xs = poly.map((p) => p[0]);
+  const ys = poly.map((p) => p[1]);
+  return { x0: Math.floor(Math.min(...xs)) - pad, y0: Math.floor(Math.min(...ys)) - pad, x1: Math.ceil(Math.max(...xs)) + pad, y1: Math.ceil(Math.max(...ys)) + pad,
+    gx: xs.reduce((a, b) => a + b, 0) / poly.length, gy: ys.reduce((a, b) => a + b, 0) / poly.length };
+};
+
+function tilePolys(shape, w, h, size) {
+  const polys = [];
+  if (shape === "hex") {
+    const R = size;
+    const hw = Math.sqrt(3) * R;
+    for (let r = -1; r * 1.5 * R < h + R; r++) {
+      for (let c = -1; c * hw < w + hw; c++) {
+        const x = c * hw + (Math.abs(r) % 2 ? hw / 2 : 0);
+        const y = r * 1.5 * R;
+        polys.push(Array.from({ length: 6 }, (_, k) => { const a = (Math.PI / 180) * (-90 + 60 * k); return [x + R * Math.cos(a), y + R * Math.sin(a)]; }));
+      }
+    }
+  } else if (shape === "tri") {
+    const s = size;
+    const ht = (s * Math.sqrt(3)) / 2;
+    for (let r = 0; r * ht < h; r++) {
+      const y0 = r * ht;
+      for (let i = -2; (i * s) / 2 < w + s; i++) {
+        polys.push((i + r) % 2 === 0
+          ? [[(i * s) / 2, y0 + ht], [((i + 2) * s) / 2, y0 + ht], [((i + 1) * s) / 2, y0]]
+          : [[(i * s) / 2, y0], [((i + 2) * s) / 2, y0], [((i + 1) * s) / 2, y0 + ht]]);
+      }
+    }
+  } else {
+    const q = size;
+    for (let y = 0; y < h; y += q) for (let x = 0; x < w; x += q) polys.push([[x, y], [x + q, y], [x + q, y + q], [x, y + q]]);
+  }
+  return polys;
+}
+
+// A piece's way out, for each motion. q = how far from the impact (0 → 1).
+function motionOf(kind, s, ctx, rnd) {
+  const { h, D, far } = ctx;
+  const q = Math.min(1, s.d / far);
+  const sign = () => (rnd() < 0.5 ? -1 : 1);
+  const at = (delay) => [0, ...SAMPLES.map((x) => delay + x * (1 - delay))];
+  const ease3 = (x) => 1 - (1 - x) ** 3;
+  if (kind === "burst") {
+    // Blown out from the impact all at once, spinning, gone fast.
+    const delay = 0.02 + q * 0.05 + rnd() * 0.02;
+    const dist = D * (0.5 + rnd() * 0.45) * (1.15 - q * 0.4);
+    return { delay, input: at(delay), tx: [0, ...SAMPLES.map((x) => s.ux * dist * ease3(x))], ty: [0, ...SAMPLES.map((x) => s.uy * dist * ease3(x) + 140 * x * x)],
+      rz: sign() * (60 + rnd() * 220), rx: sign() * (40 + rnd() * 140), ry: sign() * (40 + rnd() * 140), scale: 1.15 + rnd() * 0.35,
+      fadeAt: Math.min(0.85, delay + 0.28 + rnd() * 0.2), turnEnd: Math.min(1, delay + 0.6) };
+  }
+  if (kind === "melt") {
+    // Heat: the cracks glow, each piece heats up, then sags, shrinks and drips away.
+    const delay = 0.12 + q * 0.42 + rnd() * 0.08;
+    const drop = h * (0.22 + rnd() * 0.3);
+    return { delay, input: at(delay), tx: [0, ...SAMPLES.map((x) => (rnd() - 0.5) * 8 * x)], ty: [0, ...SAMPLES.map((x) => drop * x ** 2.2)],
+      rz: sign() * (2 + rnd() * 8), rx: 0, ry: 0, scale: 0.55 + rnd() * 0.2, fadeAt: Math.min(0.9, delay + 0.22 + rnd() * 0.15) };
+  }
+  if (kind === "slide") {
+    // Ice: big frozen slabs slide down, barely turning; the top lets go last.
+    const delay = 0.12 + (1 - Math.min(1, s.gy / h)) * 0.22 + rnd() * 0.18;
+    const fall = h * (0.95 + rnd() * 0.4);
+    return { delay, input: at(delay), tx: [0, ...SAMPLES.map((x) => (rnd() - 0.5) * 18 * x)], ty: [0, ...SAMPLES.map((x) => fall * x * x)],
+      rz: sign() * (2 + rnd() * 9), rx: sign() * (6 + rnd() * 14), ry: sign() * (3 + rnd() * 8), scale: 1, fadeAt: Math.min(0.92, delay + 0.45 + rnd() * 0.2) };
+  }
+  if (kind === "flip") {
+    // Tiles: a wave runs out from the impact; each tile turns edge-on and is gone.
+    const delay = 0.05 + q * 0.55 + rnd() * 0.05;
+    const end = Math.min(0.98, delay + 0.14 + rnd() * 0.04);
+    return { delay, input: at(delay), tx: [0, ...SAMPLES.map((x) => s.ux * 6 * x)], ty: [0, ...SAMPLES.map((x) => s.uy * 6 * x)],
+      rz: 0, rx: sign() * (rnd() * 20), ry: sign() * 90, scale: 0.8, fadeAt: Math.min(end - 0.02, delay + 0.08), fadeEnd: end, turnEnd: end, scaleEnd: end };
+  }
+  if (kind === "wave") {
+    // Triangles: the wave knocks each one loose; it falls, turning.
+    const delay = 0.05 + q * 0.5 + rnd() * 0.08;
+    const fall = h * (0.6 + rnd() * 0.5);
+    return { delay, input: at(delay), tx: [0, ...SAMPLES.map((x) => s.ux * 40 * x)], ty: [0, ...SAMPLES.map((x) => s.uy * 20 * x + fall * x * x)],
+      rz: sign() * (30 + rnd() * 150), rx: sign() * (20 + rnd() * 60), ry: sign() * (20 + rnd() * 60), scale: 0.85, fadeAt: Math.min(0.9, delay + 0.3 + rnd() * 0.15) };
+  }
+  // dissolve: squares wink out, a ragged hole growing from the impact; what's left drifts up like ash.
+  const delay = 0.04 + q * 0.5 + rnd() * 0.18;
+  const end = Math.min(0.98, delay + 0.1 + rnd() * 0.05);
+  return { delay, input: at(delay), tx: [0, ...SAMPLES.map((x) => (rnd() - 0.5) * 10 * x)], ty: [0, ...SAMPLES.map((x) => -24 * x)],
+    rz: sign() * rnd() * 30, rx: 0, ry: 0, scale: 0.15, fadeAt: Math.min(end - 0.02, delay + 0.03), fadeEnd: end, scaleEnd: end, turnEnd: end };
+}
+
+// The screen broken in a given way. geo "shards" = the glass cut (shatter), else tiles of `shape`.
+export function breakScreen({ w, h, cx, cy, seed = 7, geo = "shards", shape = "hex", size = 30, motion = "fall" }) {
+  const D = Math.hypot(w, h);
+  if (geo === "shards") {
+    const out = shatter({ w, h, cx, cy, seed });
+    if (motion === "fall") return out;
+    const rnd = seeded(seed * 7 + 3);
+    const ctx = { w, h, D, far: out.far };
+    const shards = out.shards.map((s) => {
+      const b = box(s.poly, 0);
+      const ux = s.d > 0.5 ? (b.gx - cx) / s.d : 0;
+      const uy = s.d > 0.5 ? (b.gy - cy) / s.d : 1;
+      return { ...s, ...motionOf(motion, { ...s, ux, uy, gy: b.gy }, ctx, rnd) };
+    });
+    return { ...out, shards };
+  }
+  const rnd = seeded(seed * 11 + 5);
+  const corner = Math.max(Math.hypot(cx, cy), Math.hypot(w - cx, cy), Math.hypot(cx, h - cy), Math.hypot(w - cx, h - cy));
+  const ctx = { w, h, D, far: corner };
+  const shards = [];
+  for (const poly of tilePolys(shape, w, h, size)) {
+    const b = box(poly, 1);
+    if (b.x1 < 0 || b.y1 < 0 || b.x0 > w || b.y0 > h) continue;
+    const d = Math.hypot(b.gx - cx, b.gy - cy);
+    const ux = d > 0.5 ? (b.gx - cx) / d : 0;
+    const uy = d > 0.5 ? (b.gy - cy) / d : 1;
+    const base = { x: b.x0, y: b.y0, w: Math.max(1, b.x1 - b.x0), h: Math.max(1, b.y1 - b.y0),
+      pts: poly.map((p) => `${(p[0] - b.x0).toFixed(1)},${(p[1] - b.y0).toFixed(1)}`).join(" "), poly, d, tilt: Math.round(rnd() * 360), glint: rnd() };
+    shards.push({ ...base, ...motionOf(motion, { ...base, ux, uy, gy: b.gy }, ctx, rnd) });
+  }
+  shards.sort((a, b) => b.d - a.d);
+  return { far: corner, cracks: [], shards };
+}

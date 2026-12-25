@@ -1,4 +1,5 @@
 // Status: who you are in the System. Attribute hexagon, level, streak and your next main quest.
+import { shows } from "../game/reveal";
 import { needsFirst } from "../game/firstQuests";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, ScrollView, Text, View } from "react-native";
@@ -189,7 +190,7 @@ export default function Status({ user, player, error, onOpenQuests, onOpenSettin
         </Frame>
       ) : null}
 
-      {!player.setupLocked || locking ? (
+      {(!player.setupLocked && shows(player, "penalty", day.date)) || locking ? (
         <Setup user={user} player={player} onLocking={() => setLocking(true)} onDone={() => setLocking(false)} />
       ) : null}
       <StatShape values={stats} onStat={setInfo} />

@@ -1,4 +1,5 @@
 // Skills tab: your trained skills first, then every skill: search, filter, fold per stat, or a random one.
+import { shows } from "../game/reveal";
 import { useEffect, useRef, useState } from "react";
 import { Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
@@ -168,17 +169,18 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
           )}
         </Frame>
 
-        <TaperEntry user={user} player={player} style={{ marginTop: 14 }} />
+        {shows(player, "taper", todayKey()) || (player.tapers ?? []).length ? <TaperEntry user={user} player={player} style={{ marginTop: 14 }} /> : null}
         {gymOpen ? <GymHub user={user} player={player} onClose={() => setGymOpen(false)} onGymQuest={onGymQuest ? (f) => { setGymOpen(false); onGymQuest(f); } : null} /> : null}
 
-        <View style={{ marginTop: 18 }}><ProgramsSection user={user} player={player} /></View>
+        {/* Programs and challenges: for a new player from day 8 (game/reveal.js), or as soon as one runs. */}
+        {shows(player, "programs", todayKey()) || Object.keys(player.programs ?? {}).length ? <View style={{ marginTop: 18 }}><ProgramsSection user={user} player={player} /></View> : null}
         {/* Challenges: a few things every day for a set number of days (game/challenges.js). */}
-        <Pressable accessibilityRole="button" onPress={() => setChallengesOpen(true)} style={({ pressed }) => ({ marginTop: 14, opacity: pressed ? 0.8 : 1 })}>
+        {shows(player, "programs", todayKey()) || player.challenge?.name ? <Pressable accessibilityRole="button" onPress={() => setChallengesOpen(true)} style={({ pressed }) => ({ marginTop: 14, opacity: pressed ? 0.8 : 1 })}>
           <Frame kind="quiet" tone="rgba(240,196,92,0.45)" cut={12} contentStyle={{ padding: 16, gap: 6 }}>
             <Label tone={color.gold}>{t.challenge.title.toUpperCase()}</Label>
             <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{player.challenge?.name ? fill(t.challenge.cardLine, { name: player.challenge.name, day: Math.min(player.challenge.days, challengeDay(player.challenge, todayKey())), of: player.challenge.days, done: daysDone(player.challenge) }) : t.challenge.sub}</Text>
           </Frame>
-        </Pressable>
+        </Pressable> : null}
         {challengesOpen ? <ChallengeSheet user={user} player={player} onClose={() => setChallengesOpen(false)} /> : null}
 
         <Pressable accessibilityRole="button" onPress={() => setAssessing(true)}

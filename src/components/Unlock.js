@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Modal, Pressable, Text, View, useWindowDimensions } from "react-native";
 import Svg, { Circle, Line, Path, Polygon } from "react-native-svg";
 import GlassShatter from "./GlassShatter";
+import { sealLookOf } from "../game/breakStyles";
 import { C, CIRC, CRACKS, HEX_PTS, INNER_PTS, R, S, lenOf, pathOf } from "./sealArt";
 import { doneFeel, lockFeel, tapFeel } from "../lib/haptics";
 import { Frame, Label, SysButton, nativeDriver } from "./sys";
@@ -34,7 +35,7 @@ const SPARKS = Array.from({ length: 16 }, (_, j) => {
 // kind: label of what opens (e.g. "Social media"), minutes, cost. onConfirm: does the purchase, returns a promise.
 // App blocking adds a moment to think: `question` ("Do you really need this now?"), a `quote`, and `pause`
 // seconds before the seal can be held at all. `errorText(code)` turns a failed purchase into words.
-export default function Unlock({ kind, minutes, cost, onConfirm, onClose, question, quote, pause = 0, errorText, note }) {
+export default function Unlock({ kind, minutes, cost, onConfirm, onClose, question, quote, pause = 0, errorText, note, look = null }) {
   const { color, font } = useTheme();
   const charge = useRef(new Animated.Value(0)).current; // 0 → 1 while you hold (JS driven: it moves SVG strokes)
   const burst = useRef(new Animated.Value(0)).current; // 0 → 1 when it shatters
@@ -149,7 +150,7 @@ export default function Unlock({ kind, minutes, cost, onConfirm, onClose, questi
       <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.97)", alignItems: "center", justifyContent: "center", padding: 22 }}>
         {glass && !glassDone ? (
           <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: sw, height: sh, opacity: glassOn ? 1 : 0 }}>
-            <GlassShatter w={sw} h={sh} cx={glass.cx} cy={glass.cy} seal={glass.seal} progress={fall} run={glassOn} ms={SHATTER_MS} frame={color.frame} purple={color.purple} seed={seed} />
+            <GlassShatter w={sw} h={sh} cx={glass.cx} cy={glass.cy} seal={glass.seal} progress={fall} run={glassOn} ms={SHATTER_MS} frame={color.frame} purple={color.purple} seed={seed} look={look} />
           </View>
         ) : null}
         {phase === "granted" ? (
@@ -267,7 +268,7 @@ export default function Unlock({ kind, minutes, cost, onConfirm, onClose, questi
           </View>
         )}
         {/* The flash on impact, over everything. */}
-        <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "#DDE9FF", opacity: flash.interpolate({ inputRange: [0, 1], outputRange: [0, 0.6] }) }} />
+        <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: look ? sealLookOf(look).color : "#DDE9FF", opacity: flash.interpolate({ inputRange: [0, 1], outputRange: [0, 0.6] }) }} />
       </View>
     </Modal>
   );

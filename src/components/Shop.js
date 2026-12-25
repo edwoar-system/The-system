@@ -342,7 +342,7 @@ export default function Shop({ user, player, onClose }) {
         </ScrollView>
       </View>
       {unlock ? (
-        <Unlock kind={t.shop.kinds[kind]} minutes={unlock.minutes} cost={unlock.cost} onClose={() => setUnlock(null)}
+        <Unlock look={player?.sealLook} kind={t.shop.kinds[kind]} minutes={unlock.minutes} cost={unlock.cost} onClose={() => setUnlock(null)}
           onConfirm={() => buyAppTime(user.uid, kind, unlock.minutes, fill(t.shop.logTitle, { kind: t.shop.kinds[kind], min: unlock.minutes }))} />
       ) : null}
       {gate ? <UnlockSheet user={user} player={player} initialPick={gate.pick} onClose={() => setGate(null)} onOpenBlocking={() => { setGate(null); onClose(); openBlocking(); }} /> : null}

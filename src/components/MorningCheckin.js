@@ -1,6 +1,7 @@
 // The morning check-in: the first time you open the app in the morning, the System asks how you slept,
 // what kind of day it is, whether there's time for your morning quests, and your one main thing today.
 // Sleep goes into the sleep log (buffs and debuffs); the rest shapes today's morning block.
+import { playDay, revealMode, shows } from "../game/reveal";
 import { useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { notYetMorning, saveCheckin } from "../lib/day";
@@ -55,6 +56,12 @@ export default function MorningCheckin({ user, player }) {
   const [busy, setBusy] = useState(false);
   const [gone, setGone] = useState(false);
   const [early, setEarly] = useState(() => tooEarly(player, now));
+  // Grows with you (game/reveal.js): days 3–4 ask only sleep and mood, from day 5 the day and the morning,
+  // from day 7 everything (hours, the phone-free start).
+  const grow = revealMode(player) === "grow";
+  const pd = playDay(player, todayKey());
+  const mid = !grow || pd >= 5;
+  const full = !grow || pd >= 7;
   // Phone-free first hour: on when you committed last night; your apps lock for an hour (no way out),
   // except Phone, Messages, Maps and your always-allowed apps.
   const promised = promisedWake(player, todayKey()); // minutes promised last night, or null
@@ -120,6 +127,8 @@ export default function MorningCheckin({ user, player }) {
             <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
               {[1, 2, 3, 4, 5].map((q) => <Pick key={q} on={quality === q} text={t.morning.quality[q]} onPress={() => setQuality(q)} />)}
             </View>
+            {/* Grows with you: the first check-ins ask only how you slept and feel; more questions come later. */}
+            {full ? <>
             <H>{t.morning.qHours}</H>
             {rec?.fromHealth ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.morning.healthAt, { from: fmtHM(rec.start), to: fmtHM(rec.end), d: fmtDur(rec.hours) })}</Text>
               : bed ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.morning.bedAt, { time: clock(bed), h: slept })}</Text> : null}
@@ -128,16 +137,21 @@ export default function MorningCheckin({ user, player }) {
               {HOURS.map((h) => <Pick key={h} on={hours === h} text={`${h} h`} onPress={() => setHours(h)} />)}
             </View>
 
+            </> : null}
+            {mid ? <>
             <H>{t.morning.qDay}</H>
             <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
               {["school", "free", "busy"].map((k) => <Pick key={k} on={kind === k} text={t.morning.kinds[k]} onPress={() => { setKind(k); if (!time) setTime(k === "free" ? "all" : "quick"); }} />)}
             </View>
 
+            {shows(player, "routine", todayKey()) ? <>
             <H>{t.morning.qTime}</H>
             <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{fill(t.morning.yourItems, { list: items.map((id) => t.morning.items[id]).join(", ") })}</Text>
             <View style={{ gap: 6 }}>
               {["all", "quick", "none"].map((k) => <Pick key={k} wide on={time === k} text={fill(t.morning.times[k], { first: t.morning.items[items[0]] })} onPress={() => setTime(k)} />)}
             </View>
+            </> : null}
+            </> : null}
 
             <H>{t.morning.qFeel}</H>
             <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
@@ -146,6 +160,7 @@ export default function MorningCheckin({ user, player }) {
             <TextInput value={note} onChangeText={setNote} placeholder={t.morning.notePh} placeholderTextColor="#4A5A7A" maxLength={200} multiline
               style={{ minHeight: 44, paddingHorizontal: 12, paddingVertical: 10, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
 
+            {mid && shows(player, "goals", todayKey()) ? <>
             <H>{t.morning.qGoals}</H>
             <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.morning.goalsSub}</Text>
             {goals.map((g, i) => (
@@ -154,6 +169,9 @@ export default function MorningCheckin({ user, player }) {
                 style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
             ))}
 
+            </> : null}
+
+            {full ? <>
             <H>{t.morning.qNoPhone}</H>
             <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{committed ? t.morning.noPhoneCommitted : t.morning.noPhoneSub}</Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -166,6 +184,7 @@ export default function MorningCheckin({ user, player }) {
                 style={{ minHeight: 42, minWidth: 74, paddingHorizontal: 10, textAlign: "center", fontFamily: font.bodyBold, fontSize: 13, color: "#FFFFFF", borderWidth: 1, borderColor: ownMin ? color.frame : "rgba(159,203,255,0.22)" }} />
             </View>
             {noPhone ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.text }}>{fill(canLock ? t.wakeLock.lockLine : t.wakeLock.questLine, { n: phoneMin })}</Text> : null}
+            </> : null}
 
             <Pressable accessibilityRole="button" disabled={busy} onPress={() => save(false)}
               style={({ pressed }) => ({ marginTop: 8, minHeight: 50, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.22)" : "rgba(159,203,255,0.12)" })}>

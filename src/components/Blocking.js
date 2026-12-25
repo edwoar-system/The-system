@@ -1,5 +1,6 @@
 // App blocking (build 1.8.0): what's blocked now (unlock), Lock in now, your rules, always-allowed apps and
 // unlock limits. Rules are stored in the database; which apps you picked stays on the phone.
+import SealLook from "./SealLook";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -750,6 +751,8 @@ export default function Blocking({ user, player, onClose, onQuests }) {
               <Small>{t.blocking.look.sub}</Small>
               {msg && where === "look" ? <Small tone={color.gold}>{msg}</Small> : null}
             </Frame>
+            {/* How the seal breaks when you open something (game/breakStyles.js). */}
+            <Frame cut={12} contentStyle={{ padding: 16 }}><SealLook user={user} player={player} /></Frame>
           </ScrollView>
         </KeyboardAvoidingView>
       </SwipeBack>

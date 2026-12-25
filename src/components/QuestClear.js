@@ -3,7 +3,7 @@
 // Tap anywhere to close; it also closes by itself. What comes next (level up, rank up, body report) waits for it.
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, Text, View } from "react-native";
-import { onClear } from "../lib/popup";
+import { clearClosed, onClear } from "../lib/popup";
 import { clearFeel, lootFeel } from "../lib/haptics";
 import { CoinMark, nativeDriver } from "./sys";
 import { useTheme } from "../theme";
@@ -81,7 +81,7 @@ export default function QuestClear() {
     Animated.parallel([
       Animated.timing(dim, { toValue: 0, duration: 200, useNativeDriver: nativeDriver }),
       Animated.timing(tall, { toValue: 0, duration: 160, useNativeDriver: nativeDriver }),
-    ]).start(() => { setMsg(null); if (!undo) m?.then?.(); });
+    ]).start(() => { setMsg(null); clearClosed(); if (!undo) m?.then?.(); });
   }
 
   if (!msg) return null;

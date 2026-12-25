@@ -57,6 +57,8 @@ import { BoardWhy, ChallengeCard } from "./Challenges";
 import { partMinutes, partsOf } from "../game/boardRules";
 import WeekCard, { SidePicker } from "./Week";
 import { needsFirst } from "../game/firstQuests";
+import NewThing from "./NewThing";
+import { shows } from "../game/reveal";
 import MorningCheckin from "./MorningCheckin";
 import { CHALLENGE_COINS, FULL_MORNING_XP, MORNING_DONE_COINS, MORNING_ITEM_COINS, challengeOf, morningById, morningToday, wantsCheckin, isSlowMorning } from "../game/morning";
 import { minutesOf, reminderDone, remindersOn } from "../game/reminders";
@@ -212,6 +214,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const day = currentDay(player, user.uid);
+  // Grows with you (game/reveal.js): a new player's board starts calm; more appears day by day.
+  const sh = (id) => shows(player, id, day.date);
   const deadlineMs = deadlineOf(day.date, player.profile, day.extraMin ?? 0);
   const countdown = useDeadline(deadlineMs);
   const deadlineClock = (() => { const d = new Date(deadlineMs); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; })();
@@ -362,8 +366,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
       if (r.levelUp) setLevelUp({ level: r.levelUp, xp: (player.xp ?? 0) + r.xp, coins: r.coins + r.bonus });
       const proof = needsProof(player, r.slot);
       const ask = ASK_SLOTS.includes(r.slot);
-      if ((proof || ask) && r.logId) setCheck({ logId: r.logId, title: q?.title ?? "", proof, ask });
-      if (r.muscles && q?.did !== "play") setBody({ ...r.muscles, skillId: q?.skill, skillName: skillById[q?.skill]?.name ?? "" });
+      if ((proof || (ask && sh("questcheck"))) && r.logId) setCheck({ logId: r.logId, title: q?.title ?? "", proof, ask: ask && sh("questcheck") });
+      if (r.muscles && q?.did !== "play" && sh("bodyreport")) setBody({ ...r.muscles, skillId: q?.skill, skillName: skillById[q?.skill]?.name ?? "" });
       if (r.skillUp) setRankUp({ letter: RANKS[r.skillUp.rank], name: skillById[r.skillUp.id]?.name ?? "", xp: r.skillUp.xp, skill: r.skillUp.id });
       else if (r.trialDone && q?.skill) setRankUp({ letter: RANKS[q.trial.rank], name: skillById[q.skill]?.name ?? "", xp: 0, restored: true, skill: q.skill });
     };
@@ -545,13 +549,17 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         <Glow height={440} at={0.26} />
 
         <Hud user={user} player={player} />
-        <SituationLine user={user} player={player} situation={sit} weather={weather} />
-        <Pressable accessibilityRole="button" accessibilityLabel={t.weatherPage.open} onPress={() => setWeatherOpen(true)} hitSlop={6}
-          style={{ alignSelf: "center", minHeight: 36, flexDirection: "row", alignItems: "center", gap: 6 }}>
-          {weather ? <WeatherIcon code={weather.code} size={18} /> : null}
-          <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.accent }}>{weather ? fill(t.weatherPage.chip, { temp: Math.round(weather.temp) }) : t.weatherPage.open}</Text>
-        </Pressable>
-        {!needsFirst(player) ? <BestSelf user={user} player={player} onLog={() => setDidOpen(true)} style={{ marginTop: 8, marginHorizontal: 18 }} /> : null}
+        {sh("weather") ? (
+          <>
+            <SituationLine user={user} player={player} situation={sit} weather={weather} />
+            <Pressable accessibilityRole="button" accessibilityLabel={t.weatherPage.open} onPress={() => setWeatherOpen(true)} hitSlop={6}
+              style={{ alignSelf: "center", minHeight: 36, flexDirection: "row", alignItems: "center", gap: 6 }}>
+              {weather ? <WeatherIcon code={weather.code} size={18} /> : null}
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.accent }}>{weather ? fill(t.weatherPage.chip, { temp: Math.round(weather.temp) }) : t.weatherPage.open}</Text>
+            </Pressable>
+          </>
+        ) : null}
+        {!needsFirst(player) && sh("bestself") ? <BestSelf user={user} player={player} onLog={() => setDidOpen(true)} style={{ marginTop: 8, marginHorizontal: 18 }} /> : null}
 
         {/* Last night's "one thing for tomorrow". */}
         {tomorrowNote(player, nowD) ? (
@@ -563,17 +571,19 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
             quickItem={quickItemFor(nowQuest.id)} quick={quickFor(nowQuest.id)} notice={noticeFor(nowQuest.id)} busy={busy}
             onStart={() => openQuest({ id: nowQuest.id, slot: "main", done: false })} onDone={() => complete(nowQuest.id, "main")} onQuick={() => nowQuick(nowQuest.id)} />
         ) : null}
+        {/* Grows with you: something new came today, said once (Got it / Not for me). */}
+        <NewThing user={user} player={player} date={day.date} style={{ marginTop: 10, marginHorizontal: 14 }} />
 
         {/* Spread it out: today's loose plan (rounds every ~45 min, blocks in between), when you made one. */}
         <View style={{ marginTop: 10, marginHorizontal: 14 }}><SpreadCard user={user} player={player} onToast={showToast} /></View>
         {/* The commute tap and the come-back ask (game/nudges.js). */}
-        <View style={{ marginTop: 10, marginHorizontal: 14 }}><Nudges user={user} player={player} onToast={showToast} /></View>
+        {sh("nudges") ? <View style={{ marginTop: 10, marginHorizontal: 14 }}><Nudges user={user} player={player} onToast={showToast} /></View> : null}
         {/* Under "what now": what matters most right now (first three), and slowly stop (today's limits, one tap). */}
         <PrioCard user={user} player={player} style={{ marginTop: 10, marginHorizontal: 14 }} />
         <TaperCard user={user} player={player} style={{ marginTop: 8, marginHorizontal: 14 }} />
 
-        <View style={{ marginHorizontal: 14, marginTop: 10, gap: 8 }}><DuelNotice user={user} player={player} /><SickCard user={user} player={player} /><AwayCard user={user} player={player} /><InjuryCard user={user} player={player} /><ChallengeCard user={user} player={player} /><PhiloMorning user={user} player={player} /><MorningCourse user={user} player={player} /><ActivityWeek user={user} player={player} /></View>
-        <TodayGoals user={user} day={day} />
+        <View style={{ marginHorizontal: 14, marginTop: 10, gap: 8 }}><DuelNotice user={user} player={player} /><SickCard user={user} player={player} /><AwayCard user={user} player={player} /><InjuryCard user={user} player={player} /><ChallengeCard user={user} player={player} /><PhiloMorning user={user} player={player} /><MorningCourse user={user} player={player} />{sh("week") ? <ActivityWeek user={user} player={player} /> : null}</View>
+        {sh("goals") ? <TodayGoals user={user} day={day} /> : null}
         {day.checkin?.plan && !(day.goals ?? []).length ? (
           <Text style={{ marginTop: 10, marginHorizontal: 18, fontFamily: font.bodyMedium, fontSize: 13, color: color.text }}>
             <Text style={{ fontFamily: font.bold, fontSize: 10, letterSpacing: 2, color: color.accent }}>{`${t.morning.planLabel}  `}</Text>{day.checkin.plan}
@@ -581,8 +591,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         ) : null}
         {/* Your morning (Settings → Morning), as much as the check-in said there's time for. */}
         {/* The morning routine only in the morning (until 14:00): it makes no sense at night. */}
-        {!day.start.done && nowD.getHours() < 14 && (morningNow.items.length || morningNow.challenge) ? checklist("start", morningNow.items, day.startTicks) : null}
-        {day.start.done && morningNow.challenge && !day.challengeDone && nowD.getHours() < 13 ? checklist("start", [], day.startTicks) : null}
+        {sh("routine") && !day.start.done && nowD.getHours() < 14 && (morningNow.items.length || morningNow.challenge) ? checklist("start", morningNow.items, day.startTicks) : null}
+        {sh("routine") && day.start.done && morningNow.challenge && !day.challengeDone && nowD.getHours() < 13 ? checklist("start", [], day.startTicks) : null}
 
         {/* Your own reminders for today (Settings), to tick off. */}
         {todaysReminders.length ? (
@@ -602,7 +612,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
             })}
           </Frame>
         ) : null}
-        {bedtime && !day.end?.done ? checklist("end", END_PARTS, day.endTicks) : null}
+        {sh("evening") && bedtime && !day.end?.done ? checklist("end", END_PARTS, day.endTicks) : null}
 
 
         <Frame kind="hero" cut={16} style={{ marginTop: 14, marginHorizontal: 14 }}>
@@ -633,7 +643,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
               <Text style={{ flex: 1, fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>
                 {fill(day.extraMin ? t.board.endsExtra : t.board.ends, { time: hhmm(endH), n: day.extraMin ?? 0 })}
               </Text>
-              {extraCost != null ? (
+              {extraCost != null && sh("moretime") ? (
                 <Pressable accessibilityRole="button" disabled={busy} onPress={() => setAskMore(true)}
                   style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: pressed ? "rgba(159,203,255,0.15)" : "transparent" })}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.text }}>{fill(t.board.moreTime, { n: extraCost })}</Text>
@@ -655,7 +665,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
             </View>
           ) : null}
           {/* Agenda today: your schedule (with today's changes) and your iPhone Calendar. Tap to change today. */}
-          <Pressable accessibilityRole="button" accessibilityHint={t.schedule.agendaHint} onPress={() => setSchedOpen(true)}
+          {sh("agenda") ? <Pressable accessibilityRole="button" accessibilityHint={t.schedule.agendaHint} onPress={() => setSchedOpen(true)}
             style={{ paddingHorizontal: 16, paddingVertical: 10, gap: 4, borderBottomWidth: 1, borderBottomColor: color.line }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
               <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 2, color: color.hi }}>{t.schedule.agenda}</Text>
@@ -673,7 +683,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
               );
             }) : <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{player.schedule?.length || player.calendarOn ? t.schedule.freeLine : t.schedule.setUp}</Text>}
             {busyToday.length > 5 ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.schedule.more, { n: busyToday.length - 5 })}</Text> : null}
-          </Pressable>
+          </Pressable> : null}
           {/* The rest of today, by part of the day. The Now quest is on top already. */}
           {openMains.filter((m) => m.id !== nowQuest?.id).map((m, i, list) => {
             const part = partOfDay(m.time);
@@ -733,21 +743,21 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         </Frame>
 
         {/* The evening journal and the day review come after the main quests, so they never push the board down. */}
-        {(bedtime || nowD.getHours() >= JOURNAL_FROM_HOUR) && !journaledToday(day) ? (
+        {sh("evening") && (bedtime || nowD.getHours() >= JOURNAL_FROM_HOUR) && !journaledToday(day) ? (
           <Evening user={user} done={eveningDone(player, day)} style={{ marginTop: 14, marginHorizontal: 14 }} />
         ) : null}
         {/* The day review: the whole day, a grade and a reward (from 19:00 or after the journal). */}
-        <DayReview user={user} player={player} day={day} now={nowD} style={{ marginTop: 14, marginHorizontal: 14 }} />
+        {sh("review") ? <DayReview user={user} player={player} day={day} now={nowD} style={{ marginTop: 14, marginHorizontal: 14 }} /> : null}
         <View style={{ marginTop: 18, marginHorizontal: 14, gap: 12 }}>
           {/* Your own to-dos: one line to add, rolls over until done. */}
-          <Todos user={user} player={player} />
+          {sh("todos") ? <Todos user={user} player={player} /> : null}
           {/* This week: plans without a fixed time ("climb once"), optionally on a day. */}
-          <WeekCard user={user} player={player} />
+          {sh("week") ? <WeekCard user={user} player={player} /> : null}
           {/* Guild quests you took sit right under your goals, not at the bottom. */}
           {day.guild.length ? questList(t.board.guildQuests, day.guild, "guild", t.board.guildHint) : null}
           {/* Program sessions: extra side quests from the programs you follow (they don't count for the streak). */}
-          {programList.length && !simple ? questList(t.board.programQuests, programList, "program", t.board.programHint) : null}
-          {trials.length && !simple ? (
+          {programList.length && !simple && sh("programs") ? questList(t.board.programQuests, programList, "program", t.board.programHint) : null}
+          {trials.length && !simple && sh("programs") ? (
             <Frame cut={12} tone={color.purple}>
               <View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: color.line }}>
                 <Label tone={color.hi}>{t.board.trials}</Label>
@@ -781,7 +791,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
               <View style={{ height: 6 }} />
             </Frame>
           ) : null}
-          {!simple || day.side?.chosen ? (
+          {(!simple && sh("side")) || day.side?.chosen ? (
             <Frame cut={12}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10, borderBottomWidth: day.side ? 1 : 0, borderBottomColor: color.line }}>
                 <View style={{ flex: 1, gap: 2 }}>
@@ -894,24 +904,24 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
                 </View>
               </Pressable>
               {/* Spread it out: totals over the next hours → a loose plan. */}
-              <Pressable accessibilityRole="button" onPress={() => { setFab(false); setSpreadOpen(true); }}
+              {sh("more") ? <Pressable accessibilityRole="button" onPress={() => { setFab(false); setSpreadOpen(true); }}
                 style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(12,24,50,0.98)" }}>
                 <View style={{ width: 8, height: 8, backgroundColor: color.hi, transform: [{ rotate: "45deg" }] }} />
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{t.spread.button}</Text>
                   <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.spread.buttonSub}</Text>
                 </View>
-              </Pressable>
+              </Pressable> : null}
               {/* Something's different: travel, a holiday, a night out (game/away.js). */}
-              <Pressable accessibilityRole="button" onPress={() => { setFab(false); setAwayOpen(true); }}
+              {sh("more") ? <Pressable accessibilityRole="button" onPress={() => { setFab(false); setAwayOpen(true); }}
                 style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(12,24,50,0.98)" }}>
                 <View style={{ width: 8, height: 8, backgroundColor: color.purple, transform: [{ rotate: "45deg" }] }} />
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{t.away.button}</Text>
                   <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.away.buttonSub}</Text>
                 </View>
-              </Pressable>
-              <Pressable accessibilityRole="button" disabled={busy || urgentOpen} onPress={async () => {
+              </Pressable> : null}
+              {sh("urgent") ? <Pressable accessibilityRole="button" disabled={busy || urgentOpen} onPress={async () => {
                 setFab(false);
                 setBusy(true);
                 try { await requestUrgent(user.uid); } catch (e) { showToast({ error: true, text: e?.message === "no-skills" ? t.urgent.noSkills : t.urgent.open }); } finally { setBusy(false); }
@@ -921,7 +931,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
                   <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#F6B45A" }}>{t.urgent.ask}</Text>
                   <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{urgentOpen ? t.urgent.open : t.urgent.askHint}</Text>
                 </View>
-              </Pressable>
+              </Pressable> : null}
               <Pressable accessibilityRole="button" onPress={() => { setFab(false); setGuild(true); }}
                 style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(8,16,34,0.97)" }}>
                 <View style={{ width: 8, height: 8, backgroundColor: color.accent, transform: [{ rotate: "45deg" }] }} />
@@ -970,7 +980,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
       <CheckIn uid={user.uid} data={check} onClose={() => setCheck(null)} />
       <BodyReport data={check ? null : body} onClose={() => setBody(null)} onOpenSkill={onOpenSkill} />
       <RankUp data={check || body ? null : rankUp} onClose={() => setRankUp(null)} onOpenSkill={onOpenSkill ? (id) => { setRankUp(null); onOpenSkill(id); } : null} />
-      {!sheet && !check && !body && !levelUp && !rankUp && !needsWelcome(player) && wantsCheckin(player, day, nowD) ? <MorningCheckin user={user} player={player} /> : null}
+      {!sheet && !check && !body && !levelUp && !rankUp && !needsWelcome(player) && sh("checkin") && wantsCheckin(player, day, nowD) ? <MorningCheckin user={user} player={player} /> : null}
       <LevelUp data={check || body || rankUp ? null : levelUp} onClose={() => setLevelUp(null)} />
     </View>
   );

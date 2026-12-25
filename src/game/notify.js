@@ -1,5 +1,6 @@
 // Which notifications the phone should have scheduled, worked out from the player. Pure: no native calls.
 // Everything is local (scheduled on the phone), so nothing needs a server.
+import { playDay, revealMode } from "./reveal";
 import { myLines, pickLine } from "./voice";
 import { questById, todayKey } from "./quests";
 import { URGENT } from "./urgent";
@@ -108,7 +109,10 @@ export function urgentTimes(uid, dateKey, count, base, profile = null, busy = []
 export function notificationPlan(player, uid, now = new Date()) {
   if (!player) return [];
   const s = notifySettings(player);
-  const often = OFTEN.includes(s.often) ? s.often : "normal";
+  // A new player in their first days (game/reveal.js) gets few nudges unless they chose how often.
+  const own = isHard(player) ? null : player?.notify?.often;
+  const often = OFTEN.includes(own) ? own
+    : revealMode(player) === "grow" && playDay(player, todayKey(now)) < 5 ? "few" : OFTEN.includes(s.often) ? s.often : "normal";
   const out = [];
   // After "I'm going to sleep", nothing until your wake time.
   const quiet = quietUntil(player, now.getTime());

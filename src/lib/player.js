@@ -15,7 +15,8 @@ export function useAuthUser() {
 export function createPlayer(uid, name) {
   return setDoc(
     doc(db, "players", uid),
-    { name: name || null, coins: 0, xp: 0, level: 1, tour: "new", createdAt: serverTimestamp() },
+    // reveal "grow": a new player starts with a calm app that grows as they play (game/reveal.js).
+    { name: name || null, coins: 0, xp: 0, level: 1, tour: "new", reveal: "grow", playDays: { n: 0, last: null }, createdAt: serverTimestamp() },
     { merge: true }
   );
 }

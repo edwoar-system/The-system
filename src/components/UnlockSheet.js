@@ -297,7 +297,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
           onBack={() => setStep(null)} onDone={(reps, ex) => { setStep(null); openSeal("earn", { reps, ex }); }} />
       ) : null}
       {seal ? (
-        <Unlock kind={chosenRules.map((r) => r.name || t.blocking.kinds[r.kind]).join(", ") || sealedNames.join(", ")} minutes={mins(seal.minutes)} cost={seal.cost}
+        <Unlock look={player?.sealLook} kind={chosenRules.map((r) => r.name || t.blocking.kinds[r.kind]).join(", ") || sealedNames.join(", ")} minutes={mins(seal.minutes)} cost={seal.cost}
           question={words.question} quote={words.quote} errorText={errText}
           /* The wait is for coins and free opens. Push-ups, reading or something useful already took time: no wait. */
           pause={seal.how === "earn" || seal.how === "read" || seal.how === "friend" ? 0 : limits.pause ?? 5}

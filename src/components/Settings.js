@@ -25,6 +25,9 @@ import { NOTIFY_KINDS, OFTEN, notifySettings } from "../game/notify";
 import { HARD_DAYS, HARD_EXIT_MIN, HARD_EXIT_PER_DAY, HARD_MAX_DAYS, hardDaysLeft, hardExitPrice, isHard } from "../game/hard";
 import { leaveHard, startHard } from "../lib/hard";
 import { openBlocking } from "../lib/blocking";
+import { FEATURES, REVEAL_MODES, playDay, revealMode, shows } from "../game/reveal";
+import { setReveal, setShow } from "../lib/reveal";
+import SealLook from "./SealLook";
 import { findSettings } from "../game/settingsFind";
 import HealthPage from "./HealthPage";
 import SystemCheck from "./SystemCheck";
@@ -686,6 +689,42 @@ function Choice({ title, sub, options, value, onPick }) {
   );
 }
 
+// What The System shows (game/reveal.js): grows with you, or everything; and each thing on or off by hand.
+function WhatShows({ user, player, track }) {
+  const { color, font } = useTheme();
+  const [open, setOpen] = useState(false);
+  const today = todayKey();
+  const mode = revealMode(player);
+  const day = playDay(player, today);
+  return (
+    <View style={{ gap: 8, marginBottom: 8 }}>
+      <Choice title={t.reveal.title} sub={mode === "grow" ? fill(t.reveal.growSub, { day }) : t.reveal.allSub}
+        options={REVEAL_MODES.map((m) => [m, t.reveal.modes[m]])} value={mode}
+        onPick={(m) => { if (m !== mode) track(setReveal(user.uid, m)).catch(() => {}); }} />
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((x) => !x)} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
+        <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{open ? t.reveal.listHide : t.reveal.listShow}</Text>
+      </Pressable>
+      {open ? FEATURES.map((f) => {
+        const on = shows(player, f.id, today);
+        const own = player.shows?.[f.id];
+        const sub = own === true || own === false ? t.reveal.ownChoice : mode === "grow" && !on ? fill(t.reveal.comesOn, { n: f.day }) : t.reveal.items[f.id]?.where ?? "";
+        return (
+          <Pressable key={f.id} accessibilityRole="switch" accessibilityState={{ checked: on }} onPress={() => track(setShow(user.uid, player, f.id, !on)).catch(() => {})}
+            style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: on ? "#FFFFFF" : color.muted }}>{t.reveal.items[f.id]?.name ?? f.id}</Text>
+              {sub ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{sub}</Text> : null}
+            </View>
+            <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: on ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: on ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
+              <View style={{ width: 18, height: 18, backgroundColor: on ? "#FFFFFF" : color.muted, alignSelf: on ? "flex-end" : "flex-start" }} />
+            </View>
+          </Pressable>
+        );
+      }) : null}
+    </View>
+  );
+}
+
 // The Penalty Zone's own rules: deadline (from tomorrow) and the ways out you get (right away).
 function ZoneRules({ user, player, track }) {
   const { color, font } = useTheme();
@@ -961,6 +1000,7 @@ export default function Settings({ user, player, synced, onTour, openSection, on
           {pendingSeverity ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, color: color.frame }}>{fill(t.settings.severityNext, { sev: t.penalty.severities[pendingSeverity] })}</Text> : null}
         </View>
         {(pendingSeverity ?? severity) !== "off" ? <ZoneRules user={user} player={player} track={track} /> : null}
+        <WhatShows user={user} player={player} track={track} />
         <Pressable accessibilityRole="switch" accessibilityState={{ checked: player.simple === true }}
           onPress={() => track(setSimple(user.uid, player.simple !== true)).catch(() => {})}
           style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 }}>
@@ -1041,6 +1081,7 @@ export default function Settings({ user, player, synced, onTour, openSection, on
       </Section>
       <Section title={t.feel.title} sub={t.feel.sub} {...fold("s11")}>
         <Feel user={user} player={player} />
+        <SealLook user={user} player={player} style={{ marginTop: 14 }} />
       </Section>
       <Section title={t.privacy.title} sub={t.privacy.sub} {...fold("s9")}>
         <Privacy user={user} player={player} />
