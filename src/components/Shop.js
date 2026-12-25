@@ -2,14 +2,15 @@
 import { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { APP_KINDS, CAPPED, EFFECT_IDS, EFFECT_PRICE, LENGTHS, MAX_SHIELDS, NAME_EFFECTS, SHIELD_PRICE, RARITIES, SKINS, SKIN_IDS, SKIN_PRICES, skinPrice, activeAppTime, lateExtra, priceFor, rateAt, refundFor, usedToday } from "../game/shop";
+import { APP_KINDS, CAPPED, LENGTHS, MAX_SHIELDS, NAME_EFFECTS, SHIELD_PRICE, RARITIES, SKINS, SKIN_IDS, SKIN_PRICES, skinPrice, activeAppTime, lateExtra, priceFor, rateAt, refundFor, usedToday } from "../game/shop";
 import { todayKey } from "../game/quests";
 import { trollQueue } from "../game/social";
 import { buyAppTime, buyEffect, buyPass, buyShield, buySkin, endAppTime } from "../lib/shop";
 import { MAX_PASSES, PASS_DAYS, PASS_MIN, PASS_PRICE } from "../game/pass";
 import { sendTroll, useFriends, useTrolls } from "../lib/social";
 import { TrollPicker } from "./Friends";
-import NameText from "./NameText";
+import NameShop from "./NameShop";
+import { stopTry, trySkin, useSkinTry } from "../lib/skinTry";
 import Unlock from "./Unlock";
 import UnlockSheet from "./UnlockSheet";
 import { openBlocking, screenTimeAvailable } from "../lib/blocking";
@@ -57,6 +58,7 @@ function SampleBody({ height, big }) {
 function Themes({ player, coins, busy, onPick }) {
   const { color, font } = useTheme();
   const [sel, setSel] = useState(null);
+  const tryOn = useSkinTry();
   const current = player.skin ?? "system";
   const ownedOf = (id) => id === "system" || (player.skins ?? []).includes(id);
   return (
@@ -92,7 +94,7 @@ function Themes({ player, coins, busy, onPick }) {
             </View>
             {sel && SKINS[sel].rarity === rar ? (
               <View style={{ gap: 10, padding: 10, borderWidth: 1, borderColor: RARITY_TONE[rar], backgroundColor: "rgba(255,255,255,0.03)" }}>
-                <ThemeSample id={sel} height={170} big />
+                <ThemeSample id={sel} height={210} big />
                 <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{SKINS[sel].name}</Text>
                 {SKINS[sel].blurb ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{SKINS[sel].blurb}</Text> : null}
                 <SysButton
@@ -101,6 +103,12 @@ function Themes({ player, coins, busy, onPick }) {
                   onPress={() => onPick(sel, ownedOf(sel))} />
                 {!ownedOf(sel) && coins < skinPrice(sel) ? (
                   <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.shop.needMore, { n: skinPrice(sel) - coins })}</Text>
+                ) : null}
+                {/* Try it on: the whole app wears it for 30 seconds, nothing is bought. */}
+                {current !== sel ? (
+                  <Pressable accessibilityRole="button" onPress={() => (tryOn?.id === sel ? stopTry() : trySkin(sel))} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{tryOn?.id === sel ? t.shop.tryingNow : t.shop.tryOn}</Text>
+                  </Pressable>
                 ) : null}
               </View>
             ) : null}
@@ -314,24 +322,10 @@ export default function Shop({ user, player, onClose }) {
               </Frame>
 
               <Themes player={player} coins={coins} busy={busy}
-                onPick={(id, owned) => run(() => buySkin(user.uid, id, fill(t.shop.skinLog, { name: SKINS[id].name })), owned ? t.shop.skinOn : fill(t.shop.skinBought, { name: SKINS[id].name }))} />
+                onPick={(id, owned) => { stopTry(); run(() => buySkin(user.uid, id, fill(t.shop.skinLog, { name: SKINS[id].name })), owned ? t.shop.skinOn : fill(t.shop.skinBought, { name: SKINS[id].name })); }} />
 
-              <Frame cut={12} contentStyle={{ padding: 16, gap: 10 }}>
-                <Label tone={color.hi}>{t.shop.effectsTitle}</Label>
-                <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{fill(t.shop.effectsSub, { n: EFFECT_PRICE })}</Text>
-                {EFFECT_IDS.map((id) => {
-                  const owned = id === "none" || (player.nameEffects ?? []).includes(id);
-                  const on = (player.nameEffect ?? "none") === id;
-                  return (
-                    <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: on }} disabled={busy || on || (!owned && coins < EFFECT_PRICE)}
-                      onPress={() => run(() => buyEffect(user.uid, id, fill(t.shop.effectLog, { name: NAME_EFFECTS[id].name })), owned ? t.shop.effectOn : fill(t.shop.effectBought, { name: NAME_EFFECTS[id].name }))}
-                      style={{ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 8, borderTopWidth: 1, borderTopColor: color.line, opacity: !owned && coins < EFFECT_PRICE ? 0.5 : 1 }}>
-                      <NameText effect={id} style={{ flex: 1, fontFamily: font.displayHeavy, fontSize: 20, letterSpacing: 2, color: color.hi }}>{(player.name || t.home.defaultName).toUpperCase()}</NameText>
-                      <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? color.accent : color.muted }}>{on ? t.shop.wearing : owned ? NAME_EFFECTS[id].name : fill(t.shop.priceNamed, { name: NAME_EFFECTS[id].name, n: EFFECT_PRICE })}</Text>
-                    </Pressable>
-                  );
-                })}
-              </Frame>
+              <NameShop player={player} coins={coins} busy={busy}
+                onPick={(id, owned) => run(() => buyEffect(user.uid, id, fill(t.shop.effectLog, { name: NAME_EFFECTS[id].name })), owned ? t.shop.effectOn : fill(t.shop.effectBought, { name: NAME_EFFECTS[id].name }))} />
             </>
           ) : null}
 

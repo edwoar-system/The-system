@@ -15,7 +15,9 @@ import { AMBER, RankHex, StepBar, skillStatus } from "./skillParts";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 import StatInfo from "./StatInfo";
-import ProgramsSection from "./Programs";
+import ProgramsSection, { Browse as ProgramBrowse } from "./Programs";
+import { activeTapers } from "../game/taper";
+import { go } from "../lib/nav";
 import { interestSkills } from "../game/profile";
 import { ladderById } from "../game/ladders";
 import { tapFeel } from "../lib/haptics";
@@ -26,9 +28,24 @@ import Assess from "./Assess";
 import SwipeBack from "./SwipeBack";
 import { ChallengeSheet } from "./Challenges";
 import GymHub, { GymCard } from "./GymHub";
-import { TaperEntry } from "./Taper";
+import { TaperEntry, TaperSheet } from "./Taper";
 import { challengeDay, daysDone } from "../game/challenges";
 const FILTERS = ["all", "new", "trained", "rust", "liked"];
+
+// One line of "more ways to train": a title, a short line, a chevron.
+function MoreRow({ title, sub, onPress }) {
+  const { color, font } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" onPress={() => { tapFeel(); onPress(); }}
+      style={({ pressed }) => ({ minHeight: 54, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: color.line, opacity: pressed ? 0.7 : 1 })}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{title}</Text>
+        {sub ? <Text numberOfLines={1} style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{sub}</Text> : null}
+      </View>
+      <Svg width={14} height={14} viewBox="0 0 24 24"><Path d="M9 5l7 7-7 7" fill="none" stroke={color.muted} strokeWidth={1.8} /></Svg>
+    </Pressable>
+  );
+}
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
 function Row({ v, name, onPress }) {
@@ -57,6 +74,16 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
   const focusTimer = useRef(null);
   const [open, setOpen] = useState(null);
   const [challengesOpen, setChallengesOpen] = useState(false);
+  const [browseOpen, setBrowseOpen] = useState(false);
+  const [taperOpen, setTaperOpen] = useState(false);
+  // What runs now (its own card) and what's on offer (a line in the list).
+  const tapersOn = activeTapers(player).length > 0;
+  const programsOn = Object.keys(player.programs ?? {}).length > 0;
+  const challengeOn = !!player.challenge?.name;
+  const showPrograms = shows(player, "programs", todayKey());
+  const showTaper = shows(player, "taper", todayKey());
+  const picked = Array.isArray(player.profile?.picked) ? player.profile.picked.map((id) => skillById[id]?.name).filter(Boolean) : [];
+  const focusSub = picked.length ? (picked.length > 3 ? fill(t.skills.moreWays.focusMore, { list: picked.slice(0, 3).join(", "), n: picked.length - 3 }) : picked.join(", ")) : t.skills.moreWays.focusNone;
   const [gymOpen, setGymOpen] = useState(false);
   // Sent to the gym (a link, or Back from a gym quest on the board): open it once the last window has closed.
   useEffect(() => {
@@ -169,28 +196,29 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
           )}
         </Frame>
 
-        {shows(player, "taper", todayKey()) || (player.tapers ?? []).length ? <TaperEntry user={user} player={player} style={{ marginTop: 14 }} /> : null}
         {gymOpen ? <GymHub user={user} player={player} onClose={() => setGymOpen(false)} onGymQuest={onGymQuest ? (f) => { setGymOpen(false); onGymQuest(f); } : null} /> : null}
 
-        {/* Programs and challenges: for a new player from day 8 (game/reveal.js), or as soon as one runs. */}
-        {shows(player, "programs", todayKey()) || Object.keys(player.programs ?? {}).length ? <View style={{ marginTop: 18 }}><ProgramsSection user={user} player={player} /></View> : null}
-        {/* Challenges: a few things every day for a set number of days (game/challenges.js). */}
-        {shows(player, "programs", todayKey()) || player.challenge?.name ? <Pressable accessibilityRole="button" onPress={() => setChallengesOpen(true)} style={({ pressed }) => ({ marginTop: 14, opacity: pressed ? 0.8 : 1 })}>
+        {/* What runs right now keeps its own card: slowly stop, your programs, a challenge. */}
+        {tapersOn ? <TaperEntry user={user} player={player} style={{ marginTop: 14 }} /> : null}
+        {programsOn ? <View style={{ marginTop: 14 }}><ProgramsSection user={user} player={player} hideFocus /></View> : null}
+        {challengeOn ? <Pressable accessibilityRole="button" onPress={() => setChallengesOpen(true)} style={({ pressed }) => ({ marginTop: 14, opacity: pressed ? 0.8 : 1 })}>
           <Frame kind="quiet" tone="rgba(240,196,92,0.45)" cut={12} contentStyle={{ padding: 16, gap: 6 }}>
             <Label tone={color.gold}>{t.challenge.title.toUpperCase()}</Label>
-            <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{player.challenge?.name ? fill(t.challenge.cardLine, { name: player.challenge.name, day: Math.min(player.challenge.days, challengeDay(player.challenge, todayKey())), of: player.challenge.days, done: daysDone(player.challenge) }) : t.challenge.sub}</Text>
+            <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{fill(t.challenge.cardLine, { name: player.challenge.name, day: Math.min(player.challenge.days, challengeDay(player.challenge, todayKey())), of: player.challenge.days, done: daysDone(player.challenge) })}</Text>
           </Frame>
         </Pressable> : null}
+        {/* KISS (Dec 25): the rest is one short list, one line each, instead of a card of text per thing. */}
+        <Frame kind="quiet" cut={12} style={{ marginTop: 14, marginBottom: 10 }} contentStyle={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 4 }}>
+          <Label tone={color.hi}>{t.skills.moreWays.title}</Label>
+          <MoreRow title={t.skills.moreWays.focus} sub={focusSub} onPress={() => go({ tab: "settings", settings: "s2" }, { tab: "skills" })} />
+          {showPrograms && !programsOn ? <MoreRow title={t.skills.moreWays.programs} sub={t.skills.moreWays.programsSub} onPress={() => setBrowseOpen(true)} /> : null}
+          {showPrograms && !challengeOn ? <MoreRow title={t.skills.moreWays.challenges} sub={t.skills.moreWays.challengesSub} onPress={() => setChallengesOpen(true)} /> : null}
+          {showTaper && !tapersOn ? <MoreRow title={t.skills.moreWays.taper} sub={t.skills.moreWays.taperSub} onPress={() => setTaperOpen(true)} /> : null}
+          <MoreRow title={t.skills.moreWays.assess} sub={t.skills.moreWays.assessSub} onPress={() => setAssessing(true)} />
+        </Frame>
         {challengesOpen ? <ChallengeSheet user={user} player={player} onClose={() => setChallengesOpen(false)} /> : null}
-
-        <Pressable accessibilityRole="button" onPress={() => setAssessing(true)}
-          style={({ pressed }) => ({ marginTop: 12, marginBottom: 10, minHeight: 52, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderColor: color.purple, backgroundColor: pressed ? "rgba(168,126,255,0.2)" : "rgba(168,126,255,0.08)" })}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 1.5, color: "#FFFFFF" }}>{t.assess.button}</Text>
-            <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.assess.buttonSub}</Text>
-          </View>
-          <Svg width={16} height={16} viewBox="0 0 24 24"><Path d="M9 5l7 7-7 7" fill="none" stroke={color.muted} strokeWidth={1.8} /></Svg>
-        </Pressable>
+        {browseOpen ? <ProgramBrowse user={user} player={player} onClose={() => setBrowseOpen(false)} /> : null}
+        {taperOpen ? <TaperSheet user={user} player={player} onClose={() => setTaperOpen(false)} /> : null}
 
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 26, marginBottom: 10, paddingHorizontal: 4 }}>
           <Label>{fill(t.skills.allCount, { n: Object.keys(skillById).length })}</Label>

@@ -134,7 +134,7 @@ function ProgramInfo({ id, p, on, full, onStart, onBack }) {
   );
 }
 
-function Browse({ user, player, onClose, initial = null }) {
+export function Browse({ user, player, onClose, initial = null }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const [making, setMaking] = useState(false);
@@ -183,7 +183,7 @@ function Browse({ user, player, onClose, initial = null }) {
 }
 
 // The Programs section on the Skills tab: your focus, your active programs and their next session.
-export default function ProgramsSection({ user, player }) {
+export default function ProgramsSection({ user, player, hideFocus = false }) {
   const { color, font } = useTheme();
   const [browsing, setBrowsing] = useState(false); // true, or a program id to open on its info page
   const today = todayKey();
@@ -198,7 +198,7 @@ export default function ProgramsSection({ user, player }) {
   const onBoard = (id) => player.day?.date === today && [...(player.day.programs ?? []), ...(player.day.mains ?? [])].some((m) => !m.done && m.id.startsWith(`p:${id}:`));
   return (
     <View style={{ gap: 10 }}>
-      <Frame kind="quiet" cut={14} contentStyle={{ padding: 16, gap: 8 }}>
+      {hideFocus ? null : <Frame kind="quiet" cut={14} contentStyle={{ padding: 16, gap: 8 }}>
         <Label tone={color.hi}>{t.programs.focusTitle}</Label>
         <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>
           {liked.size ? fill(t.programs.focus, { list: focusNames.join(", ") }) : t.programs.noFocus}
@@ -207,7 +207,7 @@ export default function ProgramsSection({ user, player }) {
         <Pressable accessibilityRole="button" onPress={() => go({ tab: "settings", settings: "s2" }, { tab: "skills" })} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
           <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.programs.change}</Text>
         </Pressable>
-      </Frame>
+      </Frame>}
       <Frame kind="quiet" cut={14} contentStyle={{ padding: 16, gap: 10 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <Label tone={color.hi}>{t.programs.title}</Label>

@@ -6,7 +6,10 @@ import { Linking, Modal, Pressable, ScrollView, Text, TextInput, View } from "re
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import SwipeBack from "./SwipeBack";
 import { Frame, Label, SysButton } from "./sys";
-import { BOOKS, POEMS, WRITE, bookById, poemById } from "../game/library";
+import { POEMS, WRITE, bookById, poemById } from "../game/library";
+import { GROUPS, booksIn, currentBook, readLength } from "../game/reading";
+import { startBook as beginBook } from "../lib/reading";
+import ReadingBox, { lengthText } from "./ReadingBox";
 import { GUIDES, guideById, promptFor } from "../game/poemGuides";
 import PoemGuide from "./PoemGuide";
 import { didId } from "../game/didit";
@@ -37,7 +40,7 @@ function Para({ children, muted }) {
   return <Text style={{ fontFamily: font.body, fontSize: 15, lineHeight: 23, color: muted ? color.muted : color.text }}>{children}</Text>;
 }
 
-function BookPage({ book, user, onBook }) {
+function BookPage({ book, user, player, onBook }) {
   const { color, font } = useTheme();
   const [logged, setLogged] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -58,6 +61,18 @@ function BookPage({ book, user, onBook }) {
       <Text style={{ fontFamily: font.bodyMedium, fontSize: 16, lineHeight: 23, color: color.gold }}>{book.line}</Text>
       <Label tone={color.hi}>{t.library.why}</Label>
       <Para>{book.why}</Para>
+      {/* How long and how to read it, then make it your book (game/reading.js). */}
+      <Label tone={color.hi}>{t.library.howLong}</Label>
+      <Para>{`${fill(t.reading.pagesN, { n: book.pages })}, ${lengthText(readLength(book.pages))}. ${t.reading.levels[book.level ?? "medium"].replace(/^./, (c) => c.toUpperCase())}.`}</Para>
+      {book.tip ? (
+        <>
+          <Label tone={color.hi}>{t.library.howRead}</Label>
+          <Para>{book.tip}</Para>
+        </>
+      ) : null}
+      {user && player ? (currentBook(player)?.bookId === book.id
+        ? <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.gold }}>{t.library.yourBookNow}</Text>
+        : <SysButton label={t.library.readingThis} onPress={() => beginBook(user.uid, { bookId: book.id }).then(() => doneFeel()).catch(() => {})} />) : null}
       <Label tone={color.hi}>{t.library.story}</Label>
       {book.story.map((x, i) => <Para key={i}>{x}</Para>)}
       <Label tone={color.hi}>{t.library.parts}</Label>
@@ -188,12 +203,13 @@ function Write({ user, mine }) {
   );
 }
 
-export default function Library({ user, player, onClose }) {
+export default function Library({ user, player, onClose, startBook: firstBook = null }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState("books");
-  const [open, setOpen] = useState(null); // { book } | { poem }
-  const back = () => (open ? setOpen(null) : onClose());
+  const [open, setOpen] = useState(firstBook ? { book: firstBook } : null); // { book } | { poem }
+  // Opened straight at a book (from a reading quest): back closes, it doesn't go to the list.
+  const back = () => (open && !(firstBook && open.book === firstBook) ? setOpen(null) : onClose());
   const book = open?.book ? bookById[open.book] : null;
   const poem = open?.poem ? poemById[open.poem] : null;
   return (
@@ -205,19 +221,27 @@ export default function Library({ user, player, onClose }) {
             <Pressable accessibilityRole="button" onPress={back} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{`‹ ${open ? t.library.title : t.learn.title}`}</Text>
             </Pressable>
-            {book ? <BookPage book={book} user={user} onBook={(id) => setOpen({ book: id })} /> : null}
+            {book ? <BookPage book={book} user={user} player={player} onBook={(id) => setOpen({ book: id })} /> : null}
             {poem ? <PoemPage poem={poem} /> : null}
             {!open ? (
               <>
                 <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 24, lineHeight: 30, color: "#FFFFFF" }}>{t.library.title}</Text>
                 <Para muted>{t.library.sub}</Para>
                 <Tabs tab={tab} setTab={setTab} />
-                {tab === "books" ? BOOKS.map((b) => (
-                  <Pressable key={b.id} accessibilityRole="button" onPress={() => setOpen({ book: b.id })} style={{ paddingVertical: 12, borderTopWidth: 1, borderTopColor: color.line, gap: 3 }}>
-                    <Text style={{ fontFamily: font.bold, fontSize: 16, color: "#FFFFFF" }}>{b.title}</Text>
-                    <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, color: color.muted }}>{fill(t.library.metaShort, { author: b.author, min: b.mins })}</Text>
-                    <Text numberOfLines={2} style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.text }}>{b.line}</Text>
-                  </Pressable>
+                {/* Your book (or three picks), then the books in three steps: start here, next step, the big ones. */}
+                {tab === "books" && user && player ? <ReadingBox user={user} player={player} onOpenBook={(id) => setOpen({ book: id })} /> : null}
+                {tab === "books" ? GROUPS.map((g) => (
+                  <View key={g} style={{ gap: 2, marginTop: 8 }}>
+                    <Label tone={color.hi}>{t.library.groups[g].t}</Label>
+                    <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted, marginBottom: 4 }}>{t.library.groups[g].sub}</Text>
+                    {booksIn(g).map((b) => (
+                      <Pressable key={b.id} accessibilityRole="button" onPress={() => setOpen({ book: b.id })} style={{ paddingVertical: 12, borderTopWidth: 1, borderTopColor: color.line, gap: 3 }}>
+                        <Text style={{ fontFamily: font.bold, fontSize: 16, color: "#FFFFFF" }}>{(player?.booksDone ?? []).includes(b.id) ? `✓ ${b.title}` : b.title}</Text>
+                        <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, color: color.muted }}>{`${b.author}  ·  ${fill(t.reading.pagesN, { n: b.pages })}  ·  ${lengthText(readLength(b.pages))}  ·  ${t.reading.levels[b.level ?? "medium"]}`}</Text>
+                        <Text numberOfLines={2} style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.text }}>{b.line}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
                 )) : null}
                 {tab === "poems" ? POEMS.map((p) => (
                   <Pressable key={p.id} accessibilityRole="button" onPress={() => setOpen({ poem: p.id })} style={{ minHeight: 52, paddingVertical: 10, borderTopWidth: 1, borderTopColor: color.line, gap: 2 }}>

@@ -207,7 +207,7 @@ export default function Status({ user, player, error, onOpenQuests, onOpenSettin
 
       <View style={{ alignItems: "center", gap: 2, marginTop: 10 }}>
         <Label>{t.status.player}</Label>
-        <NameText effect={player.nameEffect} style={{ fontFamily: font.displayHeavy, fontSize: 32, letterSpacing: 3, color: color.hi }}>
+        <NameText effect={player.nameEffect} live style={{ fontFamily: font.displayHeavy, fontSize: 32, letterSpacing: 3, color: color.hi }}>
           {(player.name || t.home.defaultName).toUpperCase()}
         </NameText>
         {/* Your title (tap to pick another or see how to earn the rest). */}

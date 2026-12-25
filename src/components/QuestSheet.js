@@ -34,6 +34,9 @@ import { wordOfDay } from "../game/words";
 import { goalFor } from "../game/goals";
 import KeyboardFit from "./KeyboardFit";
 import QuestsToggle from "./QuestsToggle";
+import ReadingBox from "./ReadingBox";
+import Library from "./Library";
+import { isReading } from "../game/pace";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const ROMAN = ["I", "II", "III"];
@@ -156,6 +159,7 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
   const [changeOpen, setChangeOpen] = useState(false);
   const [varShift, setVarShift] = useState(0);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [libBook, setLibBook] = useState(null); // a library book opened from "what to read"
 
   useEffect(() => {
     if (runningSince == null) return;
@@ -261,6 +265,14 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
               ) : null}
             </View>
 
+            {/* What to do comes first, right under the title (KISS, Dec 25). */}
+            {q.counts ? (
+              <View style={{ gap: 4 }}>
+                <Label>{t.sheet.whatCounts}</Label>
+                <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: "#CAD6EC" }}>{q.counts}</Text>
+              </View>
+            ) : null}
+
             {/* A language with a course: the quest is done in the course (passing a set finishes it). */}
             {!done && !q.trial && onOpenCourse && questPlace(q.skill) ? (
               <SysButton label={q.skill === "philosophy" ? t.course.openPhilosophy : t.course.openCourse} onPress={() => onOpenCourse(questPlace(q.skill).id)} />
@@ -276,6 +288,9 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
               </Pressable>
             ) : null}
             {guideOpen ? <Guide user={user} player={player} skill={q.skill} onClose={() => setGuideOpen(false)} /> : null}
+            {/* Reading: your book and how far you are, or three picks with why and how long (game/reading.js). */}
+            {!done && isReading(q) && user && player ? <ReadingBox user={user} player={player} onOpenBook={setLibBook} /> : null}
+            {libBook ? <Library user={user} player={player} startBook={libBook} onClose={() => setLibBook(null)} /> : null}
 
             {/* What the quest does for you, and the 2-minute version for days without time or energy. */}
             {q.why && (done || !needsWhy(q)) ? (
@@ -364,12 +379,6 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
               );
             })() : null}
 
-            {q.counts ? (
-              <View style={{ gap: 4 }}>
-                <Label>{t.sheet.whatCounts}</Label>
-                <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: "#CAD6EC" }}>{q.counts}</Text>
-              </View>
-            ) : null}
 
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 10, borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line }}>
               <Label>{t.sheet.reward}</Label>

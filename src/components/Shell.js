@@ -52,6 +52,8 @@ import { sendWeek } from "../lib/stats";
 import { showClear, showSystem } from "../lib/popup";
 import UnlockSheet from "./UnlockSheet";
 import CoinPill from "./CoinPill";
+import TryPill from "./TryPill";
+import { useSkinTry } from "../lib/skinTry";
 import { onOpenShop } from "../lib/shop";
 import Blocking from "./Blocking";
 import SwipeBack from "./SwipeBack";
@@ -140,15 +142,17 @@ const Frozen = memo(function Frozen({ deps, children }) {
 
 export default function Shell({ user }) {
   const state = usePlayer(user.uid);
-  const skin = state.player?.skin;
+  // A skin being tried on in the shop (lib/skinTry.js) wins for its 30 seconds.
+  const tryOn = useSkinTry();
+  const skin = tryOn?.id ?? state.player?.skin;
   return (
     <SkinProvider id={skin} skin={skin && skin !== "system" ? SKINS[skin] : null}>
-      <ShellBody user={user} state={state} />
+      <ShellBody user={user} state={state} tryOn={tryOn} />
     </SkinProvider>
   );
 }
 
-function ShellBody({ user, state }) {
+function ShellBody({ user, state, tryOn }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   // KISS (Dec 25): the app opens on what to do now, the quest board (Status is one tap away).
@@ -383,6 +387,7 @@ function ShellBody({ user, state }) {
         {/* Coins at the top right of every tab but Status (which has its own Shop button); tap = the shop. */}
         {player && tab !== "status" && !penaltyView ? <CoinPill coins={player.coins ?? 0} top={insets.top + 10} /> : null}
         {activeAppTime(player) && !penaltyView ? <AppTimeBanner appTime={player.appTime} /> : null}
+        {tryOn && !penaltyView ? <TryPill tryOn={tryOn} onShop={() => setShopOpen(true)} /> : null}
         {trail.length > 0 && !penaltyView ? <BackPill place={trail[trail.length - 1]} onPress={goBack} /> : null}
         {/* The first-start tip, on whichever tab a new player opens. */}
         {state.player ? <Welcome user={user} player={state.player} onDone={() => { setTrail([]); setTab("quests"); }} /> : null}

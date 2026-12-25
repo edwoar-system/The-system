@@ -13,9 +13,14 @@
 
 const gut = (q) => `https://www.gutenberg.org/ebooks/search/?query=${encodeURIComponent(q)}`;
 
+// group: start (short, a good first classic) | next (a step up) | big (long, takes weeks); level: easy | medium | hard;
+// tip: how to read it (game/reading.js uses these for "what to read and why").
 export const BOOKS = [
   {
     id: "underground",
+    group: "next",
+    level: "medium",
+    tip: "Part one is a rant and can lose you. If it does, read part two (the story) first, then go back.",
     title: "Notes from Underground",
     author: "Fyodor Dostoevsky",
     year: 1864,
@@ -51,6 +56,9 @@ export const BOOKS = [
   },
   {
     id: "crime",
+    group: "big",
+    level: "hard",
+    tip: "Keep a list of names: everyone has three (first name, father's name, nickname). After the first 50 pages it pulls you along.",
     title: "Crime and Punishment",
     author: "Fyodor Dostoevsky",
     year: 1866,
@@ -86,6 +94,9 @@ export const BOOKS = [
   },
   {
     id: "karamazov",
+    group: "big",
+    level: "hard",
+    tip: "Give it a month or two, a chapter at a time. The chapter \"The Grand Inquisitor\" also works on its own.",
     title: "The Brothers Karamazov",
     author: "Fyodor Dostoevsky",
     year: 1880,
@@ -122,6 +133,9 @@ export const BOOKS = [
   },
   {
     id: "whitenights",
+    group: "start",
+    level: "easy",
+    tip: "Four nights and a morning: read one night a day.",
     title: "White Nights",
     author: "Fyodor Dostoevsky",
     year: 1848,
@@ -153,6 +167,9 @@ export const BOOKS = [
   },
   {
     id: "stranger",
+    group: "start",
+    level: "easy",
+    tip: "Two or three sittings. The flat, short sentences are on purpose: that's how he sees the world.",
     title: "The Stranger",
     author: "Albert Camus",
     year: 1942,
@@ -186,6 +203,9 @@ export const BOOKS = [
   },
   {
     id: "sisyphus",
+    group: "next",
+    level: "hard",
+    tip: "It's an essay, not a story. Read the last chapter (five pages) first, then the rest.",
     title: "The Myth of Sisyphus",
     author: "Albert Camus",
     year: 1942,
@@ -219,6 +239,9 @@ export const BOOKS = [
   },
   {
     id: "plague",
+    group: "next",
+    level: "medium",
+    tip: "Read it after The Stranger: same writer, but here people choose to help each other.",
     title: "The Plague",
     author: "Albert Camus",
     year: 1947,
@@ -253,6 +276,9 @@ export const BOOKS = [
   },
   {
     id: "metamorphosis",
+    group: "start",
+    level: "easy",
+    tip: "Three parts: one an evening.",
     title: "The Metamorphosis",
     author: "Franz Kafka",
     year: 1915,
@@ -286,6 +312,9 @@ export const BOOKS = [
   },
   {
     id: "trial",
+    group: "next",
+    level: "medium",
+    tip: "It's meant to be frustrating. Read the short parable \"Before the Law\" (in the chapter In the Cathedral) first.",
     title: "The Trial",
     author: "Franz Kafka",
     year: 1925,
@@ -320,6 +349,9 @@ export const BOOKS = [
   },
   {
     id: "ivan",
+    group: "start",
+    level: "easy",
+    tip: "One or two evenings. Short, and it stays with you.",
     title: "The Death of Ivan Ilyich",
     author: "Leo Tolstoy",
     year: 1886,
@@ -354,6 +386,9 @@ export const BOOKS = [
   },
   {
     id: "meditations",
+    group: "start",
+    level: "easy",
+    tip: "Not a story: a page in the morning, in any order. Underline the lines you want to keep.",
     title: "Meditations",
     author: "Marcus Aurelius",
     year: 180,

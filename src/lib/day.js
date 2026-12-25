@@ -7,6 +7,7 @@ import { db } from "./firebase";
 import { GOALS_MAX, cleanGoals } from "./dayGoals";
 import { effortMinutes, exFromSaved, setsMinutes } from "../game/routines";
 import { isReading, paceOf, readOf, slotsFor, smallRead } from "../game/pace";
+import { currentBook } from "../game/reading";
 import { habitState, startHour } from "../game/rhythm";
 import { allMainsBonus, levelFromXp, questCoins, questXp } from "../game/economy";
 import { QUESTS, SIDE_BONUS, pickMainQuests, pickSideQuest, questById, todayKey, widenBy } from "../game/quests";
@@ -79,6 +80,8 @@ export function getQuest(id, player = null) {
   const pl = player ?? playerCache;
   let q = rawQuest(id, player);
   if (q && readOf(pl) === "small") q = smallRead(q);
+  // Reading: the book you're on now, so the board can say what to read (game/reading.js).
+  if (q && isReading(q) && !q.did) q = { ...q, book: currentBook(pl)?.title ?? null };
   // Set-based quests count your difficulty's sets in the quest window (DIFF_SETS: 2 / 3 / 4 / 5), so the title says
   // the same number ("3 sets of 50% of your max" said 3 while the window asked for 5).
   if (q && typeof id === "string" && (/^g:[^:]+(:0)?$/.test(id) || questById[id]) && setItemFor(q)) {

@@ -285,7 +285,7 @@ export function FriendPage({ friend, me, myName, myTitle = null, myCoins = 0, tr
               <StatInfo stat={info} value={info ? c.stats?.[info] : null} onClose={() => setInfo(null)} />
               <View style={{ alignItems: "center", gap: 2, marginTop: c.stats ? 10 : 30 }}>
                 <Label>{fill(t.friends.level, { n: c.level })}</Label>
-                <NameText effect={c.nameEffect} style={{ fontFamily: font.displayHeavy, fontSize: 30, letterSpacing: 3, color: color.hi }}>{(c.name ?? friend.name).toUpperCase()}</NameText>
+                <NameText effect={c.nameEffect} live style={{ fontFamily: font.displayHeavy, fontSize: 30, letterSpacing: 3, color: color.hi }}>{(c.name ?? friend.name).toUpperCase()}</NameText>
                 {c.title ? <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 2, color: color.gold }}>{c.title.toUpperCase()}</Text> : null}
                 <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{lastSeen(c)}</Text>
               </View>

@@ -2,7 +2,8 @@
 import { collection, doc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase";
 import { MAX_PASSES, PASS_PRICE } from "../game/pass";
-import { EFFECT_PRICE, MAX_SHIELDS, NAME_CHANGE_PRICE, NAME_EFFECTS, SHIELD_PRICE, SKINS, skinPrice, activeAppTime, lateExtra, priceFor, refundFor, usedToday } from "../game/shop";
+import { MAX_SHIELDS, NAME_CHANGE_PRICE, NAME_EFFECTS, SHIELD_PRICE, SKINS, skinPrice, activeAppTime, lateExtra, priceFor, refundFor, usedToday } from "../game/shop";
+import { namePrice } from "../game/nameStyles";
 import { todayKey } from "../game/quests";
 
 export async function buyAppTime(uid, kind, minutes, title) {
@@ -82,7 +83,7 @@ export const buySkin = (uid, id, title) => purchase(uid, (p) => ((p.skins ?? [])
   return { skin: id, skins: [...new Set([...(p.skins ?? []), id])] };
 });
 
-export const buyEffect = (uid, id, title) => purchase(uid, (p) => ((p.nameEffects ?? []).includes(id) || id === "none" ? 0 : EFFECT_PRICE), title, (p) => {
+export const buyEffect = (uid, id, title) => purchase(uid, (p) => ((p.nameEffects ?? []).includes(id) || id === "none" ? 0 : namePrice(id)), title, (p) => {
   if (!NAME_EFFECTS[id]) throw new Error("unknown");
   return { nameEffect: id, nameEffects: [...new Set([...(p.nameEffects ?? []), id])] };
 });

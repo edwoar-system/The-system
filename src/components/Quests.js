@@ -121,6 +121,10 @@ function GoalRow({ questId, done, busy, onDone, onOpen, last, quick: quickIn, ti
         <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>
           {t.stats[q.stat]} · {t.quests.difficulty[q.difficulty]}{time != null && !done ? `  ·  ${fill(t.schedule.around, { time: hhmm(time) })}` : ""}
         </Text>
+        {/* Reading: which book, or a nudge to pick one (the quest window has three picks). */}
+        {!done && "book" in q ? (
+          <Text numberOfLines={1} style={{ fontFamily: font.bodyMedium, fontSize: 12, color: q.book ? color.gold : color.accent }}>{q.book ? fill(t.reading.boardBook, { title: q.book }) : t.reading.boardPick}</Text>
+        ) : null}
         {notice && !done ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, lineHeight: 17, color: "#F6B45A" }}>{notice.text}</Text>
@@ -161,6 +165,7 @@ function NowCard({ questId, time, nowHour, reward, quickItem, quick, notice, bus
             <Text style={{ fontFamily: font.num, fontSize: 14, color: color.accent }}>{`+${reward.xp} ${t.status.exp}`}</Text>
           </View>
           {quick ? <Text style={{ fontFamily: font.num, fontSize: 14, color: color.frame }}>{fill(t.board.progressQuick, { a: Math.min(quick.count, quick.goal), b: quick.goal, unit: quick.unit })}</Text> : null}
+          {"book" in q ? <Text numberOfLines={1} style={{ fontFamily: font.bodyMedium, fontSize: 13, color: q.book ? color.gold : color.accent }}>{q.book ? fill(t.reading.boardBook, { title: q.book }) : t.reading.boardPick}</Text> : null}
         </Pressable>
       </View>
       {notice ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, lineHeight: 17, color: "#F6B45A" }}>{notice.text}</Text> : null}
