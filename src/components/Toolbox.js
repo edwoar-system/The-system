@@ -18,6 +18,13 @@ import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
+// The font size that lets the longest word of a box fit its width (about 0.72 of the size per letter, wide letters
+// included), 5 at least.
+function fitSize(text, width, base) {
+  const longest = String(text ?? "").split(/\s+/).reduce((m, w) => Math.max(m, w.length), 0);
+  return longest ? Math.max(5, Math.min(base, width / (longest * 0.72))) : base;
+}
+
 function Field({ value, onChange, placeholder, multiline = false, max = 120, label }) {
   const { color, font } = useTheme();
   return (
@@ -109,9 +116,11 @@ function ChartTool({ user, player }) {
               style={({ pressed }) => ({ width: cell * 3 - 2, flexDirection: "row", flexWrap: "wrap", borderWidth: 1, borderColor: id === "mid" ? color.gold : color.line, opacity: pressed ? 0.7 : 1 })}>
               {[0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => {
                 const x = grid[br * 3 + r][bc * 3 + c];
+                // Small enough that the longest word fits on a line (no "Homewo-rk" in a tiny box).
+                const size = fitSize(x?.text, (cell * 3 - 4) / 3 - 4, cell > 44 ? 9 : 7.5);
                 return (
                   <View key={`${r}${c}`} style={{ width: (cell * 3 - 4) / 3, height: cell, padding: 2, backgroundColor: tint(x), borderWidth: 0.5, borderColor: "rgba(159,203,255,0.12)", justifyContent: "center" }}>
-                    <Text numberOfLines={3} style={{ fontFamily: x?.kind === "action" ? font.body : font.bodyBold, fontSize: cell > 44 ? 9 : 7.5, lineHeight: cell > 44 ? 11 : 9, color: x?.kind === "goal" ? color.gold : "#FFFFFF", textAlign: "center" }}>{x?.text ?? ""}</Text>
+                    <Text numberOfLines={3} style={{ fontFamily: x?.kind === "action" ? font.body : font.bodyBold, fontSize: size, lineHeight: Math.round(size * 1.22), color: x?.kind === "goal" ? color.gold : "#FFFFFF", textAlign: "center" }}>{x?.text ?? ""}</Text>
                   </View>
                 );
               }))}
