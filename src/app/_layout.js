@@ -12,6 +12,10 @@ import { Rajdhani_700Bold } from "@expo-google-fonts/rajdhani";
 import { ThemeProvider, themes } from "../theme";
 import { DEFAULT_THEME } from "../theme/themes";
 import { t } from "../i18n";
+import { installErrorReports } from "../lib/errors";
+
+// Errors nobody catches go to Firestore `errors` (lib/errors.js), so problems on phones can be fixed.
+installErrorReports();
 
 // The test website (built from the dev branch) shows a label, so you always know which one you're on.
 const TEST = process.env.EXPO_PUBLIC_STAGE === "test";

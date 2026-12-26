@@ -16,7 +16,7 @@ import { activeAppTime } from "../game/shop";
 import Guild from "./Guild";
 import { requestUrgent } from "../lib/urgent";
 import { ECONOMY } from "../game/economy";
-import { Coins, Frame, Glow, HexBadge, HexCheck, Label, nativeDriver } from "./sys";
+import { Coins, Frame, Glow, HexBadge, HexCheck, Label, alpha, nativeDriver } from "./sys";
 import LevelUp from "./LevelUp";
 import RankUp from "./RankUp";
 import QuestSheet from "./QuestSheet";
@@ -51,7 +51,7 @@ import MorningCourse from "./MorningCourse";
 import { SickCard } from "./Sick";
 import { AwayCard, AwaySheet } from "./Away";
 import { InjuryCard } from "./Injury";
-import { RowCards, RowSheet } from "./InARow";
+import { RowCards, TogetherInvites, RowSheet } from "./InARow";
 import { BoardWhy, ChallengeCard } from "./Challenges";
 import { partMinutes, partsOf } from "../game/boardRules";
 import { SidePicker } from "./Week";
@@ -79,6 +79,8 @@ import { HelpDot } from "./Explain";
 import SwipeBack from "./SwipeBack";
 import { stopTrial } from "../lib/skills";
 import { dayOff } from "../game/holidays";
+import { useBoost } from "../lib/config";
+import { dayText } from "./DaysOff";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const pad = (n) => String(n).padStart(2, "0");
@@ -223,6 +225,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   const sh = (id) => shows(player, id, day.date);
   const deadlineMs = deadlineOf(day.date, player.profile, day.extraMin ?? 0);
   const countdown = useDeadline(deadlineMs);
+  // A boost for everyone, set in the Firebase console (config/app): quests pay more until its end date.
+  const boost = useBoost(day.date);
   const deadlineClock = (() => { const d = new Date(deadlineMs); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; })();
   const [busy, setBusy] = useState(false);
   const [guild, setGuild] = useState(false);
@@ -576,6 +580,18 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
               {mainsDone}<Text style={{ fontSize: 14, color: color.muted }}> / {day.mains.length}</Text>
             </Text>
           </View>
+          {boost ? (
+            <View accessible style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: color.line, backgroundColor: alpha(color.gold, 0.07) }}>
+              <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 2, color: color.gold }}>{t.config.boost}</Text>
+              <Text style={{ flex: 1, fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.text }}>
+                {fill(t.config.boostLine, {
+                  label: boost.label ? `${boost.label}: ` : "",
+                  what: [boost.xp > 1 ? fill(t.config.boostXp, { n: boost.xp }) : null, boost.coins > 1 ? fill(t.config.boostCoins, { n: boost.coins }) : null].filter(Boolean).join(t.config.and),
+                  day: dayText(boost.to),
+                })}
+              </Text>
+            </View>
+          ) : null}
           {day.rules?.length || dayOff(player, day.date) ? <View style={{ paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: color.line }}><BoardWhy day={day} player={player} /></View> : null}
           {mainsDone < day.mains.length && askMore && extraCost != null ? (
             <View style={{ gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.line, backgroundColor: "rgba(255,90,107,0.07)" }}>
@@ -699,6 +715,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
 
         {/* Days in a row you're trying (game/inarow.js): right under the main quests, so it's always clear. */}
         {(player.rows ?? []).some((r) => r.status === "on") ? <View style={{ marginTop: 12, marginHorizontal: 14 }}><RowCards user={user} player={player} /></View> : null}
+        <TogetherInvites user={user} player={player} style={{ marginTop: 12, marginHorizontal: 14 }} />
         {/* Extra quests you asked for (Request a quest): quests too, so right under the main ones. */}
         {day.guild.length ? <View style={{ marginTop: 12, marginHorizontal: 14 }}>{questList(t.board.guildQuests, day.guild, "guild", t.board.guildHint)}</View> : null}
         {/* What's different today (sick, away, injured, a duel, a challenge): right under the main quests it changes. */}

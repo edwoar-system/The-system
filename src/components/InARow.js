@@ -1,13 +1,15 @@
 // Days in a row (game/inarow.js): the card on the quest board (always clear that you're trying it: the day you're on,
 // the chain of days, done today or not) and the sheet to start one. Reminders come from game/notify.js.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import SwipeBack from "./SwipeBack";
 import KeyboardFit from "./KeyboardFit";
 import { Frame, Label, SysButton } from "./sys";
-import { MAX_ROWS, ROW_LENGTHS, ROW_MODES, activeRows, rowLineKey, rowReward, rowState, rowWhat } from "../game/inarow";
+import { MAX_ROWS, ROW_LENGTHS, ROW_MODES, TOGETHER_MAX, activeRows, rowLineKey, rowReward, rowState, rowWhat, sharedRow } from "../game/inarow";
 import { claimRow, keepGoing, restartRowToday, startRow, stopRowNow, tickRowToday, untickRowToday } from "../lib/inarow";
+import { declineTogether, joinTogether, leaveTogether, shareProgress, startTogether, useTogether, useTogetherInvites } from "../lib/together";
+import { useFriends } from "../lib/social";
 import { skillById } from "../game/guild";
 import { todayKey } from "../game/quests";
 import { doneFeel, tapFeel } from "../lib/haptics";
@@ -21,8 +23,8 @@ const skillName = (s) => skillById[s]?.name ?? s;
 const SUGGEST = ["coldshower", "reading", "meditation", "journal", "pushups", "japanese", "stretch", "walk", "nophone", "breath"];
 
 // The chain: one small square per day. Done = filled, today = outlined (filled once done), bridged = half, broken = red.
-function Chain({ chain, color }) {
-  const size = chain.length > 40 ? 9 : chain.length > 25 ? 11 : 13;
+function Chain({ chain, color, small = false }) {
+  const size = (chain.length > 40 ? 9 : chain.length > 25 ? 11 : 13) - (small ? 3 : 0);
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 3 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {chain.map((c, i) => (
@@ -64,6 +66,7 @@ function RowCard({ user, player, row }) {
       <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>
         {fill(t.rows.lines[key], { n: st.brokeAfter || st.n, best: Math.max(row.best ?? 0, st.brokeAfter), left: st.left, what, days: st.days })}
       </Text>
+      {row.together ? <Together user={user} player={player} row={row} st={st} /> : null}
       {st.won ? (
         <>
           <SysButton label={fill(t.rows.claim, rowReward(st.days))} disabled={busy} onPress={() => act(async () => { await claimRow(user.uid, row.id); doneFeel(); showSystem({ title: fill(t.rows.wonTitle, { n: st.days }), tone: "buff", lines: [fill(t.rows.wonLine, { what, n: st.days }), t.rows.wonNext] }); })} />
@@ -96,6 +99,86 @@ function RowCard({ user, player, row }) {
   );
 }
 
+// A row you do together: your friends' chains under yours, and yours sent to them when it changes.
+function Together({ user, player, row, st }) {
+  const { color, font } = useTheme();
+  const d = useTogether(row.together);
+  useEffect(() => { if (d) shareProgress(user.uid, row.together, row, player, d)?.catch(() => {}); }, [d, row, player, user.uid]);
+  if (!d) return null;
+  const today = todayKey();
+  const others = (d.members ?? []).filter((u) => u !== user.uid).map((u) => {
+    const p = d.p?.[u];
+    return { u, name: d.names?.[u] ?? "Player", p, st: p?.start ? rowState(sharedRow(p), today, null) : null };
+  });
+  const waiting = (d.invited ?? []).filter((u) => u !== user.uid);
+  if (!others.length && !waiting.length) return null;
+  const line = (x) => {
+    if (!x.st) return t.rows.together.noNews;
+    if (x.p.won || x.st.won) return fill(t.rows.together.won, { n: x.st.days });
+    if (x.st.broken) return t.rows.together.broke;
+    return fill(x.st.todayDone ? t.rows.together.dayToday : t.rows.together.dayNot, { n: Math.min(x.st.todayDone ? x.st.n : x.st.n + 1, x.st.days) });
+  };
+  const allDone = others.length > 0 && st.todayDone && others.every((x) => x.st?.todayDone);
+  return (
+    <View style={{ gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: color.line }}>
+      <Label tone={color.hi}>{t.rows.together.with}</Label>
+      {others.map((x) => (
+        <View key={x.u} accessible accessibilityLabel={`${x.name}: ${line(x)}`} style={{ gap: 5 }}>
+          <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+            <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{x.name}</Text>
+            <Text style={{ fontFamily: font.body, fontSize: 12, color: x.st?.todayDone ? color.purple : color.muted }}>{line(x)}</Text>
+          </View>
+          {x.st && !x.st.broken ? <Chain chain={x.st.chain} color={color} small /> : null}
+        </View>
+      ))}
+      {waiting.map((u) => <Text key={u} style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.rows.together.waiting, { name: d.names?.[u] ?? "Player" })}</Text>)}
+      {allDone ? <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.purple }}>{others.length === 1 ? t.rows.together.both : t.rows.together.all}</Text> : null}
+    </View>
+  );
+}
+
+// A friend asks you to do a row together (on the quest board until you answer).
+export function TogetherInvites({ user, player, style }) {
+  const { color, font } = useTheme();
+  const list = useTogetherInvites(user.uid);
+  const [busy, setBusy] = useState(null);
+  const [err, setErr] = useState(null);
+  if (!list.length) return null;
+  async function join(d) {
+    setBusy(d.id); setErr(null);
+    try {
+      await joinTogether(user.uid, player?.name ?? "Player", d.id);
+      doneFeel();
+      showSystem({ title: t.rows.together.joinedTitle, tone: "buff", lines: [fill(t.rows.together.joined, { days: d.days, what: rowWhat(d, skillName) })] });
+    } catch (e) { setErr({ id: d.id, msg: e?.message === "rows-full" ? t.rows.together.rowsFull : t.rows.together.failed }); } finally { setBusy(null); }
+  }
+  return (
+    <View style={[{ gap: 10 }, style]}>
+      {list.map((d) => {
+        const inNow = (d.members ?? []).map((u) => d.names?.[u] ?? "Player");
+        return (
+          <Frame key={d.id} kind="plain" contentStyle={{ padding: 14, gap: 8 }}>
+            <Label tone={color.gold} style={{ letterSpacing: 2.5 }}>{t.rows.together.inviteTitle}</Label>
+            <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{fill(t.rows.together.invite, { name: d.names?.[d.owner] ?? "Player", days: d.days })}</Text>
+            <Text style={{ fontFamily: font.bold, fontSize: 19, lineHeight: 25, color: "#FFFFFF" }}>{rowWhat(d, skillName)}</Text>
+            <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>
+              {[t.rows.modes[d.mode ?? "strict"], inNow.length ? fill(t.rows.together.alsoIn, { names: inNow.join(", ") }) : null].filter(Boolean).join(" · ")}
+            </Text>
+            {err?.id === d.id ? <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.gold }}>{err.msg}</Text> : null}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <SysButton label={t.rows.together.join} disabled={!!busy} onPress={() => join(d)} style={{ flex: 1 }} />
+              <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => { setBusy(d.id); declineTogether(user.uid, d.id).catch(() => {}).finally(() => setBusy(null)); }}
+                style={{ minHeight: 48, paddingHorizontal: 14, justifyContent: "center" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.muted }}>{t.rows.together.noThanks}</Text>
+              </Pressable>
+            </View>
+          </Frame>
+        );
+      })}
+    </View>
+  );
+}
+
 // On the quest board: every row you're trying, won ones until they're claimed.
 export function RowCards({ user, player }) {
   const today = todayKey();
@@ -108,10 +191,10 @@ export function RowCards({ user, player }) {
   );
 }
 
-function Chip({ on, label, sub, onPress }) {
+function Chip({ on, label, sub, onPress, role = "radio" }) {
   const { color, font } = useTheme();
   return (
-    <Pressable accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={onPress}
+    <Pressable accessibilityRole={role} accessibilityState={role === "checkbox" ? { checked: on } : { selected: on }} onPress={onPress}
       style={{ minHeight: 44, paddingHorizontal: 12, paddingVertical: 8, justifyContent: "center", gap: 2, borderWidth: 1, borderColor: on ? color.accent : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.12)" : "transparent" }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.text }}>{label}</Text>
       {sub ? <Text style={{ fontFamily: font.body, fontSize: 11, lineHeight: 15, color: color.muted }}>{sub}</Text> : null}
@@ -131,13 +214,27 @@ export function RowSheet({ user, player, onClose, initialSkill = null }) {
   const [mode, setMode] = useState("strict");
   const [remind, setRemind] = useState("19:00");
   const [busy, setBusy] = useState(false);
+  const [mates, setMates] = useState([]); // friends to do it with (uids)
+  const { friends } = useFriends(user.uid);
+  const friendList = (friends ?? []).map((f) => ({ uid: f.uid, name: f.card?.name ?? f.name ?? "Player" }));
   const full = activeRows(player).length >= MAX_ROWS;
   const ok = !full && (skill || text.trim().length >= 2);
   const small = { fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted };
   async function start() {
     if (!ok || busy) return;
     setBusy(true);
-    try { await startRow(user.uid, { skill, text: skill ? "" : text, days, mode, remind }); doneFeel(); onClose(); } catch { setBusy(false); }
+    const item = { skill, text: skill ? "" : text, days, mode, remind };
+    let together = null;
+    try {
+      const picked = friendList.filter((f) => mates.includes(f.uid));
+      if (picked.length) together = await startTogether(user.uid, player?.name ?? "Player", item, picked);
+      await startRow(user.uid, { ...item, together });
+      doneFeel();
+      onClose();
+    } catch {
+      if (together) leaveTogether(user.uid, together).catch(() => {});
+      setBusy(false);
+    }
   }
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
@@ -166,12 +263,24 @@ export function RowSheet({ user, player, onClose, initialSkill = null }) {
               <View style={{ gap: 6 }}>
                 {ROW_MODES.map((m) => <Chip key={m} on={mode === m} label={t.rows.modes[m]} sub={t.rows.modeSubs[m]} onPress={() => setMode(m)} />)}
               </View>
+              <Label tone={color.hi}>{t.rows.together.title}</Label>
+              {friendList.length ? (
+                <>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {friendList.map((f) => {
+                      const on = mates.includes(f.uid);
+                      return <Chip key={f.uid} role="checkbox" on={on} label={f.name} onPress={() => { tapFeel(); setMates(on ? mates.filter((x) => x !== f.uid) : mates.length < TOGETHER_MAX - 1 ? [...mates, f.uid] : mates); }} />;
+                    })}
+                  </View>
+                  <Text style={small}>{t.rows.together.sub}</Text>
+                </>
+              ) : <Text style={small}>{t.rows.together.noFriends}</Text>}
               <Label tone={color.hi}>{t.rows.remindTitle}</Label>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                 {["07:30", "12:30", "17:00", "19:00", "21:00", null].map((h) => <Chip key={h ?? "off"} on={remind === h} label={h ?? t.rows.noRemind} onPress={() => setRemind(h)} />)}
               </View>
               <Text style={small}>{t.rows.remindSub}</Text>
-              <SysButton label={fill(t.rows.start, { n: days })} disabled={!ok || busy} onPress={start} />
+              <SysButton label={fill(mates.length ? t.rows.together.start : t.rows.start, { n: days })} disabled={!ok || busy} onPress={start} />
               <Text style={small}>{t.rows.science}</Text>
             </ScrollView>
           </View>

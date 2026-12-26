@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Image, Modal, Pressable, ScrollView, Share, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { acceptRequest, declineRequest, findByCode, myCode, removeFriend, sendRequest, sendTroll, useFriends, useRequests, useSentTrolls } from "../lib/social";
-import { activeAgo, cleanCode, MAX_FRIENDS, TROLLS, TROLL_DAYS, TROLL_LEVELS, nextTrollTitle, trollAllowed, trollById, trollTitle, trollTitleForSender } from "../game/social";
+import { activeAgo, cleanCode, MAX_FRIENDS, privacySettings, TROLLS, TROLL_DAYS, TROLL_LEVELS, nextTrollTitle, trollAllowed, trollById, trollTitle, trollTitleForSender } from "../game/social";
 import { RANKS } from "../game/ladders";
 import { skillById } from "../game/guild";
 import { doneFeel, lockFeel, tapFeel } from "../lib/haptics";
@@ -20,6 +20,8 @@ import { useTheme } from "../theme";
 import { REACTIONS, SPONSOR_AMOUNTS, eventLine, observerHint, reactFriend, sponsorFriend, useObservers, watchFriend } from "../lib/observers";
 import { auraPower } from "../game/nameStyles";
 import { todayKey } from "../game/quests";
+import { minText, weekBoard, weekCard, weekdayIndex } from "../game/friendWeek";
+import { setPrivacy } from "../lib/player";
 import { shownTitle } from "../game/titles";
 import { t } from "../i18n";
 import SwipeBack from "./SwipeBack";
@@ -47,6 +49,50 @@ function Section({ title, sub, children, right }) {
       </View>
       {children}
     </Frame>
+  );
+}
+
+// THIS WEEK (game/friendWeek.js): you and the friends who share it, most days showed up first. Opt-in both ways.
+function WeekBoard({ user, player, friends }) {
+  const { color, font } = useTheme();
+  const [busy, setBusy] = useState(false);
+  const today = todayKey();
+  const mineOn = privacySettings(player).week;
+  const people = [
+    ...(mineOn ? [{ uid: user.uid, name: t.friends.week.you, me: true, week: weekCard(player, today) }] : []),
+    ...friends.filter((f) => f.card?.week).map((f) => ({ uid: f.uid, name: f.card?.name ?? f.name ?? "Player", week: f.card.week })),
+  ];
+  const rows = weekBoard(people, today);
+  const others = rows.filter((r) => !r.me).length;
+  if (!mineOn && !others && !friends.length) return null;
+  const now = weekdayIndex(today);
+  const turnOn = () => { setBusy(true); setPrivacy(user.uid, "week", true).then(doneFeel).catch(() => {}).finally(() => setBusy(false)); };
+  return (
+    <Section title={t.friends.week.title} sub={t.friends.week.sub}>
+      {rows.map((r) => (
+        <View key={r.uid} accessible accessibilityLabel={`${r.name}: ${fill(t.friends.week.line, { days: r.days, cleared: r.cleared, min: minText(r.min) })}`}
+          style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: color.line }}>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text numberOfLines={1} style={{ fontFamily: font.bodyBold, fontSize: 14, color: r.me ? color.accent : "#FFFFFF" }}>{r.name}</Text>
+            <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.friends.week.line, { days: r.days, cleared: r.cleared, min: minText(r.min) })}</Text>
+          </View>
+          <View style={{ flexDirection: "row", gap: 3 }} importantForAccessibility="no-hide-descendants">
+            {r.d.split("").map((c, i) => (
+              <View key={i} style={{ width: 11, height: 11, borderWidth: 1,
+                borderColor: c === "1" ? color.purple : i <= now ? "rgba(159,203,255,0.35)" : "rgba(159,203,255,0.12)",
+                backgroundColor: c === "1" ? color.purple : "transparent" }} />
+            ))}
+          </View>
+        </View>
+      ))}
+      {mineOn && !others ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.friends.week.noneYet}</Text> : null}
+      {!mineOn ? (
+        <View style={{ gap: 8 }}>
+          <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{others ? t.friends.week.joinToo : t.friends.week.offer}</Text>
+          <SysButton label={t.friends.week.turnOn} disabled={busy} onPress={turnOn} style={{ minHeight: 44 }} />
+        </View>
+      ) : null}
+    </Section>
   );
 }
 
@@ -495,6 +541,7 @@ export default function Friends({ user, player }) {
         ) : null}
 
         <ObserverList uid={user.uid} friends={friends ?? []} />
+        <WeekBoard user={user} player={player} friends={friends ?? []} />
 
         <Section title={t.friends.list} right={friends?.length ? <Text style={{ fontFamily: font.num, fontSize: 15, color: color.muted }}>{friends.length}</Text> : null}>
           {friends === null ? <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.friends.loading}</Text> : null}

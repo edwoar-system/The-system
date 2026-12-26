@@ -14,6 +14,7 @@ import { difficultyOf } from "../game/difficulty";
 import { hhmm } from "../game/schedule";
 import { changeName } from "../lib/shop";
 import { isTester, testerFill, testerReset, testerResetCommit } from "../lib/tester";
+import { latestErrors } from "../lib/errors";
 import { NAME_CHANGE_PRICE } from "../game/shop";
 import { setFeel, doneFeel, tapFeel } from "../lib/haptics";
 import { SavedStamp, useSavedStamp, useTrack } from "./saved";
@@ -684,6 +685,35 @@ function Tester({ user, player }) {
         onPress={() => (sure ? run(() => testerReset(user.uid, player), t.tester.resetDone) : setSure(true))} />
       {msg ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.muted }}>{msg}</Text> : null}
       <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{fill(t.tester.size, size)}</Text>
+      <ErrorReports />
+    </View>
+  );
+}
+
+// The latest error reports from every phone and the website (lib/errors.js; only tester accounts may read them).
+function ErrorReports() {
+  const { color, font } = useTheme();
+  const [list, setList] = useState(null); // null = not loaded, "failed", or the reports
+  const [busy, setBusy] = useState(false);
+  async function load() {
+    setBusy(true);
+    try { setList(await latestErrors(20)); } catch { setList("failed"); } finally { setBusy(false); }
+  }
+  const when = (x) => { const d = x?.at?.toDate?.(); return d ? `${d.toLocaleDateString()} ${d.toLocaleTimeString().slice(0, 5)}` : ""; };
+  return (
+    <View style={{ gap: 8, marginTop: 6 }}>
+      <Button kind="text" label={busy ? t.tester.errorsLoading : t.tester.errors} disabled={busy} onPress={load} style={{ alignSelf: "flex-start", paddingHorizontal: 0 }} />
+      {list === "failed" ? <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.tester.errorsFailed}</Text> : null}
+      {Array.isArray(list) && !list.length ? <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.tester.errorsNone}</Text> : null}
+      {Array.isArray(list) ? list.map((x) => (
+        <View key={x.id} style={{ gap: 2, paddingTop: 8, borderTopWidth: 1, borderTopColor: color.line }}>
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.text }}>{x.msg}</Text>
+          <Text selectable style={{ fontFamily: font.body, fontSize: 11, lineHeight: 15, color: color.muted }}>
+            {[when(x), x.where, x.platform, x.runtime ?? x.app, x.update ? `update ${x.update}` : null].filter(Boolean).join(" · ")}
+          </Text>
+          {x.extra ? <Text selectable style={{ fontFamily: font.body, fontSize: 11, lineHeight: 15, color: color.muted }}>{x.extra}</Text> : null}
+        </View>
+      )) : null}
     </View>
   );
 }

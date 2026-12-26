@@ -1,4 +1,5 @@
 import { playDayUp } from "../game/reveal";
+import { weekLogUp } from "../game/friendWeek";
 import { collection, deleteDoc, deleteField, doc, runTransaction, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { gearQuest } from "../game/gear";
 import { weekToday } from "../game/week";
@@ -11,6 +12,8 @@ import { currentBook } from "../game/reading";
 import { habitState, startHour } from "../game/rhythm";
 import { memberNews, progressOpts } from "../game/progress";
 import { playFx } from "./fx";
+import { boostNow } from "./config";
+import { boosted } from "../game/config";
 import { allMainsBonus, levelFromXp, questCoins, questXp } from "../game/economy";
 import { QUESTS, SIDE_BONUS, pickMainQuests, pickSideQuest, questById, todayKey, widenBy } from "../game/quests";
 import { PROGRAM_DONE_BONUS, dueSessions, programById, programQuest, weekKey } from "../game/programs";
@@ -550,7 +553,7 @@ export function rewardPreview(day, questId, profile = null) {
   const q = getQuest(questId);
   const times = day?.typeCounts?.[q.type] ?? 0;
   const mountain = mountainFactor(profile, q.type);
-  return { coins: q.trial ? 0 : questCoins({ ...q, timesAlreadyToday: times, mountain }), xp: questXp({ ...q, timesAlreadyToday: times }) };
+  return boosted(boostNow(day?.date), { coins: q.trial ? 0 : questCoins({ ...q, timesAlreadyToday: times, mountain }), xp: questXp({ ...q, timesAlreadyToday: times }) });
 }
 
 // Completes a quest: coins, XP, stat XP and the all-mains bonus in one transaction.
@@ -684,9 +687,11 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
     // The tiny version (2-minute rule) counts as done, so the habit and streak live, but pays less.
     const tinyF = opts.tiny ? (smallOn(player, day) ? SMALL_FACTOR : TINY_FACTOR) : 1;
     // A stand-in pays nothing itself: the session it stands for was paid when you logged it.
-    const coins = slot === "trial" || standIn || opts.penalty ? 0 : Math.round(questCoins({ ...pay, timesAlreadyToday: times, mountain: mountainFactor(player.profile, q.type) }) * tinyF);
+    // A boost Edward set for everyone (config/app, game/config.js) multiplies both.
+    const boost = boostNow(day.date);
+    const coins = slot === "trial" || standIn || opts.penalty ? 0 : Math.round(questCoins({ ...pay, timesAlreadyToday: times, mountain: mountainFactor(player.profile, q.type) }) * tinyF * (boost?.coins ?? 1));
     // Status effects (hydrated, well-rested, bad sleep…) move EXP by up to 15%.
-    const xp = standIn ? 0 : Math.round(questXp({ ...pay, timesAlreadyToday: times }) * effectFactor(player) * tinyF);
+    const xp = standIn ? 0 : Math.round(questXp({ ...pay, timesAlreadyToday: times }) * effectFactor(player) * tinyF * (boost?.xp ?? 1));
     if (!standIn) day.typeCounts[q.type] = times + 1;
     if (slot === "main") day.mainCoins += coins;
 
@@ -819,6 +824,8 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       ...(habitNew ? { habitsSeen: [...(player.habitsSeen ?? []), habitNew].slice(-60) } : {}),
       ...(limitNew ? { limitLog: [...(player.limitLog ?? []), limitNew].slice(-50) } : {}),
       ...(playDayUp(player, day.date) ?? {}),
+      // This week with friends (game/friendWeek.js): days you showed up, days every main was done, minutes.
+      weekLog: weekLogUp(player, day.date, { cleared: lastAllMainsDate === day.date, minutes: standIn ? 0 : pay.minutes ?? q.minutes ?? 0 }),
       ...(trial ? { trials: { [q.skill]: trial.complete ? deleteField() : { rank: trial.rank, started: trial.started, done: trial.done } } } : {}),
       ...(q.school ? philoProgress(player, q.school, q.reading) : {}),
       updatedAt: serverTimestamp(),

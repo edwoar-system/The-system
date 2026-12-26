@@ -10,9 +10,11 @@ import { skillById } from "./guild";
 import { TROLL_TITLES, shownTitle } from "./titles";
 import { interestSkills } from "./profile";
 import { tintOf } from "./nameStyles";
+import { weekCard } from "./friendWeek";
 
-export const PRIVACY_KEYS = ["stats", "skills", "streak", "today", "honesty"];
-export const PRIVACY_DEFAULTS = { stats: true, skills: true, streak: true, today: true, honesty: false };
+export const PRIVACY_KEYS = ["stats", "skills", "streak", "today", "honesty", "week"];
+// "week" = the THIS WEEK board on Friends (game/friendWeek.js): off until you turn it on.
+export const PRIVACY_DEFAULTS = { stats: true, skills: true, streak: true, today: true, honesty: false, week: false };
 export const MAX_FRIENDS = 50;
 
 export function privacySettings(player) {
@@ -61,6 +63,7 @@ export function publicCard(player, { streak = 0, mainsDone = 0, mainsOf = 0, cod
     const h = player?.honesty ?? {};
     card.honesty = { checked: h.checked ?? 0, cheated: h.cheated ?? 0 };
   }
+  if (p.week) card.week = weekCard(player, todayKey());
   return card;
 }
 

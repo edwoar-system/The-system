@@ -67,12 +67,12 @@ export function rowState(row, today, player) {
 export const rowWhat = (row, skillName = (s) => s) => (row?.what?.skill ? skillName(row.what.skill) : String(row?.what?.text ?? ""));
 
 // Pure changes (lib/inarow.js saves them).
-export function addRow(list, { skill = null, text = "", days = 21, mode = "strict", remind = DEFAULT_REMIND }, today, id = `r${Date.now().toString(36)}`) {
+export function addRow(list, { skill = null, text = "", days = 21, mode = "strict", remind = DEFAULT_REMIND, together = null }, today, id = `r${Date.now().toString(36)}`) {
   const on = (list ?? []).filter((r) => r.status === "on");
   if (on.length >= MAX_ROWS) return list ?? [];
   const what = skill ? { skill } : { text: String(text).trim().slice(0, 60) };
   if (!what.skill && !what.text) return list ?? [];
-  const row = { id, what, days: ROW_LENGTHS.includes(days) ? days : 21, start: today, done: [], mode: ROW_MODES.includes(mode) ? mode : "strict", remind: /^\d{2}:\d{2}$/.test(remind ?? "") ? remind : null, best: 0, restarts: 0, status: "on" };
+  const row = { id, what, days: ROW_LENGTHS.includes(days) ? days : 21, start: today, done: [], mode: ROW_MODES.includes(mode) ? mode : "strict", remind: /^\d{2}:\d{2}$/.test(remind ?? "") ? remind : null, best: 0, restarts: 0, status: "on", ...(together ? { together: String(together) } : {}) };
   return [...(list ?? []).filter((r) => r.status === "on" || (r.status === "won" && !r.claimed)), row];
 }
 export const tickRow = (list, id, today) => (list ?? []).map((r) => (r.id === id && r.status === "on" && !(r.done ?? []).includes(today) ? { ...r, done: [...(r.done ?? []).filter((d) => d >= r.start).slice(-120), today] } : r));
@@ -105,3 +105,18 @@ export function rowLineKey(st) {
   return st.todayDone ? "doneToday" : "todo";
 }
 export { keyOf as rowKeyOf };
+
+// Together (lib/together.js): what you share with the friends in a row together (rowsTogether/{id}.p.<uid>):
+// the days you did it, so their screen can draw your chain the same way. Your row stays yours.
+export function shareOf(row, today, player) {
+  const st = rowState(row, today, player);
+  const done = st.chain.filter((c) => c.s === "done").map((c) => c.date).slice(-110);
+  return { start: row.start, days: row.days ?? 21, mode: row.mode ?? "strict", done, n: st.n, best: Math.max(row.best ?? 0, st.brokeAfter), broken: st.broken, won: st.won || row.status === "won" };
+}
+// A friend's row from what they shared (no skill: their done days are already counted in).
+export const sharedRow = (p) => ({ start: p?.start, days: p?.days ?? 21, mode: p?.mode ?? "strict", done: p?.done ?? [] });
+// Key order doesn't matter (Firestore hands maps back sorted), so compare field by field.
+const stable = (v) => (Array.isArray(v) ? `[${v.map(stable).join(",")}]` : v && typeof v === "object" ? `{${Object.keys(v).filter((k) => k !== "at").sort().map((k) => `${k}:${stable(v[k])}`).join(",")}}` : JSON.stringify(v ?? null));
+export const sameShare = (a, b) => !!a && !!b && stable(a) === stable(b);
+export const TOGETHER_MAX = 4; // you + 3 friends
+

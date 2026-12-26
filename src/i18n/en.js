@@ -1784,6 +1784,16 @@ export default {
     howItWorks: "How it works: the one who's challenged picks what it is and accepts, then the challenger sets the bar. Each turn beats the last by 5% (lock-in: 10%), and nobody ever needs more than 110% of their max (3 hours for lock-in): if you both reach that, the round is a draw. Can't beat it or run out of time, and your friend pulls the rope. The one who lost a round starts the next.",
   },
   friends: {
+    week: {
+      title: "THIS WEEK",
+      sub: "Who showed up. Days you did something count first, then days you cleared every main quest, then minutes. Not EXP.",
+      you: "You",
+      line: "{days} days · {cleared} cleared · {min}",
+      noneYet: "None of your friends share their week yet. It shows here when they turn it on.",
+      offer: "See who shows up this week: days you did something, days you cleared everything, minutes. Only you and friends who turn it on are on it.",
+      joinToo: "Friends share their week here. Share yours too?",
+      turnOn: "SHARE MY WEEK",
+    },
     title: "[ Friends ]",
     yourCode: "YOUR CODE",
     yourCodeSub: "Give this to a friend so they can add you.",
@@ -2484,6 +2494,31 @@ export default {
     mileAny: "{n} days of {what} in a row.",
     notifyTitle: "Day {n} of {of}: {what}",
     notifyLines: ["Not done yet today. Keep the row going.", "One more day for the chain.", "Don't be a three-day monk.", "Today counts too."],
+    // Together with friends (lib/together.js).
+    together: {
+      title: "TOGETHER WITH A FRIEND (OPTIONAL)",
+      sub: "Pick up to 3 friends. They get an invite; each of you keeps your own row, and you see each other's days.",
+      noFriends: "Add a friend on the Friends tab to do this together.",
+      start: "START TOGETHER: {n} DAYS",
+      with: "TOGETHER",
+      waiting: "Waiting for {name} to join",
+      noNews: "joined, nothing yet",
+      dayToday: "day {n} · done today",
+      dayNot: "day {n} · not yet today",
+      broke: "missed a day, starting again",
+      won: "made it: {n} days",
+      both: "Both of you did it today.",
+      all: "All of you did it today.",
+      inviteTitle: "DAYS IN A ROW, TOGETHER?",
+      invite: "{name} asks you to do this every day for {days} days, together:",
+      alsoIn: "Already in: {names}",
+      join: "JOIN",
+      noThanks: "No thanks",
+      joinedTitle: "TOGETHER",
+      joined: "Day 1 of {days}: {what}. They see your days, you see theirs.",
+      rowsFull: "You already have 3 rows going. Finish or stop one first.",
+      failed: "That didn't work. Check the connection and try again.",
+    },
   },
   // The poem writer (components/PoemWriter.js, game/poemCraft.js).
   poemWriter: {
@@ -3300,6 +3335,15 @@ export default {
     from: "From {name}  ·  {level}  ·  +{xp} EXP",
     waiting: "{n} more waiting. They show up as you finish these.",
   },
+  // Set for everyone in the Firebase console (config/app, game/config.js).
+  config: {
+    notice: "Message from The System",
+    boost: "BOOST",
+    boostLine: "{label}{what} on every quest, until {day}.",
+    boostXp: "×{n} EXP",
+    boostCoins: "×{n} coins",
+    and: " and ",
+  },
   privacy: {
     title: "WHAT FRIENDS SEE",
     sub: "Your name and level are always shown. Anything you turn off isn't sent at all.",
@@ -3309,6 +3353,7 @@ export default {
       streak: "Your streak",
       today: "Your main quests today",
       honesty: "How honest your check-ins were",
+      week: "Your week on the THIS WEEK board (days, quests cleared, minutes)",
     },
   },
   proof: {
@@ -4678,6 +4723,10 @@ export default {
     resetDone: "Progress wiped. You're a new player again.",
     failed: "That didn't work. Check the connection and try again.",
     size: "Player file: about {kb} KB (Firestore's limit is 1,024 KB). Biggest parts: {parts}.",
+    errors: "Show the latest error reports",
+    errorsLoading: "Loading…",
+    errorsNone: "No error reports. Nothing broke anywhere.",
+    errorsFailed: "Couldn't load them. Paste the newest firestore.rules first (they let tester accounts read error reports).",
   },
   soon: {
     shop: "The shop opens together with app blocking.",

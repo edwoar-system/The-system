@@ -46,6 +46,7 @@ import { useObserverEvents } from "../lib/observers";
 import { useLinkActions } from "../lib/links";
 import { useWidgetSync } from "../lib/widget";
 import { LiveActivityDriver } from "../lib/liveActivity";
+import SystemNotice from "./SystemNotice";
 import { useAppIcon, useBadge } from "../lib/phone";
 import { useNightSync } from "../lib/alarms";
 import { onOpenBlocking, onOpenGate, payLock, useBlockingSync } from "../lib/blocking";
@@ -406,6 +407,7 @@ function ShellBody({ user, state, tryOn }) {
         {/* Every main quest cleared: your name's light over the whole app (lib/fx.js). */}
         {player ? <ScreenFx player={player} /> : null}
         {player ? <LiveActivityDriver uid={user.uid} player={player} /> : null}
+        {player ? <SystemNotice uid={user.uid} player={player} /> : null}
       </SwipeBack>
       {player && penaltyView ? <PenaltyZone user={user} player={player} intro={penaltyView === "intro"} onClose={() => setPenaltyView(null)} /> : null}
       {player?.notice && !player.notice.seen && !penaltyView ? <ShieldNotice player={player} onClose={() => dismissNotice(user.uid)} /> : null}

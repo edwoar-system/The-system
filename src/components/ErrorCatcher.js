@@ -1,8 +1,8 @@
-// A safety net: when a screen breaks, the app shows what went wrong (and sends it to Edward as a "problem")
+// A safety net: when a screen breaks, the app shows what went wrong (and sends it as an error report, lib/errors.js)
 // instead of closing. "Try again" redraws the screen.
 import { Component } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { sendFeedback } from "../lib/feedback";
+import { reportError } from "../lib/errors";
 import { t } from "../i18n";
 
 export default class ErrorCatcher extends Component {
@@ -17,7 +17,7 @@ export default class ErrorCatcher extends Component {
 
   componentDidCatch(error, info) {
     const where = (info?.componentStack ?? "").split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 6).join(" < ");
-    sendFeedback(this.props.uid ?? null, this.props.name ?? null, "problem", `[crash] ${this.props.place ?? "app"}: ${error?.message ?? error} | ${where}`).catch(() => {});
+    reportError(error, `screen:${this.props.place ?? "app"}`, where);
   }
 
   render() {

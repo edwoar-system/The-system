@@ -4,6 +4,7 @@ import { db } from "./firebase";
 import { addRow, extendRow, restartRow, rowReward, rowState, stopRow, tickRow, untickRow, winRow } from "../game/inarow";
 import { todayKey } from "../game/quests";
 import { levelFromXp } from "../game/economy";
+import { leaveTogether } from "./together";
 
 const ref = (uid) => doc(db, "players", uid);
 function change(uid, fn) {
@@ -25,7 +26,12 @@ export const tickRowOn = (uid, id, date) => change(uid, (p) => {
 });
 export const untickRowToday = (uid, id) => change(uid, (p) => ({ rows: untickRow(p.rows, id, todayKey()) }));
 export const restartRowToday = (uid, id) => change(uid, (p) => ({ rows: restartRow(p.rows, id, todayKey(), p) }));
-export const stopRowNow = (uid, id) => change(uid, (p) => ({ rows: stopRow(p.rows, id) }));
+// Stopping a row you do together also takes you out of the shared one (lib/together.js).
+export async function stopRowNow(uid, id) {
+  let together = null;
+  await change(uid, (p) => { together = (p.rows ?? []).find((r) => r.id === id)?.together ?? null; return { rows: stopRow(p.rows, id) }; });
+  if (together) await leaveTogether(uid, together).catch(() => {});
+}
 export const keepGoing = (uid, id) => change(uid, (p) => ({ rows: extendRow(p.rows, id) }));
 // The row is done: coins and EXP once, a feat for titles.
 export function claimRow(uid, id) {

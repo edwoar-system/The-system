@@ -1,7 +1,7 @@
 // Ask a friend to open your apps (rules: game/friendAsk.js; Firestore rule `unlockAsks` in firestore.rules).
 // The request lives in unlockAsks/{id}; its id is a long random key, so the link works as the invite.
 import { useEffect, useState } from "react";
-import { collection, doc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
+import { Timestamp, collection, doc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { ASK_TTL_MIN, NAME_MAX, cleanReason, givenMinutes } from "../game/friendAsk";
 
@@ -19,6 +19,8 @@ export async function sendUnlockAsk(uid, { name, apps, reason, minutes, photo = 
     uid, name: cleanReason(name || "Player", NAME_MAX), apps: cleanReason(apps, 80), reason: text,
     minutes: Math.max(1, Math.min(60, Math.round(minutes))), to: to.filter(Boolean).slice(0, 20), link: true,
     status: "open", atMs: now, expiresMs: now + ASK_TTL_MIN * 60000, at: serverTimestamp(),
+    // A week on, a Firestore TTL policy (Blaze plan) deletes the ask and its photo; the link then says it's gone.
+    expireAt: Timestamp.fromMillis(now + 7 * 86400000),
     ...(photo ? { photo } : {}),
   });
   // On your own doc, so the unlock screen finds it again after you leave.
