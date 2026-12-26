@@ -9,6 +9,7 @@ export const FIND = [
   { id: "pace", go: "s5q", words: ["how much", "pace", "chill", "steady", "driven", "quests a day", "number of quests", "fewer", "more"] },
   { id: "reading", go: "s5q", words: ["reading", "books", "read"] },
   { id: "small", go: "s5q", words: ["small quests", "tiny", "2 minute", "two minute", "bad day"] },
+  { id: "battery", go: "s5q", words: ["low battery", "battery", "tired", "exhausted", "low energy", "energy", "injured", "broken", "recovery", "can't do much", "less"] },
   { id: "simple", go: "s5v", words: ["simple mode", "simple", "less", "clutter"] },
   { id: "progress", go: "prog", words: ["progress", "past you", "ghost", "then and now", "growth", "collection", "shadow army", "army", "shadows", "stars", "sky", "constellation", "trophy", "trophies", "effects", "screen effect", "corny"] },
   { id: "reveal", go: "s5v", words: ["what it shows", "show", "hidden", "hide", "features", "grow", "everything", "overwhelm", "too much", "new"] },
@@ -38,6 +39,7 @@ export const FIND = [
   { id: "tour", go: "s14", words: ["tour", "how it works", "help", "explain", "glossary", "words"] },
   { id: "history", go: "s15", words: ["quest log", "history", "log", "past"] },
   { id: "feedback", go: "s13", words: ["feedback", "idea", "ideas", "bug", "problem", "tip", "help"] },
+  { id: "claude", go: "claude", words: ["claude", "ai", "export", "summary", "copy", "share my data", "my data", "chat"] },
   { id: "account", go: "s16", words: ["account", "password", "email", "log out", "logout", "sign out", "delete", "google", "apple", "login"] },
   { id: "name", go: "profile", words: ["name", "profile", "nickname"] },
   { id: "links", go: "links", words: ["connected apps", "chess.com", "github", "strava", "spotify", "connect"] },
@@ -50,7 +52,7 @@ export const PART_OF = {
   s4: "s5", s8: "s5", s5q: "s5", s5v: "s5", prog: "s5",
   s6: "day", hol: "day", morning: "day", s10: "day", agenda: "day", s3: "day",
   links: "health",
-  check: "help", s13: "help", s14: "help", s15: "help",
+  check: "help", claude: "help", s13: "help", s14: "help", s15: "help",
 };
 export const sectionOf = (id) => PART_OF[id] ?? id;
 

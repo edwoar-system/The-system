@@ -11,6 +11,9 @@ import { todayKey } from "../game/quests";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
+import { BatteryMark, BatterySheet } from "./LowBattery";
+import { batteryOn } from "../game/battery";
+import { isHard } from "../game/hard";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const dateText = (key) => new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
@@ -171,6 +174,7 @@ export function InjurySheet({ user, player, onClose }) {
 export function InjuryCard({ user, player }) {
   const { color, font } = useTheme();
   const [open, setOpen] = useState(false);
+  const [battery, setBattery] = useState(false);
   const [busy, setBusy] = useState(false);
   const list = activeInjuries(player);
   if (!list.length) return null;
@@ -203,7 +207,15 @@ export function InjuryCard({ user, player }) {
         </View>
       ) : null}
       {physio ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.gold }}>{t.injury.physio}</Text> : null}
+      {/* Can't do much and tired too: Low battery is one tap away (game/battery.js). */}
+      {!batteryOn(player, today) && !isHard(player) ? (
+        <Pressable accessibilityRole="button" onPress={() => setBattery(true)} style={{ minHeight: 40, flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <BatteryMark bars={1} tone={color.gold} />
+          <Text style={{ flex: 1, fontFamily: font.bodyBold, fontSize: 12, lineHeight: 17, color: color.accent }}>{`${t.battery.injuryTip} ›`}</Text>
+        </Pressable>
+      ) : null}
       {open ? <InjurySheet user={user} player={player} onClose={() => setOpen(false)} /> : null}
+      {battery ? <BatterySheet user={user} player={player} onClose={() => setBattery(false)} /> : null}
     </Frame>
   );
 }

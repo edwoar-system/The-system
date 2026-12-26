@@ -6,6 +6,7 @@ import { dayTimes } from "./profile";
 import { sickOn } from "./sick";
 import { lifeDay } from "./away";
 import { injuryEasy, injuryParts } from "./injury";
+import { batteryOn } from "./battery";
 import { todayKey } from "./quests";
 
 export const PENALTY = {
@@ -212,7 +213,8 @@ export const isInPenalty = (player, now = Date.now()) =>
 // Pressure is opt-in: no Penalty Zone until the player has locked in their setup, or when it's set to off.
 export const setupDone = (player) => !!(player?.setupLocked || player?.penaltySeverity);
 // No penalty on a sick day (game/sick.js).
-export const penaltyOn = (player, dateKey) => setupDone(player) && severityFor(player, dateKey) !== "off" && !sickOn(player, dateKey) && !lifeDay(player, dateKey) && !injuryEasy(player);
+// Off on sick days, away days, while taking an injury easy, and on low-battery days (game/battery.js).
+export const penaltyOn = (player, dateKey) => setupDone(player) && severityFor(player, dateKey) !== "off" && !sickOn(player, dateKey) && !lifeDay(player, dateKey) && !injuryEasy(player) && !batteryOn(player, dateKey);
 
 // A severity change made after setup counts from the next day, so you can't soften tonight's penalty at 20:59.
 export function severityFor(player, dateKey) {

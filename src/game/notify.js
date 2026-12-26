@@ -22,6 +22,7 @@ import { needsWhy, whyNow } from "./why";
 import { roundAmounts, spreadOn } from "./spread";
 import { t } from "../i18n";
 import { activeRows, rowState, rowWhat } from "./inarow";
+import { batteryOn, batterySettings, batteryTimes, isMindSkill } from "./battery";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
@@ -140,9 +141,11 @@ export function notificationPlan(player, uid, now = new Date()) {
     const total = d === 0 && day ? day.mains.length : 3;
     const drive = player.profile?.drive ? `${fill(t.notify.drive[player.profile.drive], { done: total - mainsOpen, total })} ` : "";
     const openLine = drive + (openTitles.length ? fill(t.notify.stillOpen, { list: listOf(openTitles) }) : fill(t.notify.waiting, { n: mainsOpen }));
+    // Low battery (game/battery.js): a few calm reminders below take the place of every push.
+    const bat = batteryOn(player, key);
 
     // Nudges while main quests are open: twice a day, every hour in Hard mode. Never during busy blocks.
-    if (s.nudge && mainsOpen > 0) {
+    if (!bat && s.nudge && mainsOpen > 0) {
       const { wake } = dayTimes(player.profile);
       const hours = hard
         ? Array.from({ length: 24 }, (_, i) => Math.ceil(wake) + 2 + i).filter((h) => h <= end - 1.5)
@@ -154,7 +157,7 @@ export function notificationPlan(player, uid, now = new Date()) {
     }
     // Hard quests you asked for yourself (guild, program, gym split): the System keeps at you about them,
     // with a reason to go now. Two alerts per quest at most, outside your busy blocks.
-    if (s.nudge && d === 0 && day) {
+    if (!bat && s.nudge && d === 0 && day) {
       const { wake } = dayTimes(player.profile);
       const slots = [wake + 3, wake + 6, wake + 9, end - 2].map((h) => Math.round(h * 4) / 4).filter((h) => h <= end - 1 && !isBusy(busy, h));
       day.mains.filter((m) => !m.done).map((m) => questOf(m.id, player)).filter((q) => q && needsWhy(q)).slice(0, 2).forEach((q, k) => {
@@ -163,6 +166,23 @@ export function notificationPlan(player, uid, now = new Date()) {
           id: `hardq-${key}-${q.id}-${i}`, date, title: fill(t.notify.hardTitle, { title: q.title }),
           body: `${w.line}\n"${w.quote.text}" (${w.quote.who})`, data: { kind: "quests" },
         }));
+      });
+    }
+    // Low battery: at most `remind` a day, spread over the day and out of busy blocks, each naming one small thing.
+    if (bat && mainsOpen > 0) {
+      const b = batterySettings(player);
+      const { wake } = dayTimes(player.profile);
+      const last = Math.min(evening, end);
+      // "Japanese for 15 minutes": the skill and the short length, not the quest's long title.
+      const named = d === 0 && day ? day.mains.filter((m) => !m.done).map((m) => {
+        const q = questOf(m.id, player);
+        return q?.skill && isMindSkill(q.skill) ? fill(t.battery.notifyQuest, { skill: skillById[q.skill]?.name ?? q.skill, min: b.min }) : questTitle(m.id, player);
+      }).filter(Boolean) : [];
+      batteryTimes(b.remind, { wake, evening: last }, (h) => outsideBusy(busy, h, last - 1)).forEach((h, i) => {
+        const quest = named.length ? named[i % named.length] : null;
+        add({ id: `battery-${key}-${i}`, date: at(base, 0, Math.floor(h), Math.round((h % 1) * 60)), title: t.battery.notifyTitle,
+          body: quest ? fill(pickLine(t.battery.notifyLines, `${key}:bat`, i) ?? t.battery.notifyLines[0], { quest }) : fill(t.battery.notifyLater, { n: b.n, min: b.min }),
+          data: { kind: "quests" } });
       });
     }
     // Your weekly plan: 20 minutes before each planned skill ("Golf at 07:00").
@@ -183,20 +203,20 @@ export function notificationPlan(player, uid, now = new Date()) {
       });
     }
     // Last call an hour before the day ends, with what's still open.
-    if (s.deadline && mainsOpen > 0) {
+    if (!bat && s.deadline && mainsOpen > 0) {
       add({ id: `deadline-${key}`, date: new Date(endAt.getTime() - 3600000), title: t.notify.deadlineTitle,
         body: fill(mainsOpen === 1 ? t.notify.deadlineOne : t.notify.deadlineMany, { n: mainsOpen, list: openTitles.length ? listOf(openTitles) : t.notify.yourQuests, time: hhmm(end) }), data: { kind: "quests" } });
     }
     // The day ends: get ready for bed (and a reminder of anything you forgot).
     if (s.bedtime && !(d === 0 && day?.end?.done)) {
       add({ id: `bedtime-${key}`, date: eveningAt, title: t.notify.bedTitle,
-        body: `${mainsOpen > 0 && openTitles.length ? `${fill(t.notify.forgot, { list: listOf(openTitles), time: end >= 24 ? t.settings.deadlines[24].toLowerCase() : hhmm(end) })} ` : ""}${t.notify.bedBody}\n${voiceLine(key, 9, player)}`, data: { kind: "quests" } });
+        body: `${!bat && mainsOpen > 0 && openTitles.length ? `${fill(t.notify.forgot, { list: listOf(openTitles), time: end >= 24 ? t.settings.deadlines[24].toLowerCase() : hhmm(end) })} ` : ""}${t.notify.bedBody}\n${voiceLine(key, 9, player)}`, data: { kind: "quests" } });
       if (hard) add({ id: `bedtime2-${key}`, date: new Date(eveningAt.getTime() + 30 * 60000), title: t.notify.bedTitle2, body: t.notify.bedBody2, data: { kind: "quests" } });
     }
     if (s.penalty && mainsOpen > 0 && penaltyOn(player, key) && !(d === 0 && (isInPenalty(player) || day?.first))) {
       add({ id: `penalty-${key}`, date: new Date(endAt.getTime() + 60000), title: t.notify.penaltyTitle, body: t.notify.penaltyBody, data: { kind: "status" } });
     }
-    if (s.water) {
+    if (!bat && s.water) {
       const goal = quickById.water.goal;
       const had = d === 0 ? quickToday(player).water ?? 0 : 0;
       if (had < goal) {
@@ -231,20 +251,20 @@ export function notificationPlan(player, uid, now = new Date()) {
     const lineOf = (list, n) => pickLine(list, `${key}:${n}`, n) ?? list?.[0] ?? "";
     const inDay = (date) => { const h = date.getHours() + date.getMinutes() / 60; return h >= wake + 1 && h < Math.min(end - 1, evening) && !isBusy(busy, h); }; // not in your evening wind-down
     // Come back: you left the app and quests are still open. Pleading, funny, soft: one line per check-in.
-    if (s.comeback && d === 0 && mainsOpen > 0) {
+    if (!bat && s.comeback && d === 0 && mainsOpen > 0) {
       (COMEBACK_GAPS[often] ?? COMEBACK_GAPS.normal).forEach((g, i) => {
         const date = new Date(now.getTime() + g * 3600000);
         if (todayKey(date) === key && inDay(date)) add({ id: `back-${key}-${i}`, date, title: t.notify.backTitle, body: lineOf(t.notify.back, i + now.getHours()), data: { kind: "quests" } });
       });
     }
     // Log it: nothing logged yet by the evening. Did you do something? Ten seconds.
-    if (s.logit && !doneSomething) {
+    if (!bat && s.logit && !doneSomething) {
       const h = Math.min(19.5, end - 2);
       const date = at(base, 0, Math.floor(h), Math.round((h % 1) * 60));
       if (inDay(date)) add({ id: `logit-${key}`, date, title: t.notify.logTitle, body: lineOf(t.notify.logLines, d + 3), data: { kind: "log" } });
     }
     // Almost: one main quest left (of 2+), then you can chill.
-    if (s.almost && d === 0 && day && mainsOpen === 1 && day.mains.length > 1) {
+    if (!bat && s.almost && d === 0 && day && mainsOpen === 1 && day.mains.length > 1) {
       const date = new Date(now.getTime() + 90 * 60000);
       if (todayKey(date) === key && inDay(date)) add({ id: `almost-${key}`, date, title: t.notify.almostTitle, body: fill(lineOf(t.notify.almostLines, now.getHours()), { quest: openTitles[0] ?? t.notify.yourQuests }), data: { kind: "quests" } });
     }
@@ -259,8 +279,10 @@ export function notificationPlan(player, uid, now = new Date()) {
     }
   }
 
+  // Low battery: no pushing about trials or rust either.
+  const batNow = batteryOn(player, today);
   // Rank trials: the evening two days before the 7-day week runs out (so today and tomorrow are left).
-  if (s.trial) {
+  if (s.trial && !batNow) {
     Object.entries(player.trials ?? {}).forEach(([id, tr]) => {
       const L = ladderById[id];
       const st = L ? trialState(tr, L, player.skills?.[id]?.ticks) : null;
@@ -271,7 +293,7 @@ export function notificationPlan(player, uid, now = new Date()) {
   }
 
   // Rust: two days before a trained skill starts to rust (the nearest few only).
-  if (s.rust) {
+  if (s.rust && !batNow) {
     const todayN = dayNum(today);
     Object.keys(player.skills ?? {})
       .filter((id) => ladderById[id])

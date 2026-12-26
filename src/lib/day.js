@@ -1,5 +1,6 @@
 import { playDayUp } from "../game/reveal";
 import { weekLogUp } from "../game/friendWeek";
+import { batteryKept, batteryOn, batterySettings, shortQuest } from "../game/battery";
 import { collection, deleteDoc, deleteField, doc, runTransaction, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { gearQuest } from "../game/gear";
 import { weekToday } from "../game/week";
@@ -85,6 +86,8 @@ export function getQuest(id, player = null) {
   const pl = player ?? playerCache;
   let q = rawQuest(id, player);
   if (q && readOf(pl) === "small") q = smallRead(q);
+  // Low battery (game/battery.js): mind quests are short, the title says how long.
+  if (q && batteryOn(pl, boardKey(pl ?? {}))) q = shortQuest(q, batterySettings(pl)?.min);
   // Reading: the book you're on now, so the board can say what to read (game/reading.js).
   if (q && isReading(q) && !q.did) q = { ...q, book: currentBook(pl)?.title ?? null };
   // Set-based quests count your difficulty's sets in the quest window (DIFF_SETS: 2 / 3 / 4 / 5), so the title says
@@ -315,7 +318,9 @@ export async function ensureDay(uid) {
     const today = todayKey();
     const sickKeep = sickNow(player) ? { sickLog: [...new Set([...(player.sickLog ?? []), today])].slice(-60), ...(keepStreak(player, today) ?? {}) }
       // Away or the morning after a night out (game/away.js): the streak holds too.
-      : lifeDay(player, today) ? (keepStreak(player, today) ?? {}) : {};
+      : lifeDay(player, today) ? (keepStreak(player, today) ?? {})
+      // Low battery (game/battery.js): one thing done yesterday keeps it.
+      : batteryKept(player.day) ? (keepStreak(player, today) ?? {}) : {};
     // The System learns from the last board: which quests got done, per skill (game/adapt.js). Not sick days.
     const last = player.day && player.day.date < today ? player.day : null;
     const adapt = last ? recordDay(player.adapt, last, (id) => getQuest(id, player), { sick: (player.sickLog ?? []).includes(last.date) || !!last.rules?.some((n) => n.id === "sick"), week: mondayOf(today) }) : null;

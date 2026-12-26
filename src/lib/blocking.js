@@ -16,6 +16,8 @@ import { askState } from "../game/friendAsk";
 import { MORNING_DEFAULT } from "../game/morning";
 import { QUOTES } from "../game/quotes";
 import { lockReward } from "../game/bonusPay";
+import { shieldInstead } from "../game/battery";
+import { boardKey } from "../game/penalty";
 import { t } from "../i18n";
 
 export { ALLOWED_SEL };
@@ -194,9 +196,14 @@ export function shieldIconState(look = "red") {
   return { ready: iconOnPhone(m, look), error: safe(() => m.userDefaultsGet("system_icon_error"), null) || null };
 }
 
+// Low battery (game/battery.js): the block screen suggests your first small thing instead of the usual question.
+// Set by useBlockingSync whenever the player changes, read when the shields are written.
+let instead = null;
+export const setShieldInstead = (skillName) => { instead = skillName || null; };
+
 function shieldFor(strength, name, until, own = null, look = "red") {
   const seed = Math.floor(Date.now() / 3600000);
-  const question = t.blocking.questions[seed % t.blocking.questions.length];
+  const question = instead ? fill(t.battery.shieldLines[seed % t.battery.shieldLines.length], { skill: instead }) : t.blocking.questions[seed % t.blocking.questions.length];
   const q = SHORT_QUOTES[seed % SHORT_QUOTES.length];
   const line = own ? fill(own, { until }) : fill(strength === "none" ? t.blocking.shieldNone : strength === "coins" ? t.blocking.shieldCoins : t.blocking.shieldFree, { name, until });
   const subtitle = `${line}\n\n${question}${q ? `\n\n“${q.text}” ${q.who}` : ""}`;
@@ -288,9 +295,11 @@ export function useBlockingSync(uid, player) {
   const day = player ? currentDay(player, uid) : null;
   const morningDone = morningComplete(player, day);
   const questsDone = !!day?.mains?.length && day.mains.every((m) => m.done);
-  const key = JSON.stringify([player?.blocking ?? null, player?.profile?.wake, player?.profile?.bed, player?.profile?.wakeGoal, player?.profile?.bedGoal, morningDone, questsDone]);
+  const inst = player ? shieldInstead(player, boardKey(player)) : null;
+  const key = JSON.stringify([player?.blocking ?? null, player?.profile?.wake, player?.profile?.bed, player?.profile?.wakeGoal, player?.profile?.bedGoal, morningDone, questsDone, inst]);
   useEffect(() => {
     if (!uid || !player || !screenTimeAvailable()) return;
+    setShieldInstead(inst);
     const now = Date.now();
     const plan = makePlan(player.blocking, player.profile, now);
     if (applyDuePending(uid, player)) return;
@@ -304,7 +313,7 @@ export function useBlockingSync(uid, player) {
       const p = live.current;
       if (!p || !screenTimeAvailable()) return;
       if (s === "active" && applyDuePending(uid, p)) return; // the sync runs again when the saved change comes back
-      if (s === "active" || s === "background") syncPhone(makePlan(p.blocking, p.profile, Date.now()));
+      if (s === "active" || s === "background") { setShieldInstead(shieldInstead(p, boardKey(p))); syncPhone(makePlan(p.blocking, p.profile, Date.now())); }
     });
     return () => sub.remove();
   }, [uid]);

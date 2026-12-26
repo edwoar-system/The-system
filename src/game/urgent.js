@@ -6,6 +6,7 @@ import { interestSkills } from "./profile";
 import { skillById } from "./guild";
 import { needsFirst } from "./firstQuests";
 import { atHome } from "./gear";
+import { batteryOn } from "./battery";
 
 export const URGENT = {
   acceptMinutes: 15, // the notice disappears after this
@@ -93,6 +94,8 @@ export const DIFF_LETTER = { easy: "F", normal: "E", hard: "D" };
 // Only while you're home (situation from game/situation.js), awake, not busy, and only if you picked a skill that has one.
 export function urgentReason(player, now = Date.now(), todayKey, situation = null, rand = Math.random) {
   if (situation !== "home" || needsFirst(player)) return null;
+  // Low battery (game/battery.js): nothing urgent while you take it easy.
+  if (batteryOn(player, todayKey)) return null;
   if (!urgentTasks(player).length) return null;
   const u = player?.urgent;
   if (u && ["offered", "active"].includes(u.status)) return null;

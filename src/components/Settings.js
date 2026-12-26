@@ -15,6 +15,8 @@ import { hhmm } from "../game/schedule";
 import { changeName } from "../lib/shop";
 import { isTester, testerFill, testerReset, testerResetCommit } from "../lib/tester";
 import { latestErrors } from "../lib/errors";
+import { BatterySetting } from "./LowBattery";
+import { ForClaudeSheet } from "./ForClaude";
 import { NAME_CHANGE_PRICE } from "../game/shop";
 import { setFeel, doneFeel, tapFeel } from "../lib/haptics";
 import { SavedStamp, useSavedStamp, useTrack } from "./saved";
@@ -956,6 +958,7 @@ export default function Settings({ user, player, synced, onTour, openSection, on
   const [gymOpen, setGymOpen] = useState(false);
   const [healthOpen, setHealthOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
+  const [claudeOpen, setClaudeOpen] = useState(false);
   const [linksOpen, setLinksOpen] = useState(false);
   const [schedOpen, setSchedOpen] = useState(false);
   const [wordsOpen, setWordsOpen] = useState(false);
@@ -1083,6 +1086,8 @@ export default function Settings({ user, player, synced, onTour, openSection, on
             onPick={(id) => track(setPace(user.uid, id)).catch(() => {})} />
           <Choice title={t.pace.readTitle} sub={t.pace.readSub[readOf(player)]} options={READS.map((id) => [id, t.pace.readNames[id]])} value={readOf(player)}
             onPick={(id) => track(setRead(user.uid, id)).catch(() => {})} />
+          {/* Low battery: a few short things for your mind while you can do little (game/battery.js). */}
+          <BatterySetting user={user} player={player} />
           {/* Small quests: every quest starts as its 2-minute version, at most 3 a day (game/boardRules.js). */}
           <Pressable accessibilityRole="switch" accessibilityState={{ checked: player.profile?.small === true }}
             onPress={() => track(setSmallQuests(user.uid, player.profile?.small !== true)).catch(() => {})}
@@ -1182,11 +1187,15 @@ export default function Settings({ user, player, synced, onTour, openSection, on
         <Part id="check" title={t.check.title} sub={t.check.sectionSub} onPart={onPart}>
           <SysButton label={t.health.open} onPress={() => setCheckOpen(true)} />
         </Part>
+        <Part id="claude" title={t.forClaude.ui.title} sub={t.forClaude.ui.partSub} onPart={onPart}>
+          <SysButton label={t.forClaude.ui.open} onPress={() => setClaudeOpen(true)} />
+        </Part>
         <Part id="s15" title={t.settings.history} onPart={onPart}>
           <History uid={user.uid} honesty={player.honesty} />
         </Part>
       </Section>
       {checkOpen ? <SystemCheck user={user} player={player} onClose={() => setCheckOpen(false)} /> : null}
+      {claudeOpen ? <ForClaudeSheet user={user} player={player} onClose={() => setClaudeOpen(false)} /> : null}
       {feedback ? <FeedbackSheet user={user} player={player} onClose={() => setFeedback(false)} /> : null}
       <Section title={t.settings.account} {...fold("s16")}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
