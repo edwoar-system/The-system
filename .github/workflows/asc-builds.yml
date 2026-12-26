@@ -73,7 +73,7 @@ jobs:
           if newest:
             bid = newest["id"]; num = newest["attributes"].get("version")
             locs = requests.get(f"{B}/builds/{bid}/betaBuildLocalizations", headers=H).json().get("data", [])
-            text = "New: sick mode, System check (Settings), camera push-up counter, Health steps, competitions, Russian and Python courses, deeper philosophy."
+            text = "New: Live Activities (quest timer, lock-in, apps open) on the Lock Screen and in the Dynamic Island, widgets in your skin with +1 water and Days in a row buttons, Control Center and Action button controls, an app icon per skin, log in with Apple, a steadier camera counter. Please try: start a quest timer and lock the phone; add the widgets; Settings > Your iPhone."
             if not locs:
               p = requests.post(f"{B}/betaBuildLocalizations", headers=H, json={"data": {"type": "betaBuildLocalizations", "attributes": {"locale": "en-US", "whatsNew": text}, "relationships": {"build": {"data": {"type": "builds", "id": bid}}}}})
               print("what to test", p.status_code, p.text[:200] if p.status_code >= 300 else "")
