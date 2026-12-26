@@ -13,9 +13,9 @@ import { pendingAskId } from "../game/friendAsk";
 import RepCamera from "./RepCamera";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
 import { cameraCounts } from "../lib/repCamera";
-import { spendPass, unlockCtx, unlockFor } from "../lib/blocking";
+import { PickerSheet, prepareOnly, savePickCounts, screenTimeAvailable, spendPass, unlockCtx, unlockFor } from "../lib/blocking";
 import { completeQuest } from "../lib/day";
-import { DEFAULT_LIMITS, UNLOCK_STEPS, blockedNow, howMax, makePlan, splitWays, unlockActive, unlockPrice, unlockQuote, waysOf } from "../game/blocking";
+import { DEFAULT_LIMITS, ONLY_FACTOR, ONLY_SEL, UNLOCK_STEPS, blockedNow, howMax, makePlan, splitWays, unlockActive, unlockPrice, unlockQuote, waysOf } from "../game/blocking";
 import { allowOf, earnChoices, earnTarget, ruleAllow, usageOf } from "../game/allowance";
 import { injuryParts } from "../game/injury";
 import { PASS_DAYS, PASS_MIN, passState } from "../game/pass";
@@ -65,6 +65,10 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  // Open only the apps you pick (game/blocking.js ONLY_SEL): the choice, Apple's picker, and what may open of it.
+  const [only, setOnly] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [onlyInfo, setOnlyInfo] = useState(null); // { n } after the pick was worked out
   const granted = useRef(false);
 
   const b = player?.blocking ?? {};
@@ -100,15 +104,23 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   const camera = cameraCounts();
   const injured = injuryParts(player);
 
+  // Only on the phone (Apple's picker), when this option can open single apps.
+  const onlyCan = !!quote?.only && screenTimeAvailable();
+  const onlyOn = only && onlyCan && (onlyInfo?.n ?? 0) > 0;
+  const onlyKey = quote?.only ? `${quote.chosen}:${quote.only.mode}:${quote.only.rules.join(",")}` : "";
+  // Another option opens other rules: work the pick out again for it.
+  useEffect(() => { if (only && onlyCan) setOnlyInfo(prepareOnly(quote)); }, [onlyKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const errText = (code) => t.gate.errors[code] ?? t.gate.errors.failed;
   async function usePass() {
     setBusy(true);
     try { await spendPass(user.uid); doneFeel(); setMsg(fill(t.pass.used, { min: PASS_MIN })); } catch (e) { setMsg(errText(e?.message)); } finally { setBusy(false); }
   }
   // The last step of every way: the seal you hold.
-  const openSeal = (h, proof = {}) => { setMsg(null); const x = h === "friend" ? Math.min(minsFor(h), proof.minutes ?? 0) : minsFor(h); setSeal({ how: h, minutes: x, cost: unlockPrice(quote, x, h), proof }); };
+  const openSeal = (h, proof = {}) => { setMsg(null); const x = h === "friend" ? Math.min(minsFor(h), proof.minutes ?? 0) : minsFor(h); setSeal({ how: h, minutes: x, cost: unlockPrice(quote, x, h, onlyOn), proof: onlyOn ? { ...proof, only: true } : proof }); };
   const choose = (h) => {
     tapFeel();
+    // "Only apps I pick" with nothing (usable) picked yet: pick first.
+    if (only && onlyCan && !onlyOn) { setMsg(onlyInfo ? t.gate.onlyNone : t.gate.onlyFirst); setPicking(true); return; }
     if (h === "read") setStep("read");
     else if (h === "earn") setStep("earn");
     else if (h === "friend") setStep("friend");
@@ -146,7 +158,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
     }
     if (h === "read") return <Row key={h} id={h} title={`${t.gate.ways.read} · ${fill(t.gate.readMins, { m: quote.read.min })}`} sub={fill(t.gate.subRead, { m: quote.read.min, left: quote.read.left })} right={fill(t.gate.freeMin, { m: mins(x) })} />;
     if (h === "friend") return <Row key={h} id={h} title={`${t.gate.ways.friend} · ${fill(t.gate.upTo, { m: mins(x) })}`} sub={pendingAskId(player, now) ? t.gate.subFriendWaiting : fill(t.gate.subFriend, { left: quote.friend.left })} right={t.gate.free} />;
-    const price = quote.coins ? unlockPrice(quote, x, "pay") : 0;
+    const price = quote.coins ? unlockPrice(quote, x, "pay", onlyOn) : 0;
     return <Row key={h} id={h} title={`${t.gate.ways.pay} · ${mins(x)} min`} sub={quote.coins ? fill(t.gate.subPay, { n: Math.max(0, coins - price) }) : t.gate.subPayFree} right={quote.coins ? price : t.gate.free} />;
   };
   // How long, for paying: right above the pay row, wherever it is (first = nothing above it in the card).
@@ -250,6 +262,37 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
                     </View>
                   </View>
                 ) : null}
+                {onlyCan ? (
+                  <View style={{ paddingHorizontal: 14, paddingTop: quote.options.length > 1 ? 0 : 14, paddingBottom: 12, gap: 8 }}>
+                    <Label tone={color.hi}>{t.gate.whatOpens}</Label>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                      {[false, true].map((v) => {
+                        const on = only === v;
+                        return (
+                          <Pressable key={String(v)} accessibilityRole="radio" accessibilityState={{ selected: on }}
+                            onPress={() => {
+                              tapFeel(); setOnly(v); setMsg(null);
+                              // The last pick is kept: use it straight away, else Apple's list opens.
+                              if (v) { const info = prepareOnly(quote); if ((info?.n ?? 0) > 0) setOnlyInfo(info); else setPicking(true); }
+                            }}
+                            style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                            <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.muted }}>{v ? t.gate.openPick : t.gate.openAll}</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                    {only ? (
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                        <Text style={{ flex: 1, fontFamily: font.body, fontSize: 12, lineHeight: 17, color: onlyOn ? color.text : color.gold }}>
+                          {onlyOn ? fill(onlyInfo.n === 1 ? t.gate.onlyOne : t.gate.onlyMany, { n: onlyInfo.n, pct: Math.round((1 - ONLY_FACTOR) * 100) }) : onlyInfo ? t.gate.onlyNone : t.gate.onlyFirst}
+                        </Text>
+                        <Pressable accessibilityRole="button" onPress={() => { tapFeel(); setPicking(true); }} style={{ minHeight: 40, justifyContent: "center" }}>
+                          <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.accent }}>{onlyInfo ? t.gate.onlyChange : t.gate.onlyPickNow}</Text>
+                        </Pressable>
+                      </View>
+                    ) : null}
+                  </View>
+                ) : null}
                 {rows}
                 {more.length ? (
                   <Pressable accessibilityRole="button" accessibilityState={{ expanded: moreOpen }} onPress={() => { tapFeel(); setMoreOpen((v) => !v); }}
@@ -312,13 +355,22 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
         <EarnIt earn={quote.earn} choices={earnChoices(quote.earn, injured)} minutes={howMax(quote, "earn")} camera={camera}
           onBack={() => setStep(null)} onDone={(reps, ex) => { setStep(null); openSeal("earn", { reps, ex }); }} />
       ) : null}
+      {picking ? (
+        <PickerSheet familyActivitySelectionId={ONLY_SEL} includeEntireCategory={false}
+          onSelectionChange={(e) => savePickCounts(ONLY_SEL, e.nativeEvent)}
+          onDismissRequest={() => { setPicking(false); const info = prepareOnly(quote); setOnlyInfo(info ?? { n: 0 }); setMsg(null); }} />
+      ) : null}
       {seal ? (
-        <Unlock look={player?.sealLook} kind={chosenRules.map((r) => r.name || t.blocking.kinds[r.kind]).join(", ") || sealedNames.join(", ")} minutes={mins(seal.minutes)} cost={seal.cost}
+        <Unlock look={player?.sealLook} kind={seal.proof?.only ? fill(onlyInfo?.n === 1 ? t.gate.onlyKindOne : t.gate.onlyKind, { n: onlyInfo?.n ?? 0 }) : chosenRules.map((r) => r.name || t.blocking.kinds[r.kind]).join(", ") || sealedNames.join(", ")} minutes={mins(seal.minutes)} cost={seal.cost}
           question={words.question} quote={words.quote} errorText={errText}
           /* The wait is for coins and free opens. Push-ups, reading or something useful already took time: no wait. */
           pause={seal.how === "earn" || seal.how === "read" || seal.how === "friend" ? 0 : limits.pause ?? 5}
           note={seal.how === "pay" ? null : t.gate.ways[seal.how]}
-          onConfirm={async () => { await unlockFor(user.uid, seal.minutes, quote?.chosen ?? null, seal.how, seal.proof); granted.current = true; }}
+          onConfirm={async () => {
+            // Worked out again right before opening, in case a rule started meanwhile.
+            if (seal.proof?.only && !((prepareOnly(quote)?.n ?? 0) > 0)) throw new Error("only");
+            await unlockFor(user.uid, seal.minutes, quote?.chosen ?? null, seal.how, seal.proof); granted.current = true;
+          }}
           onClose={() => { setSeal(null); if (granted.current) onClose(); }} />
       ) : null}
     </Modal>

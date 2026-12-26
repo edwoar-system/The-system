@@ -7,7 +7,7 @@ import { AppState, Platform } from "react-native";
 import { doc, runTransaction, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { currentDay } from "./day";
-import { ALLOWED_SEL, DEFAULT_LIMITS, LOCK_SEL, priceFactor, howMax, waysOf, actionsFor, blockedNow, exemptionsDue, lockActive, makePlan, offBlocked, planMonitors, selOf, stateAt, syncPlan, unlockPrice, unlockQuote } from "../game/blocking";
+import { ALLOWED_SEL, DEFAULT_LIMITS, LOCK_SEL, ONLY_OK, ONLY_SEL, priceFactor, howMax, waysOf, actionsFor, blockedNow, exemptionsDue, lockActive, makePlan, offBlocked, planMonitors, selOf, stateAt, syncPlan, unlockPrice, unlockQuote } from "../game/blocking";
 import { todayKey } from "../game/quests";
 import { bonusOf, bookUnlock, earnTarget, usageOf } from "../game/allowance";
 import { commitGate, duePatch, loosens, splitPatch } from "../game/commit";
@@ -399,6 +399,35 @@ export function appsOnlyRules(rules) {
 // Everything unlockQuote needs from outside the rules.
 export const unlockCtx = (player, uid) => ({ ...questCtx(player, uid), appsOnly: appsOnlyRules(player?.blocking?.rules) });
 
+// Open only the apps you pick (game/blocking.js ONLY_SEL): what the chosen option may open of your pick, worked out
+// with Screen Time's own set maths and kept as ONLY_OK. "minus" = your pick without the apps of the picked-apps rules
+// that stay; "within" = your pick that's in this option's picked-apps rules. Returns { n } (apps and websites that
+// open) or null when it can't be worked out (no pick, web, an old build).
+export function prepareOnly(quote) {
+  const m = RNDA();
+  if (!m || !quote?.only || !hasPick(ONLY_SEL)) return null;
+  const TMP = `${ONLY_SEL}_tmp`;
+  const count = (r) => (r ? (r.applicationCount ?? 0) + (r.webDomainCount ?? 0) : 0);
+  try {
+    let res = null;
+    if (quote.only.mode === "within") {
+      const [first, ...rest] = quote.only.rules.map(selOf);
+      if (!first) return null;
+      m.union({ activitySelectionId: first }, { activitySelectionId: first }, { persistAsActivitySelectionId: TMP });
+      for (const sel of rest) m.union({ activitySelectionId: TMP }, { activitySelectionId: sel }, { persistAsActivitySelectionId: TMP });
+      res = m.intersection({ activitySelectionId: ONLY_SEL }, { activitySelectionId: TMP }, { persistAsActivitySelectionId: ONLY_OK });
+    } else {
+      res = m.union({ activitySelectionId: ONLY_SEL }, { activitySelectionId: ONLY_SEL }, { persistAsActivitySelectionId: ONLY_OK });
+      for (const id of quote.only.rules) res = m.difference({ activitySelectionId: ONLY_OK }, { activitySelectionId: selOf(id) }, { persistAsActivitySelectionId: ONLY_OK });
+    }
+    const n = count(res);
+    savePickCounts(ONLY_OK, res);
+    return { n };
+  } catch {
+    return null;
+  }
+}
+
 // Unlock for `minutes`: checks the strength, limits, allowances and coins again inside a transaction.
 // how: pay | read | free | quests | earn (UnlockSheet). proof: { readMs } for read, { reps } for earn.
 export async function unlockFor(uid, minutes, pick = null, how = "pay", proof = {}) {
@@ -424,8 +453,11 @@ export async function unlockFor(uid, minutes, pick = null, how = "pay", proof = 
     if (!waysOf(quote).includes(how)) throw new Error(how === "pay" ? "limit" : "gone");
     if (how === "read" && (proof.readMs ?? 0) < (quote.read?.min ?? 0) * 60000 - 1500) throw new Error("read");
     if (how === "earn" && (proof.reps ?? 0) < earnTarget(quote.earn, proof.ex ?? "pushup")) throw new Error("earn");
+    // Only the apps you picked: offered for this option, and worked out on this phone just before (prepareOnly).
+    const only = !!proof.only;
+    if (only && (!quote.only || !(pickSize(ONLY_OK) > 0))) throw new Error("only");
     const m = Math.max(1, Math.min(Number(minutes) || 0, howMax(quote, how), given));
-    const price = unlockPrice(quote, m, how);
+    const price = unlockPrice(quote, m, how, only);
     if ((p.coins ?? 0) < price) throw new Error("coins");
     const paid = quote.coins && how === "pay";
     const used = p.blocking?.unlocks?.date === date ? p.blocking.unlocks.n ?? 0 : 0;
@@ -436,7 +468,8 @@ export async function unlockFor(uid, minutes, pick = null, how = "pay", proof = 
     const everything = quote.chosen === "all" || quote.options.length === 1;
     const blocking = {
       ...(p.blocking ?? {}),
-      unlock: { from: now, until, date, how, ...(everything ? {} : { rules: quote.ruleIds }), ...(quote.through?.length && !everything ? { through: quote.through } : {}) },
+      unlock: only ? { from: now, until, date, how, rules: [], only: true }
+        : { from: now, until, date, how, ...(everything ? {} : { rules: quote.ruleIds }), ...(quote.through?.length && !everything ? { through: quote.through } : {}) },
       unlocks: paid ? { date, n: used + 1 } : p.blocking?.unlocks ?? { date, n: used },
       ruleUnlocks: booked.usage, // rise per paid unlock, free opens, minutes towards the cap, cooldowns
       bonus: booked.bonus, // the all-quests gift and earn-it uses today

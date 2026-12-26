@@ -35,7 +35,8 @@ export const FIND = [
   { id: "phone", go: "phone", words: ["iphone", "lock screen", "widget", "widgets", "live activity", "dynamic island", "app icon", "icon", "badge", "red number", "wallpaper", "background", "control center", "action button", "standby"] },
   { id: "feel", go: "s11", words: ["sound", "sounds", "haptics", "vibration", "feel", "animation", "motion"] },
   { id: "seal", go: "s11", words: ["seal", "seal break", "break", "glass", "shatter", "unlock animation", "heat", "ice", "pixels", "honeycomb"] },
-  { id: "privacy", go: "s9", words: ["privacy", "friends see", "public", "card", "private"] },
+  { id: "privacy", go: "s9", words: ["privacy", "friends see", "public", "card", "private", "share"] },
+  { id: "learn", go: "learn", words: ["help the system learn", "learn", "anonymous", "statistics", "stats", "counts", "data"] },
   { id: "tour", go: "s14", words: ["tour", "how it works", "help", "explain", "glossary", "words"] },
   { id: "history", go: "s15", words: ["quest log", "history", "log", "past"] },
   { id: "feedback", go: "s13", words: ["feedback", "idea", "ideas", "bug", "problem", "tip", "help"] },
@@ -49,7 +50,9 @@ export const FIND = [
 // KISS (Dec 25): Settings went from 23 sections to 12. The old ones live on as parts of a bigger section
 // (Your day, Penalty Zone and difficulty, Health and connected apps, Help); this says which section holds a part.
 export const PART_OF = {
-  s4: "s5", s8: "s5", s5q: "s5", s5v: "s5", prog: "s5",
+  s4: "s5", s8: "s5", s5q: "s5",
+  // KISS, Dec 26: what you see and progress effects moved to Look and feel; the anonymous counts to What you share.
+  s5v: "s11", prog: "s11", s11feel: "s11", learn: "s9",
   s6: "day", hol: "day", morning: "day", s10: "day", agenda: "day", s3: "day",
   links: "health",
   check: "help", claude: "help", s13: "help", s14: "help", s15: "help",

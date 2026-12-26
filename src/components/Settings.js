@@ -534,6 +534,8 @@ function Morning({ user, player }) {
     if (!next.length || next.length > MORNING_MAX) return;
     save({ items: next });
   };
+  // KISS (Dec 26): your own items; the whole list of 14 only when you want to change it.
+  const [all, setAll] = useState(false);
   return (
     <View style={{ gap: 8 }}>
       <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{t.morning.pickSub}</Text>
@@ -546,7 +548,7 @@ function Morning({ user, player }) {
           </Pressable>
         )}
       </View>
-      {MORNING_ITEMS.map((it) => {
+      {MORNING_ITEMS.filter((it) => all || items.includes(it.id)).map((it) => {
         const on = items.includes(it.id);
         return (
           <Pressable key={it.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => toggleItem(it.id)}
@@ -558,6 +560,9 @@ function Morning({ user, player }) {
           </Pressable>
         );
       })}
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: all }} onPress={() => setAll((v) => !v)} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
+        <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{all ? t.morning.showMine : fill(t.morning.showAll, { n: MORNING_ITEMS.length })}</Text>
+      </Pressable>
       {[["slow", slow, t.morning.slowToggle, t.morning.slowToggleSub], ["challenge", challenge, t.morning.challengeToggle, t.morning.challengeToggleSub], ["checkin", checkin, t.morning.checkinToggle, t.morning.checkinToggleSub]].map(([k, on, label, sub]) => (
         <View key={k} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 }}>
           <View style={{ flex: 1 }}>
@@ -1105,35 +1110,6 @@ export default function Settings({ user, player, synced, onTour, openSection, on
             <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.settings.urgentSub}</Text>
             <UrgentChips value={urgentPerDayOf(player)} onChange={(n) => { if (!isHard(player)) track(setUrgentPerDay(user.uid, n)).catch(() => {}); }} />
           </View>
-          {/* The System learns (game/adapt.js): level 1 is always on; level 2 shares anonymous counts, only if you say so. */}
-          <Pressable accessibilityRole="switch" accessibilityState={{ checked: player.shareStats === true }}
-            onPress={() => track(setShareStats(user.uid, player.shareStats !== true)).catch(() => {})}
-            style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 }}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.adapt.shareTitle}</Text>
-              <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.adapt.shareSub}</Text>
-            </View>
-            <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: player.shareStats ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: player.shareStats ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
-              <View style={{ width: 18, height: 18, backgroundColor: player.shareStats ? "#FFFFFF" : color.muted, alignSelf: player.shareStats ? "flex-end" : "flex-start" }} />
-            </View>
-          </Pressable>
-        </Part>
-        <Part id="s5v" title={t.settings.parts.view} onPart={onPart}>
-          <WhatShows user={user} player={player} track={track} />
-          <Pressable accessibilityRole="switch" accessibilityState={{ checked: player.simple === true }}
-            onPress={() => track(setSimple(user.uid, player.simple !== true)).catch(() => {})}
-            style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 }}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.settings.simple}</Text>
-              <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.settings.simpleSub}</Text>
-            </View>
-            <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: player.simple ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: player.simple ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
-              <View style={{ width: 18, height: 18, backgroundColor: player.simple ? "#FFFFFF" : color.muted, alignSelf: player.simple ? "flex-end" : "flex-start" }} />
-            </View>
-          </Pressable>
-        </Part>
-        <Part id="prog" title={t.progress.settings.title} sub={t.progress.settings.sub} onPart={onPart}>
-          <ProgressSettings user={user} player={player} track={track} />
         </Part>
         <Part id="s8" title={t.proof.title} sub={t.proof.sub} onPart={onPart}>
           <ProofChoice user={user} player={player} />
@@ -1163,12 +1139,49 @@ export default function Settings({ user, player, synced, onTour, openSection, on
       <Section title={t.phone.section} sub={t.phone.sectionSub} {...fold("phone")}>
         <OnPhone user={user} player={player} />
       </Section>
+      {/* Look and feel (KISS, Dec 26): what you see and the effects moved here from the Penalty Zone section. */}
       <Section title={t.feel.title} sub={t.feel.sub} {...fold("s11")}>
-        <Feel user={user} player={player} />
-        <SealLook user={user} player={player} style={{ marginTop: 14 }} />
+        <Part id="s5v" first title={t.settings.parts.view} onPart={onPart}>
+          <WhatShows user={user} player={player} track={track} />
+          <Pressable accessibilityRole="switch" accessibilityState={{ checked: player.simple === true }}
+            onPress={() => track(setSimple(user.uid, player.simple !== true)).catch(() => {})}
+            style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.settings.simple}</Text>
+              <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.settings.simpleSub}</Text>
+            </View>
+            <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: player.simple ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: player.simple ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
+              <View style={{ width: 18, height: 18, backgroundColor: player.simple ? "#FFFFFF" : color.muted, alignSelf: player.simple ? "flex-end" : "flex-start" }} />
+            </View>
+          </Pressable>
+        </Part>
+        <Part id="prog" title={t.progress.settings.title} sub={t.progress.settings.sub} onPart={onPart}>
+          <ProgressSettings user={user} player={player} track={track} />
+        </Part>
+        <Part id="s11feel" title={t.feel.soundTitle} sub={t.feel.soundSub} onPart={onPart}>
+          <Feel user={user} player={player} />
+          <SealLook user={user} player={player} style={{ marginTop: 14 }} />
+        </Part>
       </Section>
+      {/* What you share (KISS, Dec 26): what friends see, and the anonymous counts (moved from Your quests). */}
       <Section title={t.privacy.title} sub={t.privacy.sub} {...fold("s9")}>
-        <Privacy user={user} player={player} />
+        <Part id="s9" first title={t.privacy.friendsTitle} sub={t.privacy.friendsSub} onPart={onPart}>
+          <Privacy user={user} player={player} />
+        </Part>
+        <Part id="learn" title={t.adapt.shareSection} onPart={onPart}>
+          {/* The System learns (game/adapt.js): level 1 is always on; level 2 shares anonymous counts, only if you say so. */}
+          <Pressable accessibilityRole="switch" accessibilityState={{ checked: player.shareStats === true }}
+            onPress={() => track(setShareStats(user.uid, player.shareStats !== true)).catch(() => {})}
+            style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.adapt.shareTitle}</Text>
+              <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.adapt.shareSub}</Text>
+            </View>
+            <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: player.shareStats ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: player.shareStats ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
+              <View style={{ width: 18, height: 18, backgroundColor: player.shareStats ? "#FFFFFF" : color.muted, alignSelf: player.shareStats ? "flex-end" : "flex-start" }} />
+            </View>
+          </Pressable>
+        </Part>
       </Section>
 
       <GroupLabel text={t.settings.groups.more} />

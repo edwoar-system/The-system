@@ -123,6 +123,12 @@ export const baseOf = (plan) => ({ ...plan, unlock: null, lockNow: null, exempt:
 
 export const selOf = (ruleId) => `sel_${ruleId}`;
 export const LOCK_SEL = "sel_lock";
+// Open only the apps you pick (Dec 26, Edward: "you can also open only one app"): the unlock lifts no rule; the apps
+// you picked (ONLY_SEL, Apple's picker) that the chosen option is allowed to open (ONLY_OK, worked out on the phone
+// by lib/blocking.js `prepareOnly`) go on the whitelist, which Screen Time takes out of every block. A bit cheaper.
+export const ONLY_SEL = "sel_pickonly";
+export const ONLY_OK = "sel_pickonly_ok";
+export const ONLY_FACTOR = 0.75;
 const shieldOf = (ruleId) => `r_${ruleId}`;
 
 // Rules blocking at `t` before temporary things: [{ rule, end }].
@@ -163,6 +169,8 @@ export function stateAt(plan, t) {
   const passable = all && lock?.apps !== "all" && allRules.every(({ rule }) => rule.strength !== "none");
   const ids = new Set((plan.rules ?? []).map((r) => r.id));
   const through = passable && unlockActive(plan, t) && !pass ? [...new Set(plan.unlock.through ?? [])].filter((id) => ids.has(id)).map(selOf).sort() : [];
+  // Only the apps you picked: never past a lock or a no-way-out all-apps rule (the quote doesn't offer it then).
+  if (unlockActive(plan, t) && plan.unlock.only && !pass && !lock && !allRules.some(({ rule }) => rule.strength === "none")) through.push(ONLY_OK);
   // Typed websites (rule.sites) go to Apple's web filter: blocked in Safari and other browsers while the rule blocks.
   const sites = [...new Set(active.flatMap(({ rule }) => rule.sites ?? []))].sort().slice(0, MAX_SITES);
   return { all, sels, allShield, through, sites, adult: !!plan.adult, ruleIds: active.map(({ rule }) => rule.id).sort(), lock: !!lock };
@@ -426,17 +434,28 @@ export function unlockQuote(plan, limits, t = Date.now(), date, profile, pick = 
   const anyFree = chosen.free > 0 || (deal?.free ?? 0) > 0 || earn?.ok || read?.ok || friend?.ok;
   if (!paidOk && !anyFree) return { ok: false, reason: "limit", max: l.maxUnlocks, options };
   const stillBlocked = active.length > chosen.ruleIds.length || s.lock;
+  // Only the apps you pick (ONLY_SEL): with every all-apps block lifted by this option, the pick minus the apps of
+  // the picked-apps rules it doesn't lift ("minus"); with all-apps rules staying (a rule that opens on its own), the
+  // pick within this option's picked-apps rules ("within"). Rules with whole categories can't be worked out on the
+  // phone, so then it isn't offered; nor during a lock or a no-way-out all-apps rule.
+  const chosenSet = new Set(chosen.ruleIds);
+  const pickedOut = active.filter(({ rule }) => rule.apps !== "all" && !chosenSet.has(rule.id)).map(({ rule }) => rule.id);
+  const pickedIn = active.filter(({ rule }) => rule.apps !== "all" && chosenSet.has(rule.id)).map(({ rule }) => rule.id);
+  const allsStay = active.some(({ rule }) => rule.apps === "all" && !chosenSet.has(rule.id));
+  const noWall = !s.lock && !active.some(({ rule }) => rule.apps === "all" && rule.strength === "none");
+  const onlyOk = noWall && (allsStay ? pickedIn.length > 0 && pickedIn.every((id) => appsOnly.has(id)) : pickedOut.every((id) => appsOnly.has(id)));
+  const only = onlyOk ? (allsStay ? { mode: "within", rules: pickedIn } : { mode: "minus", rules: pickedOut }) : null;
   const f = chosen.coins ? priceFactor(limits, profile, t, date) : { factor: 1, parts: [] };
   return { ok: true, options, chosen: chosen.id, ruleIds: chosen.ruleIds, coins: chosen.coins, pricePer15: chosen.per15, factor: f.factor, parts: f.parts,
     max: Math.max(1, Math.min(l.unlockMax, chosen.capLeft)), capLeft: chosen.capLeft, stillBlocked, left: l.maxUnlocks > 0 ? l.maxUnlocks - used : null,
-    free: chosen.free, freeHow: chosen.freeHow, nextFree: chosen.nextFree, through: chosen.through ?? null, deal, earn, read, friend, paidOk };
+    free: chosen.free, freeHow: chosen.freeHow, nextFree: chosen.nextFree, through: chosen.through ?? null, deal, earn, read, friend, paidOk, only };
 }
 // Coins for `minutes` (any number, 8.5 too): the price per 15 minutes, pro rata, times the surcharges, minus the
 // quest deal. how: pay (default) | free | quests | earn | read (no coins).
-export function unlockPrice(quote, minutes, how = "pay") {
+export function unlockPrice(quote, minutes, how = "pay", only = false) {
   if (!quote?.coins || how !== "pay") return 0;
   const deal = 1 - (quote.deal?.pct ?? 0) / 100;
-  return Math.ceil((minutes / 15) * quote.pricePer15 * (quote.factor ?? 1) * deal - 1e-9);
+  return Math.ceil((minutes / 15) * quote.pricePer15 * (quote.factor ?? 1) * deal * (only && quote.only ? ONLY_FACTOR : 1) - 1e-9);
 }
 // The longest unlock each way allows (minutes).
 export function howMax(quote, how) {
