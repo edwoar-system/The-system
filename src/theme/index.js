@@ -10,9 +10,13 @@ export function ThemeProvider({ name = DEFAULT_THEME, children }) {
 // A skin from the shop: the System theme with its colours swapped, and for full themes its own frame
 // shape and backdrop too.
 const skinCache = {};
+// `skinId` (the skin's own id) lets the name's "Skin light" and the buttons follow it; `button` = its button design.
 export function SkinProvider({ skin, id, children }) {
   const base = themes[DEFAULT_THEME];
-  const value = id && skin ? (skinCache[id] ??= { ...base, color: { ...base.color, ...skin.color }, shape: skin.shape ?? base.shape, backdrop: skin.backdrop ?? base.backdrop, glowOff: skin.glow === false }) : base;
+  const skinId = String(id ?? "system").replace(/^pv-/, "");
+  const value = id && skin
+    ? (skinCache[id] ??= { ...base, color: { ...base.color, ...skin.color }, shape: skin.shape ?? base.shape, backdrop: skin.backdrop ?? base.backdrop, glowOff: skin.glow === false, button: skin.button ?? null, skinId })
+    : base;
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 

@@ -125,7 +125,7 @@ export default function QuestClear() {
             </View>
           </View>
           {msg.allClear && msg.streak ? (
-            <Text style={{ fontFamily: font.bold, fontSize: 14, letterSpacing: 1, color: color.purple, textAlign: "center" }}>{fill(t.clear.streak, { n: msg.streak })}</Text>
+            <Text style={{ fontFamily: font.bold, fontSize: 14, letterSpacing: 1, color: color.purple, textAlign: "center" }}>{msg.streak === 1 ? t.clear.streakOne : fill(t.clear.streak, { n: msg.streak })}</Text>
           ) : null}
 
           {loot && lootOn ? (

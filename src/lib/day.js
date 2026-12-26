@@ -9,6 +9,8 @@ import { effortMinutes, exFromSaved, setsMinutes } from "../game/routines";
 import { isReading, paceOf, readOf, slotsFor, smallRead } from "../game/pace";
 import { currentBook } from "../game/reading";
 import { habitState, startHour } from "../game/rhythm";
+import { memberNews, progressOpts } from "../game/progress";
+import { playFx } from "./fx";
 import { allMainsBonus, levelFromXp, questCoins, questXp } from "../game/economy";
 import { QUESTS, SIDE_BONUS, pickMainQuests, pickSideQuest, questById, todayKey, widenBy } from "../game/quests";
 import { PROGRAM_DONE_BONUS, dueSessions, programById, programQuest, weekKey } from "../game/programs";
@@ -735,6 +737,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
     let skills = null;
     let skillUp = null;
     let habitNew = null;
+    let collNews = null;
     // Hardest ever: into the record book (players.limitLog, last 50).
     const limitNew = slot === "did" && q.did === "max" ? { date: day.date, skill: q.skill, min: q.minutes, ...(q.act ? { act: q.act } : {}), ...(cleanOwn(opts.own) ? { own: cleanOwn(opts.own) } : {}), ...(typeof opts.note === "string" && opts.note.trim() ? { note: opts.note.trim().slice(0, 80) } : {}) } : null;
     if (q.skill && ladderById[q.skill] && !opts.quick && !standIn) {
@@ -744,6 +747,9 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       let entry = recordTraining(player.skills?.[q.skill], q.minutes, today, opts.quick ? null : startHour(new Date(), q.minutes));
       // A new habit (14 of the last 21 days): said once.
       if (habitState(entry, today).state === "habit" && habitState(player.skills?.[q.skill], today).state !== "habit" && !(player.habitsSeen ?? []).includes(q.skill)) habitNew = q.skill;
+      // Your collection (game/progress.js): a skill that became a habit joins it; more training days rank it up.
+      const news = memberNews(player.skills?.[q.skill]?.days, entry.days);
+      if (news && progressOpts(player).collection !== "off") collNews = { skill: q.skill, ...news };
       // Playing around keeps the skill fresh but isn't a rank session.
       if (q.did === "play") entry = { ...entry, sessions: player.skills?.[q.skill]?.sessions ?? 0 };
       if (trial?.complete) entry = passTrial(entry, ladder, trial.rank).entry;
@@ -828,17 +834,28 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       undoable: true, programDone, coins, xp, bonus, levelUp: after > before ? after : null, stat: q.stat, streak, skillUp, trialDone: trial?.complete ?? false,
       loot, allClear: slot === "main" && lastAllMainsDate === day.date && (player.lastAllMainsDate ?? null) !== day.date, title: (slot === "did" && cleanOwn(opts.own)) || q.title, morningFull,
       muscles: trained ? trained.report : null, moveFirsts: movesUp?.firsts ?? [],
-      didIndex: slot === "did" ? day.did.length - 1 : null, standIn, habitNew, limit: limitNew,
+      didIndex: slot === "did" ? day.did.length - 1 : null, standIn, habitNew, limit: limitNew, collNews, theme: progressOpts(player).collection, fxOn: progressOpts(player).fx,
     };
   });
   if (result.limit) {
     const name = result.limit.own ?? (result.limit.act ? activityById[result.limit.act]?.name : null) ?? skillById[result.limit.skill]?.name ?? result.limit.skill;
     showSystem({ title: words.did.limitTitle, tone: "buff", lines: [words.did.limitLine.split("{what}").join(name).split("{min}").join(String(result.limit.min)), words.did.limitNext] });
   }
-  if (result.habitNew) {
+  if (result.collNews) {
+    // A skill joined your collection or ranked up, in your theme's words (ARISE, a new star, a new trophy).
+    const c = words.collection;
+    const name = skillById[result.collNews.skill]?.name ?? result.collNews.skill;
+    const rank = c.ranks[result.theme]?.[result.collNews.rank - 1] ?? "";
+    const say = (s) => String(s ?? "").split("{skill}").join(name).split("{rank}").join(rank);
+    const k = result.collNews.kind === "join" ? "join" : "rank";
+    showSystem({ title: say(c.news[result.theme]?.[`${k}Title`]), tone: "buff", lines: [say(c.news[result.theme]?.[`${k}Line`]), say(c.news[result.theme]?.[`${k}Next`])].filter(Boolean) });
+  } else if (result.habitNew) {
     const name = skillById[result.habitNew]?.name ?? result.habitNew;
     showSystem({ title: words.rhythm.habitTitle, tone: "buff", lines: [words.rhythm.habitLine.split("{skill}").join(name), words.rhythm.habitNext] });
   }
+  // Every main quest cleared: your name's light over the whole app (components/ScreenFx.js; off in Settings).
+  // A level up already has its own moment (LevelUp.js).
+  if (result.fxOn && result.allClear) playFx("cleared");
 
   // Quest log (Settings > History, and the check-in answers). Separate write: if it fails, the reward still counts.
   setDoc(logRef, {

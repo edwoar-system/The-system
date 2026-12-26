@@ -11,8 +11,16 @@ export function showSystem(msg) {
   if (clearOpen) { held.push(m); return; }
   listeners.forEach((f) => f(m));
 }
+// Whether a quest-clear window is open, and a way to hear when one opens or closes (ScreenFx waits for it).
+const stateListeners = new Set();
+export const clearIsOpen = () => clearOpen;
+export function onClearState(f) {
+  stateListeners.add(f);
+  return () => stateListeners.delete(f);
+}
 export function clearClosed() {
   clearOpen = false;
+  stateListeners.forEach((f) => f(false));
   const out = held.splice(0);
   out.forEach((m, i) => setTimeout(() => listeners.forEach((f) => f(m)), 350 + i * 60));
 }
@@ -28,6 +36,7 @@ export function showClear(data) {
   // Nobody listening (shouldn't happen): run what comes next straight away.
   if (!clearListeners.size) { data.then?.(); return; }
   clearOpen = true;
+  stateListeners.forEach((f) => f(true));
   clearListeners.forEach((f) => f({ ...data, key: Date.now() + Math.random() }));
 }
 export function onClear(f) {

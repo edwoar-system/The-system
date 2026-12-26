@@ -8,7 +8,44 @@
 import { privacySettings } from "./social";
 import { skillById } from "./guild";
 import { skillView } from "./skills";
+import { TITLES } from "./titles";
 import { t } from "../i18n";
+
+// Each title gives an observer a character, like ORV's constellations each have theirs: a warrior grins and
+// cracks their knuckles, a sage strokes their chin, a royal watches from a throne, a trickster plots.
+const PERSONA_OF = {
+  awakened: "newcomer", steady: "stoic", unbroken: "stoic", ironwill: "stoic", earlyriser: "dawn",
+  hunter: "warrior", veteran: "warrior", bossslayer: "warrior", wanderer: "wanderer", stormwalker: "wanderer",
+  treasure: "greedy", finisher: "craftsman", specialist: "craftsman", master: "craftsman", balanced: "sage",
+  philosopher: "sage", rising: "royal", elite: "royal", monarch: "royal", "troll-trickster": "trickster",
+  "troll-menace": "trickster", "troll-chaos": "trickster",
+};
+const titleIdByName = Object.fromEntries(TITLES.map((x) => [x.name.toLowerCase(), x.id]));
+export const personaOf = (title) => PERSONA_OF[titleIdByName[String(title ?? "").toLowerCase()]] ?? null;
+// What the observer saw on your card when they acted: { streak, done, of } → which situation the line fits.
+export function contextOf(seen) {
+  if (!seen) return null;
+  const of = Number(seen.of ?? 0);
+  const done = Number(seen.done ?? 0);
+  if (of > 0 && done >= of) return "cleared";
+  if (Number(seen.streak ?? 0) >= 3) return "streak";
+  if (of > 0 && done > 0) return "started";
+  if (of > 0) return "waiting";
+  return null;
+}
+// Lines for one kind of event: the character's own (or the general ones), and about two in three times one that
+// fits what they saw, when there is one.
+function linesFor(kind, title, seen, key) {
+  const persona = personaOf(title);
+  const own = persona ? t.observers.persona[persona]?.[kind] : null;
+  const base = own?.length ? own : kind === "watch" ? t.observers.watching : kind === "sponsor" ? t.observers.sponsored : t.observers.reacts[kind] ?? t.observers.reacts.curious;
+  const ctx = contextOf(seen);
+  const fits = ctx ? t.observers.context[ctx]?.[kind] ?? [] : [];
+  if (!fits.length) return base;
+  let h = 7;
+  for (const c of String(key ?? "")) h = (h * 33 + c.charCodeAt(0)) | 0;
+  return Math.abs(h) % 3 === 0 ? base : fits;
+}
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 // A small stable pick, so one event always reads the same.
@@ -63,14 +100,19 @@ export function observerName(title, hint) {
   return h ? fill(t.observers.hinted, { hint: h }) : t.observers.nameless;
 }
 
-// One event as a System line (the System popup and the list add the square brackets).
+// One event as a System line (the System popup and the list add the square brackets). The title gives the
+// character, what they saw on your card gives the situation ("…is watching your 12-day streak").
 export function eventLine(e) {
-  const key = e.id ?? e.atMs ?? "";
-  if (e.kind === "sponsor") return fill(pick(t.observers.sponsored, key), { who: observerName(e.title, e.hint), n: e.amount });
-  if (e.kind === "react") return fill(pick(t.observers.reacts[e.emotion] ?? t.observers.reacts.curious, key), { who: observerName(e.title, e.hint) });
-  // Watching never shows the title; a hint about who it is, if there is one.
+  // The same sender, kind and day always read the same, so the preview the sender sees matches what arrives.
+  const day = e.atMs ? new Date(e.atMs).toDateString() : "";
+  const key = e.from && e.atMs ? `${e.kind}|${e.from}|${e.emotion ?? e.amount ?? ""}|${day}` : e.id ?? e.atMs ?? "";
+  const seen = e.saw ?? null;
+  const vars = { streak: seen?.streak ?? 0, done: seen?.done ?? 0, of: seen?.of ?? 0 };
+  if (e.kind === "sponsor") return fill(pick(linesFor("sponsor", e.title, seen, key), key), { ...vars, who: observerName(e.title, e.hint), n: e.amount });
+  if (e.kind === "react") return fill(pick(linesFor(t.observers.reacts[e.emotion] ? e.emotion : "curious", e.title, seen, key), key), { ...vars, who: observerName(e.title, e.hint) });
+  // Watching never shows the title (so no character either); a hint about who it is, if there is one.
   const h = hintText(e.hint);
-  return fill(pick(t.observers.watching, key), { who: h ? fill(t.observers.certain, { hint: h }) : t.observers.nameless });
+  return fill(pick(linesFor("watch", null, seen, key), key), { ...vars, who: h ? fill(t.observers.certain, { hint: h }) : t.observers.nameless });
 }
 // New events for the System message: watches grouped into one line ("A few observers are watching you").
 export function eventLines(list) {

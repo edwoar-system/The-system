@@ -5,7 +5,7 @@ import { shows } from "../game/reveal";
 import { needsFirst } from "../game/firstQuests";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, ScrollView, Text, View } from "react-native";
-import Svg, { Polygon, Defs, LinearGradient, Stop } from "react-native-svg";
+import Svg, { Polygon, Defs, Line, LinearGradient, Stop } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { setPlayerName, toggleFavQuote } from "../lib/player";
 import { currentDay, currentStreak, getQuest } from "../lib/day";
@@ -14,6 +14,9 @@ import { STATS, todayKey } from "../game/quests";
 import { Button, Field } from "./ui";
 import { Coins, Frame, Glow, Label, hexPoints } from "./sys";
 import StatShape from "./StatShape";
+import Collection, { CollectionCard } from "./Collection";
+import ThenNowCard from "./ThenNow";
+import { pastYou, progressOpts } from "../game/progress";
 import Setup from "./Setup";
 import { BodyCard } from "./Body";
 import QuoteLibrary from "./QuoteLibrary";
@@ -143,6 +146,7 @@ export default function Status({ user, player, error, onOpenQuests, onOpenSettin
   const [info, setInfo] = useState(null); // a stat to explain
   const [quotePage, setQuotePage] = useState(false);
   const [shop, setShop] = useState(false);
+  const [collection, setCollection] = useState(false);
   const k = useCountUp();
 
   if (error) {
@@ -166,6 +170,9 @@ export default function Status({ user, player, error, onOpenQuests, onOpenSettin
   const nextQ = next ? getQuest(next.id) : null;
   const mainsDone = day.mains.filter((m) => m.done).length;
   const n = (v) => Math.round(v * k);
+  // Seeing yourself grow (game/progress.js; each part can be switched off in Settings → Progress and effects).
+  const prog = progressOpts(player);
+  const ghost = prog.ghost ? pastYou(player, day.date) : null;
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: color.bg }}
@@ -203,7 +210,13 @@ export default function Status({ user, player, error, onOpenQuests, onOpenSettin
           ) : null}
         </>
       ) : null}
-      <StatShape values={stats} onStat={setInfo} />
+      <StatShape values={stats} onStat={setInfo} ghost={ghost} />
+      {ghost ? (
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 12 }}>
+          <Svg width={20} height={4}><Line x1="0" y1="2" x2="20" y2="2" stroke={color.hi} strokeOpacity={0.6} strokeWidth={1.4} strokeDasharray="4 4" /></Svg>
+          <Text style={{ fontFamily: font.body, fontSize: 11, color: color.muted }}>{fill(t.progress.ghostKey, { n: ghost.days })}</Text>
+        </View>
+      ) : null}
       <StatInfo stat={info} value={info ? stats[info] : null} onClose={() => setInfo(null)} />
 
       <View style={{ alignItems: "center", gap: 2, marginTop: 10 }}>
@@ -247,6 +260,11 @@ export default function Status({ user, player, error, onOpenQuests, onOpenSettin
           {t.status.mainsToday} <Text style={{ fontFamily: font.num, fontSize: 17, color: color.text }}>{mainsDone}/{day.mains.length}</Text>
         </Text>
       </View>
+
+      {/* Your collection of habits (shadow army / your sky / trophy hall), and how far you've come. */}
+      <CollectionCard player={player} onOpen={() => setCollection(true)} />
+      {collection ? <Collection user={user} player={player} onClose={() => setCollection(false)} /> : null}
+      {prog.thenNow ? <ThenNowCard player={player} date={day.date} /> : null}
 
       <QuoteCard quote={quote} onOpen={() => setQuotePage(true)} onNext={() => setQuoteShift((n) => n + 1)} onLibrary={() => setLibrary(true)} />
       {library ? <QuoteLibrary mine={player.profile?.schools ?? []} favs={favs} onStar={star} onClose={() => setLibrary(false)} /> : null}

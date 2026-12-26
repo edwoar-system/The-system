@@ -28,6 +28,7 @@ import { openBlocking } from "../lib/blocking";
 import { FEATURES, REVEAL_MODES, playDay, revealMode, shows } from "../game/reveal";
 import { setReveal, setShow } from "../lib/reveal";
 import SealLook from "./SealLook";
+import ProgressSettings from "./ProgressSettings";
 import { findSettings, sectionOf } from "../game/settingsFind";
 import HealthPage from "./HealthPage";
 import SystemCheck from "./SystemCheck";
@@ -1086,6 +1087,9 @@ export default function Settings({ user, player, synced, onTour, openSection, on
               <View style={{ width: 18, height: 18, backgroundColor: player.simple ? "#FFFFFF" : color.muted, alignSelf: player.simple ? "flex-end" : "flex-start" }} />
             </View>
           </Pressable>
+        </Part>
+        <Part id="prog" title={t.progress.settings.title} sub={t.progress.settings.sub} onPart={onPart}>
+          <ProgressSettings user={user} player={player} track={track} />
         </Part>
         <Part id="s8" title={t.proof.title} sub={t.proof.sub} onPart={onPart}>
           <ProofChoice user={user} player={player} />

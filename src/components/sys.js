@@ -628,28 +628,37 @@ export function Label({ children, style, tone }) {
 }
 
 // The main action button: dark fill, light edge, lit top (same as Sealed's hold button).
+// The main button. Each skin gives it its own design (`button` in SKINS): colours of the fill, edge and label, and a
+// glow in the skin's light that lights up while you press it (Sumi: flat ink with a small red seal, no glow).
 export function SysButton({ label, onPress, disabled, tone, style }) {
-  const { color, font, shape = "chamfer" } = useTheme();
+  const { color, font, shape = "chamfer", button: b } = useTheme();
   const [size, setSize] = useState(null);
+  const [down, setDown] = useState(false);
   const btnId = useId("sb");
   const btnLine = size ? outline(shape === "double" ? "chamfer" : shape, size.width, size.height, 10, 0.5) : null;
-  const edge = tone ?? color.frame;
+  const edge = tone ?? b?.edge ?? color.frame;
+  const glow = tone ? null : b ? b.glow : color.accent;
+  const [top, bottom] = b?.fill ?? [color.btnTop, color.btnBottom];
+  const lit = down && !disabled;
   return (
     <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled} onLayout={(e) => setSize(e.nativeEvent.layout)}
-      style={({ pressed }) => [{ minHeight: 50, alignItems: "center", justifyContent: "center", paddingHorizontal: 18, opacity: disabled ? 0.5 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }, style]}>
+      onPressIn={() => setDown(true)} onPressOut={() => setDown(false)}
+      style={({ pressed }) => [{ minHeight: 50, alignItems: "center", justifyContent: "center", paddingHorizontal: 18, opacity: disabled ? 0.5 : 1, transform: [{ scale: pressed ? 0.98 : 1 }],
+        ...(glow ? { shadowColor: glow, shadowOpacity: lit ? 0.85 : 0.3, shadowRadius: lit ? 14 : 6, shadowOffset: { width: 0, height: 0 } } : null) }, style]}>
       {size ? (
         <Svg pointerEvents="none" width={size.width} height={size.height} style={{ position: "absolute", left: 0, top: 0 }}>
           <Defs>
             <LinearGradient id={btnId} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={color.btnTop} />
-              <Stop offset="1" stopColor={color.btnBottom} />
+              <Stop offset="0" stopColor={lit && glow ? glow : top} stopOpacity={lit && glow ? 0.55 : 1} />
+              <Stop offset="1" stopColor={bottom} />
             </LinearGradient>
           </Defs>
-          <Polygon points={btnLine.pts} fill={`url(#${btnId})`} stroke={edge} strokeOpacity={0.7} strokeWidth={1} />
-          <Path d={`M${btnLine.from} 1.5 H${size.width - 2}`} stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={1} />
+          <Polygon points={btnLine.pts} fill={`url(#${btnId})`} stroke={edge} strokeOpacity={lit ? 1 : b ? 0.85 : 0.7} strokeWidth={lit ? 1.5 : 1} />
+          {b?.flat ? null : <Path d={`M${btnLine.from} 1.5 H${size.width - 2}`} stroke="#FFFFFF" strokeOpacity={lit ? 0.6 : 0.35} strokeWidth={1} />}
+          {b?.seal ? <Rect x={size.width - 22} y={size.height / 2 - 6} width={12} height={12} fill={b.seal} fillOpacity={0.9} transform={`rotate(-5 ${size.width - 16} ${size.height / 2})`} /> : null}
         </Svg>
       ) : null}
-      <Text style={{ fontFamily: font.bold, fontSize: 14, letterSpacing: 3, color: "#FFFFFF" }}>{label}</Text>
+      <Text style={{ fontFamily: font.bold, fontSize: 14, letterSpacing: 3, color: tone ? "#FFFFFF" : b?.label ?? "#FFFFFF" }}>{label}</Text>
     </Pressable>
   );
 }

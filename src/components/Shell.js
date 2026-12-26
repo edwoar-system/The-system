@@ -34,6 +34,8 @@ import { useSituation } from "../lib/location";
 import { useWeather } from "../lib/weather";
 import { useAgendaSync } from "../lib/calendar";
 import SystemPopup from "./SystemPopup";
+import ScreenFx from "./ScreenFx";
+import { useProgressSnap } from "../lib/progress";
 import QuestClear from "./QuestClear";
 import Welcome, { needsWelcome } from "./Welcome";
 import ErrorCatcher from "./ErrorCatcher";
@@ -190,6 +192,8 @@ function ShellBody({ user, state, tryOn }) {
   useWidgetSync(user.uid, player);
   useNightSync(user.uid, player);
   useBlockingSync(user.uid, player);
+  // A weekly snapshot of your numbers, for Past you and Then and now (game/progress.js).
+  useProgressSnap(user.uid, player);
   const [blockingOpen, setBlockingOpen] = useState(false);
   useEffect(() => onOpenBlocking(() => setBlockingOpen(true)), []);
   const [gateOpen, setGateOpen] = useState(null); // the unlock screen: { pick }
@@ -394,6 +398,8 @@ function ShellBody({ user, state, tryOn }) {
         {player && !penaltyView ? <Urgent user={user} player={player} /> : null}
         <QuestClear />
         <SystemPopup />
+        {/* Every main quest cleared: your name's light over the whole app (lib/fx.js). */}
+        {player ? <ScreenFx player={player} /> : null}
       </SwipeBack>
       {player && penaltyView ? <PenaltyZone user={user} player={player} intro={penaltyView === "intro"} onClose={() => setPenaltyView(null)} /> : null}
       {player?.notice && !player.notice.seen && !penaltyView ? <ShieldNotice player={player} onClose={() => dismissNotice(user.uid)} /> : null}

@@ -50,8 +50,30 @@ export const STAT_AURA = {
 
 const GOLD = [[0, "#FFF4D2"], [0.44, "#FFFBEA"], [0.52, "#E0B154"], [0.78, "#C9923A"]];
 
+// Skin light: the name style "skin" takes the light of the skin you wear, so skin, buttons and name are one design.
+// Per skin: the letters (fill | bands | stops), glow, bloom, and what fits that skin (its particles, a seal…).
+export const SKIN_LIGHT = {
+  system: { fill: "#F2F8FF", glow: "#8FD0FF", aura: "#2F7DFF", pulse: true },
+  shadow: { fill: "#EEF2FA", glow: "#93A6D3", aura: "#3A4C8A" },
+  frost: { fill: "#F0FCFD", glow: "#A3DDE6", aura: "#1C8CA5" },
+  ember: { fill: "#FFF4EA", glow: "#F2B48A", aura: "#B8551F" },
+  jade: { fill: "#EEFAF4", glow: "#93D4B4", aura: "#16815A" },
+  mono: { fill: "#FFFFFF", glow: "#D0D0D0", aura: "#5A5F68" },
+  redgate: { bands: ["#FFF0EC", "#FFC2B3", "#EE7A62", "#DD5A40"], glow: "#EE7A62", aura: "#A3261A", flicker: "flame", particles: { kind: "embers", color: "#F2A66A" }, tap: "burst", burst: { kind: "embers", color: "#F2A66A", ring: "#EE7A62" } },
+  association: { stops: [[0, "#FFF7E2"], [0.5, "#F4E6C2"], [0.56, "#E2C277"]], glow: "#E2C277", aura: "#7A5A16", shimmer: { every: 4800 } },
+  abyss: { fill: "#E3F7F4", glow: "#6FD2BF", aura: "#0F7368", pulse: true, particles: { kind: "motes", color: "#BDF2E8" } },
+  sakura: { bands: ["#FFF3F6", "#F8D9E1", "#F0AFC1", "#E08AA3"], glow: "#F0AFC1", aura: "#B84A72", particles: { kind: "petals", color: "#F6CCD6" }, tap: "burst", burst: { kind: "petals", color: "#F6CCD6", ring: "#F0AFC1" } },
+  snow: { fill: "#FFFFFF", glow: "#BFE3FF", aura: "#4C7FB8", particles: { kind: "snow", color: "#FFFFFF" }, tap: "burst", burst: { kind: "snow", color: "#FFFFFF", ring: "#BFE3FF" } },
+  storm: { bands: ["#FFFFFF", "#E2ECFF", "#A6BDF2", "#7F98DC"], glow: "#A6BDF2", aura: "#2E4FA8", flicker: "storm", tap: "bolt", burst: { kind: "motes", color: "#E2ECFF", ring: "#A6BDF2" } },
+  monarch: { bands: ["#FFF6DA", "#F7DE95", "#EDC152", "#D9A93A"], glow: "#EDC152", aura: "#8A6510", pulse: true, particles: { kind: "smoke", color: "#6B6760" }, tap: "rise", burst: { kind: "smoke", color: "#8A8578", ring: "#EDC152" } },
+  sovereign: { stops: GOLD, glow: "#FFE08A", aura: "#A57414", shimmer: { every: 3600 }, rules: { color: "#E9C46A" }, particles: { kind: "motes", color: "#FFE9A8" }, tap: "gild", burst: { kind: "motes", color: "#FFF1B8", ring: "#F5D57A" } },
+  sumi: { fill: "#F6F1E7", glow: "#E4DCCB", aura: "#9E3A22", seal: { char: "墨", bg: "#C8553A", color: "#F6EFE4" }, tap: "stamp" },
+  aurora: { bands: ["#F0FFF9", "#BFEFD9", "#7FE0B5", "#5CC79C"], glow: "#7FE0B5", aura: "#1F7A5C", pulse: true },
+};
+
 export const NAME_STYLES = {
   none: { name: "Plain", tier: "common" },
+  skin: { name: "Skin light", tier: "common", tint: "skin", free: true },
   glow: { name: "Glow", tier: "common", fill: "#F4F9FF", glow: "#8CC4FF", aura: "#2F6FE0" },
   shadow: { name: "Shadow", tier: "common", fill: "#F3EBFF", glow: "#A98BFF", aura: "#5A22D0" },
   frost: { name: "Frost", tier: "common", fill: "#F0FDFF", glow: "#6FE6F8", aura: "#1592B8" },
@@ -85,16 +107,21 @@ export const NAME_IDS = Object.keys(NAME_STYLES);
 // What the shop sells (all of them; kept as a function so a style can be retired later without breaking owners).
 export const shopNames = (owned = []) => NAME_IDS.filter((id) => !NAME_STYLES[id].retired || owned.includes(id));
 export const nameStyleOf = (id) => NAME_STYLES[id] ?? NAME_STYLES.none;
-export const namePrice = (id) => (id === "none" || !NAME_STYLES[id] ? 0 : NAME_PRICES[NAME_STYLES[id].tier] ?? NAME_PRICES.common);
+export const namePrice = (id) => (id === "none" || !NAME_STYLES[id] || NAME_STYLES[id].free ? 0 : NAME_PRICES[NAME_STYLES[id].tier] ?? NAME_PRICES.common);
 // Glows at all (everything but Plain): these react to a press.
 export const nameGlows = (id) => !!NAME_STYLES[id] && id !== "none";
-// Moves by itself (rare and legendary).
-export const nameMoves = (id) => !!NAME_STYLES[id] && NAME_STYLES[id].tier !== "common";
+// Moves by itself: rare and legendary styles, and a skin light whose skin moves (particles, breathing, flicker).
+export const nameMoves = (id, tint) => {
+  if (!NAME_STYLES[id]) return false;
+  if (NAME_STYLES[id].tint === "skin") { const l = SKIN_LIGHT[tint] ?? SKIN_LIGHT.system; return !!(l.particles || l.pulse || l.flicker || l.shimmer || l.tap); }
+  return NAME_STYLES[id].tier !== "common";
+};
 
 // A style with its colours filled in: Neon takes the colour you picked, Aura the colour of your strongest attribute.
 export function styleFor(id, tint) {
   const s = nameStyleOf(id);
   if (!s.tint) return s;
+  if (s.tint === "skin") return { ...s, ...(SKIN_LIGHT[tint] ?? SKIN_LIGHT.system) };
   const set = s.tint === "neon" ? NEON_COLORS[tint] ?? NEON_COLORS.pink : STAT_AURA[tint] ?? STAT_AURA.INT;
   const [fill, glow, aura] = set;
   return { ...s, fill, glow, aura, particles: s.particles ? { ...s.particles, color: glow } : undefined, burst: s.burst ? { ...s.burst, color: fill, ring: glow } : undefined };
@@ -111,7 +138,22 @@ export function tintOf(player) {
   const s = NAME_STYLES[player?.nameEffect];
   if (s?.tint === "neon") return NEON_COLORS[player?.nameColor] ? player.nameColor : "pink";
   if (s?.tint === "stat") return topStat(player?.statXp);
+  if (s?.tint === "skin") return SKIN_LIGHT[player?.skin] ? player.skin : "system";
   return null;
+}
+
+// The screen effect when every main quest is cleared (components/ScreenFx.js): the edges light up in the style's bloom
+// colour and its marks cross the screen (dust for styles without their own); Thunder strikes once.
+export const FX_KINDS = ["smoke", "petals", "snow", "embers", "motes", "sparkles"];
+export function fxLook(effect, tint, accent = "#7FB2FF") {
+  const s = styleFor(NAME_STYLES[effect] ? effect : "none", tint);
+  const kind = s.particles?.kind ?? s.burst?.kind ?? "motes";
+  return {
+    edge: s.aura ?? s.glow ?? accent,
+    mark: s.burst?.color ?? s.particles?.color ?? s.glow ?? accent,
+    kind: FX_KINDS.includes(kind) ? kind : "motes",
+    strike: s.tap === "bolt",
+  };
 }
 
 // How strong your name glows: brighter with today's main quests (done / of), a wider aura with your streak

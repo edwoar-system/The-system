@@ -10,6 +10,7 @@ export const FIND = [
   { id: "reading", go: "s5q", words: ["reading", "books", "read"] },
   { id: "small", go: "s5q", words: ["small quests", "tiny", "2 minute", "two minute", "bad day"] },
   { id: "simple", go: "s5v", words: ["simple mode", "simple", "less", "clutter"] },
+  { id: "progress", go: "prog", words: ["progress", "past you", "ghost", "then and now", "growth", "collection", "shadow army", "army", "shadows", "stars", "sky", "constellation", "trophy", "trophies", "effects", "screen effect", "corny"] },
   { id: "reveal", go: "s5v", words: ["what it shows", "show", "hidden", "hide", "features", "grow", "everything", "overwhelm", "too much", "new"] },
   { id: "urgent", go: "s5q", words: ["urgent quests", "urgent", "sub-scenario", "sub scenario", "pop up", "popup"] },
   { id: "blocking", go: "blocking", words: ["app blocking", "block", "blocking", "screen time", "apps", "instagram", "tiktok", "youtube", "social", "phone", "seal"] },
@@ -44,7 +45,7 @@ export const FIND = [
 // KISS (Dec 25): Settings went from 23 sections to 12. The old ones live on as parts of a bigger section
 // (Your day, Penalty Zone and difficulty, Health and connected apps, Help); this says which section holds a part.
 export const PART_OF = {
-  s4: "s5", s8: "s5", s5q: "s5", s5v: "s5",
+  s4: "s5", s8: "s5", s5q: "s5", s5v: "s5", prog: "s5",
   s6: "day", morning: "day", s10: "day", agenda: "day", s3: "day",
   links: "health",
   check: "help", s13: "help", s14: "help", s15: "help",

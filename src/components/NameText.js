@@ -26,7 +26,7 @@ const ZERO = { width: 0, height: 0 };
 export default function NameText({ effect, tint, power, whose = "mine", readout = true, onReadout, style, box, live = false, children }) {
   const s = styleFor(effect, tint);
   const still = useStill();
-  const moving = live && !still && nameMoves(effect);
+  const moving = live && !still && nameMoves(effect, tint);
   const reactive = live && !still && nameGlows(effect);
   const pw = power ?? PREVIEW_POWER;
   const text = typeof children === "string" ? children : String(children ?? "");
@@ -139,7 +139,7 @@ export default function NameText({ effect, tint, power, whose = "mine", readout 
   const bloomR = Math.min(live ? 42 : 20, Math.round(fs * (live ? 0.85 : 0.62) * pw.size));
   const haloR = Math.max(4, Math.round(fs * 0.4 * pw.size));
   const tightR = Math.max(2, Math.round(fs * (live ? 0.16 : 0.2)));
-  const strong = live && (s.tier !== "common" || pw.cleared || pw.tier >= 2);
+  const strong = live && (s.tier !== "common" || moving || pw.cleared || pw.tier >= 2);
   const blaze = live && !still && pw.cleared;
   const bloomO = Animated.multiply(v.neon, Animated.add(Animated.multiply(v.aura, pw.glow), Animated.add(Animated.multiply(v.charge, 0.45), Animated.multiply(v.flare, 0.6))));
   const bloomS = Animated.add(1, Animated.add(Animated.multiply(v.charge, 0.1), Animated.multiply(v.flare, 0.07)));

@@ -10,6 +10,7 @@ import { MAX_PASSES, PASS_DAYS, PASS_MIN, PASS_PRICE } from "../game/pass";
 import { sendTroll, useFriends, useTrolls } from "../lib/social";
 import { TrollPicker } from "./Friends";
 import NameShop from "./NameShop";
+import NameText from "./NameText";
 import { stopTry, trySkin, useSkinTry } from "../lib/skinTry";
 import Unlock from "./Unlock";
 import UnlockSheet from "./UnlockSheet";
@@ -31,19 +32,25 @@ export const leftText = (ms) => {
 const RARITY_TONE = { common: "#93A6C8", rare: "#6FC8FF", legendary: "#F0C45C" };
 
 // A small live sample of a theme: its background, backdrop, a frame in its shape and a button.
-function ThemeSample({ id, height = 96, big = false }) {
+function ThemeSample({ id, height = 96, big = false, name = null }) {
   const skin = id === "system" ? null : SKINS[id];
   return (
     <SkinProvider id={`pv-${id}`} skin={skin}>
-      <SampleBody height={height} big={big} />
+      <SampleBody height={height} big={big} name={name} skinId={id} />
     </SkinProvider>
   );
 }
-function SampleBody({ height, big }) {
+// A skin as one complete design: its background, a card, a button, and (big) your name in its light.
+function SampleBody({ height, big, name, skinId }) {
   const { color, font } = useTheme();
   return (
     <View style={{ height, overflow: "hidden", backgroundColor: color.bg, padding: big ? 14 : 8, justifyContent: "flex-end", gap: big ? 10 : 6 }}>
       <Glow height={height} at={0.3} />
+      {big && name ? (
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+          <NameText effect="skin" tint={skinId} live readout={false} style={{ fontFamily: font.displayHeavy, fontSize: 26, letterSpacing: 3, color: color.hi }}>{name}</NameText>
+        </View>
+      ) : null}
       <Frame cut={big ? 12 : 8} kind={big ? "premium" : "plain"} contentStyle={{ paddingHorizontal: big ? 12 : 8, paddingVertical: big ? 10 : 6, gap: big ? 6 : 4 }}>
         {big ? <Text style={{ fontFamily: font.bold, fontSize: 10, letterSpacing: 2, color: color.hi }}>{t.shop.sampleQuest}</Text> : null}
         <View style={{ height: big ? 5 : 3, width: "70%", backgroundColor: color.accent }} />
@@ -95,13 +102,19 @@ function Themes({ player, coins, busy, onPick }) {
             </View>
             {sel && SKINS[sel].rarity === rar ? (
               <View style={{ gap: 10, padding: 10, borderWidth: 1, borderColor: RARITY_TONE[rar], backgroundColor: "rgba(255,255,255,0.03)" }}>
-                <ThemeSample id={sel} height={210} big />
+                <ThemeSample id={sel} height={270} big name={(player.name || t.home.defaultName).toUpperCase()} />
                 <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{SKINS[sel].name}</Text>
                 {SKINS[sel].blurb ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{SKINS[sel].blurb}</Text> : null}
                 <SysButton
                   label={current === sel ? t.shop.wearing : ownedOf(sel) ? t.shop.wear : fill(t.shop.buyFor, { n: skinPrice(sel) })}
                   disabled={busy || current === sel || (!ownedOf(sel) && coins < skinPrice(sel))}
                   onPress={() => onPick(sel, ownedOf(sel))} />
+                {/* The complete design: the skin and its name light together (the name light is free). */}
+                {!(current === sel && player.nameEffect === "skin") && (ownedOf(sel) || coins >= skinPrice(sel)) ? (
+                  <Pressable accessibilityRole="button" disabled={busy} onPress={() => onPick(sel, ownedOf(sel), { withName: true })} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{current === sel ? t.shop.nameToo : t.shop.fullSet}</Text>
+                  </Pressable>
+                ) : null}
                 {!ownedOf(sel) && coins < skinPrice(sel) ? (
                   <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.shop.needMore, { n: skinPrice(sel) - coins })}</Text>
                 ) : null}
@@ -323,7 +336,7 @@ export default function Shop({ user, player, onClose }) {
               </Frame>
 
               <Themes player={player} coins={coins} busy={busy}
-                onPick={(id, owned) => { stopTry(); run(() => buySkin(user.uid, id, fill(t.shop.skinLog, { name: SKINS[id].name })), owned ? t.shop.skinOn : fill(t.shop.skinBought, { name: SKINS[id].name })); }} />
+                onPick={(id, owned, extra) => { stopTry(); run(() => buySkin(user.uid, id, fill(t.shop.skinLog, { name: SKINS[id].name }), extra), owned ? t.shop.skinOn : fill(t.shop.skinBought, { name: SKINS[id].name })); }} />
 
               <NameShop player={player} coins={coins} busy={busy}
                 onPick={(id, owned, extra) => run(() => buyEffect(user.uid, id, fill(t.shop.effectLog, { name: NAME_EFFECTS[id].name }), extra), owned ? t.shop.effectOn : fill(t.shop.effectBought, { name: NAME_EFFECTS[id].name }))} />

@@ -20,13 +20,13 @@ export default function NameShop({ player, coins, busy, onPick }) {
   const [full, setFull] = useState(false);
   const [neon, setNeon] = useState(NEON_COLORS[player.nameColor] ? player.nameColor : "pink");
   const current = player.nameEffect ?? "none";
-  const ownedOf = (id) => id === "none" || (player.nameEffects ?? []).includes(id);
+  const ownedOf = (id) => id === "none" || !!NAME_STYLES[id]?.free || (player.nameEffects ?? []).includes(id);
   const name = (player.name || t.home.defaultName).toUpperCase();
   const short = name.length > 9 ? `${name.slice(0, 8)}…` : name;
   const day = player.day?.date === boardKey(player) ? player.day : null;
   const mine = auraPower({ done: (day?.mains ?? []).filter((m) => m.done).length, of: day?.mains?.length ?? 0, streak: liveStreak(player) });
   const stat = topStat(player.statXp);
-  const tintFor = (id) => (NAME_STYLES[id]?.tint === "neon" ? neon : NAME_STYLES[id]?.tint === "stat" ? stat : null);
+  const tintFor = (id) => (NAME_STYLES[id]?.tint === "neon" ? neon : NAME_STYLES[id]?.tint === "stat" ? stat : NAME_STYLES[id]?.tint === "skin" ? player.skin ?? "system" : null);
   const wearingNeon = current === "holo" && (player.nameColor ?? "pink") === neon;
   const chip = (on, label, onPress, swatch) => (
     <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={label} onPress={onPress} hitSlop={4}
@@ -63,7 +63,7 @@ export default function NameShop({ player, coins, busy, onPick }) {
                       <NameText effect={id} tint={id === current ? tintOf(player) ?? tintFor(id) : tintFor(id)} style={{ fontFamily: font.displayHeavy, fontSize: 18, letterSpacing: 2, color: color.hi }}>{short}</NameText>
                     </View>
                     <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 12, color: "#FFFFFF" }}>{NAME_STYLES[id].name}</Text>
-                    <Text style={{ fontFamily: font.body, fontSize: 11, color: on ? color.accent : color.muted }}>{on ? t.shop.wearing : owned ? t.shop.owned : fill(t.shop.price, { n: namePrice(id) })}</Text>
+                    <Text style={{ fontFamily: font.body, fontSize: 11, color: on ? color.accent : color.muted }}>{on ? t.shop.wearing : NAME_STYLES[id].free ? t.nameShop.free : owned ? t.shop.owned : fill(t.shop.price, { n: namePrice(id) })}</Text>
                   </Pressable>
                 );
               })}

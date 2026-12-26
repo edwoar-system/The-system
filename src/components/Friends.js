@@ -184,7 +184,7 @@ function SysLines({ msg }) {
 }
 
 // React to a friend (once a day): an emotion they see under your title, like a Constellation's message.
-function ReactSection({ me, myTitle, myHint, friend }) {
+function ReactSection({ me, myTitle, myHint, saw, friend }) {
   const { color, font } = useTheme();
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(null);
@@ -193,10 +193,10 @@ function ReactSection({ me, myTitle, myHint, friend }) {
     setBusy(true);
     try {
       const atMs = Date.now();
-      await reactFriend(me, myTitle, friend.uid, emotion, myHint);
+      await reactFriend(me, myTitle, friend.uid, emotion, myHint, saw);
       tapFeel();
       // What they'll see, word for word (the same line their System message shows).
-      setSent({ line: eventLine({ kind: "react", emotion, title: myTitle, hint: myHint, id: `r-${me}-${todayKey()}`, atMs }) });
+      setSent({ line: eventLine({ kind: "react", emotion, title: myTitle, hint: myHint, saw, from: me, atMs }) });
     } catch (e) { setSent({ msg: e.message === "already" ? t.observers.reactedAlready : t.observers.reactFailed }); } finally { setBusy(false); }
   }
   return (
@@ -223,17 +223,17 @@ function ReactSection({ me, myTitle, myHint, friend }) {
 }
 
 // Sponsor a friend: some of your coins, sent under your title.
-function SponsorSection({ me, myTitle, myHint, myCoins, friend }) {
+function SponsorSection({ me, myTitle, myHint, saw, myCoins, friend }) {
   const { color, font } = useTheme();
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(null);
   async function send(n) {
     setBusy(true);
     try {
-      await sponsorFriend(me, myTitle, friend.uid, n, myHint);
+      await sponsorFriend(me, myTitle, friend.uid, n, myHint, saw);
       doneFeel();
       // Shown in place: a System message would sit under this full-screen page.
-      setSent({ title: fill(t.observers.youSponsored, { name: friend.card?.name ?? friend.name, n }), line: eventLine({ kind: "sponsor", title: myTitle, hint: myHint, amount: n, atMs: Date.now() }) });
+      setSent({ title: fill(t.observers.youSponsored, { name: friend.card?.name ?? friend.name, n }), line: eventLine({ kind: "sponsor", title: myTitle, hint: myHint, saw, from: me, amount: n, atMs: Date.now() }) });
     } catch { setSent({ title: t.observers.noCoins }); } finally { setBusy(false); }
   }
   return (
@@ -266,26 +266,64 @@ const agoText = (ms) => {
   return m < 60 ? fill(t.observers.minAgo, { n: m }) : m < 1440 ? fill(t.observers.hAgo, { n: Math.round(m / 60) }) : fill(t.observers.dAgo, { n: Math.round(m / 1440) });
 };
 
-// Who's been watching you: titles only; tap one to see who it is.
+// Who's been watching you, like ORV's message feed: today's count at the top, then the messages by day, each a
+// System box with a colour for what it was (watching, coins, the emotion). Titles only; tap one to see who it was.
+const EMO_TONE = { impressed: "#7FD3FF", proud: "#F0C45C", laughing: "#FFD86B", curious: "#8FE3C8", worried: "#FF9F5A", bored: "#8C98AE" };
 function ObserverList({ uid, friends }) {
   const { color, font } = useTheme();
   const list = useObservers(uid);
   const [shown, setShown] = useState({});
+  const [more, setMore] = useState(false);
   if (!list?.length) return null;
   const nameOf = (from) => friends.find((f) => f.uid === from)?.name ?? t.observers.unknown;
+  const dayOf = (ms) => { const d = new Date(ms ?? 0); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const today = dayOf(Date.now());
+  const yesterday = dayOf(Date.now() - 86400000);
+  const label = (day) => (day === today ? t.observers.today : day === yesterday ? t.observers.yesterday : new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" }).toUpperCase());
+  const todays = list.filter((e) => dayOf(e.atMs) === today);
+  const tally = [
+    [todays.filter((e) => e.kind === "watch").length, t.observers.tallyWatch, color.accent],
+    [todays.filter((e) => e.kind === "react").length, t.observers.tallyReact, EMO_TONE.proud],
+    [todays.filter((e) => e.kind === "sponsor").reduce((n, e) => n + (e.amount ?? 0), 0), t.observers.tallyCoins, color.gold],
+  ];
+  const items = list.slice(0, more ? 40 : 8);
+  const groups = [];
+  for (const e of items) { const d = dayOf(e.atMs); const g = groups[groups.length - 1]; if (g && g.day === d) g.items.push(e); else groups.push({ day: d, items: [e] }); }
+  const toneOf = (e) => (e.kind === "sponsor" ? color.gold : e.kind === "react" ? EMO_TONE[e.emotion] ?? color.accent : color.accent);
   return (
     <Section title={t.observers.title} sub={t.observers.sub}>
-      {list.slice(0, 8).map((e) => (
-        <Pressable key={e.id} accessibilityRole="button" onPress={() => { tapFeel(); setShown((s) => ({ ...s, [e.id]: !s[e.id] })); }}
-          style={{ minHeight: 48, justifyContent: "center", gap: 2, paddingTop: 8, borderTopWidth: 1, borderTopColor: color.line }}>
-          <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, lineHeight: 18, color: color.text }}>
-            {`[${eventLine(e)}]`}
-          </Text>
-          <Text style={{ fontFamily: font.body, fontSize: 11, color: shown[e.id] ? color.accent : color.muted }}>
-            {shown[e.id] ? fill(t.observers.itWas, { name: nameOf(e.from) }) : `${agoText(e.atMs)} · ${t.observers.tapToReveal}`}
-          </Text>
-        </Pressable>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        {tally.map(([n, words, tone]) => (
+          <View key={words} style={{ flex: 1, alignItems: "center", paddingVertical: 8, borderWidth: 1, borderColor: color.line, backgroundColor: "rgba(0,0,0,0.3)" }}>
+            <Text style={{ fontFamily: font.num, fontSize: 20, color: n ? tone : color.muted }}>{n}</Text>
+            <Text style={{ fontFamily: font.body, fontSize: 11, color: color.muted }}>{fill(words, { n: "" }).trim()}</Text>
+          </View>
+        ))}
+      </View>
+      {groups.map((g) => (
+        <View key={g.day} style={{ gap: 6 }}>
+          <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 2, color: color.muted, marginTop: 4 }}>{label(g.day)}</Text>
+          {g.items.map((e) => (
+            <Pressable key={e.id} accessibilityRole="button" onPress={() => { tapFeel(); setShown((x) => ({ ...x, [e.id]: !x[e.id] })); }}
+              style={({ pressed }) => ({ gap: 6, paddingVertical: 10, paddingHorizontal: 12, borderWidth: 1, borderColor: color.line, borderLeftWidth: 3, borderLeftColor: toneOf(e),
+                backgroundColor: pressed ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.35)" })}>
+              <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 20, color: color.hi }}>{`[${eventLine(e)}]`}</Text>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
+                <Text style={{ fontFamily: font.body, fontSize: 11, color: toneOf(e) }}>
+                  {e.kind === "react" ? t.observers.reactNames[e.emotion] ?? t.observers.kinds.react : t.observers.kinds[e.kind] ?? t.observers.kinds.watch}
+                  <Text style={{ color: color.muted }}>{`  ${agoText(e.atMs)}`}</Text>
+                </Text>
+                <Text style={{ fontFamily: font.body, fontSize: 11, color: shown[e.id] ? color.accent : color.muted }}>{shown[e.id] ? fill(t.observers.itWas, { name: nameOf(e.from) }) : t.observers.tapToReveal}</Text>
+              </View>
+            </Pressable>
+          ))}
+        </View>
       ))}
+      {list.length > 8 ? (
+        <Pressable accessibilityRole="button" onPress={() => setMore((m) => !m)} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{more ? t.observers.showLess : t.observers.showMore}</Text>
+        </Pressable>
+      ) : null}
     </Section>
   );
 }
@@ -299,10 +337,17 @@ export function FriendPage({ friend, me, myName, myTitle = null, myHint = null, 
   const auraTimer = useRef(null);
   const showAura = (msg) => { clearTimeout(auraTimer.current); setAura(msg); auraTimer.current = setTimeout(() => setAura(null), 5000); };
   useEffect(() => () => clearTimeout(auraTimer.current), []);
-  // Opening a profile = watching: they get "an observer is watching you" with your title (once a day).
-  useEffect(() => { watchFriend(me, myTitle, friend.uid, myHint).catch(() => {}); }, [me, myTitle, friend.uid]); // eslint-disable-line react-hooks/exhaustive-deps
   const c = friend.card;
   const shown = c?.shown ?? {};
+  // What their card shows you right now (their line can be about it: "…is watching your 12-day streak").
+  const saw = c ? { ...(shown.streak && c.streak != null ? { streak: c.streak } : {}), ...(shown.today && c.today?.date === todayKey() ? { done: c.today.done, of: c.today.of } : {}) } : null;
+  // Opening a profile = watching: they get "a certain observer is watching you" (once a day), once their card is in.
+  const watched = useRef(false);
+  useEffect(() => {
+    if (watched.current || c === undefined) return;
+    watched.current = true;
+    watchFriend(me, myTitle, friend.uid, myHint, saw).catch(() => {});
+  }, [c]); // eslint-disable-line react-hooks/exhaustive-deps
   const fact = (label, value) => (
     <View style={{ flex: 1, alignItems: "center", gap: 2 }}>
       <Text style={{ fontFamily: font.num, fontSize: 24, color: "#FFFFFF" }}>{value}</Text>
@@ -368,8 +413,8 @@ export function FriendPage({ friend, me, myName, myTitle = null, myHint = null, 
               <SysButton label={fill(t.duel.challenge, { name: friend.card?.name ?? friend.name ?? "" })} onPress={() => onChallenge(friend)} />
             </View>
           ) : null}
-          <ReactSection me={me} myTitle={myTitle} myHint={myHint} friend={friend} />
-          <SponsorSection me={me} myTitle={myTitle} myHint={myHint} myCoins={myCoins} friend={friend} />
+          <ReactSection me={me} myTitle={myTitle} myHint={myHint} saw={saw} friend={friend} />
+          <SponsorSection me={me} myTitle={myTitle} myHint={myHint} saw={saw} myCoins={myCoins} friend={friend} />
           <TrollSection me={me} myName={myName} myCoins={myCoins} trollsDone={trollsDone} friend={friend} />
           <View style={{ marginTop: 30, marginHorizontal: 14 }}>
             <HoldButton label={t.friends.remove} tone="#F6B45A" onDone={() => { removeFriend(me, friend.uid).catch(() => {}); onClose(); }} />

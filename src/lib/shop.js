@@ -78,9 +78,11 @@ export const buyPass = (uid, title) => purchase(uid, PASS_PRICE, title, (p) => {
 });
 
 // Buying a skin also puts it on. Owned skins switch for free.
-export const buySkin = (uid, id, title) => purchase(uid, (p) => ((p.skins ?? []).includes(id) ? 0 : skinPrice(id)), title, (p) => {
+// Buying or wearing a skin; `extra.withName` = the complete design: your name takes the skin's light too (free).
+export const buySkin = (uid, id, title, extra = null) => purchase(uid, (p) => ((p.skins ?? []).includes(id) ? 0 : skinPrice(id)), title, (p) => {
   if (!SKINS[id]) throw new Error("unknown");
-  return { skin: id, skins: [...new Set([...(p.skins ?? []), id])] };
+  const name = extra?.withName ? { nameEffect: "skin", nameEffects: [...new Set([...(p.nameEffects ?? []), "skin"])] } : {};
+  return { skin: id, skins: [...new Set([...(p.skins ?? []), id])], ...name };
 });
 
 // Buying or wearing a name style; `extra.nameColor` = the Neon colour picked with it.

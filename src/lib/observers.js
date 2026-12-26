@@ -21,15 +21,16 @@ const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc
 const events = (uid) => collection(db, "public", uid, "events");
 
 // You opened a friend's profile: they get "a certain observer is watching you" (at most once a day per friend).
-export function watchFriend(me, myTitle, friendUid, hint = null) {
-  return setDoc(doc(events(friendUid), `w-${me}-${todayKey()}`), { kind: "watch", from: me, title: myTitle ?? null, hint, atMs: Date.now(), seen: false, at: serverTimestamp() });
+// `saw` = what their card showed you right then ({ streak, done, of }): their line can be about it.
+export function watchFriend(me, myTitle, friendUid, hint = null, saw = null) {
+  return setDoc(doc(events(friendUid), `w-${me}-${todayKey()}`), { kind: "watch", from: me, title: myTitle ?? null, hint, ...(saw ? { saw } : {}), atMs: Date.now(), seen: false, at: serverTimestamp() });
 }
 
 // A reaction to a friend (once a day each): they see "[The observer 'Iron Will' is nodding, impressed.]"
-export async function reactFriend(me, myTitle, friendUid, emotion, hint = null) {
+export async function reactFriend(me, myTitle, friendUid, emotion, hint = null, saw = null) {
   if (!REACTIONS.includes(emotion)) throw new Error("bad-emotion");
   try {
-    await setDoc(doc(events(friendUid), `r-${me}-${todayKey()}`), { kind: "react", emotion, from: me, title: myTitle ?? null, hint, atMs: Date.now(), seen: false, at: serverTimestamp() });
+    await setDoc(doc(events(friendUid), `r-${me}-${todayKey()}`), { kind: "react", emotion, from: me, title: myTitle ?? null, hint, ...(saw ? { saw } : {}), atMs: Date.now(), seen: false, at: serverTimestamp() });
   } catch (e) {
     // The rules only let you create it: a second one the same day is refused.
     throw new Error(e?.code === "permission-denied" ? "already" : "failed");
@@ -37,14 +38,14 @@ export async function reactFriend(me, myTitle, friendUid, emotion, hint = null) 
 }
 
 // Send some of your coins to a friend. They see your title, not your name.
-export async function sponsorFriend(me, myTitle, friendUid, amount, hint = null) {
+export async function sponsorFriend(me, myTitle, friendUid, amount, hint = null, saw = null) {
   if (!SPONSOR_AMOUNTS.includes(amount)) throw new Error("bad-amount");
   const meRef = doc(db, "players", me);
   const evRef = doc(events(friendUid));
   return runTransaction(db, async (tx) => {
     const p = (await tx.get(meRef)).data() ?? {};
     if ((p.coins ?? 0) < amount) throw new Error("no-coins");
-    tx.set(evRef, { kind: "sponsor", from: me, title: myTitle ?? null, hint, amount, atMs: Date.now(), seen: false, at: serverTimestamp() });
+    tx.set(evRef, { kind: "sponsor", from: me, title: myTitle ?? null, hint, ...(saw ? { saw } : {}), amount, atMs: Date.now(), seen: false, at: serverTimestamp() });
     tx.set(meRef, { coins: (p.coins ?? 0) - amount, coinsSponsored: (p.coinsSponsored ?? 0) + amount, updatedAt: serverTimestamp() }, { merge: true });
   });
 }
@@ -87,7 +88,7 @@ export function useObservers(uid) {
   const [list, setList] = useState(null);
   useEffect(() => {
     if (!uid) return undefined;
-    return onSnapshot(query(events(uid), orderBy("atMs", "desc"), limit(20)), (snap) => setList(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), () => setList([]));
+    return onSnapshot(query(events(uid), orderBy("atMs", "desc"), limit(40)), (snap) => setList(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), () => setList([]));
   }, [uid]);
   return list;
 }

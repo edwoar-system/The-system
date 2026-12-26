@@ -1,4 +1,6 @@
 // The attribute hexagon on Status: six stats, upright, with a slowly turning outer ring.
+// `ghost` = { values, days }: you from about a month ago (game/progress.js pastYou), drawn dashed and still while
+// today's shape grows out past it, with the growth per attribute under its number.
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, Text, View } from "react-native";
 import Svg, { Defs, LinearGradient, Path, Polygon, Stop } from "react-native-svg";
@@ -18,7 +20,7 @@ const pts = (arr) => arr.map((q) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).joi
 const ring = (fr) => pts(STATS.map((_, i) => P(R * fr, ang(i))));
 
 // onStat: tap a stat label to explain it.
-export default function StatShape({ values, onStat }) {
+export default function StatShape({ values, onStat, ghost }) {
   const { color, font } = useTheme();
   const grow = useRef(new Animated.Value(0)).current;
   const spin = useRef(new Animated.Value(0)).current;
@@ -32,7 +34,9 @@ export default function StatShape({ values, onStat }) {
     return () => { grow.removeListener(id); loop.stop(); };
   }, [grow, spin]);
 
-  const max = Math.max(20, ...STATS.map((s) => values[s] ?? 0)) * 1.15;
+  const max = Math.max(20, ...STATS.map((s) => Math.max(values[s] ?? 0, ghost?.values?.[s] ?? 0))) * 1.15;
+  const past = ghost ? STATS.map((s, i) => P(R * Math.max(0.06, (ghost.values[s] ?? 0) / max), ang(i))) : null;
+  const gain = (s) => (ghost ? Math.round((values[s] ?? 0) - (ghost.values[s] ?? 0)) : 0);
   const data = STATS.map((s, i) => P(R * Math.max(0.06, (values[s] ?? 0) / max) * k, ang(i)));
   const axes = STATS.map((_, i) => { const o = P(R, ang(i)); return `M${cx} ${cy}L${o[0].toFixed(1)} ${o[1].toFixed(1)}`; }).join("");
   const dots = data.map((q) => `M${q[0].toFixed(1)} ${(q[1] - 4).toFixed(1)}l4 4l-4 4l-4 -4z`).join("");
@@ -62,16 +66,18 @@ export default function StatShape({ values, onStat }) {
         <Polygon points={ring(0.33)} fill="none" stroke={color.accent} strokeOpacity={0.2} strokeWidth={1} />
         <Path d={axes} stroke={color.accent} strokeOpacity={0.2} strokeWidth={1} />
         <Polygon points={pts(data)} fill="url(#statFill)" stroke={color.accent} strokeWidth={2} strokeLinejoin="round" />
+        {past ? <Polygon points={pts(past)} fill="none" stroke={color.hi} strokeOpacity={0.55} strokeWidth={1.4} strokeDasharray="4 4" strokeLinejoin="round" /> : null}
         <Path d={dots} fill="#FFFFFF" />
       </Svg>
       {STATS.map((s, i) => {
         const q = P(R + 30, ang(i));
         return (
           <Pressable key={s} disabled={!onStat} onPress={() => onStat?.(s)} accessibilityRole={onStat ? "button" : undefined}
-            accessibilityLabel={`${t.stats[s]} ${values[s] ?? 0}`} hitSlop={6}
+            accessibilityLabel={`${t.stats[s]} ${values[s] ?? 0}${gain(s) > 0 ? `, +${gain(s)}` : ""}`} hitSlop={6}
             style={({ pressed }) => ({ position: "absolute", left: q[0] - 32, top: q[1] - 22, width: 64, minHeight: 44, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
             <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 2, color: color.muted }}>{s}</Text>
             <Text style={{ fontFamily: font.num, fontSize: 20, color: color.hi }}>{Math.round((values[s] ?? 0) * k)}</Text>
+            {gain(s) > 0 ? <Text style={{ fontFamily: font.bold, fontSize: 10, letterSpacing: 1, color: color.purple, opacity: k }}>+{gain(s)}</Text> : null}
           </Pressable>
         );
       })}
