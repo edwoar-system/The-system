@@ -17,7 +17,7 @@ import { spendPass, unlockCtx, unlockFor } from "../lib/blocking";
 import { completeQuest } from "../lib/day";
 import { DEFAULT_LIMITS, UNLOCK_STEPS, blockedNow, howMax, makePlan, splitWays, unlockActive, unlockPrice, unlockQuote, waysOf } from "../game/blocking";
 import { allowOf, earnChoices, earnTarget, ruleAllow, usageOf } from "../game/allowance";
-import { activeInjuries } from "../game/injury";
+import { injuryParts } from "../game/injury";
 import { PASS_DAYS, PASS_MIN, passState } from "../game/pass";
 import { todayKey } from "../game/quests";
 import { QUOTES } from "../game/quotes";
@@ -98,7 +98,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   const capRule = chosenRules.find((r) => allowOf(r).cap);
   const remain = Math.max(0, ctx.mainsAll - ctx.mainsDone);
   const camera = cameraCounts();
-  const injured = activeInjuries(player).map((x) => x.part);
+  const injured = injuryParts(player);
 
   const errText = (code) => t.gate.errors[code] ?? t.gate.errors.failed;
   async function usePass() {
@@ -139,6 +139,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
     if (h === "quests") return <Row key={h} id={h} title={`${t.gate.ways.quests} · ${mins(x)} min`} sub={fill(t.gate.subQuests, { m: quote.deal.free })} right={t.gate.free} />;
     if (h === "earn") {
       const ch = earnChoices(quote.earn, injured);
+      if (!ch.length) return null; // an injury with no sport for now: nothing to earn it with
       const one = ch.length === 1 ? ch[0] : null;
       const what = one ? fill(t.gate.earnEx[one.id], { n: earnTarget(quote.earn, one.id) }) : t.gate.earnAny;
       return <Row key={h} id={h} title={`${t.gate.ways.earn} · ${what}`} sub={fill(one?.cam && camera ? t.gate.subEarnCam : one ? t.gate.subEarn : t.gate.subEarnAny, { left: quote.earn.left })} right={fill(t.gate.freeMin, { m: mins(x) })} />;

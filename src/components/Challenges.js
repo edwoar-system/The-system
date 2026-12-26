@@ -12,6 +12,8 @@ import { todayKey } from "../game/quests";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
+import { dayOff } from "../game/holidays";
+import { dayOffName } from "./DaysOff";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const itemLine = (it, level = 1) => fill(t.challenge.units[it.unit], { n: amountOf(it, level).toLocaleString("en-US"), name: it.name ?? t.challenge.items[it.id] ?? it.id });
@@ -155,18 +157,23 @@ export function ChallengeCard({ user, player }) {
 }
 
 // Why today's board looks the way it does: one line per rule that changed it (day.rules).
-export function BoardWhy({ day }) {
+export function BoardWhy({ day, player }) {
   const { color, font } = useTheme();
-  const notes = day?.rules ?? [];
+  // A day off (game/holidays.js) is read live, so setting it in Settings shows here right away.
+  const off = player ? dayOff(player, day?.date) : null;
+  const notes = [...(off ? [{ id: off.kind === "school" ? "dayoff" : "dayoffAll", name: dayOffName(off) }] : []), ...(day?.rules ?? [])];
   if (!notes.length) return null;
   const line = (n) => {
     if (n.id === "injury") {
       const parts = (n.parts ?? []).map((p) => t.injury.parts[p]).join(", ");
       if (n.easy) return fill(t.boardWhy.injuryEasy, { parts });
+      if (n.rest) return fill(t.boardWhy.injuryRest, { parts });
+      if (n.noRehab) return fill(t.boardWhy.injuryNoRehab, { parts, n: n.removed ?? 0 });
       return n.removed ? fill(t.boardWhy.injury, { parts, n: n.removed }) : fill(t.boardWhy.injuryNone, { parts });
     }
     if (n.id === "challenge") return fill(t.boardWhy.challenge, { name: n.name, day: n.day, of: n.of });
     if (n.id === "easy") return fill(t.boardWhy.easy, { left: n.left });
+    if (n.id === "dayoff" || n.id === "dayoffAll") return fill(t.boardWhy[n.id], { name: n.name });
     return t.boardWhy[n.id] ?? null;
   };
   return (

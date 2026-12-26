@@ -30,14 +30,14 @@ export const DEFAULT_EARN = { on: true, reps: 20, min: 10, perDay: 3, ex: "pushu
 // Earn it with other exercises (earn.ex: one of these, or "any" = you pick each time). `reps` is in push-ups;
 // per = how many of this one count as one push-up. Plank counts seconds. parts: injuries that rule it out.
 export const EARN_EXERCISES = [
-  { id: "pushup", per: 1, cam: "pushup", parts: ["wrist", "elbow", "shoulder"] },
-  { id: "squat", per: 1.5, cam: "squat", parts: ["knee", "hip", "ankle"] },
-  { id: "situp", per: 1.5, parts: ["back", "neck"] },
-  { id: "lunge", per: 1.5, parts: ["knee", "hip", "ankle"] },
-  { id: "jack", per: 2.5, parts: ["knee", "ankle"] },
-  { id: "burpee", per: 0.5, parts: ["wrist", "shoulder", "knee", "ankle"] },
-  { id: "pullup", per: 0.25, parts: ["shoulder", "elbow", "wrist"] },
-  { id: "plank", per: 3, unit: "s", parts: ["shoulder", "back", "elbow"] },
+  { id: "pushup", per: 1, cam: "pushup", parts: ["wrist", "elbow", "shoulder", "collarbone", "hand", "ribs"] },
+  { id: "squat", per: 1.5, cam: "squat", parts: ["knee", "hip", "ankle", "foot"] },
+  { id: "situp", per: 1.5, parts: ["back", "neck", "collarbone", "ribs"] },
+  { id: "lunge", per: 1.5, parts: ["knee", "hip", "ankle", "foot"] },
+  { id: "jack", per: 2.5, parts: ["knee", "ankle", "foot", "jar"] },
+  { id: "burpee", per: 0.5, parts: ["wrist", "shoulder", "knee", "ankle", "collarbone", "hand", "ribs", "foot", "jar"] },
+  { id: "pullup", per: 0.25, parts: ["shoulder", "elbow", "wrist", "collarbone", "hand", "ribs"] },
+  { id: "plank", per: 3, unit: "s", parts: ["shoulder", "back", "elbow", "collarbone", "ribs"] },
   { id: "wallsit", per: 3, unit: "s", parts: ["knee", "hip"] },
 ];
 export const earnExById = Object.fromEntries(EARN_EXERCISES.map((e) => [e.id, e]));
@@ -45,7 +45,9 @@ export const earnExById = Object.fromEntries(EARN_EXERCISES.map((e) => [e.id, e]
 export const earnTarget = (earn, exId) => Math.max(3, Math.round((earn?.reps ?? DEFAULT_EARN.reps) * (earnExById[exId]?.per ?? 1)));
 // The exercises you can earn it with now: the one you set, or all of them ("any"), minus what loads an injury.
 // If the one you set would hurt, the others open up.
+// injuredParts from game/injury.js injuryParts ("all" = no sport for now: nothing to earn it with).
 export function earnChoices(earn, injuredParts = []) {
+  if (injuredParts.includes("all")) return [];
   const safe = EARN_EXERCISES.filter((e) => !e.parts.some((p) => injuredParts.includes(p)));
   const set = earn?.ex ?? DEFAULT_EARN.ex;
   if (set !== "any" && safe.some((e) => e.id === set)) return [earnExById[set]];

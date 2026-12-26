@@ -1,7 +1,7 @@
 // Quest details: what counts, the reward, and an optional log (a rep counter or a timer) before you complete it.
 import { variationOfDay } from "../game/exFamilies";
 import { boardKey } from "../game/penalty";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FREE_FIT_SWAPS, SMALL_FACTOR, TINY_FACTOR, completeQuest, currentDay, feelQuest, getQuest, markPart, rewardPreview, swapMain, swapToFit, undoLastQuest, dropSkill } from "../lib/day";
@@ -36,6 +36,7 @@ import KeyboardFit from "./KeyboardFit";
 import QuestsToggle from "./QuestsToggle";
 import ReadingBox from "./ReadingBox";
 import Library from "./Library";
+import PoemWriter from "./PoemWriter";
 import { isReading } from "../game/pace";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -160,6 +161,8 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
   const [varShift, setVarShift] = useState(0);
   const [guideOpen, setGuideOpen] = useState(false);
   const [libBook, setLibBook] = useState(null); // a library book opened from "what to read"
+  const [poemOpen, setPoemOpen] = useState(false); // the poem writer, for a poetry quest
+  const poemSaved = useRef(false);
 
   useEffect(() => {
     if (runningSince == null) return;
@@ -291,6 +294,14 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
             {/* Reading: your book and how far you are, or three picks with why and how long (game/reading.js). */}
             {!done && isReading(q) && user && player ? <ReadingBox user={user} player={player} onOpenBook={setLibBook} /> : null}
             {libBook ? <Library user={user} player={player} startBook={libBook} onClose={() => setLibBook(null)} /> : null}
+            {/* A poem: write it right here; saving it finishes this quest (components/PoemWriter.js). */}
+            {!done && q.skill === "poetry" && user && player ? (
+              <View style={{ gap: 4 }}>
+                <SysButton label={t.poemWriter.questButton} onPress={() => setPoemOpen(true)} />
+                <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.poemWriter.questSub}</Text>
+              </View>
+            ) : null}
+            {poemOpen ? <PoemWriter user={user} player={player} way="free" onSaved={() => { poemSaved.current = true; }} onClose={() => { setPoemOpen(false); if (poemSaved.current) onClose?.(); }} /> : null}
 
             {/* What the quest does for you, and the 2-minute version for days without time or energy. */}
             {q.why && (done || !needsWhy(q)) ? (

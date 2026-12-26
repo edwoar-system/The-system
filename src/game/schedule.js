@@ -6,6 +6,7 @@
 // scheduleDay = { date, skip: [block ids], extra: [{ id, label, start, end }] } for today's changes.
 import { isSlowMorning, morningMinutes } from "./morning";
 import { dayTimes } from "./profile";
+import { blockOff, dayOff } from "./holidays";
 
 export const weekdayOf = (dateKey) => (new Date(`${dateKey}T12:00:00`).getDay() + 6) % 7;
 export const MAX_BLOCKS = 20;
@@ -28,10 +29,13 @@ function minusGaps(blocks, gaps) {
 // Today's busy blocks, sorted, with your changes for today:
 // scheduleDay = { date, skip: [ids], extra: [blocks], edits: { id: { start, end } }, gaps: [{ id, start, end }] }.
 // Calendar events (calendarBusy[date], from your iPhone Calendar) count as busy too.
+// On a day off (game/holidays.js: a school holiday, a public holiday or one of your own days off) the School blocks
+// (and on public holidays and your own days off the Work blocks too) drop out.
 export function busyBlocks(player, dateKey) {
   const day = player?.scheduleDay?.date === dateKey ? player.scheduleDay : null;
   const wd = weekdayOf(dateKey);
-  const usual = (player?.schedule ?? []).filter((b) => b.days?.includes(wd) && !day?.skip?.includes(b.id))
+  const off = dayOff(player, dateKey);
+  const usual = (player?.schedule ?? []).filter((b) => b.days?.includes(wd) && !day?.skip?.includes(b.id) && !blockOff(b, off))
     .map((b) => ({ ...b, ...(day?.edits?.[b.id] ?? {}) }));
   const cal = (player?.calendarBusy?.[dateKey] ?? []).map((e, i) => ({ id: `cal${i}`, label: e.label ?? null, start: e.start, end: e.end, calendar: true }));
   return minusGaps([...usual, ...(day?.extra ?? []), ...cal], day?.gaps).filter((b) => b.end > b.start).sort((a, b) => a.start - b.start);

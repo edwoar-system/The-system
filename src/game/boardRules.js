@@ -12,7 +12,7 @@
 //   5. small       "Small quests" in Settings, or a rough morning (check-in 1–2): small versions first
 // Pure: `getQuest` comes in through ctx (lib/day.js), so nothing here touches the database.
 import { backEasy, hurts, injuredMuscles, noSport, sickMains, sickNow } from "./sick";
-import { activeInjuries, injuryEasy } from "./injury";
+import { activeInjuries, injuryEasy, injuryLoad, rehabIds } from "./injury";
 import { awayBoard } from "./away";
 import { activeChallenge, challengeDay, challengeIds } from "./challenges";
 import { dayNum } from "./skills";
@@ -31,6 +31,8 @@ export function needsRest(player, date) {
   return trained.size >= REST_AFTER;
 }
 const REST_SWAPS = ["g:mobility", "g:stretch", "g:walk"];
+// Quests almost any injury allows, to fill a board an injury emptied (after your own skills).
+const SAFE_FILL = ["walk", "reading", "meditation", "journal", "breath", "study"];
 
 export const EASY_DAYS = 5; // full days (every main done) before the easy start ends
 export const EASY_MAINS = 3;
@@ -74,27 +76,45 @@ export function applyBoardRules(board, { player, date, getQuest }) {
   const aw = recovery ? null : awayBoard({ mains, side, guild, programs }, { player, date, getQuest });
   if (aw) { ({ mains, side, guild, programs } = aw); notes.push(aw.note); }
 
-  // 2. Injuries (while not resting sick)
+  // 2. Injuries (while not resting sick): what loads it is off; what it needs today comes first (game/injury.js:
+  // mobility for soft tissue after the first days, only your own hospital exercises for a broken bone, a calm walk
+  // after a concussion). "No sport for now" keeps every training quest off except walking.
   const inj = recovery ? [] : activeInjuries(player);
+  let injOk = () => true;
   if (inj.length) {
     const parts = [...new Set(inj.map((x) => x.part))];
-    const muscles = injuredMuscles(parts);
-    const ok = (id) => id.startsWith("rh:") || !hurts(q(id), muscles);
+    const load = injuryLoad(inj);
+    const training = (x) => ["STR", "AGI"].includes(x?.stat) && x?.skill !== "walk";
+    const ok = (id) => id.startsWith("rh:") || (!hurts(q(id), load) && !(load.rest && training(q(id))));
     const kept = mains.filter(ok);
     const removed = mains.length - kept.length;
     const bad = inj.some((x) => x.level === "bad");
     const easy = injuryEasy(player);
-    const rehab = parts.slice(0, 2).map((p) => `rh:${p}`).filter((id) => !kept.includes(id));
-    mains = [...rehab, ...(bad || easy ? kept.slice(0, 2) : kept)];
+    const rehab = rehabIds(inj, date).filter((id) => !kept.includes(id));
+    // Staying disciplined: what the injury took off comes back as something it allows, from your own skills first
+    // (a broken collarbone shouldn't leave you with one quest). Taking it easy or a bad one: at most 2.
+    const want = bad || easy ? Math.min(2, mains.length) : mains.length;
+    if (!easy && kept.length < want) {
+      const mine = [...(player?.profile?.picked ?? []), ...SAFE_FILL].map((sk) => `g:${sk}`);
+      const used = new Set([...mains, ...kept, side, ...guild].filter(Boolean));
+      for (const id of [...new Set(mine)]) {
+        if (kept.length >= want) break;
+        if (!used.has(id) && q(id) && ok(id)) { kept.push(id); used.add(id); }
+      }
+    }
+    let rest = bad || easy ? kept.slice(0, 2) : kept;
+    if (!rehab.length && !rest.length) rest = ["g:walk"].filter((id) => q(id));
+    mains = [...rehab, ...rest];
     if (side && (!ok(side) || easy)) side = null;
     guild = guild.filter(ok);
     programs = programs.filter(ok);
-    notes.push({ id: "injury", parts, removed, bad, ...(easy ? { easy: true } : {}) });
+    injOk = ok;
+    notes.push({ id: "injury", parts, removed, bad, ...(easy ? { easy: true } : {}), ...(load.rest ? { rest: true } : {}), ...(rehab.length ? {} : { noRehab: true }) });
   }
 
   // 2b. Rest day after a week of strength training every day.
   if (!recovery && !aw && !activeChallenge(player, date) && needsRest(player, date)) {
-    const swaps = REST_SWAPS.filter((id) => q(id) && !mains.includes(id));
+    const swaps = REST_SWAPS.filter((id) => q(id) && !mains.includes(id) && injOk(id));
     let k = 0;
     const before = mains;
     mains = mains.map((id) => (q(id)?.stat === "STR" && swaps[k] ? swaps[k++] : id));
@@ -105,8 +125,8 @@ export function applyBoardRules(board, { player, date, getQuest }) {
   // 3. Challenge
   const ch = recovery || aw ? null : activeChallenge(player, date);
   if (ch) {
-    const muscles = injuredMuscles(inj.map((x) => x.part));
-    const items = challengeIds(ch).filter((id) => !hurts(q(id), muscles));
+    const load = injuryLoad(inj);
+    const items = challengeIds(ch).filter((id) => !hurts(q(id), load) && !(load.rest && ["STR", "AGI"].includes(q(id)?.stat)));
     const keep = mains.filter((id) => id.startsWith("d:") || id.startsWith("rh:"));
     mains = [...items, ...keep.filter((id) => !items.includes(id))];
     side = null;

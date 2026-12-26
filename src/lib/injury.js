@@ -1,5 +1,5 @@
 // Injuries in Firestore (rules in game/injury.js). Every change rebuilds today's open quests.
-import { INJURY_MODES, addInjury, checkInjury, removeInjury } from "../game/injury";
+import { INJURY_MODES, addInjury, checkInjury, patchInjury, removeInjury } from "../game/injury";
 import { todayKey } from "../game/quests";
 import { changeAndRebuild } from "./board";
 
@@ -8,3 +8,5 @@ export const saveInjury = (uid, info) => changeAndRebuild(uid, (p) => ({ injurie
 export const setInjuryMode = (uid, mode) => changeAndRebuild(uid, () => ({ injuryMode: INJURY_MODES.includes(mode) ? mode : "push" }));
 export const answerInjury = (uid, id, answer) => changeAndRebuild(uid, (p) => ({ injuries: checkInjury(p.injuries, id, answer, todayKey()) }));
 export const deleteInjury = (uid, id) => changeAndRebuild(uid, (p) => ({ injuries: removeInjury(p.injuries, id) }));
+// Change what the doctor said about sport, or whether you got exercises (rebuilds today's open quests).
+export const editInjury = (uid, id, patch) => changeAndRebuild(uid, (p) => ({ injuries: patchInjury(p.injuries, id, patch) }));

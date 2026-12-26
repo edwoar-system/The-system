@@ -27,6 +27,7 @@ export const FIND = [
   { id: "tune", go: "s2", words: ["tune", "goals", "skills", "interests", "focus", "activity", "what drives"] },
   { id: "gym", go: "s7", words: ["gym", "split", "workout", "rest timer", "weights"] },
   { id: "schedule", go: "s6", words: ["schedule", "busy", "school", "work", "commute", "timetable", "week"] },
+  { id: "holidays", go: "hol", words: ["holiday", "holidays", "vacation", "vakantie", "school holiday", "day off", "days off", "christmas", "summer", "public holiday", "feestdag"] },
   { id: "agenda", go: "agenda", words: ["calendar", "agenda", "events"] },
   { id: "places", go: "s3", words: ["places", "home", "location", "where", "weather"] },
   { id: "proof", go: "s8", words: ["proof", "photo", "camera", "honesty"] },
@@ -46,7 +47,7 @@ export const FIND = [
 // (Your day, Penalty Zone and difficulty, Health and connected apps, Help); this says which section holds a part.
 export const PART_OF = {
   s4: "s5", s8: "s5", s5q: "s5", s5v: "s5", prog: "s5",
-  s6: "day", morning: "day", s10: "day", agenda: "day", s3: "day",
+  s6: "day", hol: "day", morning: "day", s10: "day", agenda: "day", s3: "day",
   links: "health",
   check: "help", s13: "help", s14: "help", s15: "help",
 };

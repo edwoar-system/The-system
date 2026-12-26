@@ -105,6 +105,14 @@ export function addMyPoem(uid, title, text) {
     tx.update(ref, { myPoems: [item, ...list].slice(0, 100), updatedAt: serverTimestamp() });
   });
 }
+// Change a poem you saved (title and text; it keeps its place and date).
+export function updateMyPoem(uid, id, title, text) {
+  const ref = doc(db, "players", uid);
+  return runTransaction(db, async (tx) => {
+    const list = (await tx.get(ref)).data()?.myPoems ?? [];
+    tx.update(ref, { myPoems: list.map((q) => (q.id === id ? { ...q, title: String(title ?? "").trim().slice(0, 80), text: String(text ?? "").trim().slice(0, 4000), edited: Date.now() } : q)), updatedAt: serverTimestamp() });
+  });
+}
 export function removeMyPoem(uid, id) {
   const ref = doc(db, "players", uid);
   return runTransaction(db, async (tx) => {

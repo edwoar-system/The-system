@@ -36,10 +36,10 @@ import Connections from "./Connections";
 import { askLocation, savePlace, setLocationOn } from "../lib/location";
 import { calendarPermission, listCalendars, setCalendarOn } from "../lib/calendar";
 import { setUrgentPerDay } from "../lib/urgent";
-import { scheduleDeadline, scheduleSeverity, setWayOff } from "../lib/penalty";
+import { scheduleDeadline, scheduleSeverity, setWayOff, setWaySize } from "../lib/penalty";
 import { useHistory } from "../lib/history";
 import { urgentPerDayOf } from "../game/urgent";
-import { DEADLINES, MIN_WAYS, REDEMPTIONS, deadlineFor, redemptionTitle, severityFor } from "../game/penalty";
+import { DEADLINES, MIN_WAYS, REDEMPTIONS, WAY_SIZES, deadlineFor, redemptionTitle, severityFor, waySize } from "../game/penalty";
 import { todayKey } from "../game/quests";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
 import { COIN_PILL_W } from "./CoinPill";
@@ -52,6 +52,7 @@ import { Glossary } from "./Explain";
 import { FeedbackSheet } from "./Feedback";
 import GymSetup from "./GymSetup";
 import Schedule from "./Schedule";
+import DaysOff from "./DaysOff";
 import { TEMPLATES } from "../game/gym";
 import { parseTime } from "../game/reminders";
 import { askWebNotifications } from "../lib/reminders";
@@ -751,12 +752,16 @@ function ZoneRules({ user, player, track }) {
   const nowH = deadlineFor(player.profile, today);
   const nextH = player.profile?.deadlineNext && player.profile?.deadlineFrom > today ? player.profile.deadlineNext : null;
   const off = new Set(player.waysOff ?? []);
-  const sev = severityFor(player, today) === "harsh" ? "harsh" : "normal";
+  const size = waySize({ ...player, penaltySeverity: severityFor(player, today) });
+  const hard = isHard(player);
   return (
     <View style={{ gap: 8, marginBottom: 8 }}>
       <Choice title={t.settings.deadline} sub={nextH ? fill(t.settings.deadlineNext, { time: t.settings.deadlines[nextH] }) : t.settings.deadlineSub}
         options={DEADLINES.map((h) => [h, t.settings.deadlines[h]])} value={nextH ?? nowH}
         onPick={(h) => { if (!isHard(player)) track(scheduleDeadline(user.uid, h)).catch(() => {}); }} />
+      <Choice title={t.penalty.sizeTitle} sub={hard ? t.penalty.sizeHard : t.penalty.sizeSub}
+        options={WAY_SIZES.map((x) => [x, t.penalty.sizes[x]])} value={size}
+        onPick={(x) => { if (x !== size && !(hard && WAY_SIZES.indexOf(x) < WAY_SIZES.indexOf(size))) track(setWaySize(user.uid, x)).catch(() => {}); }} />
       <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.settings.ways}</Text>
       <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.settings.waysSub}</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -767,7 +772,7 @@ function ZoneRules({ user, player, track }) {
             <Pressable key={r.id} accessibilityRole="switch" accessibilityState={{ checked: on, disabled: last }} disabled={last}
               onPress={() => track(setWayOff(user.uid, r.id, on)).catch(() => {})}
               style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: on ? color.accent : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.12)" : "transparent", opacity: last ? 0.6 : 1 }}>
-              <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.muted, textDecorationLine: on ? "none" : "line-through" }}>{redemptionTitle(r, sev)}</Text>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.muted, textDecorationLine: on ? "none" : "line-through" }}>{r.mix ? t.penalty.ways.mix : redemptionTitle(r, size, t.penalty, null, (x) => (x ? x : ""))}</Text>
             </Pressable>
           );
         })}
@@ -995,6 +1000,9 @@ export default function Settings({ user, player, synced, onTour, openSection, on
         <Part id="s6" first title={t.schedule.section} sub={t.schedule.sectionSub} onPart={onPart}>
           <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, color: color.text }}>{fill(t.schedule.summary, { n: (player.schedule ?? []).length })}</Text>
           <SysButton label={t.schedule.open} onPress={() => setSchedOpen(true)} />
+        </Part>
+        <Part id="hol" title={t.holidays.section} sub={t.holidays.sectionSub} onPart={onPart}>
+          <DaysOff user={user} player={player} track={track} />
         </Part>
         <Part id="morning" title={t.morning.section} sub={t.morning.sectionSub} onPart={onPart}>
           <Morning user={user} player={player} />

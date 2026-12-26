@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Image, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import Svg, { Path, Polygon, Rect, Line } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { camProved, waysOut, redemptionById, redemptionMinutes, redemptionReadyAt, redemptionReps, redemptionTitle } from "../game/penalty";
+import { MIX_PARTS, camProved, learnOptions, mixParts, waySize, wayMinutes, waysOut, redemptionById, redemptionReadyAt, redemptionReps, redemptionTitle } from "../game/penalty";
+import { questPlace } from "../game/courses";
+import { go } from "../lib/nav";
 import { questById } from "../game/quests";
-import { activeInjuries } from "../game/injury";
-import { addCamReps, changeRedemption, chooseRedemption, finishRedemption, markPenaltySeen } from "../lib/penalty";
+import { COURSE_SKILLS, addCamReps, changeRedemption, chooseRedemption, finishRedemption, markPenaltySeen, setWayLearn, setWayParts } from "../lib/penalty";
 import RepCamera from "./RepCamera";
 import { cameraCounts } from "../lib/repCamera";
 import { pickProof } from "../lib/proof";
@@ -72,9 +73,16 @@ export default function PenaltyZone({ user, player, onClose, intro }) {
   const u = new Date(p.until);
   const untilText = `${String(u.getHours()).padStart(2, "0")}:${String(u.getMinutes()).padStart(2, "0")}`;
   const chosen = p.redemption ? redemptionById[p.redemption] : null;
-  const proved = camProved(p);
-  const readyIn = chosen && !proved ? Math.max(0, (redemptionReadyAt(p) ?? 0) - now) : 0;
-  const needReps = redemptionReps(chosen, p.severity);
+  const size = waySize(player, p);
+  const skillName = (s) => skillById[s]?.name ?? s;
+  const title = (r) => redemptionTitle(r, size, t.penalty, p, skillName);
+  const proved = camProved(p, player);
+  const readyIn = chosen && !proved ? Math.max(0, (redemptionReadyAt(p, player) ?? 0) - now) : 0;
+  const needReps = redemptionReps(chosen, size);
+  const learnList = learnOptions(player, COURSE_SKILLS);
+  const parts = chosen?.mix ? mixParts(p, size).map((x) => x.id) : [];
+  const learning = chosen && (chosen.learn || parts.includes("learn"));
+  const place = learning && p.learn && p.learn !== "study" ? questPlace(p.learn) : null;
   const act = async (fn, after) => { setBusy(true); try { await fn(); after?.(); } catch (e) { /* stays as is */ } finally { setBusy(false); } };
 
   return (
@@ -94,8 +102,10 @@ export default function PenaltyZone({ user, player, onClose, intro }) {
               <View style={{ alignItems: "center", gap: 12, marginTop: 120 }}>
                 <Label tone="#FFFFFF" style={{ letterSpacing: 5, fontSize: 14 }}>{t.penalty.freed}</Label>
                 <Text style={{ fontFamily: font.body, fontSize: 15, color: "#C9A9AE" }}>{t.penalty.freedSub}</Text>
-                {redemptionById[p.redemption]?.skill ? (
-                  <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: "#E8D3D6", textAlign: "center" }}>{fill(t.penalty.counted, { skill: skillById[redemptionById[p.redemption].skill]?.name ?? "" })}</Text>
+                {chosen ? (
+                  <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: "#E8D3D6", textAlign: "center" }}>
+                    {fill(t.penalty.counted, { skill: chosen.skill ? skillName(chosen.skill) : chosen.mix ? parts.map((x) => (x === "learn" ? skillName(p.learn ?? "study") : t.penalty.mixNames[x])).join(" + ") : skillName(p.learn ?? "study") })}
+                  </Text>
                 ) : null}
                 <SysButton label={t.urgent.ok} onPress={onClose} style={{ alignSelf: "stretch", marginTop: 24 }} />
               </View>
@@ -143,8 +153,49 @@ export default function PenaltyZone({ user, player, onClose, intro }) {
                   {chosen ? (
                     <>
                       <Text style={{ fontFamily: font.bodyMedium, fontSize: 15, lineHeight: 21, color: "#F4E9EA" }}>
-                        {fill(t.penalty.acceptedText, { title: redemptionTitle(chosen, p.severity) })}
+                        {fill(t.penalty.acceptedText, { title: title(chosen) })}
                       </Text>
+                      {chosen.mix ? (
+                        <View style={{ gap: 6 }}>
+                          <Label tone="#FF5A6B">{t.penalty.mixWhat}</Label>
+                          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                            {MIX_PARTS.map((x) => {
+                              const on = parts.includes(x);
+                              const next = on ? parts.filter((y) => y !== x) : [...parts, x];
+                              const ok = next.length >= 2 && next.length <= 3;
+                              return (
+                                <Pressable key={x} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: !ok }} disabled={busy || !ok} onPress={() => act(() => setWayParts(user.uid, next))}
+                                  style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? "#FF5A6B" : "rgba(255,90,107,0.25)", backgroundColor: on ? "rgba(255,46,69,0.14)" : "transparent", opacity: ok || on ? 1 : 0.5 }}>
+                                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : "#C9A9AE" }}>{t.penalty.mixNames[x]}</Text>
+                                </Pressable>
+                              );
+                            })}
+                          </View>
+                          <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: "#A28C90" }}>{t.penalty.mixSub}</Text>
+                        </View>
+                      ) : null}
+                      {learning ? (
+                        <View style={{ gap: 6 }}>
+                          <Label tone="#FF5A6B">{t.penalty.learnWhat}</Label>
+                          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                            {learnList.map((sk) => {
+                              const on = (p.learn ?? learnList[0]) === sk;
+                              return (
+                                <Pressable key={sk} accessibilityRole="radio" accessibilityState={{ selected: on }} disabled={busy} onPress={() => act(() => setWayLearn(user.uid, sk))}
+                                  style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? "#FF5A6B" : "rgba(255,90,107,0.25)", backgroundColor: on ? "rgba(255,46,69,0.14)" : "transparent" }}>
+                                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : "#C9A9AE" }}>{skillName(sk)}</Text>
+                                </Pressable>
+                              );
+                            })}
+                          </View>
+                          {place ? (
+                            <Pressable accessibilityRole="button" onPress={() => { onClose(); go({ tab: "learn", course: place.id }); }} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
+                              <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFD0D5" }}>{fill(t.penalty.openLearn, { name: skillName(p.learn) })}</Text>
+                            </Pressable>
+                          ) : null}
+                          <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: "#A28C90" }}>{t.penalty.learnSub}</Text>
+                        </View>
+                      ) : null}
                       {readyIn > 0 ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: "#E0A3AA" }}>{fill(t.penalty.readyIn, { time: hms(readyIn) })}</Text> : null}
                       {chosen.photo ? (
                         <View style={{ gap: 8 }}>
@@ -172,7 +223,7 @@ export default function PenaltyZone({ user, player, onClose, intro }) {
                         </View>
                       ) : null}
                       {cam ? (
-                        <RepCamera ex={chosen.cam} mode="attempt" limitSec={30 * 60} target={Math.max(1, needReps - (p.camReps ?? 0))} title={redemptionTitle(chosen, p.severity)}
+                        <RepCamera ex={chosen.cam} mode="attempt" limitSec={30 * 60} target={Math.max(1, needReps - (p.camReps ?? 0))} title={title(chosen)}
                           onClose={() => setCam(false)} onDone={(r) => { setCam(false); addCamReps(user.uid, r.reps ?? 0).catch(() => {}); }} />
                       ) : null}
                       <Pressable accessibilityRole="button" disabled={busy || readyIn > 0 || (chosen.photo && !photo)} onPress={() => act(() => finishRedemption(user.uid, photo), () => setFreed(true))}
@@ -184,11 +235,11 @@ export default function PenaltyZone({ user, player, onClose, intro }) {
                       </Pressable>
                     </>
                   ) : (
-                    waysOut(player, activeInjuries(player).map((x) => x.part)).map((r) => (
+                    waysOut(player).map((r) => (
                       <Pressable key={r.id} accessibilityRole="button" disabled={busy} onPress={() => act(() => chooseRedemption(user.uid, r.id))}
                         style={{ minHeight: 56, paddingHorizontal: 12, paddingVertical: 10, justifyContent: "center", gap: 3, borderWidth: 1, borderColor: "rgba(255,90,107,0.22)" }}>
-                        <Text style={{ fontFamily: font.bold, fontSize: 16, color: "#F4E9EA" }}>{redemptionTitle(r, p.severity)}</Text>
-                        <Text style={{ fontFamily: font.body, fontSize: 12, color: "#A28C90" }}>{fill(r.photo ? t.penalty.proofPhoto : t.penalty.proofTime, { n: redemptionMinutes(r, p.severity) })}</Text>
+                        <Text style={{ fontFamily: font.bold, fontSize: 16, color: "#F4E9EA" }}>{r.mix ? `${t.penalty.ways.mix}: ${title(r).replace(/^./, (c) => c.toLowerCase())}` : title(r)}</Text>
+                        <Text style={{ fontFamily: font.body, fontSize: 12, color: "#A28C90" }}>{fill(r.photo ? t.penalty.proofPhoto : t.penalty.proofTime, { n: wayMinutes(r, p, size) })}</Text>
                       </Pressable>
                     ))
                   )}

@@ -21,6 +21,7 @@ import { plannedOn } from "./weekplan";
 import { needsWhy, whyNow } from "./why";
 import { roundAmounts, spreadOn } from "./spread";
 import { t } from "../i18n";
+import { activeRows, rowState, rowWhat } from "./inarow";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
@@ -203,6 +204,18 @@ export function notificationPlan(player, uid, now = new Date()) {
           body: fill(t.notify.waterBody, { n: had, goal }), data: { kind: "quests" } }));
       }
     }
+    // Days in a row (game/inarow.js): a reminder at the row's time on days it isn't done yet.
+    activeRows(player).forEach((row) => {
+      if (!row.remind || row.start > key) return;
+      const st = rowState(row, todayKey(now), player);
+      if (st.broken || st.won || (d === 0 && st.todayDone)) return;
+      const [hh, mm] = String(row.remind).split(":").map(Number);
+      if (!Number.isFinite(hh) || !Number.isFinite(mm)) return;
+      // The day it will be: today = the next one; tomorrow = one more if today is done, two if not yet.
+      const n = Math.min(st.days, d === 0 ? st.n + 1 : st.n + (st.todayDone ? 1 : 2));
+      add({ id: `row-${row.id}-${key}`, date: at(base, 0, hh, mm), title: fill(t.rows.notifyTitle, { n, of: st.days, what: rowWhat(row, (x) => skillById[x]?.name ?? x) }),
+        body: pickLine(t.rows.notifyLines, `${key}:row`, d + st.n) ?? t.rows.notifyLines[0], data: { kind: "quests" } });
+    });
     // Your own reminders ("don't forget"): daily ones every day, one-off ones on their date.
     (player.reminders ?? []).forEach((r) => {
       if (r.repeat !== "daily" && r.date !== key) return;

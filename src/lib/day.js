@@ -108,7 +108,7 @@ function rawQuest(id, player = null) {
   if (id.startsWith("d:")) return dutyQuest(id);
   if (id.startsWith("cb:")) return comebackQuest(id);
   if (id.startsWith("did:")) return didQuest(id);
-  if (id.startsWith("rh:")) return rehabQuest(id, words.injury);
+  if (id.startsWith("rh:")) return rehabQuest(id, words.injury, player ?? playerCache, todayKey());
   if (id.startsWith("aw:")) return awayQuest(id, words.away);
   if (id.startsWith("ch:") || id.startsWith("chs:")) return challengeQuest(id, player ?? playerCache, words.challenge);
   // Something else you planned today, in place of a main quest (game/planned.js).

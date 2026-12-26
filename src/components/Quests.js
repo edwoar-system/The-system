@@ -51,6 +51,7 @@ import MorningCourse from "./MorningCourse";
 import { SickCard } from "./Sick";
 import { AwayCard, AwaySheet } from "./Away";
 import { InjuryCard } from "./Injury";
+import { RowCards, RowSheet } from "./InARow";
 import { BoardWhy, ChallengeCard } from "./Challenges";
 import { partMinutes, partsOf } from "../game/boardRules";
 import { SidePicker } from "./Week";
@@ -77,6 +78,7 @@ import { doneFeel, tapFeel } from "../lib/haptics";
 import { HelpDot } from "./Explain";
 import SwipeBack from "./SwipeBack";
 import { stopTrial } from "../lib/skills";
+import { dayOff } from "../game/holidays";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const pad = (n) => String(n).padStart(2, "0");
@@ -242,6 +244,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   const [didOpen, setDidOpen] = useState(false);
   const [spreadOpen, setSpreadOpen] = useState(false);
   const [awayOpen, setAwayOpen] = useState(false);
+  const [rowOpen, setRowOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
   const sit = useSituation(player)?.id ?? null;
   const weather = useWeather(player);
@@ -573,7 +576,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
               {mainsDone}<Text style={{ fontSize: 14, color: color.muted }}> / {day.mains.length}</Text>
             </Text>
           </View>
-          {day.rules?.length ? <View style={{ paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: color.line }}><BoardWhy day={day} /></View> : null}
+          {day.rules?.length || dayOff(player, day.date) ? <View style={{ paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: color.line }}><BoardWhy day={day} player={player} /></View> : null}
           {mainsDone < day.mains.length && askMore && extraCost != null ? (
             <View style={{ gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.line, backgroundColor: "rgba(255,90,107,0.07)" }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: "#FF8A97" }}>{t.board.moreTimeAsk}</Text>
@@ -694,6 +697,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
           )}
         </Frame>
 
+        {/* Days in a row you're trying (game/inarow.js): right under the main quests, so it's always clear. */}
+        {(player.rows ?? []).some((r) => r.status === "on") ? <View style={{ marginTop: 12, marginHorizontal: 14 }}><RowCards user={user} player={player} /></View> : null}
         {/* Extra quests you asked for (Request a quest): quests too, so right under the main ones. */}
         {day.guild.length ? <View style={{ marginTop: 12, marginHorizontal: 14 }}>{questList(t.board.guildQuests, day.guild, "guild", t.board.guildHint)}</View> : null}
         {/* What's different today (sick, away, injured, a duel, a challenge): right under the main quests it changes. */}
@@ -911,6 +916,15 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
                   <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.spread.buttonSub}</Text>
                 </View>
               </Pressable> : null}
+              {/* Days in a row: one thing every day, 21 days or more (game/inarow.js). */}
+              <Pressable accessibilityRole="button" onPress={() => { setFab(false); setRowOpen(true); }}
+                style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(12,24,50,0.98)" }}>
+                <View style={{ width: 8, height: 8, backgroundColor: color.gold, transform: [{ rotate: "45deg" }] }} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{t.rows.button}</Text>
+                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.rows.buttonSub}</Text>
+                </View>
+              </Pressable>
               {/* Something's different: travel, a holiday, a night out (game/away.js). */}
               {sh("more") ? <Pressable accessibilityRole="button" onPress={() => { setFab(false); setAwayOpen(true); }}
                 style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(12,24,50,0.98)" }}>
@@ -968,6 +982,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
       {weatherOpen ? <Weather user={user} player={player} onClose={() => setWeatherOpen(false)} /> : null}
       {spreadOpen ? <SpreadSheet user={user} player={player} onClose={() => setSpreadOpen(false)} /> : null}
       {awayOpen ? <AwaySheet user={user} onClose={() => setAwayOpen(false)} /> : null}
+      {rowOpen ? <RowSheet user={user} player={player} onClose={() => setRowOpen(false)} /> : null}
       {didOpen ? <DidIt user={user} player={player} onClose={() => setDidOpen(false)} onDone={(r, id) => { setDidOpen(false); onResult(r, id); }} /> : null}
       {sidePick ? <SidePicker user={user} player={player} onClose={() => setSidePick(false)} /> : null}
       {sheet && sheet.id.startsWith("gs:") && !sheet.done ? (

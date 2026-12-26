@@ -5,8 +5,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import SwipeBack from "./SwipeBack";
 import KeyboardFit from "./KeyboardFit";
 import { Frame, Label, SysButton } from "./sys";
-import { INJURY_LEVELS, INJURY_MODES, INJURY_PARTS, MAX_INJURIES, activeInjuries, checkDue, injuryDays, seeSomeone } from "../game/injury";
-import { answerInjury, deleteInjury, saveInjury, setInjuryMode } from "../lib/injury";
+import { BONE_KINDS, INJURY_KINDS, INJURY_LEVELS, INJURY_MODES, INJURY_PARTS, MAX_INJURIES, SPORT_CHOICES, WHEN, activeInjuries, checkDue, injuryDays, injuryPhase, seeSomeone, sinceFor } from "../game/injury";
+import { answerInjury, deleteInjury, editInjury, saveInjury, setInjuryMode } from "../lib/injury";
 import { todayKey } from "../game/quests";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { useTheme } from "../theme";
@@ -25,11 +25,22 @@ function Choice({ on, label, onPress }) {
   );
 }
 
+// Where it is in healing, in one sentence (game/injury.js injuryPhase).
+function PhaseLine({ inj, today }) {
+  const { color, font } = useTheme();
+  const ph = injuryPhase(inj, today);
+  return <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{fill(t.injury.phases[ph.phase], { week: ph.week ?? "", day: ph.day ?? "" })}</Text>;
+}
+
 export function InjurySheet({ user, player, onClose }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const list = activeInjuries(player);
   const [part, setPart] = useState(null);
+  const [kind, setKind] = useState(null);
+  const [when, setWhen] = useState("today");
+  const [sport, setSport] = useState("none");
+  const [exercises, setExercises] = useState(false);
   const [level, setLevel] = useState("mild");
   const [mode, setMode] = useState(player?.injuryMode === "easy" ? "easy" : "push");
   const [note, setNote] = useState("");
@@ -67,8 +78,26 @@ export function InjurySheet({ user, player, onClose }) {
                       <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{t.injury.remove}</Text>
                     </Pressable>
                   </View>
-                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{`${t.injury.levels[x.level]} · ${fill(t.injury.since, { date: dateText(x.since), n: injuryDays(x, today) })}`}</Text>
+                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{`${t.injury.kindShort[x.kind ?? "strain"]} · ${t.injury.levels[x.level]} · ${fill(t.injury.since, { date: dateText(x.since), n: injuryDays(x, today) })}`}</Text>
+                  <PhaseLine inj={x} today={today} />
                   {x.note ? <Text style={text}>{x.note}</Text> : null}
+                  {x.sport ? (
+                    <View style={{ gap: 6 }}>
+                      <Label tone={color.hi}>{t.injury.sportTitle}</Label>
+                      <View style={{ gap: 6 }}>
+                        {SPORT_CHOICES.map((c) => <Choice key={c} on={x.sport === c} label={t.injury.sports[c]} onPress={() => go(() => editInjury(user.uid, x.id, { sport: c }))} />)}
+                      </View>
+                    </View>
+                  ) : null}
+                  {BONE_KINDS.includes(x.kind) ? (
+                    <View style={{ gap: 6 }}>
+                      <Label tone={color.hi}>{t.injury.exTitle}</Label>
+                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                        <Choice on={!!x.exercises} label={t.injury.exYes} onPress={() => go(() => editInjury(user.uid, x.id, { exercises: true }))} />
+                        <Choice on={!x.exercises} label={t.injury.exNo} onPress={() => go(() => editInjury(user.uid, x.id, { exercises: false }))} />
+                      </View>
+                    </View>
+                  ) : null}
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                     {["better", "same", "worse", "healed"].map((a) => <Choice key={a} label={t.injury.answers[a]} onPress={() => go(() => answerInjury(user.uid, x.id, a))} />)}
                   </View>
@@ -80,8 +109,35 @@ export function InjurySheet({ user, player, onClose }) {
                 <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
                   <Label tone={color.hi}>{t.injury.where}</Label>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                    {INJURY_PARTS.map((p) => <Choice key={p} on={part === p} label={t.injury.partsTitle[p]} onPress={() => { tapFeel(); setPart(p); }} />)}
+                    {INJURY_PARTS.map((p) => <Choice key={p} on={part === p} label={t.injury.partsTitle[p]} onPress={() => { tapFeel(); setPart(p); setKind(p === "head" ? "concussion" : kind === "concussion" ? null : kind); }} />)}
                   </View>
+                  <Label tone={color.hi}>{t.injury.what}</Label>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {INJURY_KINDS.filter((k) => (k === "concussion") === (part === "head")).map((k) => <Choice key={k} on={kind === k} label={t.injury.kinds[k]} onPress={() => { tapFeel(); setKind(k); }} />)}
+                  </View>
+                  {BONE_KINDS.includes(kind) ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.gold }}>{part === "collarbone" ? `${t.injury.boneNote} ${t.injury.collarbone}` : t.injury.boneNote}</Text> : null}
+                  {kind === "concussion" ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.gold }}>{t.injury.concussionNote}</Text> : null}
+                  <Label tone={color.hi}>{t.injury.when}</Label>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {Object.keys(WHEN).map((w) => <Choice key={w} on={when === w} label={t.injury.whens[w]} onPress={() => setWhen(w)} />)}
+                  </View>
+                  {BONE_KINDS.includes(kind) || kind === "concussion" ? (
+                    <>
+                      <Label tone={color.hi}>{t.injury.sportTitle}</Label>
+                      <View style={{ gap: 6 }}>
+                        {SPORT_CHOICES.map((c) => <Choice key={c} on={sport === c} label={t.injury.sports[c]} onPress={() => setSport(c)} />)}
+                      </View>
+                    </>
+                  ) : null}
+                  {BONE_KINDS.includes(kind) ? (
+                    <>
+                      <Label tone={color.hi}>{t.injury.exTitle}</Label>
+                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                        <Choice on={exercises} label={t.injury.exYes} onPress={() => setExercises(true)} />
+                        <Choice on={!exercises} label={t.injury.exNo} onPress={() => setExercises(false)} />
+                      </View>
+                    </>
+                  ) : null}
                   <Label tone={color.hi}>{t.injury.how}</Label>
                   <View style={{ gap: 6 }}>
                     {INJURY_LEVELS.map((l) => <Choice key={l} on={level === l} label={t.injury.levels[l]} onPress={() => setLevel(l)} />)}
@@ -96,7 +152,10 @@ export function InjurySheet({ user, player, onClose }) {
                   ) : null}
                   <TextInput value={note} onChangeText={(v) => setNote(v.slice(0, 120))} placeholder={t.injury.note} placeholderTextColor={color.muted} accessibilityLabel={t.injury.note}
                     style={{ minHeight: 44, borderWidth: 1, borderColor: color.line, paddingHorizontal: 10, color: "#FFFFFF", fontFamily: font.body, fontSize: 14 }} />
-                  <SysButton label={t.injury.save} disabled={!part || busy} onPress={() => go(async () => { await saveInjury(user.uid, { part, level, note: note.trim(), ...(!list.length ? { mode } : {}) }); setPart(null); setNote(""); setLevel("mild"); })} />
+                  <SysButton label={t.injury.save} disabled={!part || !kind || busy} onPress={() => go(async () => {
+                    await saveInjury(user.uid, { part, kind, level, since: sinceFor(when, today), sport, exercises, note: note.trim(), ...(!list.length ? { mode } : {}) });
+                    setPart(null); setKind(null); setWhen("today"); setSport("none"); setExercises(false); setNote(""); setLevel("mild");
+                  })} />
                 </Frame>
               ) : <Text style={{ ...text, color: color.muted }}>{t.injury.max}</Text>}
               <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 18, color: color.muted }}>{t.injury.redFlags}</Text>
@@ -122,7 +181,12 @@ export function InjuryCard({ user, player }) {
     <Frame cut={10} contentStyle={{ padding: 12, gap: 8 }}>
       <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={{ gap: 4 }}>
         <Label tone={color.gold}>{t.injury.cardTitle}</Label>
-        {list.map((x) => <Text key={x.id} style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{fill(t.injury.cardLine, { part: t.injury.partsTitle[x.part] })}</Text>)}
+        {list.map((x) => (
+          <View key={x.id} style={{ gap: 2 }}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 13, lineHeight: 19, color: color.text }}>{`${t.injury.partsTitle[x.part]} · ${t.injury.kindShort[x.kind ?? "strain"]}`}</Text>
+            <PhaseLine inj={x} today={today} />
+          </View>
+        ))}
         <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{player?.injuryMode === "easy" ? t.injury.cardEasy : t.injury.cardPush}</Text>
       </Pressable>
       {due ? (

@@ -2,7 +2,7 @@
 // questions), the whole book free when it's public domain, poems to read, and writing your own.
 // Reading an overview can be logged as a reading session (did:reading:train:<min>).
 import { useState } from "react";
-import { Linking, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import SwipeBack from "./SwipeBack";
 import { Frame, Label, SysButton } from "./sys";
@@ -10,12 +10,11 @@ import { POEMS, WRITE, bookById, poemById } from "../game/library";
 import { GROUPS, booksIn, currentBook, readLength } from "../game/reading";
 import { startBook as beginBook } from "../lib/reading";
 import ReadingBox, { lengthText } from "./ReadingBox";
-import { GUIDES, guideById, promptFor } from "../game/poemGuides";
-import PoemGuide from "./PoemGuide";
+import { GUIDES, promptFor } from "../game/poemGuides";
+import PoemWriter from "./PoemWriter";
 import { didId } from "../game/didit";
 import { completeQuest } from "../lib/day";
-import { addMyPoem, removeMyPoem } from "../lib/player";
-import { clearDraft, useDraft } from "../lib/draft";
+import { removeMyPoem } from "../lib/player";
 import { doneFeel } from "../lib/haptics";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
@@ -138,39 +137,69 @@ function PoemPage({ poem }) {
   );
 }
 
-function Write({ user, mine }) {
+// Library → Write (Dec 26): write in the poem writer (keyboard-safe, a coach that helps, saving counts as a
+// session), your poems right under it, then guided ways and short exercises.
+function Write({ user, player, mine, writer, setWriter }) {
   const { color, font } = useTheme();
-  const [title, setTitle] = useDraft("poem:title");
-  const [text, setText] = useDraft("poem:text");
-  const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(null); // an exercise id
-  const [guide, setGuide] = useState(null); // { id, prompt? }
+  const [poem, setPoem] = useState(null); // a poem id, shown in full
+  const [all, setAll] = useState(false);
   const [seed, setSeed] = useState(() => Math.floor(Date.now() / 1000));
-  const save = async () => {
-    if (busy || text.trim().length < 3 || !user) return;
-    setBusy(true);
-    try { await addMyPoem(user.uid, title, text); doneFeel(); setTitle(""); setText(""); clearDraft("poem:title"); clearDraft("poem:text"); } catch { /* banner */ } finally { setBusy(false); }
-  };
-  const input = { minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" };
-  if (guide && guideById[guide.id]) return <PoemGuide key={guide.id + (guide.prompt ?? "")} user={user} guide={guideById[guide.id]} prompt={guide.prompt} onBack={() => setGuide(null)} />;
   const prompt = promptFor(seed);
+  const list = all ? mine : mine.slice(0, 3);
   return (
     <View style={{ gap: 12 }}>
       <Para muted>{t.library.writeSub}</Para>
-      {/* A random prompt, and guided poems you write step by step (with a playthrough of an example). */}
+      <SysButton label={t.poemWriter.start} onPress={() => setWriter({})} />
+      {/* A random prompt, written with the steps for any prompt. */}
       <Frame cut={10} contentStyle={{ padding: 14, gap: 8 }}>
         <Label tone={color.gold}>{t.poemGuide.randomTitle}</Label>
         <Text style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 24, color: "#FFFFFF" }}>{prompt}</Text>
         <View style={{ flexDirection: "row", gap: 8 }}>
-          <SysButton label={t.poemGuide.withSteps} onPress={() => setGuide({ id: prompt.startsWith("A twist") && prompt.includes("person") ? "twist" : prompt.includes("Christmas tree") ? "lights" : "free", prompt })} style={{ flex: 1 }} />
+          <SysButton label={t.poemGuide.withSteps} onPress={() => setWriter({ way: prompt.startsWith("A twist") && prompt.includes("person") ? "twist" : prompt.includes("Christmas tree") ? "lights" : "free", prompt })} style={{ flex: 1 }} />
           <Pressable accessibilityRole="button" onPress={() => setSeed((x) => x + 7)} style={{ minHeight: 48, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" }}>
             <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.poemGuide.anotherPrompt}</Text>
           </Pressable>
         </View>
       </Frame>
+
+      {/* Your poems: right here, newest first. Tap one to read it whole, change it or delete it. */}
+      <Label tone={color.hi}>{fill(t.poemWriter.yours, { n: mine.length })}</Label>
+      {!mine.length ? <Para muted>{t.poemWriter.noneYet}</Para> : null}
+      {list.map((p) => {
+        const on = poem === p.id;
+        const first = String(p.text ?? "").split("\n").find((l) => l.trim()) ?? "";
+        return (
+          <View key={p.id} style={{ gap: 6, paddingLeft: 14, borderLeftWidth: 2, borderLeftColor: color.gold }}>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: on }} onPress={() => setPoem(on ? null : p.id)} style={{ minHeight: 44, justifyContent: "center", gap: 2 }}>
+              <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{p.title || t.library.untitled}</Text>
+              {!on ? <Text numberOfLines={1} style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{first}</Text> : null}
+            </Pressable>
+            {on ? (
+              <>
+                <Text selectable style={{ fontFamily: font.body, fontSize: 15, lineHeight: 23, color: color.text }}>{p.text}</Text>
+                <View style={{ flexDirection: "row", gap: 16 }}>
+                  <Pressable accessibilityRole="button" onPress={() => setWriter({ edit: p })} style={{ minHeight: 40, justifyContent: "center" }}>
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.poemWriter.edit}</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t.library.remove} onPress={() => { removeMyPoem(user.uid, p.id).catch(() => {}); setPoem(null); }} style={{ minHeight: 40, justifyContent: "center" }}>
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.muted }}>{t.library.remove}</Text>
+                  </Pressable>
+                </View>
+              </>
+            ) : null}
+          </View>
+        );
+      })}
+      {mine.length > 3 ? (
+        <Pressable accessibilityRole="button" onPress={() => setAll((x) => !x)} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{all ? t.poemWriter.fewer : fill(t.poemWriter.all, { n: mine.length })}</Text>
+        </Pressable>
+      ) : null}
+
       <Label tone={color.hi}>{t.poemGuide.guidedTitle}</Label>
       {GUIDES.filter((g) => g.id !== "free").map((g) => (
-        <Pressable key={g.id} accessibilityRole="button" onPress={() => setGuide({ id: g.id })} style={{ paddingVertical: 10, borderTopWidth: 1, borderTopColor: color.line, gap: 4 }}>
+        <Pressable key={g.id} accessibilityRole="button" onPress={() => setWriter({ way: g.id })} style={{ paddingVertical: 10, borderTopWidth: 1, borderTopColor: color.line, gap: 4 }}>
           <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{`${g.t} ›`}</Text>
           <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{g.idea}</Text>
         </Pressable>
@@ -178,35 +207,28 @@ function Write({ user, mine }) {
       <Label tone={color.hi}>{t.poemGuide.shortTitle}</Label>
       {WRITE.map((w) => (
         <Pressable key={w.id} accessibilityRole="button" accessibilityState={{ expanded: open === w.id }} onPress={() => setOpen(open === w.id ? null : w.id)}
-          style={{ paddingVertical: 10, borderTopWidth: 1, borderTopColor: color.line, gap: 4 }}>
+          style={{ paddingVertical: 10, borderTopWidth: 1, borderTopColor: color.line, gap: 6 }}>
           <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{w.t}</Text>
-          {open === w.id ? <Para>{w.x}</Para> : null}
+          {open === w.id ? (
+            <>
+              <Para>{w.x}</Para>
+              <Pressable accessibilityRole="button" onPress={() => setWriter({ prompt: w.x })} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.poemWriter.writeIt}</Text>
+              </Pressable>
+            </>
+          ) : null}
         </Pressable>
       ))}
-      <Label tone={color.hi}>{t.library.yours}</Label>
-      <TextInput value={title} onChangeText={(x) => setTitle(x.slice(0, 80))} placeholder={t.library.titlePh} placeholderTextColor={color.muted} accessibilityLabel={t.library.titlePh} style={input} />
-      <TextInput value={text} onChangeText={(x) => setText(x.slice(0, 4000))} placeholder={t.library.textPh} placeholderTextColor={color.muted} multiline accessibilityLabel={t.library.textPh}
-        style={[input, { minHeight: 160, paddingTop: 10, textAlignVertical: "top", lineHeight: 22 }]} />
-      <SysButton label={t.library.save} disabled={busy || text.trim().length < 3} onPress={save} />
-      {mine.map((p) => (
-        <View key={p.id} style={{ gap: 6, paddingLeft: 14, borderLeftWidth: 2, borderLeftColor: color.gold }}>
-          <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <Text style={{ flex: 1, fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{p.title || t.library.untitled}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={t.library.remove} hitSlop={8} onPress={() => removeMyPoem(user.uid, p.id).catch(() => {})} style={{ width: 36, height: 40, alignItems: "center", justifyContent: "center" }}>
-              <Text style={{ fontFamily: font.bold, fontSize: 16, color: color.muted }}>×</Text>
-            </Pressable>
-          </View>
-          <Text selectable style={{ fontFamily: font.body, fontSize: 15, lineHeight: 23, color: color.text }}>{p.text}</Text>
-        </View>
-      ))}
+      {writer ? <PoemWriter user={user} player={player} way={writer.way ?? null} prompt={writer.prompt ?? null} edit={writer.edit ?? null} onClose={() => setWriter(null)} onSeePoems={() => setWriter(null)} /> : null}
     </View>
   );
 }
 
-export default function Library({ user, player, onClose, startBook: firstBook = null }) {
+export default function Library({ user, player, onClose, startBook: firstBook = null, startTab = null, startWriter = null }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
-  const [tab, setTab] = useState("books");
+  const [tab, setTab] = useState(startTab ?? "books");
+  const [writer, setWriter] = useState(startWriter ?? null); // the poem writer: { way?, prompt?, edit? }
   const [open, setOpen] = useState(firstBook ? { book: firstBook } : null); // { book } | { poem }
   // Opened straight at a book (from a reading quest): back closes, it doesn't go to the list.
   const back = () => (open && !(firstBook && open.book === firstBook) ? setOpen(null) : onClose());
@@ -249,7 +271,7 @@ export default function Library({ user, player, onClose, startBook: firstBook = 
                     <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{`${p.author}, ${p.year}`}</Text>
                   </Pressable>
                 )) : null}
-                {tab === "write" ? <Write user={user} mine={player?.myPoems ?? []} /> : null}
+                {tab === "write" ? <Write user={user} player={player} mine={player?.myPoems ?? []} writer={writer} setWriter={setWriter} /> : null}
               </>
             ) : null}
           </ScrollView>
