@@ -3,13 +3,20 @@
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import { notificationPlan } from "../game/notify";
+import { badgeOn } from "../game/phone";
+import { slotsFor } from "../game/pace";
 
 export const notifySupported = Platform.OS !== "web";
 
 export function setupNotifications() {
   if (!notifySupported) return;
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+    // The badge-only one (no words) shows nothing.
+    handleNotification: async (n) => {
+      const c = n?.request?.content ?? {};
+      const words = !!(c.title || c.body);
+      return { shouldShowBanner: words, shouldShowList: words, shouldPlaySound: words, shouldSetBadge: false };
+    },
   });
 }
 
@@ -35,7 +42,10 @@ export async function syncNotifications(player, uid) {
   if (!notifySupported || !player || !uid) return;
   if ((await notifyPermission()) !== "granted") return;
   const plan = notificationPlan(player, uid);
-  const sig = plan.map((n) => `${n.id}@${n.date.getTime()}:${n.body}`).join("|");
+  // The red number on the app icon (opt-in, game/phone.js): at the start of a new day it shows how many main quests
+  // wait (a silent notification sets it), and the app puts the real number there once it opens.
+  const badge = badgeOn(player) ? { at: nextDayStart(), n: slotsFor(player) } : null;
+  const sig = plan.map((n) => `${n.id}@${n.date.getTime()}:${n.body}`).join("|") + (badge ? `|B${badge.n}@${badge.at}` : "");
   if (sig === lastPlan) return;
   lastPlan = sig;
   await Notifications.cancelAllScheduledNotificationsAsync();
@@ -46,6 +56,27 @@ export async function syncNotifications(player, uid) {
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: n.date },
     });
   }
+  if (badge) {
+    await Notifications.scheduleNotificationAsync({
+      identifier: "badge-day",
+      content: { badge: badge.n },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(badge.at) },
+    }).catch(() => {});
+  }
+}
+
+// 00:01 tomorrow (local time).
+function nextDayStart(now = new Date()) {
+  const d = new Date(now);
+  d.setDate(d.getDate() + 1);
+  d.setHours(0, 1, 0, 0);
+  return d.getTime();
+}
+
+// The app icon's number now (0 clears it). Only does something with permission for notifications.
+export async function setBadge(n) {
+  if (!notifySupported) return false;
+  try { return await Notifications.setBadgeCountAsync(Math.max(0, n | 0)); } catch { return false; }
 }
 
 // Calls handler(data) when a notification is tapped, including the one that opened the app.

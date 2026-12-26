@@ -1,4 +1,4 @@
-# The System's own native bits (from build 1.7.0): AlarmKit alarms (iOS 26+), Apple Health (sleep, steps) and the camera rep counter (1.9.0).
+# The System's own native bits (from build 1.7.0): AlarmKit alarms (iOS 26+), Apple Health (sleep, steps), the camera rep counter (1.9.0), Live Activities and app icons per skin (next build).
 Pod::Spec.new do |s|
   s.name           = 'SystemNative'
   s.version        = '1.0.0'
@@ -12,7 +12,7 @@ Pod::Spec.new do |s|
   s.source         = { git: '' }
   s.static_framework = true
   s.dependency 'ExpoModulesCore'
-  s.frameworks = 'HealthKit', 'AVFoundation', 'Vision'
+  s.frameworks = 'HealthKit', 'AVFoundation', 'Vision', 'ActivityKit'
   # AlarmKit only exists on iOS 26+: link it weakly so the app still opens on older iOS.
   s.weak_frameworks = 'AlarmKit'
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }

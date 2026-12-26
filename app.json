@@ -14,7 +14,8 @@
         "NSAlarmKitUsageDescription": "The System sets your wake-up alarms, so it knows when you got up.",
         "NSHealthShareUsageDescription": "The System reads your sleep, steps and exercise minutes from Apple Health (read only), to show how you slept and how much you moved.",
         "NSHealthUpdateUsageDescription": "The System never writes to Apple Health.",
-        "REACT_NATIVE_DEVICE_ACTIVITY_APP_GROUP": "group.com.edwardapps.thesystem"
+        "REACT_NATIVE_DEVICE_ACTIVITY_APP_GROUP": "group.com.edwardapps.thesystem",
+        "NSSupportsLiveActivities": true
       },
       "entitlements": {
         "com.apple.security.application-groups": [
@@ -77,7 +78,8 @@
         }
       ],
       "@bacons/apple-targets",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      "./plugins/withSkinIcons"
     ],
     "scheme": "thesystem",
     "backgroundColor": "#07090d",

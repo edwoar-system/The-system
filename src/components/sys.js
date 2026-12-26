@@ -474,7 +474,7 @@ function Storm({ w, h, tone }) {
 
 // The theme's backdrop over the glow: a few quiet marks that fade out downwards. Same places every time. When the
 // moving part draws a piece itself (the swaying rays, the ribbons, the mist), it's left out here.
-function Backdrop({ kind, w, h, tone, moving }) {
+export function Backdrop({ kind, w, h, tone, moving }) {
   if (!kind || kind === "glow") return null;
   // A fixed pseudo-random number for mark k, value j.
   const rnd = (k, j) => { const x = Math.sin(k * 12.9898 + j * 78.233 + kind.length) * 43758.5453; return x - Math.floor(x); };

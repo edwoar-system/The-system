@@ -16,6 +16,13 @@ function change(uid, fn) {
 }
 export const startRow = (uid, item) => change(uid, (p) => ({ rows: addRow(p.rows, item, todayKey()) }));
 export const tickRowToday = (uid, id) => change(uid, (p) => ({ rows: tickRow(p.rows, id, todayKey()) }));
+// A tick from the widget, the Lock Screen or the Action button, on the day it was tapped (applied when the app opens).
+// No id = the first row not done that day.
+export const tickRowOn = (uid, id, date) => change(uid, (p) => {
+  const on = (p.rows ?? []).filter((r) => r.status === "on" && r.start <= date && date <= todayKey());
+  const row = on.find((r) => r.id === id) ?? (!id || id === "next" ? on.find((r) => !(r.done ?? []).includes(date)) : null);
+  return row ? { rows: tickRow(p.rows, row.id, date) } : null;
+});
 export const untickRowToday = (uid, id) => change(uid, (p) => ({ rows: untickRow(p.rows, id, todayKey()) }));
 export const restartRowToday = (uid, id) => change(uid, (p) => ({ rows: restartRow(p.rows, id, todayKey(), p) }));
 export const stopRowNow = (uid, id) => change(uid, (p) => ({ rows: stopRow(p.rows, id) }));

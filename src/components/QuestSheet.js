@@ -37,6 +37,7 @@ import QuestsToggle from "./QuestsToggle";
 import ReadingBox from "./ReadingBox";
 import Library from "./Library";
 import PoemWriter from "./PoemWriter";
+import { clearLiveTimer, setLiveTimer } from "../lib/liveActivity";
 import { isReading } from "../game/pace";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -169,6 +170,21 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
     const id = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(id);
   }, [runningSince]);
+
+  // The timer on the Lock Screen and in the Dynamic Island (next build, lib/liveActivity.js): while it runs or is paused.
+  const liveTitle = q?.title ?? "";
+  const liveGoal = q?.minutes ? Math.round(q.minutes * 60) : 0;
+  useEffect(() => {
+    if (runningSince == null && elapsed === 0) { clearLiveTimer(); return; }
+    const start = (runningSince ?? Date.now()) - elapsed * 1000;
+    setLiveTimer({
+      title: liveTitle,
+      line: liveGoal ? fill(t.phone.live.timerLine, { min: Math.round(liveGoal / 60) }) : "",
+      start, end: liveGoal ? start + liveGoal * 1000 : 0,
+      paused: runningSince == null ? elapsed : null,
+    });
+  }, [runningSince, elapsed, liveTitle, liveGoal]);
+  useEffect(() => () => clearLiveTimer(), []);
 
   if (!q) return null;
   const timerSeconds = elapsed + (runningSince != null ? Math.max(0, (now - runningSince) / 1000) : 0);

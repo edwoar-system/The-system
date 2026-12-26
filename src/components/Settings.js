@@ -53,6 +53,7 @@ import { FeedbackSheet } from "./Feedback";
 import GymSetup from "./GymSetup";
 import Schedule from "./Schedule";
 import DaysOff from "./DaysOff";
+import OnPhone from "./OnPhone";
 import { TEMPLATES } from "../game/gym";
 import { parseTime } from "../game/reminders";
 import { askWebNotifications } from "../lib/reminders";
@@ -1123,6 +1124,9 @@ export default function Settings({ user, player, synced, onTour, openSection, on
       <Section title={t.notify.section} {...fold("s12")}>
         <Notifications user={user} player={player} />
         <Voice user={user} player={player} />
+      </Section>
+      <Section title={t.phone.section} sub={t.phone.sectionSub} {...fold("phone")}>
+        <OnPhone user={user} player={player} />
       </Section>
       <Section title={t.feel.title} sub={t.feel.sub} {...fold("s11")}>
         <Feel user={user} player={player} />

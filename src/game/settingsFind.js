@@ -31,6 +31,7 @@ export const FIND = [
   { id: "agenda", go: "agenda", words: ["calendar", "agenda", "events"] },
   { id: "places", go: "s3", words: ["places", "home", "location", "where", "weather"] },
   { id: "proof", go: "s8", words: ["proof", "photo", "camera", "honesty"] },
+  { id: "phone", go: "phone", words: ["iphone", "lock screen", "widget", "widgets", "live activity", "dynamic island", "app icon", "icon", "badge", "red number", "wallpaper", "background", "control center", "action button", "standby"] },
   { id: "feel", go: "s11", words: ["sound", "sounds", "haptics", "vibration", "feel", "animation", "motion"] },
   { id: "seal", go: "s11", words: ["seal", "seal break", "break", "glass", "shatter", "unlock animation", "heat", "ice", "pixels", "honeycomb"] },
   { id: "privacy", go: "s9", words: ["privacy", "friends see", "public", "card", "private"] },

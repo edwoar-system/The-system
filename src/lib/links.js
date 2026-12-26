@@ -3,6 +3,8 @@
 //   todo?text=...    a to-do for today (&when=tomorrow for tomorrow)
 //   quests | skills | learn | friends | status   open that tab
 //   gym              the gym (Skills tab)
+//   quest?id=...     that quest's window on the board (widgets: tap a quest)
+//   lock             App blocking, where Lock in now is (the Lock in control)
 // The route (app/do/[action].js) only queues the action; Shell runs it once you're logged in.
 import { useEffect, useState } from "react";
 import { quickLog } from "./quick";
@@ -31,6 +33,11 @@ async function run(uid, { action, params }, goTo) {
   } else if (action === "unlock") {
     require("./blocking").openGate();
   } else if (action === "blocking") {
+    require("./blocking").openBlocking();
+  } else if (action === "quest") {
+    const id = String(params.id ?? "");
+    goTo(id ? { tab: "quests", focus: { id, slot: String(params.slot ?? "main") } } : { tab: "quests" });
+  } else if (action === "lock") {
     require("./blocking").openBlocking();
   } else if (action === "gym") {
     goTo({ tab: "skills", gym: true });

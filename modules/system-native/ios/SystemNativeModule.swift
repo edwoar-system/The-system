@@ -9,6 +9,7 @@
 import ExpoModulesCore
 import Foundation
 import HealthKit
+import UIKit
 #if canImport(AlarmKit)
 import ActivityKit
 import AVFoundation
@@ -112,6 +113,50 @@ public class SystemNativeModule: Module {
 
   public func definition() -> ModuleDefinition {
     Name("SystemNative")
+
+    // ---------- Live Activities (next build, SystemLive.swift) ----------
+
+    Function("liveAvailable") { () -> Bool in
+      return systemLiveAvailable()
+    }
+
+    AsyncFunction("liveStart") { (attrs: [String: Any], state: [String: Any]) async -> String? in
+      return await systemLiveStart(attrs: attrs, state: state)
+    }
+
+    AsyncFunction("liveUpdate") { (id: String, state: [String: Any]) async -> Bool in
+      return await systemLiveUpdate(id: id, state: state)
+    }
+
+    AsyncFunction("liveEnd") { (id: String) async -> Bool in
+      return await systemLiveEnd(id: id)
+    }
+
+    Function("liveList") { () -> [[String: Any]] in
+      return systemLiveList()
+    }
+
+    // ---------- App icons per skin (next build; the icons come from plugins/withSkinIcons.js) ----------
+
+    Function("appIconsSupported") { () -> Bool in
+      return UIApplication.shared.supportsAlternateIcons
+    }
+
+    Function("appIconName") { () -> String? in
+      return UIApplication.shared.alternateIconName
+    }
+
+    // "" = the normal icon. iOS shows its own short note when the icon changes.
+    AsyncFunction("setAppIcon") { (name: String, promise: Promise) in
+      Task { @MainActor in
+        do {
+          try await UIApplication.shared.setAlternateIconName(name.isEmpty ? nil : name)
+          promise.resolve(true)
+        } catch {
+          promise.resolve(false)
+        }
+      }
+    }
 
     // ---------- Camera rep counter (build 1.9.0) ----------
 

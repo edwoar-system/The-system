@@ -67,3 +67,25 @@ export async function healthDaily(kind, fromMs, days) {
 export const repCameraAvailable = () => safe(() => !!N()?.repCameraAvailable?.(), false);
 // AlarmKit permission right now: "authorized" | "denied" | "notDetermined" | null (not available).
 export const alarmAuthState = () => safe(() => N()?.alarmAuthState?.() ?? null, null);
+
+// Next build (idea 5): Live Activities on the Lock Screen and in the Dynamic Island, and app icons per skin.
+// attrs = { name, bg, accent, text, muted } (fixed for the activity), state = what liveWanted (game/phone.js) returns.
+export const liveAvailable = () => safe(() => !!N()?.liveAvailable?.(), false);
+export async function liveStart(attrs, state) {
+  try { return (await N()?.liveStart?.(attrs, state)) ?? null; } catch { return null; }
+}
+export async function liveUpdate(id, state) {
+  try { return !!(await N()?.liveUpdate?.(id, state)); } catch { return false; }
+}
+// id "" = end every Live Activity of the app.
+export async function liveEnd(id) {
+  try { return !!(await N()?.liveEnd?.(id ?? "")); } catch { return false; }
+}
+// [{ id, kind }] of the Live Activities running now (after the app restarts, it picks them up again).
+export const liveList = () => safe(() => N()?.liveList?.() ?? [], []);
+export const appIconsAvailable = () => safe(() => typeof N()?.setAppIcon === "function" && !!N()?.appIconsSupported?.(), false);
+// The icon now: null = the normal one.
+export const appIconNow = () => safe(() => N()?.appIconName?.() ?? null, null);
+export async function setAppIcon(name) {
+  try { return !!(await N()?.setAppIcon?.(name ?? "")); } catch { return false; }
+}

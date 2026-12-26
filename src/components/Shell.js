@@ -45,6 +45,8 @@ import { useTitleAlerts } from "../lib/titles";
 import { useObserverEvents } from "../lib/observers";
 import { useLinkActions } from "../lib/links";
 import { useWidgetSync } from "../lib/widget";
+import { LiveActivityDriver } from "../lib/liveActivity";
+import { useAppIcon, useBadge } from "../lib/phone";
 import { useNightSync } from "../lib/alarms";
 import { onOpenBlocking, onOpenGate, payLock, useBlockingSync } from "../lib/blocking";
 import { lockReward } from "../game/bonusPay";
@@ -188,8 +190,11 @@ function ShellBody({ user, state, tryOn }) {
   useLevelRewards(user.uid, player);
   useTitleAlerts(user.uid, player);
   useObserverEvents(user.uid);
-  // The home-screen widget (iPhone builds from 1.6.0).
+  // The home-screen widget (iPhone builds from 1.6.0), and from the next build the Live Activity on the Lock Screen
+  // and in the Dynamic Island and the app icon in your skin; the red number on the icon works now (opt-in).
   useWidgetSync(user.uid, player);
+  useAppIcon(player);
+  useBadge(user.uid, player);
   useNightSync(user.uid, player);
   useBlockingSync(user.uid, player);
   // A weekly snapshot of your numbers, for Past you and Then and now (game/progress.js).
@@ -400,6 +405,7 @@ function ShellBody({ user, state, tryOn }) {
         <SystemPopup />
         {/* Every main quest cleared: your name's light over the whole app (lib/fx.js). */}
         {player ? <ScreenFx player={player} /> : null}
+        {player ? <LiveActivityDriver uid={user.uid} player={player} /> : null}
       </SwipeBack>
       {player && penaltyView ? <PenaltyZone user={user} player={player} intro={penaltyView === "intro"} onClose={() => setPenaltyView(null)} /> : null}
       {player?.notice && !player.notice.seen && !penaltyView ? <ShieldNotice player={player} onClose={() => dismissNotice(user.uid)} /> : null}
