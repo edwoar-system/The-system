@@ -1,0 +1,58 @@
+name: Apple capabilities
+
+# Lists the capabilities of the app's bundle ids on developer.apple.com and switches on the ones the next build
+# needs that Apple's API can switch on (EAS capability sync is off because of Family Controls, which is ticked by
+# hand). Today: Sign In with Apple on the main app (log in with Apple, from the build after 1.9.0).
+# Runs when .github/cap-check changes on dev. Uses the ASC_* secrets; nothing is printed from them.
+on:
+  push:
+    branches: [dev]
+    paths: [".github/cap-check"]
+  workflow_dispatch:
+
+jobs:
+  capabilities:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install pyjwt cryptography requests
+      - env:
+          ASC_API_KEY: ${{ secrets.ASC_API_KEY }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          MAIN: com.edwardapps.thesystem
+          WANT: APPLE_ID_AUTH
+        shell: python
+        run: |
+          import os, time, jwt, requests
+          now = int(time.time())
+          token = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": now, "exp": now + 1000, "aud": "appstoreconnect-v1"},
+                             os.environ["ASC_API_KEY"], algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"]})
+          H = {"Authorization": f"Bearer {token}"}
+          B = "https://api.appstoreconnect.apple.com/v1"
+          main = os.environ["MAIN"]
+          r = requests.get(f"{B}/bundleIds", headers=H, params={"filter[identifier]": main, "include": "bundleIdCapabilities", "limit": 50})
+          print("bundleIds", r.status_code)
+          data = r.json()
+          caps = {x["id"]: x["attributes"].get("capabilityType") for x in data.get("included", []) if x["type"] == "bundleIdCapabilities"}
+          main_id = None
+          main_caps = []
+          for b in data.get("data", []):
+            ident = b["attributes"]["identifier"]
+            if not ident.startswith(main):
+              continue
+            mine = sorted(caps.get(c["id"], "?") for c in b["relationships"]["bundleIdCapabilities"]["data"])
+            print(ident, "|", ", ".join(mine))
+            if ident == main:
+              main_id = b["id"]; main_caps = mine
+          want = os.environ["WANT"]
+          if not main_id:
+            print("Main app bundle id not found."); raise SystemExit(1)
+          if want in main_caps:
+            print(f"{want} is already on for {main}.")
+          else:
+            body = {"data": {"type": "bundleIdCapabilities",
+                             "attributes": {"capabilityType": want, "settings": [{"key": "APPLE_ID_AUTH_APP_CONSENT", "options": [{"key": "PRIMARY_APP_CONSENT"}]}]},
+                             "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": main_id}}}}}
+            p = requests.post(f"{B}/bundleIdCapabilities", headers=H, json=body)
+            print(f"switched on {want}:", p.status_code, p.text[:400] if p.status_code >= 300 else "ok")
+            print("SIGNING CHANGED: run the TestFlight build with setup = true so EAS makes new profiles.")
