@@ -172,6 +172,8 @@ export function BoardWhy({ day, player }) {
       return n.removed ? fill(t.boardWhy.injury, { parts, n: n.removed }) : fill(t.boardWhy.injuryNone, { parts });
     }
     if (n.id === "challenge") return fill(t.boardWhy.challenge, { name: n.name, day: n.day, of: n.of });
+    // Autopilot has its own line in the card; the note only says when an injury took work off.
+    if (n.id === "autopilot") return n.off ? fill(t.boardWhy.autopilotOff, { day: n.day, of: n.of, n: n.off }) : null;
     if (n.id === "easy") return fill(t.boardWhy.easy, { left: n.left });
     if (n.id === "dayoff" || n.id === "dayoffAll") return fill(t.boardWhy[n.id], { name: n.name });
     return t.boardWhy[n.id] ?? null;

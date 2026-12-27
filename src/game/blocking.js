@@ -429,13 +429,15 @@ export function unlockQuote(plan, limits, t = Date.now(), date, profile, pick = 
   const open = options.filter((o) => !o.cool);
   if (!open.length) return { ok: false, reason: "cooling", until: Math.min(...options.map((o) => o.cool)), options };
   const chosen = open.find((o) => o.id === pick) ?? open[0]; // default: the best open one
-  const paidOk = !(chosen.coins && l.maxUnlocks > 0 && used >= l.maxUnlocks);
+  // Autopilot's Strict gate (game/autopilot.js): no paying your way in, only the other ways (`rule.pay === false`).
+  const noPay = chosen.ruleIds.some((id) => (plan.rules ?? []).find((r) => r.id === id)?.pay === false);
+  const paidOk = !noPay && !(chosen.coins && l.maxUnlocks > 0 && used >= l.maxUnlocks);
   const deal = chosen.coins ? questDeal(limits, ctx, bonus) : null;
   const earn = chosen.coins ? earnNow(limits, bonus) : null;
   const read = chosen.coins ? readNow(limits, bonus) : null;
   const friend = chosen.coins ? friendNow(limits, bonus) : null;
   const anyFree = chosen.free > 0 || (deal?.free ?? 0) > 0 || earn?.ok || read?.ok || friend?.ok;
-  if (!paidOk && !anyFree) return { ok: false, reason: "limit", max: l.maxUnlocks, options };
+  if (!paidOk && !anyFree) return { ok: false, reason: noPay ? "work" : "limit", max: l.maxUnlocks, options };
   const stillBlocked = active.length > chosen.ruleIds.length || s.lock;
   // Only the apps you pick (ONLY_SEL): with every all-apps block lifted by this option, the pick minus the apps of
   // the picked-apps rules it doesn't lift ("minus"); with all-apps rules staying (a rule that opens on its own), the
@@ -514,6 +516,8 @@ export function limitsLooser(old = {}, next = {}) {
 // can't be loosened until it stops blocking (its window ends or you unlock it the normal way).
 export function changeBlocked(plan, oldRule, newRule, { hard = false, now = Date.now(), lockWhile = false } = {}) {
   if (!oldRule) return null;
+  // What an Autopilot run added (game/autopilot.js) only changes through Autopilot.
+  if (oldRule.auto === "ap") return "autopilot";
   const active = !!windowAt(oldRule, now) && plan.on;
   if (active && oldRule.strength === "none") return "lockedNow";
   if (lockWhile && active && !unlockActive(plan, now) && ruleLooser(oldRule, newRule)) return "lockedNow";
@@ -534,6 +538,7 @@ function ruleLooser(oldRule, newRule) {
 // The master switch can't go off while a "none" rule or a "none" lock is blocking, nor in Hard mode.
 export function offBlocked(plan, { hard = false, now = Date.now(), lockWhile = false } = {}) {
   if (hard) return "hard";
+  if ((plan?.rules ?? []).some((r) => r.on && r.auto === "ap")) return "autopilot";
   if (lockWhile && plan.on && blockedNow(plan, now) && !unlockActive(plan, now)) return "lockedNow";
   if (rulesAt(plan, now).some(({ rule }) => rule.strength === "none")) return "lockedNow";
   if (lockActive(plan, now) && plan.lockNow.strength === "none") return "lockedNow";
@@ -621,6 +626,7 @@ export const ruleKey = (r) => JSON.stringify([r.kind, r.apps, r.from, r.to, r.be
 export function duplicateRules(rules, hasApps = () => false) {
   const groups = {};
   for (const r of rules ?? []) {
+    if (r.auto) continue; // Autopilot's rules are never "extra copies" to remove
     const key = ruleKey(r);
     (groups[key] = groups[key] ?? []).push(r);
   }

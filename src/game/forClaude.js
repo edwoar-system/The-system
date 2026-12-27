@@ -2,6 +2,7 @@
 // picture of the last two weeks to paste into a chat with Claude. Made on the phone from your own data; nothing is
 // sent anywhere unless you paste it. Never in it: your email or id, friends' names, or anything Screen Time knows.
 // Journal notes only when you tick them. Pure: components/ForClaude.js reads the log and passes it in.
+import { apDayN, apRun, apSummary } from "./autopilot";
 import { levelFromXp } from "./economy";
 import { skillById } from "./guild";
 import { dayNum } from "./skills";
@@ -75,6 +76,12 @@ export function claudeText(player, ctx) {
     isHard(p) ? w.hard : null,
   ].filter(Boolean);
   add(modes.join(" · "));
+  // Autopilot (game/autopilot.js): which day, how strict, the record so far.
+  const ap = apRun(p);
+  if (ap) {
+    const s = apSummary(ap, today, p.day?.date === today ? p.day : null);
+    add(fill(w.autopilot, { n: today < ap.start ? 0 : apDayN(ap, today), of: ap.days, strict: ap.plan?.strict ?? "", work: (ap.plan?.work ?? []).map((x) => `${x.id} ${x.min} min`).join(", "), kept: s.kept, missed: s.missed }));
+  }
 
   // Body and situation.
   const inj = activeInjuries(p);

@@ -41,6 +41,9 @@ async function run(uid, { action, params }, goTo) {
     require("./blocking").openBlocking();
   } else if (action === "gym") {
     goTo({ tab: "skills", gym: true });
+  } else if (action === "autopilot") {
+    goTo({ tab: "quests" });
+    setTimeout(() => require("./autopilot").openAutopilot(), 300);
   } else if (TABS.includes(action)) {
     goTo({ tab: action });
   }

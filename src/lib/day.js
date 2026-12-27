@@ -61,6 +61,7 @@ import { applyBoardRules, easyStartOn, partsOf, smallOn } from "../game/boardRul
 import { rehabQuest } from "../game/injury";
 import { awayQuest, lifeDay } from "../game/away";
 import { challengeQuest, markDay } from "../game/challenges";
+import { COVER, apMark, apRun, autopilotQuest, isAp } from "../game/autopilot";
 import { t as words } from "../i18n";
 import { showSystem } from "./popup";
 
@@ -85,9 +86,10 @@ export const setGymCache = (gym) => { playerCache = { ...(playerCache ?? {}), gy
 export function getQuest(id, player = null) {
   const pl = player ?? playerCache;
   let q = rawQuest(id, player);
-  if (q && readOf(pl) === "small") q = smallRead(q);
+  // Autopilot work keeps the minutes you set (its own tired-day rule shortens it, game/autopilot.js apFactor).
+  if (q && !q.autopilot && readOf(pl) === "small") q = smallRead(q);
   // Low battery (game/battery.js): mind quests are short, the title says how long.
-  if (q && batteryOn(pl, boardKey(pl ?? {}))) q = shortQuest(q, batterySettings(pl)?.min);
+  if (q && !q.autopilot && batteryOn(pl, boardKey(pl ?? {}))) q = shortQuest(q, batterySettings(pl)?.min);
   // Reading: the book you're on now, so the board can say what to read (game/reading.js).
   if (q && isReading(q) && !q.did) q = { ...q, book: currentBook(pl)?.title ?? null };
   // Set-based quests count your difficulty's sets in the quest window (DIFF_SETS: 2 / 3 / 4 / 5), so the title says
@@ -117,6 +119,8 @@ function rawQuest(id, player = null) {
   if (id.startsWith("rh:")) return rehabQuest(id, words.injury, player ?? playerCache, todayKey());
   if (id.startsWith("aw:")) return awayQuest(id, words.away);
   if (id.startsWith("ch:") || id.startsWith("chs:")) return challengeQuest(id, player ?? playerCache, words.challenge);
+  // Autopilot work (game/autopilot.js): minutes you set, at a planned time.
+  if (id.startsWith("ap:")) return autopilotQuest(id, player ?? playerCache, words.autopilot);
   // Something else you planned today, in place of a main quest (game/planned.js).
   if (id.startsWith("pl:")) return plannedQuest(id, (player ?? playerCache)?.day, skillById, words.planned.how);
   // Your own side quests: something from "This week", or a to-do.
@@ -219,7 +223,7 @@ export function newDay(player, uid) {
   // The board's rules (game/boardRules.js): sick, injuries, a challenge, the easy start, small quests.
   const ruledRaw = applyBoardRules({ mains, side: sideRaw, guild: plannedGuild, programs }, { player, date, getQuest });
   // Reading "not for me" (game/pace.js): no reading quests on your board.
-  const noRead = readOf(player) === "none" ? (id) => !isReading(getQuest(id, player)) : () => true;
+  const noRead = readOf(player) === "none" ? (id) => isAp(id) || !isReading(getQuest(id, player)) : () => true;
   const ruled = { ...ruledRaw, mains: ruledRaw.mains.filter(noRead), guild: ruledRaw.guild.filter(noRead), side: ruledRaw.side && noRead(ruledRaw.side) ? ruledRaw.side : null };
   const side = ruled.side;
   return {
@@ -330,7 +334,11 @@ export async function ensureDay(uid) {
     // Slowly stop (game/taper.js): the day that ended is written down; a new week moves the steps (and an app
     // taper's cap on its blocking rule, only ever tighter).
     const taperUp = player.tapers?.length ? taperDay(player, last?.date ?? null, today) : null;
-    tx.set(ref, { day: asReplace(player.day, newDay(learned, uid)), ...shield, ...sickKeep, ...(adapt ? { adapt } : {}), ...(statsWeek ? { statsWeek } : {}), ...(taperUp ?? {}), updatedAt: serverTimestamp() }, { merge: true });
+    // Autopilot (game/autopilot.js): the day that ended goes on the run's record (kept, missed, sick or away).
+    const run = apRun(player);
+    const apMarkNow = run && last ? apMark(run, last) : null;
+    const apUp = apMarkNow ? { autopilot: { marks: { [last.date]: apMarkNow } } } : {};
+    tx.set(ref, { ...apUp, day: asReplace(player.day, newDay(learned, uid)), ...shield, ...sickKeep, ...(adapt ? { adapt } : {}), ...(statsWeek ? { statsWeek } : {}), ...(taperUp ?? {}), updatedAt: serverTimestamp() }, { merge: true });
   });
 }
 
@@ -341,6 +349,7 @@ export async function swapMain(uid, questId) {
     const player = (await tx.get(ref)).data() ?? {};
     const day = player.day?.date === boardKey(player) ? player.day : newDay(player, uid);
     if (isHard(player)) throw new Error("hard");
+    if (isAp(questId)) throw new Error("autopilot");
     const i = day.mains.findIndex((m) => m.id === questId);
     if (i < 0 || day.mains[i].done) throw new Error("not-open");
     const q = getQuest(questId, player);
@@ -369,6 +378,7 @@ export async function swapToFit(uid, questId, situation, outdoorOk = true) {
     const player = (await tx.get(ref)).data() ?? {};
     const day = player.day?.date === boardKey(player) ? player.day : newDay(player, uid);
     const used = day.fitSwaps ?? 0;
+    if (isAp(questId)) throw new Error("autopilot");
     if (used >= FREE_FIT_SWAPS) throw new Error("no-free");
     const i = day.mains.findIndex((m) => m.id === questId && !m.done);
     if (i < 0) throw new Error("not-open");
@@ -593,7 +603,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
   const result = await runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
     const player = snap.data() ?? {};
-    if (questId.startsWith("gs:") || questId.startsWith("p:") || questId.startsWith("pl:")) q = getQuest(questId, player);
+    if (questId.startsWith("gs:") || questId.startsWith("p:") || questId.startsWith("pl:") || isAp(questId)) q = getQuest(questId, player);
     if (!q) throw new Error("unknown-quest");
     // A logged gym session counts what you actually did: its muscles and (at most the planned) minutes.
     if (opts.gym) q = { ...q, muscles: opts.gym.muscles, minutes: Math.min(q.minutes, opts.gym.minutes ?? q.minutes) };
@@ -613,6 +623,13 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
     } else if (slot === "main") {
       const m = day.mains.find((x) => x.id === questId && !x.done);
       if (!m) throw new Error("already-done");
+      // Autopilot work counts its minutes: the timer (or the time you type) for at least COVER of them; training it
+      // anywhere else today finishes it through the day check (opts.covered). No tiny versions, no stand-ins.
+      if (q.autopilot && !opts.covered && ((log?.seconds ?? 0) < q.minutes * 60 * COVER || standIn || opts.tiny)) {
+        const e = new Error("ap-time");
+        e.need = Math.ceil(q.minutes * COVER);
+        throw e;
+      }
       m.done = true;
       // Covered by training of its skill today (game/dayCheck.js): its minutes are counted already (opts.quick).
       if (opts.covered) m.by = "check";

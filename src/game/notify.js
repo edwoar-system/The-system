@@ -23,6 +23,7 @@ import { roundAmounts, spreadOn } from "./spread";
 import { t } from "../i18n";
 import { activeRows, rowState, rowWhat } from "./inarow";
 import { batteryOn, batterySettings, batteryTimes, isMindSkill } from "./battery";
+import { apTimes, apToday, autopilotQuest } from "./autopilot";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
@@ -192,6 +193,19 @@ export function notificationPlan(player, uid, now = new Date()) {
         const [hh, mm] = time.split(":").map(Number);
         const date = new Date(at(base, 0, hh, mm).getTime() - 20 * 60000);
         if (date > now) add({ id: `plan-${skill}-${key}`, date, title: fill(t.notify.planTitle, { skill: skillById[skill].name, time }), body: t.notify.planBody, data: { kind: "quests" } });
+      });
+    }
+    // Autopilot (game/autopilot.js): each kind of work at its planned time while it's still open, moved past a busy
+    // block like the board does (the "schedule" switch).
+    const apr = apToday(player, key);
+    if (apr && s.schedule !== false) {
+      const open = d === 0 && day ? new Set(day.mains.filter((m) => !m.done).map((m) => m.id)) : null;
+      Object.entries(apTimes(apr, player, key)).forEach(([id, h0]) => {
+        if (open && !open.has(id)) return;
+        const q = autopilotQuest(id, player, t.autopilot, key);
+        const h = outsideBusy(busy, h0, end - 0.5);
+        if (!q || h == null) return;
+        add({ id: `ap-${key}-${id}`, date: at(base, 0, Math.floor(h), Math.round((h % 1) * 60)), title: fill(t.autopilot.notifyTitle, { title: q.title }), body: t.autopilot.notifyBody, data: { kind: "quests" } });
       });
     }
     // Your schedule: a reminder 10 minutes before each busy block.

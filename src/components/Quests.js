@@ -81,6 +81,9 @@ import { stopTrial } from "../lib/skills";
 import { dayOff } from "../game/holidays";
 import { useBoost } from "../lib/config";
 import { BatteryLine, BatteryMark, BatterySheet } from "./LowBattery";
+import { AutopilotLine, AutopilotSheet } from "./Autopilot";
+import { apDayN, apOn, apRun, isAp } from "../game/autopilot";
+import { onOpenAutopilot } from "../lib/autopilot";
 import { ThoughtCard } from "./Thoughts";
 import { batteryOn } from "../game/battery";
 import { dayText } from "./DaysOff";
@@ -250,6 +253,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   const [fab, setFab] = useState(false);
   const [didOpen, setDidOpen] = useState(false);
   const [spreadOpen, setSpreadOpen] = useState(false);
+  const [apOpen, setApOpen] = useState(false);
+  useEffect(() => onOpenAutopilot(() => setApOpen(true)), []);
   const [awayOpen, setAwayOpen] = useState(false);
   const [batteryOpen, setBatteryOpen] = useState(false);
   const [rowOpen, setRowOpen] = useState(false);
@@ -312,7 +317,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   const bedtime = day.date < todayKey() || nowD.getHours() + nowD.getMinutes() / 60 >= dayEndHour(player.profile);
   const [askMore, setAskMore] = useState(false);
   const extraCost = extraPrice(day, isHard(player));
-  const times = suggestTimes(day.mains.filter((m) => !m.done).map((m) => { const q = getQuest(m.id); return { id: m.id, minutes: q?.minutes, difficulty: q?.difficulty, usual: q?.skill ? usualHour(player.skills?.[q.skill]) : null }; }), player, day.date, nowD.getHours() + nowD.getMinutes() / 60);
+  const times = suggestTimes(day.mains.filter((m) => !m.done).map((m) => { const q = getQuest(m.id); return { id: m.id, minutes: q?.minutes, difficulty: q?.difficulty, usual: q?.at ?? (q?.skill ? usualHour(player.skills?.[q.skill]) : null) }; }), player, day.date, nowD.getHours() + nowD.getMinutes() / 60);
   const toastAnim = useRef(new Animated.Value(0)).current;
 
   const quickCounts = quickToday(player);
@@ -390,6 +395,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   }
 
   async function complete(questId, slot) {
+    // Autopilot work counts its minutes: the check opens its window (timer or how long) instead.
+    if (slot === "main" && isAp(questId)) { setSheet({ id: questId, slot: "main", done: false }); return; }
     setBusy(true);
     try {
       const r = await completeQuest(user.uid, questId, slot);
@@ -585,6 +592,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
             </Text>
           </View>
           <BatteryLine user={user} player={player} date={day.date} />
+          <AutopilotLine player={player} date={day.date} onOpen={() => setApOpen(true)} />
           {boost ? (
             <View accessible style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: color.line, backgroundColor: alpha(color.gold, 0.07) }}>
               <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 2, color: color.gold }}>{t.config.boost}</Text>
@@ -921,6 +929,15 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
                   <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.did.buttonSub}</Text>
                 </View>
               </Pressable>
+              {/* Autopilot: the System runs your days (game/autopilot.js). */}
+              <Pressable accessibilityRole="button" onPress={() => { setFab(false); setApOpen(true); }}
+                style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(16,24,52,0.98)" }}>
+                <View style={{ width: 8, height: 8, backgroundColor: color.purple, transform: [{ rotate: "45deg" }] }} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{apRun(player) && apOn(player, day.date) ? fill(t.autopilot.buttonOn, { n: apDayN(apRun(player), day.date), of: apRun(player).days }) : t.autopilot.button}</Text>
+                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{apRun(player) ? t.autopilot.buttonOnSub : t.autopilot.buttonSub}</Text>
+                </View>
+              </Pressable>
               {/* Spread it out: totals over the next hours → a loose plan. */}
               {sh("more") ? <Pressable accessibilityRole="button" onPress={() => { setFab(false); setSpreadOpen(true); }}
                 style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(12,24,50,0.98)" }}>
@@ -1004,6 +1021,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
       {schedOpen ? <Schedule user={user} player={player} onClose={() => setSchedOpen(false)} /> : null}
       {weatherOpen ? <Weather user={user} player={player} onClose={() => setWeatherOpen(false)} /> : null}
       {spreadOpen ? <SpreadSheet user={user} player={player} onClose={() => setSpreadOpen(false)} /> : null}
+      {apOpen ? <AutopilotSheet user={user} player={player} onClose={() => setApOpen(false)}
+        onOpenQuest={(id) => { setApOpen(false); focusTimer.current = setTimeout(() => setSheet({ id, slot: "main", done: false }), 400); }} /> : null}
       {awayOpen ? <AwaySheet user={user} onClose={() => setAwayOpen(false)} /> : null}
       {batteryOpen ? <BatterySheet user={user} player={player} onClose={() => setBatteryOpen(false)} /> : null}
       {rowOpen ? <RowSheet user={user} player={player} onClose={() => setRowOpen(false)} /> : null}

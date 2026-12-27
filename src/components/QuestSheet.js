@@ -142,7 +142,7 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
   // Why this quest is here (so a skill you never meant to pick can be dropped).
   const skillName = q?.skill ? skillById[q.skill]?.name ?? q.skill : "";
   const isMain = slot === "main" || slot === "guild";
-  const why = !q?.skill || done ? null : questId.startsWith("cb:") ? t.sheet.whyComeback
+  const why = !q?.skill || done ? null : q.autopilot ? t.sheet.whyAutopilot : questId.startsWith("cb:") ? t.sheet.whyComeback
     : slot === "side" ? t.sheet.whySide
     : goalFor(player?.profile, q.skill) ? null
     : interestSkills(player?.profile).has(q.skill) ? fill(t.sheet.whyPicked, { skill: skillName })
@@ -249,6 +249,7 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
       setTimeout(() => onResult?.(r), Platform.OS === "web" ? 0 : 380);
     } catch (e) {
       if (e.message === "below-test") setError(fill(t.sheet.below, { n: need.kind === "max" ? clock(need.value) : need.value }));
+      else if (e.message === "ap-time") setError(fill(t.sheet.apTime, { n: e.need ?? Math.ceil((q.minutes ?? 0) * 0.8) }));
       else if (e.message === "already-done") onClose();
       else setError(t.sheet.failed);
     } finally {
@@ -424,7 +425,7 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
               <Frame cut={12} contentStyle={{ padding: 14, gap: 12 }}>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
                   <Label tone={color.hi}>{t.sheet.log}</Label>
-                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.sheet.optional}</Text>
+                  <Text style={{ fontFamily: font.body, fontSize: 12, color: q.autopilot ? color.gold : color.muted }}>{q.autopilot ? fill(t.sheet.apNeed, { n: Math.ceil((q.minutes ?? 0) * 0.8) }) : t.sheet.optional}</Text>
                 </View>
                 {/* Reps and time, both optional: count, run the timer, or just type how long it took. */}
                 {showCount ? (<>
@@ -444,7 +445,7 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
                     </View>
                   </View>
                 <View style={{ height: 1, backgroundColor: color.line }} />
-                </>) : (
+                </>) : q.autopilot && !q.skills ? null : (
                   <Pressable accessibilityRole="button" onPress={() => setShowCount(true)} hitSlop={8}>
                     <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.accent }}>{t.sheet.addCount}</Text>
                   </Pressable>
@@ -502,7 +503,9 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
             )}
             {/* KISS: every way out of an open main quest behind one link: swap it, can't today (free, fits where you
                 are), something else planned / a hard session stands in, or stop getting this skill. */}
-            {slot === "main" && !done ? (
+            {slot === "main" && !done && q.autopilot ? (
+              <Text style={{ textAlign: "center", fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.sheet.apPart}</Text>
+            ) : slot === "main" && !done ? (
               changeOpen ? (
                 <View style={{ gap: 6, padding: 12, borderWidth: 1, borderColor: color.line }}>
                   <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 1.5, color: color.hi }}>{t.sheet.changeTitle}</Text>

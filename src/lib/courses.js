@@ -57,7 +57,8 @@ export async function practise(uid, skill, minutes, score = null) {
 // An open quest of this skill on today's board (main or guild), if any: practising the course finishes it, whatever
 // its tier (the quest window of a language sends you to the course anyway). Not trial parts or plans.
 function openQuestFor(day, skill, player) {
-  const isOf = (id) => typeof id === "string" && !id.startsWith("t:") && !id.startsWith("pl:") && (id === skill || id.startsWith(`g:${skill}`) || getQuest(id, player)?.skill === skill);
+  // Not trial parts, plans or Autopilot work (its minutes add up through the day check instead).
+  const isOf = (id) => typeof id === "string" && !id.startsWith("t:") && !id.startsWith("pl:") && !id.startsWith("ap:") && (id === skill || id.startsWith(`g:${skill}`) || getQuest(id, player)?.skill === skill);
   const m = day?.mains?.find((x) => !x.done && isOf(x.id));
   if (m) return { id: m.id, slot: "main" };
   const g = day?.guild?.find((x) => !x.done && isOf(x.id));

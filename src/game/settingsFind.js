@@ -21,6 +21,7 @@ export const FIND = [
   { id: "commit", go: "blocking", words: ["commitment", "commit", "wait to edit", "lock settings", "lock"] },
   { id: "nudge", go: "blocking", words: ["distracted", "distraction", "scrolling", "scroll", "nudge", "nudges", "doomscrolling", "too much phone", "instead"] },
   { id: "hard", go: "s4", words: ["hard mode", "no way out", "strict", "lock in"] },
+  { id: "autopilot", go: "s5q", words: ["autopilot", "auto pilot", "automate", "automatic", "run my day", "control my day", "force me", "forced", "strict", "lock in", "productive", "discipline", "work first"] },
   { id: "notify", go: "s12", words: ["notifications", "notification", "nudges", "how often", "quiet", "messages", "voice", "lines"] },
   { id: "reminders", go: "s10", words: ["reminders", "reminder", "remind"] },
   { id: "sleep", go: "health", words: ["sleep", "bedtime", "bed", "wake", "wake up", "alarm", "alarms", "night"] },

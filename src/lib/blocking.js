@@ -218,7 +218,9 @@ function shieldFor(strength, name, until, own = null, look = "red") {
 
 function writeShields(m, plan) {
   for (const r of plan.rules) {
-    const { config, actions } = shieldFor(r.strength, r.name || t.blocking.kinds[r.kind], hhmm(r.to), null, plan.shield);
+    // Autopilot's rules (game/autopilot.js) say what they're for: the work first, or the evening lock.
+    const own = r.auto === "ap" ? (r.kind === "bedtime" ? t.autopilot.shieldNight : t.autopilot.shieldGate) : null;
+    const { config, actions } = shieldFor(r.strength, r.name || t.blocking.kinds[r.kind], hhmm(r.to), own, plan.shield);
     m.updateShieldWithId(config, actions, `r_${r.id}`);
     if (r.apps !== "all") { m.userDefaultsSet(`shieldConfigurationForSelection_${selOf(r.id)}`, config); m.userDefaultsSet(`shieldActionsForSelection_${selOf(r.id)}`, actions); }
   }

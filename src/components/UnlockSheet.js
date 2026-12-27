@@ -238,7 +238,8 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
             {blocked && quote && !quote.ok ? (
               <Frame cut={12} contentStyle={{ padding: 16, gap: 6 }}>
                 <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>
-                  {quote.reason === "cooling" ? fill(t.gate.cooling, { time: hm(quote.until) }) : quote.reason === "limit" ? t.gate.limit : fill(t.gate.none, { time: hm(blocked.until) })}
+                  {quote.reason === "cooling" ? fill(t.gate.cooling, { time: hm(quote.until) }) : quote.reason === "limit" ? t.gate.limit : quote.reason === "work" ? t.gate.work
+                    : (blocked.rules ?? []).some(({ rule }) => rule.auto === "ap") ? fill(t.gate.apNone, { time: hm(blocked.until) }) : fill(t.gate.none, { time: hm(blocked.until) })}
                 </Text>
               </Frame>
             ) : null}

@@ -39,15 +39,29 @@ export function trainedOn(player, dateKey) {
 // extra (minutes beyond the mains), need (minutes still open) }.
 // What's left of today's training once the done mains have taken theirs (a done main put its own minutes in; a
 // covered one used its skill's; a stand-in used its session's), per skill.
+// A quest that any of several skills can fill (Autopilot's "Training", game/autopilot.js: `skills`), else its own.
+const skillsOf = (q) => (Array.isArray(q?.skills) && q.skills.length ? q.skills : q?.skill ? [q.skill] : []);
+const haveOf = (trained, q) => skillsOf(q).reduce((a, s) => a + (trained[s] ?? 0), 0);
+// Takes up to `min` minutes from the quest's skills, in order. Returns what it took.
+function takeFrom(trained, q, min) {
+  let left = min ?? 0;
+  for (const s of skillsOf(q)) {
+    if (left <= 0) break;
+    const got = Math.min(left, trained[s] ?? 0);
+    if (got > 0) { trained[s] -= got; left -= got; }
+  }
+  return (min ?? 0) - left;
+}
+
 export function freeTraining(day, player, getQuest) {
   const trained = trainedOn(player, day?.date);
-  const take = (skill, min) => { if (skill && trained[skill]) trained[skill] = Math.max(0, trained[skill] - (min ?? 0)); };
+  const take = (skill, min, q = null) => { if (q?.skills?.length) { takeFrom(trained, q, min); return; } if (skill && trained[skill]) trained[skill] = Math.max(0, trained[skill] - (min ?? 0)); };
   for (const m of day?.mains ?? []) {
     if (!m.done) continue;
     if (m.by === "did") { const d = (day.did ?? []).find((x) => x.stood === m.id); if (d) take(d.skill, d.minutes); continue; }
     const q = getQuest(m.id);
     // Covered by exercises: its minutes come out of the session that held the sets.
-    take(m.via?.from ?? q?.skill, q?.minutes);
+    take(m.via?.from ?? q?.skill, q?.minutes, m.via?.from ? null : q);
   }
   return trained;
 }
@@ -152,10 +166,9 @@ export function partProgress(day, player, getQuest) {
   for (const m of day?.mains ?? []) {
     if (m.done) continue;
     const q = getQuest(m.id);
-    if (!coverable(m.id, q) || !trained[q.skill]) continue;
-    const used = Math.min(q.minutes ?? 0, trained[q.skill]);
+    if (!coverable(m.id, q) || !haveOf(trained, q)) continue;
+    const used = takeFrom(trained, q, Math.min(q.minutes ?? 0, haveOf(trained, q)));
     out[m.id] = Math.round(used);
-    trained[q.skill] -= used;
   }
   return out;
 }
@@ -171,9 +184,9 @@ export function dayCheck(day, player, getQuest) {
     const q = getQuest(m.id);
     const need = Math.max(COVER_MIN, Math.round((q?.minutes ?? 0) * COVER_SHARE));
     const sets = coverable(m.id, q) ? setsNeeded(q, player) : null;
-    if (coverable(m.id, q) && (trained[q.skill] ?? 0) >= need) {
-      covered.push({ id: m.id, skill: q.skill, min: Math.round(trained[q.skill]) });
-      trained[q.skill] = Math.max(0, trained[q.skill] - (q.minutes ?? 0));
+    if (coverable(m.id, q) && haveOf(trained, q) >= need) {
+      covered.push({ id: m.id, skill: q.skill, min: Math.round(haveOf(trained, q)) });
+      takeFrom(trained, q, q.minutes ?? 0);
     } else if (sets && takeSets(pool, q.skill, sets, true).got >= sets) {
       const t = takeSets(pool, q.skill, sets);
       const via = { ex: t.ex, ...(t.from ? { from: t.from } : {}) };

@@ -54,7 +54,8 @@ export function openQuestFor(day, skill, getQuest) {
     ...(day?.side ? [[day.side, "side"]] : []),
   ];
   for (const [x, slot] of slots) {
-    if (x.done) continue;
+    // Autopilot work adds up minutes instead (the day check finishes it, game/dayCheck.js).
+    if (x.done || x.id.startsWith("ap:")) continue;
     const q = getQuest(x.id);
     if (q?.skill === skill) return { id: x.id, slot, title: q.title };
   }
@@ -73,7 +74,7 @@ export function standInChoices(day) {
 }
 // Mains a session can stand in for: not the phone-free hour, a comeback, a program session, a duty, a challenge
 // item, rehab, or a plan of your own (those are their own promise).
-export const standInFor = (id) => !!id && id !== "nophone" && !/^(cb|p|d|ch|chs|rh|pl):/.test(id);
+export const standInFor = (id) => !!id && id !== "nophone" && !/^(cb|p|d|ch|chs|rh|pl|ap):/.test(id);
 export const standInMains = (day) => (day?.mains ?? []).filter((m) => !m.done && standInFor(m.id));
 
 // Something you did that isn't in the list ("visited grandma"): your own words name the entry, and you pick

@@ -16,6 +16,7 @@ import { changeName } from "../lib/shop";
 import { isTester, testerFill, testerReset, testerResetCommit } from "../lib/tester";
 import { latestErrors } from "../lib/errors";
 import { BatterySetting } from "./LowBattery";
+import { AutopilotSetting } from "./Autopilot";
 import { ForClaudeSheet } from "./ForClaude";
 import { NAME_CHANGE_PRICE } from "../game/shop";
 import { setFeel, doneFeel, tapFeel } from "../lib/haptics";
@@ -1091,6 +1092,8 @@ export default function Settings({ user, player, synced, onTour, openSection, on
             onPick={(id) => track(setPace(user.uid, id)).catch(() => {})} />
           <Choice title={t.pace.readTitle} sub={t.pace.readSub[readOf(player)]} options={READS.map((id) => [id, t.pace.readNames[id]])} value={readOf(player)}
             onPick={(id) => track(setRead(user.uid, id)).catch(() => {})} />
+          {/* Autopilot: the System runs your days for a set number of days (game/autopilot.js). */}
+          <AutopilotSetting user={user} player={player} />
           {/* Low battery: a few short things for your mind while you can do little (game/battery.js). */}
           <BatterySetting user={user} player={player} />
           {/* Small quests: every quest starts as its 2-minute version, at most 3 a day (game/boardRules.js). */}

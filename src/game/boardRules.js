@@ -7,6 +7,8 @@
 //   2. injuries    no quests that load an injured part; gentle mobility for it on top (game/injury.js);
 //                  a bad one keeps the rest to 2
 //   3. challenge   only the challenge, what supports it, your duties and rehab (game/challenges.js)
+//   3b. autopilot  the work you set in its interview (game/autopilot.js), plus duties, rehab, your own plans and a
+//                  challenge's items; sick and away days step it aside, an injury takes out the work it rules out
 //   4. easy start  new players: at most 3 quests, shown as their small 2-minute version first, no side quest,
 //                  until they've had EASY_DAYS days with every main quest done
 //   5. small       "Small quests" in Settings, or a rough morning (check-in 1–2): small versions first
@@ -20,6 +22,7 @@ import { activeChallenge, challengeDay, challengeIds } from "./challenges";
 import { dayNum } from "./skills";
 import { skillById } from "./guild";
 import { batteryOn, batteryPicks, batterySettings } from "./battery";
+import { apDayN, apIds, apToday } from "./autopilot";
 
 // Rest days: muscles grow while you rest. After strength training on each of the last REST_AFTER days, today's
 // strength main quests become mobility, a walk or stretching (one note on the board). Not during a challenge.
@@ -75,12 +78,16 @@ export function applyBoardRules(board, { player, date, getQuest }) {
   guild = guild.filter((id) => !recovery && okSick(id));
   if (recovery || noSport(sick)) programs = [];
 
-  // Low battery (game/battery.js): its own calm board, made after the injuries below.
-  const bat = !recovery && batteryOn(player, date);
+  // Autopilot (game/autopilot.js): a run shapes today unless you're sick or away (worked out after "away" below).
+  // Low battery (game/battery.js): its own calm board, made after the injuries below; during a run the run's own
+  // bad-day setting shrinks the work instead.
+  const apBase = !sick ? apToday(player, date) : null;
+  const bat = !recovery && batteryOn(player, date) && !apBase;
 
   // 1b. Away (game/away.js): a travel day, a holiday or the morning after a night out has its own board.
   const aw = recovery || bat ? null : awayBoard({ mains, side, guild, programs }, { player, date, getQuest });
   if (aw) { ({ mains, side, guild, programs } = aw); notes.push(aw.note); }
+  const apr = aw ? null : apBase;
 
   // 2. Injuries (while not resting sick): what loads it is off; what it needs today comes first (game/injury.js:
   // mobility for soft tissue after the first days, only your own hospital exercises for a broken bone, a calm walk
@@ -119,7 +126,7 @@ export function applyBoardRules(board, { player, date, getQuest }) {
   }
 
   // 2b. Rest day after a week of strength training every day.
-  if (!recovery && !aw && !bat && !activeChallenge(player, date) && needsRest(player, date)) {
+  if (!recovery && !aw && !bat && !apr && !activeChallenge(player, date) && needsRest(player, date)) {
     const swaps = REST_SWAPS.filter((id) => q(id) && !mains.includes(id) && injOk(id));
     let k = 0;
     const before = mains;
@@ -153,9 +160,20 @@ export function applyBoardRules(board, { player, date, getQuest }) {
     notes.push({ id: "challenge", name: ch.name, day: challengeDay(ch, date), of: ch.days });
   }
 
+  // 3b. Autopilot: your work for the day is the board (at planned times, game/autopilot.js apTimes). Duties, rehab,
+  // the phone-free hour, your own plans and a challenge's items stay; work an injury rules out steps aside.
+  if (apr) {
+    const all = apIds(apr).filter((id) => !!q(id));
+    const work = all.filter((id) => injOk(id));
+    const keep = mains.filter((id) => /^(d|rh|pl|ch|chs):/.test(id) || id === "nophone");
+    mains = [...work, ...keep.filter((id) => !work.includes(id))];
+    side = null;
+    notes.push({ id: "autopilot", day: apDayN(apr, date), of: apr.days, ...(work.length < all.length ? { off: all.length - work.length } : {}) });
+  }
+
   // 4. Easy start (new players), 5. small quests (Settings)
-  const easy = !recovery && !aw && !ch && !bat && easyStartOn(player);
-  const small = !recovery && !aw && !ch && !bat && !easy && !!player?.profile?.small;
+  const easy = !recovery && !aw && !ch && !bat && !apr && easyStartOn(player);
+  const small = !recovery && !aw && !ch && !bat && !apr && !easy && !!player?.profile?.small;
   if (easy || small) {
     mains = mains.slice(0, EASY_MAINS);
     if (easy) side = null;
@@ -177,7 +195,7 @@ export function applyBoardRules(board, { player, date, getQuest }) {
 // Not for timed tests, gym days, program sessions, challenges or anything you planned yourself.
 export function partsOf(q) {
   if (!q || q.trial || q.own || q.type === "challenge" || q.support) return 1;
-  if (String(q.id ?? "").match(/^(gs|p|t|d|did|wk|todo|rh|ch|chs):/)) return 1;
+  if (String(q.id ?? "").match(/^(gs|p|t|d|did|wk|todo|rh|ch|chs|ap):/)) return 1;
   const m = q.minutes ?? 0;
   return m >= 30 ? Math.min(4, Math.round(m / 15)) : 1;
 }

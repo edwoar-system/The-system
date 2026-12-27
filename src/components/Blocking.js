@@ -123,7 +123,7 @@ export default function Blocking({ user, player, onClose, onQuests }) {
   const errText = (code, rule) => ({
     lockedNow: t.blocking.errLocked.replace("{time}", rule ? ruleEnd(rule) : blocked ? clock(blocked.until) : ""),
     hard: t.blocking.errHard, coins: t.blocking.unlockNoCoins, full: t.blocking.full, none: fill(t.blocking.noWayOut, { time: blocked ? clock(blocked.until) : "" }),
-    limit: fill(t.blocking.unlockLimit, { n: limits.maxUnlocks }), off: t.blocking.errOff,
+    limit: fill(t.blocking.unlockLimit, { n: limits.maxUnlocks }), off: t.blocking.errOff, autopilot: t.blocking.errAutopilot,
   }[code] ?? t.blocking.errSave);
 
   // Commitment: a loosening change asks first (wait / coins / once); tightening saves straight away.
@@ -296,7 +296,7 @@ export default function Blocking({ user, player, onClose, onQuests }) {
                 <Text style={{ flex: 1, fontFamily: font.bold, fontSize: 18, color: "#FFFFFF" }}>
                   {blocked ? fill(t.blocking.nowBlocked, { time: clock(blocked.until) }) : unlockedUntil ? fill(t.blocking.nowUnlocked, { time: clock(unlockedUntil) }) : t.blocking.nowFree}
                 </Text>
-                <Chip on={b.on} label={b.on ? t.blocking.on : t.blocking.off} onPress={() => (b.on ? (offBlocked(plan, { hard, lockWhile }) ? say(errText("off"), "now") : guard({ on: false }, "now")) : run(() => saveBlocking(user.uid, { on: true })))} />
+                <Chip on={b.on} label={b.on ? t.blocking.on : t.blocking.off} onPress={() => { const why = b.on ? offBlocked(plan, { hard, lockWhile }) : null; return b.on ? (why ? say(errText(why === "autopilot" ? "autopilot" : "off"), "now") : guard({ on: false }, "now")) : run(() => saveBlocking(user.uid, { on: true })); }} />
               </View>
               {blocked && unlockedUntil ? <Small>{fill(t.blocking.nowUnlocked, { time: clock(unlockedUntil) })} · {t.blocking.stillBlocked}</Small> : null}
               {blocked ? <Small>{fill(t.blocking.nowBlockedBy, { names: [...blocked.rules.map(({ rule }) => rule.name || t.blocking.kinds[rule.kind]), ...(blocked.lock ? [t.blocking.lockName] : [])].join(", ") })}</Small> : null}
@@ -322,7 +322,7 @@ export default function Blocking({ user, player, onClose, onQuests }) {
               {(b.rules ?? []).map((r) => (edit?.id === r.id ? null : (
                 <Frame key={r.id} cut={12} contentStyle={{ padding: 14, gap: 6 }}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                    <Pressable accessibilityRole="button" accessibilityLabel={t.blocking.edit} onPress={() => { setMsg(null); setEdit({ ...r }); }} style={{ flex: 1, gap: 3 }}>
+                    <Pressable accessibilityRole="button" accessibilityLabel={t.blocking.edit} onPress={() => { if (r.auto) { say(t.blocking.errAutopilot, "rules"); return; } setMsg(null); setEdit({ ...r }); }} style={{ flex: 1, gap: 3 }}>
                       <Text style={{ fontFamily: font.bold, fontSize: 16, color: r.on ? "#FFFFFF" : color.muted }}>{r.name || t.blocking.kinds[r.kind]}</Text>
                       <Small tone={color.text}>{ruleLine(r, player?.profile)}</Small>
                       <Small>{r.apps === "all" ? t.blocking.appsAll : native ? (pickSize(selOf(r.id)) ? fill(t.blocking.picked, { n: pickSize(selOf(r.id)) }) : t.blocking.notPicked) : t.blocking.appsPick} · {t.blocking.strengths[r.strength]}</Small>
@@ -336,9 +336,11 @@ export default function Blocking({ user, player, onClose, onQuests }) {
                       {blocked?.rules.some(({ rule }) => rule.id === r.id) && r.strength !== "none" ? (
                         <Chip label={t.blocking.allowance.unlock} onPress={() => { setMsg(null); setGate({ pick: r.apps === "all" ? null : r.id }); }} />
                       ) : null}
-                      <Pressable accessibilityRole="button" accessibilityLabel={`${t.blocking.deleteRule} ${r.name || t.blocking.kinds[r.kind]}`} onPress={() => deleteRule(r)} hitSlop={8} style={{ minHeight: 32, justifyContent: "center" }}>
-                        <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{t.blocking.deleteRule}</Text>
-                      </Pressable>
+                      {r.auto ? <Small tone={color.purple}>{t.blocking.autoRule}</Small> : (
+                        <Pressable accessibilityRole="button" accessibilityLabel={`${t.blocking.deleteRule} ${r.name || t.blocking.kinds[r.kind]}`} onPress={() => deleteRule(r)} hitSlop={8} style={{ minHeight: 32, justifyContent: "center" }}>
+                          <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{t.blocking.deleteRule}</Text>
+                        </Pressable>
+                      )}
                     </View>
                   </View>
                 </Frame>

@@ -50,6 +50,7 @@ import SystemNotice from "./SystemNotice";
 import { useAppIcon, useBadge } from "../lib/phone";
 import { useNightSync } from "../lib/alarms";
 import { onOpenBlocking, onOpenGate, payLock, useBlockingSync } from "../lib/blocking";
+import { useAutopilotEnd } from "../lib/autopilot";
 import { lockReward } from "../game/bonusPay";
 import { mondayOf } from "../game/gymPlus";
 import { todayKey } from "../game/quests";
@@ -200,6 +201,8 @@ function ShellBody({ user, state, tryOn }) {
   useBadge(user.uid, player);
   useNightSync(user.uid, player);
   useBlockingSync(user.uid, player);
+  // Autopilot (lib/autopilot.js): a run that's over (or whose Strict wait is up) ends on open and says how it went.
+  useAutopilotEnd(user.uid, player);
   // Instead of scrolling: the distraction nudges' Screen Time monitor and their words (lib/nudge.js).
   useNudgeSync(user.uid, player);
   // A weekly snapshot of your numbers, for Past you and Then and now (game/progress.js).

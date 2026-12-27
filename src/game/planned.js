@@ -10,7 +10,8 @@ export const PLAN_MINUTES = [15, 30, 45, 60];
 export const PLAN_TEXT_MIN = 3;
 export const PLAN_TEXT_MAX = 60;
 // Quests that can't make way: the phone-free hour you committed to, a "never miss twice" comeback, a plan itself.
-const FIXED = (id) => id === "nophone" || id.startsWith("cb:") || id.startsWith("pl:");
+// Not for the phone-free hour, a comeback, a plan, or Autopilot work (that's the plan you signed).
+const FIXED = (id) => id === "nophone" || id.startsWith("cb:") || id.startsWith("pl:") || id.startsWith("ap:");
 
 export function canPlanInstead(day, questId, { hard = false } = {}) {
   if (hard) return { ok: false, why: "hard" };
