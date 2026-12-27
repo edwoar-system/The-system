@@ -11,6 +11,7 @@ import { db } from "../lib/firebase";
 import { getQuest } from "../lib/day";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { claudeText } from "../game/forClaude";
+import { recentThoughts } from "../lib/thoughts";
 import { todayKey } from "../game/quests";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
@@ -28,17 +29,17 @@ export function ForClaudeSheet({ user, player, onClose }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const [notes, setNotes] = useState(false);
-  const [data, setData] = useState(null); // { log, journals, failed }
+  const [data, setData] = useState(null); // { log, journals, thoughts, failed }
   const [msg, setMsg] = useState(null);
   useEffect(() => {
     let alive = true;
     setData(null);
-    Promise.all([readLog(user.uid).catch(() => null), notes ? readJournals(user.uid).catch(() => []) : Promise.resolve([])])
-      .then(([log, journals]) => { if (alive) setData({ log: log ?? [], journals, failed: log == null }); });
+    Promise.all([readLog(user.uid).catch(() => null), notes ? readJournals(user.uid).catch(() => []) : Promise.resolve([]), notes ? recentThoughts(user.uid, 3) : Promise.resolve([])])
+      .then(([log, journals, thoughts]) => { if (alive) setData({ log: log ?? [], journals, thoughts, failed: log == null }); });
     return () => { alive = false; };
   }, [user.uid, notes]);
   const text = data ? claudeText(player, {
-    today: todayKey(), now: Date.now(), log: data.log, journals: data.journals, withNotes: notes, words: t.forClaude,
+    today: todayKey(), now: Date.now(), log: data.log, journals: data.journals, thoughts: data.thoughts, withNotes: notes, words: t.forClaude,
     titleOf: (id) => getQuest(id, player)?.title ?? null,
   }) : "";
   async function send() {

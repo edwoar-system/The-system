@@ -9,6 +9,7 @@ import SwipeBack from "./SwipeBack";
 import TimeInput, { fmtTime } from "./TimeInput";
 import NumberField from "./NumberField";
 import UnlockSheet from "./UnlockSheet";
+import NudgeSettings from "./NudgeSettings";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
 import { ALLOWED_SEL, PickerSheet, addListTo, authorize, authorized, cancelPending, cancelSel, commitPick, commitSave, endLock, endLockPrice, listSel, lockNow, pendingSels, pickSize, queueSel, restoreSel, saveBlocking, savePickCounts, screenTimeAvailable, selLooser, selToken, syncPhone, unlockCtx } from "../lib/blocking";
 import { FRIEND_MAX, friendOf } from "../game/friendAsk";
@@ -519,6 +520,9 @@ export default function Blocking({ user, player, onClose, onQuests }) {
                 </>
               )}
             </Frame>
+
+            {/* Instead of scrolling: a nudge with something better to do after a while on picked apps (blocks nothing). */}
+            <NudgeSettings user={user} player={player} />
 
             {/* Saved app lists: picked once, added to any rule or lock. */}
             <Frame cut={12} contentStyle={{ padding: 16, gap: 8 }}>

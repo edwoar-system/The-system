@@ -22,6 +22,7 @@ export function learnDefaults(skills = []) {
   if (has(["philosophy", "stoic"])) out.push("philosophy");
   if (has(["reading", "writing", "poetry"])) out.push("library");
   if (has(["gym", "pushups", "pullups", "core", "stretch", "planche", "handstand", "frontlever"])) out.push("workouts");
+  if (has(["philosophy", "stoic", "journal", "meditation"])) out.push("thoughts");
   out.push("courses", "philosophy", "word");
   return [...new Set(out)];
 }

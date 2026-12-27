@@ -26,6 +26,7 @@ export const FEATURES = [
   { id: "nudges", day: 5, where: "quests" },   // the commute tap and "come back to it" asks
   { id: "bestself", day: 6, where: "quests" }, // "what would the best version of you do now?"
   { id: "taper", day: 6, where: "skills" },    // slowly stop (social media, gaming, sweets…)
+  { id: "thought", day: 6, where: "quests" },  // the question of the day on the board (Learn › Question of the day)
   { id: "moretime", day: 7, where: "quests" }, // buy more time for the main quests
   { id: "more", day: 7, where: "quests" },     // + QUEST → spread it out, something's different
   { id: "penalty", day: 7, where: "status" },  // set up your system: the Penalty Zone (still off unless you pick it)

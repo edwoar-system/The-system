@@ -114,6 +114,8 @@ export function makePlan(blocking, profile, now = Date.now()) {
     adult: !!b.on && !!b.adult,
     // The block screen's look: "red" (default) or "blue".
     shield: b.shieldColor === "blue" ? "blue" : "red",
+    // Monitors kept free for other things: the distraction nudges use one (lib/nudge.js, its own "nudge").
+    reserve: b.nudge?.on ? 1 : 0,
   };
 }
 
@@ -299,7 +301,8 @@ export function planMonitors(plan, now = Date.now()) {
   wakes.sort((x, y) => x.at - y.at);
   for (let i = wakes.length - 2; i >= 0; i--) if (wakes[i + 1].at - wakes[i].at < 120000) wakes.splice(i, 1);
   // One-off monitors carry two wake-ups each when they're 15+ minutes apart (start and end of the interval).
-  const budget = MAX_MONITORS - repeating.length;
+  const cap = MAX_MONITORS - (plan.reserve ?? 0);
+  const budget = cap - repeating.length;
   const pack = (list) => {
     const sorted = [...list].sort((x, y) => x.at - y.at);
     const out = [];
@@ -328,7 +331,7 @@ export function planMonitors(plan, now = Date.now()) {
   let error = null;
   if (onceList.length > budget) { error = "tooMany"; dropped += onceList.length - Math.max(0, budget); onceList = onceList.slice(0, Math.max(0, budget)); }
   let monitors = [...repeating, ...onceList];
-  if (monitors.length > MAX_MONITORS) { error = "tooMany"; monitors = monitors.slice(0, MAX_MONITORS); }
+  if (monitors.length > cap) { error = "tooMany"; monitors = monitors.slice(0, cap); }
   return { monitors: monitors.map(({ occurs, ...m }) => m), current: actionsFor(stateAt(plan, now)), error, dropped, repeatingCount: repeating.length };
 }
 

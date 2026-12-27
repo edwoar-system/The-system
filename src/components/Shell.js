@@ -56,6 +56,8 @@ import { todayKey } from "../game/quests";
 import { sendWeek } from "../lib/stats";
 import { showClear, showSystem } from "../lib/popup";
 import UnlockSheet from "./UnlockSheet";
+import Instead from "./Instead";
+import { useNudgeSync } from "../lib/nudge";
 import CoinPill from "./CoinPill";
 import TryPill from "./TryPill";
 import { useSkinTry } from "../lib/skinTry";
@@ -198,11 +200,14 @@ function ShellBody({ user, state, tryOn }) {
   useBadge(user.uid, player);
   useNightSync(user.uid, player);
   useBlockingSync(user.uid, player);
+  // Instead of scrolling: the distraction nudges' Screen Time monitor and their words (lib/nudge.js).
+  useNudgeSync(user.uid, player);
   // A weekly snapshot of your numbers, for Past you and Then and now (game/progress.js).
   useProgressSnap(user.uid, player);
   const [blockingOpen, setBlockingOpen] = useState(false);
   useEffect(() => onOpenBlocking(() => setBlockingOpen(true)), []);
   const [gateOpen, setGateOpen] = useState(null); // the unlock screen: { pick }
+  const [instead, setInstead] = useState(null); // a distraction nudge was tapped: its data (components/Instead.js)
   const [shopOpen, setShopOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [barH, setBarH] = useState(64);
@@ -352,6 +357,7 @@ function ShellBody({ user, state, tryOn }) {
     if (data.kind === "urgent") offerNotifiedUrgent(user.uid).catch(() => {});
     else if (data.kind === "quests" || data.kind === "log") goToRef.current({ tab: "quests" });
     else if (data.kind === "unlock") setGateOpen({ pick: null });
+    else if (data.kind === "nudge") setInstead(data);
     else if (data.kind === "status") goToRef.current({ tab: "status" });
     else if (data.kind === "skill" && data.skill) goToRef.current({ tab: "skills", skillFocus: data.skill });
   }), [user.uid]);
@@ -418,6 +424,7 @@ function ShellBody({ user, state, tryOn }) {
         <UnlockSheet user={user} player={player} initialPick={gateOpen.pick} onClose={() => setGateOpen(null)}
           onQuests={() => goTo({ tab: "quests" })} onOpenBlocking={() => setBlockingOpen(true)} />
       ) : null}
+      {player && instead ? <Instead user={user} player={player} data={instead} onClose={() => setInstead(null)} /> : null}
       {player && tourOpen ? <Tour barH={barH} onTab={(id) => { setTrail([]); setTab(id); }} onClose={closeTour} /> : null}
       <View accessibilityRole="tablist" onLayout={(e) => setBarH(e.nativeEvent.layout.height)} style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: color.line, backgroundColor: "rgba(1,4,10,0.96)", paddingBottom: Math.max(insets.bottom, 8) }}>
         {TABS.map((id) => {

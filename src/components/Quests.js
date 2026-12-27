@@ -81,6 +81,7 @@ import { stopTrial } from "../lib/skills";
 import { dayOff } from "../game/holidays";
 import { useBoost } from "../lib/config";
 import { BatteryLine, BatteryMark, BatterySheet } from "./LowBattery";
+import { ThoughtCard } from "./Thoughts";
 import { batteryOn } from "../game/battery";
 import { dayText } from "./DaysOff";
 
@@ -765,7 +766,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         <View style={{ marginTop: 10, marginHorizontal: 14 }}><SpreadCard user={user} player={player} onToast={showToast} /></View>
         {sh("nudges") ? <View style={{ marginTop: 10, marginHorizontal: 14 }}><Nudges user={user} player={player} onToast={showToast} /></View> : null}
         <TaperCard user={user} player={player} style={{ marginTop: 8, marginHorizontal: 14 }} />
-        <View style={{ marginHorizontal: 14, marginTop: 10, gap: 8 }}><PhiloMorning user={user} player={player} /><MorningCourse user={user} player={player} />{sh("week") ? <ActivityWeek user={user} player={player} /> : null}</View>
+        <View style={{ marginHorizontal: 14, marginTop: 10, gap: 8 }}><PhiloMorning user={user} player={player} /><ThoughtCard user={user} player={player} /><MorningCourse user={user} player={player} />{sh("week") ? <ActivityWeek user={user} player={player} /> : null}</View>
         {/* Where you are, the weather and the best-version question: useful, not urgent, so lower down. */}
         <View style={{ marginTop: 12 }} />
         {sh("weather") ? (

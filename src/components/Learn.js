@@ -37,6 +37,8 @@ import { t } from "../i18n";
 import SwipeBack from "./SwipeBack";
 import Toolbox from "./Toolbox";
 import { TOOLS, TOOL_WORDS } from "../game/tools";
+import { EXERCISES as EXERCISES_Q, OPEN as OPEN_Q, THOUGHT_WORDS } from "../game/questions";
+import ThoughtsHome from "./Thoughts";
 const EX_CATS = ["push", "pull", "legs", "core", "skill", "grip", "balance", "cardio", "stretch"];
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -267,6 +269,8 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
   const local = needle.length < 2 ? [] : [
     ...LANGUAGES.filter((l) => has(l.name, needle)).map((l) => ({ key: `l${l.id}`, title: l.name, sub: t.learn.kinds.language, go: () => setPage({ kind: "lang", id: l.id }) })),
     ...TOOLS.filter((id) => has(t.tools[id].title, needle) || (TOOL_WORDS[id] ?? []).some((w) => w.includes(needle) || needle.includes(w))).map((id) => ({ key: `tool${id}`, title: t.tools[id].title, sub: t.learn.shelves.tools.title, go: () => setPage({ kind: "tools", start: id }) })),
+    ...(has(t.thoughts.title, needle) || THOUGHT_WORDS.some((w) => w.includes(needle) || needle.includes(w)) ? [{ key: "thoughts", title: t.thoughts.title, sub: t.learn.shelves.thoughts.sub, go: () => setPage({ kind: "thoughts" }) }] : []),
+    ...EXERCISES_Q.filter((e) => has(e.name, needle)).map((e) => ({ key: `ex${e.id}`, title: e.name, sub: `${t.thoughts.title}: ${e.who}`, go: () => setPage({ kind: "thoughts" }) })),
     ...PHILOSOPHY.filter((p) => has(p.name, needle) || has(p.who, needle)).map((p) => ({ key: `p${p.id}`, title: p.name, sub: t.learn.kinds.philosophy, go: () => setPage({ kind: "philo", id: p.id }) })),
     ...SCHOOLS.flatMap((s) => s.lessons.map((l, n) => ({ s, l, n }))).filter(({ l }) => has(l.title, needle) || has(l.source, needle) || l.terms.some(([k]) => has(k, needle))).slice(0, 8)
       .map(({ s, l, n }) => ({ key: `pl${s.id}${n}`, title: l.title, sub: `${t.learn.kinds.philosophy}: ${s.name}`, go: () => setPage({ kind: "philo", id: s.id, n }) })),
@@ -295,6 +299,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
     { id: "skills", go: () => setPage({ kind: "skills" }), n: Object.keys(skillById).length },
     { id: "words", go: () => setPage({ kind: "words" }), n: TERMS.length },
     { id: "tools", go: () => setPage({ kind: "tools" }), n: TOOLS.length },
+    { id: "thoughts", go: () => setPage({ kind: "thoughts" }), n: EXERCISES_Q.length + OPEN_Q.length },
   ];
   const shelfById = Object.fromEntries(shelves.map((x) => [x.id, x]));
   const rooms = splitRooms(shelves.map((x) => x.id), used, Date.now(), learnDefaults([...(interestSkills(player.profile ?? {}) ?? [])]));
@@ -449,6 +454,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
       ) : null}
       {page?.kind === "library" ? <Library user={user} player={player} onClose={() => setPage(null)} /> : null}
       {page?.kind === "tools" ? <Toolbox user={user} player={player} start={page.start ?? null} onClose={() => setPage(null)} /> : null}
+      {page?.kind === "thoughts" ? <ThoughtsHome user={user} player={player} onClose={() => setPage(null)} /> : null}
       {page?.kind === "word" ? <WordOfDay user={user} player={player} onClose={() => setPage(null)} /> : null}
       {routine ? <Routine user={user} player={player} routine={routine} onClose={() => setRoutine(null)} /> : null}
       {page?.kind === "words" ? <Page title={t.learn.shelves.words.title} sub={t.learn.shelves.words.sub} onClose={() => setPage(null)}><Glossary /></Page> : null}

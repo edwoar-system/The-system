@@ -163,6 +163,15 @@ export function claudeText(player, ctx) {
     }
   }
 
+  // Question of the day: the last answers, only when ticked (they're as private as the journal).
+  if (ctx.withNotes && (ctx.thoughts ?? []).length) {
+    head(w.thoughtsTitle);
+    for (const x of ctx.thoughts.slice(0, 3)) {
+      const said = Object.values(x.answers ?? {}).filter(Boolean).map((v) => clip(v, 160)).join(" | ");
+      add(fill(w.thought, { date: dateText(x.date), q: clip(x.kind === "exercise" ? x.name : x.q, 100) || "–", a: said || "–" }));
+    }
+  }
+
   head(w.footer);
   return lines.join("\n");
 }

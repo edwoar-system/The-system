@@ -9,6 +9,7 @@ import RepCamera from "./RepCamera";
 import SwipeBack from "./SwipeBack";
 import { Frame, Label, SysButton } from "./sys";
 import { RNDA, authStatus, authorize, authorized, lockNow, openBlocking, screenTimeAvailable, shieldIconState } from "../lib/blocking";
+import { nudgeStatus } from "../lib/nudge";
 import { alarmAuthState, alarmAuthorize, alarmsAvailable, healthAvailable, healthStepsAvailable, newAlarmId, repCameraAvailable, scheduleOnce, systemAlarmIds } from "../lib/systemNative";
 import { connectHealthAll, useSteps } from "../lib/health";
 import { blockedNow, makePlan, planMonitors } from "../game/blocking";
@@ -36,6 +37,7 @@ export default function SystemCheck({ user, player, onClose }) {
   const onPhone = stOk ? safe(() => RNDA()?.getActivities?.() ?? [], []) : [];
   const now = plan ? safe(() => blockedNow(plan, Date.now())) : null;
   const rules = (player.blocking?.rules ?? []).filter((r) => r.on !== false).length;
+  const nudge = stOk ? safe(() => nudgeStatus(), {}) ?? {} : {};
 
   // ---- Alarms ----
   const alarmOk = alarmsAvailable();
@@ -53,6 +55,8 @@ export default function SystemCheck({ user, player, onClose }) {
         planned ? fill(t.check.monitorsLine, { plan: planned.monitors?.length ?? 0, phone: onPhone.length }) + (planned.error ? ` · ${planned.error}` : "") : "–"],
       [t.check.blockedNow, true, now ? fill(t.check.blockedUntil, { t: hm(now.until) }) : t.check.nothingBlocked],
       [t.check.shieldIcon, !stOk || icon.ready, stOk ? (icon.ready ? t.check.yes : icon.error ?? t.check.iconWaiting) : "–"],
+      [t.check.nudge, !player.blocking?.nudge?.on || (nudge.running && !nudge.error), !player.blocking?.nudge?.on ? t.check.off
+        : nudge.error ? nudge.error : nudge.running ? fill(t.check.nudgeLine, { n: nudge.apps, t: nudge.startMs ? hm(nudge.startMs) : "?" }) : nudge.apps ? t.check.nudgeStopped : t.check.nudgeNoApps],
     ] },
     { group: t.check.alarms, items: [
       [t.check.alarmKit, alarmOk, alarmOk ? t.check.yes : t.check.needIos26],
