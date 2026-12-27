@@ -13,7 +13,10 @@ export function currentBook(player) {
   if (!r || !String(r.title ?? "").trim()) return null;
   const pages = Number(r.pages) || bookById[r.bookId]?.pages || 0;
   const page = Math.max(0, Math.min(pages || Infinity, Number(r.page) || 0));
-  return { title: r.title, author: r.author ?? bookById[r.bookId]?.author ?? null, bookId: bookById[r.bookId] ? r.bookId : null, page, pages, at: r.at ?? null };
+  const bookId = bookById[r.bookId] ? r.bookId : null;
+  // A book read in the app: how far, from where the reader left it (players.books[id].pct).
+  const pct = bookId && (player?.books?.[bookId]?.pct != null || r.pct != null) ? Number(player?.books?.[bookId]?.pct ?? r.pct) || 0 : null;
+  return { title: r.title, author: r.author ?? bookById[r.bookId]?.author ?? null, bookId, page, pages, pct, at: r.at ?? null };
 }
 
 // How long a book takes at one 20-minute session a day: days up to two weeks, then weeks.
@@ -23,6 +26,10 @@ export function readLength(pages, perDay = PAGES_PER_SESSION) {
 }
 // How far you are: 0–1, and the days left at your pace.
 export function bookProgress(book) {
+  if (book?.pct != null && book.pages) {
+    const ratio = Math.max(0, Math.min(1, book.pct));
+    return { ratio, left: Math.round(book.pages * (1 - ratio)), ...readLength(book.pages * (1 - ratio)) };
+  }
   if (!book?.pages) return null;
   const left = Math.max(0, book.pages - book.page);
   return { ratio: Math.min(1, book.page / book.pages), left, ...readLength(left) };
@@ -30,14 +37,15 @@ export function bookProgress(book) {
 
 // The daily-quote schools you picked in Tune → the books that fit them.
 const FOR_SCHOOL = {
-  absurdism: ["stranger", "sisyphus", "plague", "underground", "trial", "metamorphosis"],
-  stoicism: ["meditations", "ivan"],
-  greek: ["meditations"],
-  buddhism: ["ivan", "meditations"],
-  taoism: ["meditations"],
-  cynicism: ["underground"],
-  pragmatism: ["plague"],
-  transcendentalism: ["whitenights"],
+  absurdism: ["stranger", "sisyphus", "plague", "underground", "trial", "metamorphosis", "bartleby", "zarathustra", "confession"],
+  stoicism: ["meditations", "enchiridion", "shortness", "ivan"],
+  greek: ["socrates", "meditations", "enchiridion"],
+  buddhism: ["bookoftea", "ivan", "meditations"],
+  taoism: ["taoteching", "bookoftea"],
+  cynicism: ["underground", "zarathustra"],
+  pragmatism: ["plague", "selfreliance"],
+  transcendentalism: ["walden", "selfreliance"],
+  warrior: ["alps", "callwild", "montecristo", "bookoftea"],
 };
 
 // The library in its groups, in order (start → next → big), each group shortest first.

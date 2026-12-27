@@ -1,0 +1,575 @@
+#!/usr/bin/env python3
+"""Books for the in-app reader (Learn → Books and poems): public-domain texts → public/books/<id>.json and <id>.jpg.
+
+The website serves them (/The-system/books/…); the app downloads a book the first time you open it and keeps it.
+
+Sources
+- Standard Ebooks (github.com/standardebooks/<repo>): carefully proofread editions of public-domain books, their own
+  work dedicated to the public domain (CC0). Covers are public-domain paintings (credited from each colophon).
+- Project Gutenberg texts through the GITenberg mirror on GitHub, for Kafka: David Wyllie's English translations
+  (the translator lets anyone re-use them under the Project Gutenberg License; the notice goes with the text) and
+  the German original of Die Verwandlung (public domain).
+Only books whose author and translator died 70+ years ago, so they're free in the EU too, not just in the US.
+
+Run: python3 scripts/books/build.py [id …]   (clones what's missing into $BOOKS_CACHE, default /tmp/se)
+Format (version 1): { v, id, title, author, by, lang, src, url, cover, notice?, words,
+  ch: [{ t (title), s? (subtitle), c? ([part, book] it sits in), w (words), b: [blocks] }] }
+A block is a paragraph string (only <i>…</i> and a speaker's <b>…</b> inside), or { h } a heading, { v: [lines] } verse, { q } a quote,
+{ br: 1 } a break between sections.
+"""
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = os.path.join(ROOT, "public", "books")
+CACHE = os.environ.get("BOOKS_CACHE", "/tmp/se")
+EPUB_TYPE = "{http://www.idpf.org/2007/ops}type"
+H = {"h1", "h2", "h3", "h4", "h5", "h6"}
+ITALIC = {"i", "em", "cite", "dfn"}
+POEM = {"z3998:poem", "z3998:verse", "z3998:song", "z3998:hymn", "z3998:lyrics"}
+SKIP_FILES = {"titlepage", "imprint", "colophon", "uncopyright", "endnotes", "loi", "halftitlepage", "maps", "frontispiece", "glossary"}
+
+CHUNK_WORDS = 60000
+SE = "standardebooks/"
+GT = "GITenberg/"
+WYLLIE = ("This eBook is for the use of anyone anywhere at no cost and with almost no restrictions whatsoever. You may "
+          "copy it, give it away or re-use it under the terms of the Project Gutenberg License online at www.gutenberg.org/license. "
+          "Translated by David Wyllie, copyright © {year} David Wyllie.")
+
+BOOKS = [
+    dict(id="meditations", repo=SE + "marcus-aurelius_meditations_george-long", title="Meditations", author="Marcus Aurelius", by="George Long"),
+    dict(id="enchiridion", repo=SE + "epictetus_short-works_george-long", title="The Enchiridion", author="Epictetus", by="George Long", files=["the-enchiridion"]),
+    dict(id="shortness", repo=SE + "seneca_dialogues_aubrey-stewart", title="On the Shortness of Life", author="Seneca", by="Aubrey Stewart", files=["on-the-shortness-of-life"]),
+    dict(id="taoteching", repo=SE + "laozi_tao-te-ching_james-legge", title="Tao Te Ching", author="Laozi", by="James Legge", files=["tao-te-ching"]),
+    dict(id="socrates", repo=SE + "plato_dialogues_benjamin-jowett", title="The Last Days of Socrates", author="Plato", by="Benjamin Jowett",
+         files=["euthyphro", "apology", "crito", "phaedo"], skip_sections=r"-introduction$"),
+    dict(id="zarathustra", repo=SE + "friedrich-nietzsche_thus-spake-zarathustra_thomas-common", title="Thus Spake Zarathustra", author="Friedrich Nietzsche", by="Thomas Common",
+         skip_files=r"^(introduction|appendix|notes)"),
+    dict(id="walden", repo=SE + "henry-david-thoreau_walden", title="Walden", author="Henry David Thoreau"),
+    dict(id="selfreliance", repo=SE + "ralph-waldo-emerson_essays", title="Self-Reliance", author="Ralph Waldo Emerson", files=["self-reliance"]),
+    dict(id="confession", repo=SE + "leo-tolstoy_a-confession_aylmer-maude", title="A Confession", author="Leo Tolstoy", by="Aylmer Maude", skip_files=r"^afterword"),
+    dict(id="ivan", repo=SE + "leo-tolstoy_short-fiction_various-translators", title="The Death of Ivan Ilyich", author="Leo Tolstoy", by=None, files=["the-death-of-ivan-ilyitch"]),
+    dict(id="bookoftea", repo=SE + "okakura-kakuzo_the-book-of-tea", title="The Book of Tea", author="Okakura Kakuzō"),
+    dict(id="callwild", repo=SE + "jack-london_the-call-of-the-wild", title="The Call of the Wild", author="Jack London"),
+    dict(id="jekyll", repo=SE + "robert-louis-stevenson_the-strange-case-of-dr-jekyll-and-mr-hyde", title="Strange Case of Dr Jekyll and Mr Hyde", author="Robert Louis Stevenson"),
+    dict(id="dorian", repo=SE + "oscar-wilde_the-picture-of-dorian-gray", title="The Picture of Dorian Gray", author="Oscar Wilde"),
+    dict(id="frankenstein", repo=SE + "mary-shelley_frankenstein", title="Frankenstein", author="Mary Shelley", skip_files=r"^introduction"),
+    dict(id="montecristo", repo=SE + "alexandre-dumas_the-count-of-monte-cristo_chapman-and-hall", title="The Count of Monte Cristo", author="Alexandre Dumas", by=None),
+    dict(id="alps", repo=SE + "edward-whymper_scrambles-amongst-the-alps-in-the-years-1860-69", title="Scrambles Amongst the Alps", author="Edward Whymper", skip_files=r"^(appendix|preface-2)"),
+    dict(id="bartleby", repo=SE + "herman-melville_short-fiction", title="Bartleby, the Scrivener", author="Herman Melville", files=["bartleby"]),
+    dict(id="underground", repo=SE + "fyodor-dostoevsky_notes-from-underground_constance-garnett", title="Notes from Underground", author="Fyodor Dostoevsky", by="Constance Garnett"),
+    dict(id="crime", repo=SE + "fyodor-dostoevsky_crime-and-punishment_constance-garnett", title="Crime and Punishment", author="Fyodor Dostoevsky", by="Constance Garnett"),
+    dict(id="karamazov", repo=SE + "fyodor-dostoevsky_the-brothers-karamazov_constance-garnett", title="The Brothers Karamazov", author="Fyodor Dostoevsky", by="Constance Garnett"),
+    dict(id="metamorphosis", repo=GT + "Metamorphosis_5200", txt="5200.txt", enc="ascii", title="Metamorphosis", author="Franz Kafka", by="David Wyllie",
+         chapter=r"^(I|II|III)$", notice=WYLLIE.format(year=2002), pg=5200),
+    dict(id="trial", repo=GT + "The-Trial_7849", txt="7849-8.txt", enc="latin-1", title="The Trial", author="Franz Kafka", by="David Wyllie",
+         chapter=r"^Chapter (One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten)$", subtitle_line=True, notice=WYLLIE.format(year=2003), pg=7849),
+    dict(id="metamorphosis-de", repo=GT + "Die-Verwandlung_22367", txt="22367-8.txt", enc="latin-1", title="Die Verwandlung", author="Franz Kafka", lang="de",
+         chapter=r"^(I|II|III)\.$", pg=22367),
+]
+
+# ---------- small helpers ----------
+
+def local(tag):
+    return tag.split("}")[-1] if isinstance(tag, str) else ""
+
+
+def etypes(el):
+    return (el.get(EPUB_TYPE) or "").split()
+
+
+def classes(el):
+    return (el.get("class") or "").split()
+
+
+def words(text):
+    return len(re.findall(r"[\w’'-]+", re.sub(r"<[^>]+>", " ", text)))
+
+
+def block_words(b):
+    if isinstance(b, str):
+        return words(b)
+    if "v" in b:
+        return sum(words(x) for x in b["v"])
+    return words(b.get("h") or b.get("q") or "")
+
+
+def tidy(s):
+    """Whitespace from the pretty-printed source collapses to one space; <br/> (\x03) becomes a line break."""
+    s = s.replace("\u2060", "").replace("<", "‹").replace(">", "›")
+    s = re.sub(r"[ \t\r\n\u00a0]+", lambda m: "\u00a0" if m.group(0) == "\u00a0" else " ", s)
+    s = re.sub(r" ?\x03 ?", "\n", s)
+    s = s.replace("\x01", "<i>").replace("\x02", "</i>")
+    s = re.sub(r"<i>(\s*)</i>", r"\1", s)
+    s = s.replace("</i><i>", "")
+    s = re.sub(r"<i>(\s+)", r"\1<i>", s)
+    s = re.sub(r"(\s+)</i>", r"</i>\1", s)
+    return s.strip()
+
+
+def inline(el):
+    parts = []
+
+    def walk(node):
+        name = local(node.tag)
+        skip = (name == "a" and "noteref" in etypes(node)) or name in ("img", "figure")
+        if not skip:
+            if name == "br":
+                parts.append("\x03")
+            else:
+                it = name in ITALIC
+                if it:
+                    parts.append("\x01")
+                if node.text:
+                    parts.append(node.text)
+                for c in node:
+                    walk(c)
+                if it:
+                    parts.append("\x02")
+        if node.tail:
+            parts.append(node.tail)
+
+    if el.text:
+        parts.append(el.text)
+    for c in el:
+        walk(c)
+    return tidy("".join(parts))
+
+
+def heading_text(el):
+    t = re.sub(r"</?i>", "", inline(el))
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def verse_lines(p):
+    lines = []
+    for c in p:
+        name = local(c.tag)
+        if name == "br":
+            continue
+        if name == "span":
+            ind = next((int(x[1:]) for x in classes(c) if re.fullmatch(r"i\d", x)), 0)
+            t = inline(c)
+            if t:
+                lines.append("\u2002\u2002" * ind + t)
+    if not lines:
+        t = inline(p)
+        lines = [x for x in t.split("\n") if x.strip()]
+    return lines
+
+
+def title_of(sec):
+    """(title, subtitle) from a section's own heading, hgroup or header."""
+    for c in sec:
+        name = local(c.tag)
+        if name in H:
+            return heading_text(c), None
+        if name == "hgroup":
+            hs = [x for x in c if local(x.tag) in H or local(x.tag) == "p"]
+            if not hs:
+                return None, None
+            t = heading_text(hs[0])
+            s = heading_text(hs[1]) if len(hs) > 1 else None
+            return t, s
+        if name == "header":
+            inner = [x for x in c if local(x.tag) in H or local(x.tag) == "hgroup"]
+            if inner:
+                sub = ET.Element("section")
+                sub.extend(inner)
+                return title_of(sub)
+        if name in ("p", "blockquote", "section", "div"):
+            break
+    return None, None
+
+
+def is_title(el):
+    name = local(el.tag)
+    if name in H or name == "hgroup":
+        return True
+    return name == "header" and any(local(x.tag) in H or local(x.tag) == "hgroup" for x in el)
+
+
+def blocks_of(el, out, poem=False):
+    """The content blocks inside el (not its title), in order."""
+    for c in el:
+        one(c, out, poem)
+
+
+def one(c, out, poem=False):
+    """One element as content blocks."""
+    if True:
+        name = local(c.tag)
+        types = set(etypes(c))
+        if name == "section":
+            return  # the section walker handles these
+        if name == "p":
+            if poem or types & POEM or "verse" in classes(c):
+                ls = verse_lines(c)
+                if ls:
+                    out.append({"v": ls})
+            else:
+                t = inline(c)
+                if t:
+                    out.append(t)
+        elif name in H:
+            t = heading_text(c)
+            if t:
+                out.append({"h": t})
+        elif name == "hgroup":
+            t, s = title_of(wrap(c))
+            if t:
+                out.append({"h": f"{t}. {s}" if s else t})
+        elif name == "blockquote":
+            sub = []
+            blocks_of(c, sub, poem or bool(types & POEM))
+            for b in sub:
+                if isinstance(b, str):
+                    out.append({"q": b})
+                else:
+                    out.append(dict(b, q=b.get("q", 1)) if "v" in b else b)
+        elif name == "hr":
+            out.append({"br": 1})
+        elif name in ("div", "header", "footer", "article", "aside", "figure", "figcaption"):
+            if name in ("figure", "figcaption"):
+                return
+            blocks_of(c, out, poem or bool(types & POEM))
+        elif name in ("ol", "ul"):
+            n = 0
+            for li in c:
+                if local(li.tag) != "li":
+                    continue
+                n += 1
+                inner = []
+                blocks_of(li, inner, poem)
+                t = " ".join(x for x in inner if isinstance(x, str)) or inline(li)
+                if t:
+                    out.append(f"{n}. {t}" if name == "ol" else f"• {t}")
+        elif name == "table":
+            for tr in c.iter():
+                if local(tr.tag) != "tr":
+                    continue
+                tds = [td for td in tr if local(td.tag) in ("td", "th")]
+                cells = [inline(td) for td in tds]
+                if tds and "z3998:persona" in etypes(tds[0]) and len(cells) > 1:
+                    out.append(f"<b>{cells[0]}.</b> " + " ".join(x for x in cells[1:] if x))  # a dialogue: who speaks
+                elif any(cells):
+                    out.append("  ".join(x for x in cells if x))
+        elif name == "cite":
+            t = inline(c)
+            if t:
+                out.append({"q": f"— {t}"})
+        elif name in ("img",):
+            return
+        else:
+            t = inline(c)
+            if t:
+                out.append(t)
+
+
+def wrap(el):
+    s = ET.Element("section")
+    s.append(el)
+    return s
+
+# ---------- Standard Ebooks ----------
+
+def spine(repo_dir):
+    opf = open(os.path.join(repo_dir, "src/epub/content.opf"), encoding="utf-8").read()
+    items = dict(re.findall(r'<item[^>]*?href="text/([^"]+)"[^>]*?id="([^"]+)"', opf))
+    ids = re.findall(r'<itemref idref="([^"]+)"', opf)
+    # items maps href → id in some files and id → href in others; normalise to the file names in spine order.
+    by_id = {}
+    for m in re.finditer(r"<item\b[^>]*>", opf):
+        tag = m.group(0)
+        href = re.search(r'href="([^"]+)"', tag)
+        iid = re.search(r'\bid="([^"]+)"', tag)
+        if href and iid and href.group(1).startswith("text/"):
+            by_id[iid.group(1)] = href.group(1)[5:]
+    return [by_id[i] for i in ids if i in by_id]
+
+
+def se_book(b):
+    d = os.path.join(CACHE, b["repo"].split("/")[1])
+    files = spine(d)
+    want = b.get("files")
+    chapters, labels = [], {}
+
+    def chain_of(pid):
+        out = []
+        while pid and pid in labels:
+            lab, parent = labels[pid]
+            if lab:
+                out.insert(0, lab)
+            pid = parent
+        return out
+
+    def walk(sec, chain, top, parent_id=None):
+        sid = sec.get("id") or ""
+        if b.get("skip_sections") and re.search(b["skip_sections"], sid):
+            return
+        parent = sec.get("data-parent") if top else parent_id
+        if top and parent:
+            chain = chain_of(parent)
+        t, s = title_of(sec)
+        label = f"{t}. {s}" if t and s else t or s
+        labels[sid] = (label, parent)
+        content = []
+        subs = [c for c in sec if local(c.tag) == "section"]
+        # A titled piece whose parts are only numbered (Zarathustra's discourses, the 81 short chapters of the Tao Te
+        # Ching inside a part, Seneca's sections) stays one chapter, the numbers as headings inside it.
+        flat = (bool(subs) and all(re.fullmatch(r"[0-9IVXLCDM]+\.?", (title_of(x)[0] or "").strip()) and not title_of(x)[1] for x in subs)
+                and sum(words(" ".join(x.itertext())) for x in subs) / len(subs) < 1200)
+        for c in sec:
+            if is_title(c):
+                continue
+            if local(c.tag) == "section" and flat:
+                ht = (title_of(c)[0] or "").strip().rstrip(".")
+                if ht:
+                    content.append({"h": ht})
+                for x in c:
+                    if not is_title(x):
+                        one(x, content)
+                continue
+            if local(c.tag) == "section":
+                if content:
+                    chapters.append({"t": t, "s": s, "c": chain, "b": content, "id": sid})
+                    content = []
+                walk(c, chain + ([label] if label else []), False, sid)
+            else:
+                one(c, content)
+        if content:
+            chapters.append({"t": t, "s": s, "c": chain, "b": content, "id": sid})
+
+    for f in files:
+        stem = f[:-6]
+        if stem in SKIP_FILES:
+            continue
+        if want and stem not in want:
+            continue
+        if b.get("skip_files") and re.search(b["skip_files"], stem):
+            continue
+        root = ET.parse(os.path.join(d, "src/epub/text", f)).getroot()
+        body = next(x for x in root if local(x.tag) == "body")
+        for sec in body:
+            if local(sec.tag) in ("section", "article"):
+                walk(sec, [], True)
+    url = "https://standardebooks.org/ebooks/" + b["repo"].split("/")[1].replace("_", "/")
+    col = open(os.path.join(d, "src/epub/text/colophon.xhtml"), encoding="utf-8").read()
+    col = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", col))
+    m = re.search(r"The cover page is adapted from (.*?)\. The cover", col)
+    cover = f"Cover: {m.group(1)}." if m else None
+    img = os.path.join(d, "images/cover.jpg")
+    return chapters, {"src": "Standard Ebooks", "url": url, "cover": cover}, img if os.path.exists(img) else None
+
+# ---------- Project Gutenberg plain text ----------
+
+def smart_quotes(s):
+    s = re.sub(r'(^|[\s(\[{—–-])"', r"\1“", s)
+    s = s.replace('"', "”")
+    s = re.sub(r"(\w)'(\w)", r"\1’\2", s)
+    s = re.sub(r"(^|[\s(\[{—–-])'", r"\1‘", s)
+    return s.replace("'", "’")
+
+
+def pg_book(b):
+    d = os.path.join(CACHE, b["repo"].split("/")[1])
+    raw = open(os.path.join(d, b["txt"]), encoding=b["enc"], errors="replace").read().replace("\r\n", "\n")
+    body = raw.split("*** START OF", 1)[1].split("\n", 1)[1].split("*** END OF", 1)[0]
+    body = re.split(r"\nEnd of (the )?Project Gutenberg", body)[0]
+    lines = body.split("\n")
+    rx = re.compile(b["chapter"])
+    chapters, cur, para = [], None, []
+
+    def flush():
+        if cur is not None and para:
+            t = " ".join(x.strip() for x in para)
+            t = re.sub(r"\s{2,}", " ", t).strip()
+            if b.get("lang") == "de":
+                t = t.replace(" -- ", " – ").replace("--", "–")
+            else:
+                t = smart_quotes(t.replace(" - ", " – "))
+            t = re.sub(r"_([^_]+)_", r"<i>\1</i>", t)
+            cur["b"].append(t)
+        para.clear()
+
+    i = 0
+    while i < len(lines):
+        ln = lines[i]
+        if rx.match(ln.strip()):
+            flush()
+            cur = {"t": ln.strip().rstrip("."), "s": None, "c": [], "b": []}
+            if b.get("subtitle_line") and i + 1 < len(lines) and lines[i + 1].strip():
+                cur["s"] = lines[i + 1].strip().replace(" - ", " · ")
+                i += 1
+            chapters.append(cur)
+        elif not ln.strip():
+            flush()
+        elif cur is not None:
+            para.append(ln)
+        i += 1
+    flush()
+    meta = {"src": "Project Gutenberg", "url": f"https://www.gutenberg.org/ebooks/{b['pg']}", "cover": None}
+    return chapters, meta, None
+
+# ---------- shaping ----------
+
+def shape(chs):
+    # A short untitled page (an epigraph, a dedication) goes at the start of the next chapter, as a quote.
+    out, carry = [], []
+    for c in chs:
+        w = sum(block_words(x) for x in c["b"])
+        if not c.get("t") and not c.get("s") and w < 160:
+            carry += [{"q": x} if isinstance(x, str) else x for x in c["b"]]
+            continue
+        if carry:
+            c["b"] = carry + c["b"]
+            carry = []
+        out.append(c)
+    if carry and out:
+        out[-1]["b"] += carry
+    # Many tiny chapters (the Tao Te Ching's 81, the Enchiridion's 53) become pages of ~2,500 words, each piece
+    # keeping its number as a heading.
+    if len(out) > 12 and sum(sum(block_words(x) for x in c["b"]) for c in out) / len(out) < 600:
+        grouped, cur, cw = [], None, 0
+        for c in out:
+            w = sum(block_words(x) for x in c["b"])
+            if cur is None or cw + w > 2600 or cur["c"] != c["c"]:
+                cur = {"t": c["t"], "last": c["t"], "s": None, "c": c["c"], "b": []}
+                grouped.append(cur)
+                cw = 0
+            cur["b"].append({"h": f"{c['t']}. {c['s']}" if c.get("s") else c["t"] or ""})
+            cur["b"] += c["b"]
+            cur["last"] = c["t"]
+            cw += w
+        for g in grouped:
+            if g["last"] != g["t"]:
+                g["t"] = f"{g['t']}–{g['last']}"
+            g.pop("last")
+        out = grouped
+    # Very long chapters are split at paragraphs into parts of ~5,000 words (one chapter is rendered at a time).
+    res = []
+    for c in out:
+        ws = [block_words(x) for x in c["b"]]
+        total = sum(ws)
+        if total <= 8000:
+            res.append(c)
+            continue
+        n = -(-total // 5000)
+        size = total / n
+        part, pw, k = [], 0, 1
+        pieces = []
+        for x, w in zip(c["b"], ws):
+            part.append(x)
+            pw += w
+            if pw >= size * k and len(pieces) < n - 1 and isinstance(x, str):
+                pieces.append(part)
+                part, k = [], k + 1
+        pieces.append(part)
+        for j, p in enumerate(pieces):
+            res.append({**c, "b": p, "n": f"{j + 1}/{len(pieces)}"})
+    for c in res:
+        c["w"] = sum(block_words(x) for x in c["b"])
+    return res
+
+
+def build(b):
+    chs, meta, img = (pg_book if b["repo"].startswith(GT) else se_book)(b)
+    chs = shape(chs)
+    if b.get("notice") and chs:
+        # The licence goes with the text, where you start reading (the Project Gutenberg License asks for that).
+        chs[0]["b"].insert(0, {"q": b["notice"]})
+        chs[0]["b"].insert(1, {"br": 1})
+        chs[0]["w"] = sum(block_words(x) for x in chs[0]["b"])
+    data = {"v": 1, "id": b["id"], "title": b["title"], "author": b["author"], "by": b.get("by"), "lang": b.get("lang", "en"), **meta}
+    if b.get("notice"):
+        data["notice"] = b["notice"]
+    data["words"] = sum(c["w"] for c in chs)
+    data["ch"] = []
+    for c in chs:
+        e = {"t": c.get("t") or "", "w": c["w"], "b": c["b"]}
+        if c.get("s"):
+            e["s"] = c["s"]
+        if c.get("c"):
+            e["c"] = c["c"]
+        if c.get("n"):
+            e["n"] = c["n"]
+        data["ch"].append(e)
+    # The book in parts of ~60,000 words (<id>-<k>.json, the chapters' blocks); <id>.json is the index (titles,
+    # words, which part). Opening a big book loads only the part you're in.
+    os.makedirs(OUT, exist_ok=True)
+    for old in os.listdir(OUT):
+        if re.fullmatch(re.escape(b["id"]) + r"-\d+\.json", old):
+            os.remove(os.path.join(OUT, old))
+    parts, cur, cw = [], [], 0
+    for e in data["ch"]:
+        if cur and cw + e["w"] > CHUNK_WORDS:
+            parts.append(cur)
+            cur, cw = [], 0
+        e["k"] = len(parts)
+        cur.append(e.pop("b"))
+        cw += e["w"]
+    parts.append(cur)
+    data["parts"] = len(parts)
+    for k, blocks in enumerate(parts):
+        with open(os.path.join(OUT, f"{b['id']}-{k}.json"), "w", encoding="utf-8") as f:
+            json.dump(blocks, f, ensure_ascii=False, separators=(",", ":"))
+    with open(os.path.join(OUT, f"{b['id']}.json"), "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+    if img:
+        im = Image.open(img).convert("RGB")
+        im.thumbnail((360, 540), Image.LANCZOS)
+        im.save(os.path.join(OUT, f"{b['id']}.jpg"), quality=80, optimize=True, progressive=True)
+    return data
+
+
+def fetch(b):
+    d = os.path.join(CACHE, b["repo"].split("/")[1])
+    if not os.path.isdir(d):
+        os.makedirs(CACHE, exist_ok=True)
+        subprocess.run(["git", "clone", "-q", "--depth", "1", f"https://github.com/{b['repo']}", d], check=True)
+
+
+def write_index():
+    """src/game/bookTexts.js: what the app knows about each text without downloading it."""
+    rows = []
+    for b in BOOKS:
+        f = os.path.join(OUT, f"{b['id']}.json")
+        if not os.path.exists(f):
+            continue
+        d = json.load(open(f, encoding="utf-8"))
+        rev = hashlib.sha1(open(f, "rb").read()).hexdigest()[:8]
+        e = {"rev": rev, "words": d["words"], "ch": len(d["ch"]), "parts": d["parts"], "lang": d["lang"], "src": d["src"], "url": d["url"]}
+        if d.get("by"):
+            e["by"] = d["by"]
+        if os.path.exists(os.path.join(OUT, f"{b['id']}.jpg")):
+            e["cover"] = True
+        if d.get("cover"):
+            e["credit"] = d["cover"]
+        if d.get("notice"):
+            e["notice"] = True
+        rows.append(f"  {json.dumps(b['id'])}: {json.dumps(e, ensure_ascii=False)},")
+    head = ("// Generated by scripts/books/build.py: the books you can read in the app (files in public/books, served by the\n"
+            "// website). rev (changes when the files change, so the phone fetches them again), words, ch (chapters), parts\n"
+            "// (files of ~60,000 words), lang, by (translator), src/url (the edition),\n"
+            "// cover (public/books/<id>.jpg), credit (the cover painting), notice (a licence notice is part of the text).\n")
+    with open(os.path.join(ROOT, "src/game/bookTexts.js"), "w", encoding="utf-8") as f:
+        f.write(head + "export const BOOK_TEXTS = {\n" + "\n".join(rows) + "\n};\n")
+
+
+if __name__ == "__main__":
+    only = set(sys.argv[1:])
+    for b in BOOKS:
+        if only and b["id"] not in only:
+            continue
+        fetch(b)
+        d = build(b)
+        size = sum(os.path.getsize(os.path.join(OUT, f"{b['id']}-{k}.json")) for k in range(d["parts"]))
+        print(f"{b['id']:<17} {d['words']:>7} words  {len(d['ch']):>3} chapters  {d['parts']} parts  {size // 1024:>5} KB")
+    write_index()

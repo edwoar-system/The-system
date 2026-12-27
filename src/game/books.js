@@ -1,0 +1,215 @@
+// The reader (Learn → Books and poems → a book → Read it here): pure rules. Which books have their whole text in the
+// app (game/bookTexts.js, generated with the files), where the files are, reading speed, progress and time left, and
+// the reader's settings. lib/books.js loads and saves; components/Reader.js draws.
+//
+// What reads well, and why the reader looks the way it does (Dec 27, Edward: "research what reads well, like an
+// e-reader"):
+// - Pages, not one long scroll: readers who page build a better picture of the whole text and go back more
+//   strategically (Haverkamp et al. 2023), and scrolling hurts people with a smaller working memory (Sanchez & Wiley
+//   2009). Scrolling stays an option.
+// - Lines of about 45–75 characters are the comfortable range (Dyson; Bringhurst's 66): a phone in portrait gives the
+//   short end of it; on a wide screen the column stops at ~34 em.
+// - Line height 1.5 by default (WCAG 1.4.12's spacing), 1.35–1.7 to choose; left-aligned (no hyphenation here, so
+//   justified text would leave holes), first lines indented, no gaps between paragraphs, like a printed book.
+// - Literata, the typeface made for Google Play Books (OFL), loaded only when the reader opens.
+// - Light pages read faster and more accurately in daylight (the "positive polarity advantage", Piepenbrock et al.
+//   2013), dark ones are kinder at night: auto = sepia by day, night after 20:00.
+// - Time left learns your own speed; it starts from 260 words a minute for fiction, 238 for non-fiction (Brysbaert
+//   2019, 190 studies).
+import { BOOK_TEXTS } from "./bookTexts";
+
+export const SITE = "https://edwoar-system.github.io/The-system";
+export const WPM = { fiction: 260, nonfiction: 238 };
+const NONFICTION = new Set(["meditations", "enchiridion", "shortness", "taoteching", "socrates", "zarathustra", "walden", "selfreliance", "confession", "bookoftea", "alps"]);
+
+export const hasText = (id) => !!BOOK_TEXTS[id];
+export const textOf = (id) => (BOOK_TEXTS[id] ? { id, ...BOOK_TEXTS[id] } : null);
+export const kindOf = (id) => (NONFICTION.has(id) ? "nonfiction" : "fiction");
+// Other editions of a book (the German original of Die Verwandlung): id → [{ id, lang }].
+export const EDITIONS = { metamorphosis: [{ id: "metamorphosis-de", lang: "de" }] };
+
+// Where the files are: the website's own folder on the web (so the test site reads its own copies), the live site
+// in the app.
+export function bookUrl(file, base = null) {
+  return `${base ?? SITE}/books/${file}`;
+}
+
+// ---- speed ----
+export function startWpm(id) {
+  return WPM[kindOf(id)];
+}
+// One page read: words on it and the seconds it took. Pages read much faster than 2.5× or slower than a third of
+// your speed (skipping, or put down) don't count. The speed moves a tenth of the way each page.
+export function learnWpm(wpm, words, seconds) {
+  const cur = Number(wpm) || 250;
+  if (!(words > 20) || !(seconds > 3)) return cur;
+  const now = (words / seconds) * 60;
+  if (now > cur * 2.5 || now < cur / 3) return cur;
+  return Math.round(Math.max(80, Math.min(900, cur + (now - cur) * 0.1)));
+}
+export const minutesFor = (words, wpm) => Math.max(0, Math.round((Number(words) || 0) / (Number(wpm) || 250)));
+// "3 h 20 min", "12 min", "under a minute"
+export function timeText(min, t) {
+  if (min < 1) return t.lessMin;
+  if (min < 60) return t.min.replace("{n}", String(min));
+  const h = Math.floor(min / 60);
+  const m = Math.round((min - h * 60) / 5) * 5;
+  return (m ? t.hMin.replace("{m}", String(m)) : t.h).replace("{h}", String(h));
+}
+
+// ---- progress ----
+// Words before chapter i, from the index.
+export function wordsBefore(index, i) {
+  let w = 0;
+  for (let k = 0; k < Math.min(i, index?.ch?.length ?? 0); k++) w += index.ch[k].w || 0;
+  return w;
+}
+// How far through the book (0–1) at chapter i, `frac` of the way through it.
+export function bookPct(index, i, frac) {
+  const total = index?.words || 1;
+  const w = wordsBefore(index, i) + (index?.ch?.[i]?.w || 0) * Math.max(0, Math.min(1, frac));
+  return Math.max(0, Math.min(1, w / total));
+}
+export function wordsLeft(index, i, frac) {
+  return Math.max(0, (index?.words || 0) - bookPct(index, i, frac) * (index?.words || 0));
+}
+// A chapter's name for lists: "I. Into the Primitive", "Economy · part 2 of 6".
+export function chapterName(ch, t) {
+  if (!ch) return "";
+  const base = ch.s ? (ch.t ? `${ch.t}. ${ch.s}` : ch.s) : ch.t || t.untitled;
+  if (!ch.n) return base;
+  const [a, b] = String(ch.n).split("/");
+  return `${base} · ${t.partOf.replace("{a}", a).replace("{b}", b)}`;
+}
+// The part (Part I, Book II…) above a chapter, when it changes: for the contents list.
+export function groupLabel(ch) {
+  return ch?.c?.length ? ch.c.join(" › ") : null;
+}
+
+// ---- the text ----
+// A paragraph string → runs: [{ t, i, b }] (only <i> and <b> exist in the files).
+export function runs(s) {
+  const out = [];
+  let i = false;
+  let b = false;
+  for (const part of String(s ?? "").split(/(<\/?[ib]>)/)) {
+    if (part === "<i>") i = true;
+    else if (part === "</i>") i = false;
+    else if (part === "<b>") b = true;
+    else if (part === "</b>") b = false;
+    else if (part) out.push({ t: part, i, b });
+  }
+  return out;
+}
+export const plain = (s) => String(s ?? "").replace(/<\/?[ib]>/g, "");
+// Words in a block (for words per page).
+export function blockWords(b) {
+  if (typeof b === "string") return plain(b).split(/\s+/).filter(Boolean).length;
+  if (b?.v) return b.v.join(" ").split(/\s+/).filter(Boolean).length;
+  return plain(b?.h ?? b?.q ?? "").split(/\s+/).filter(Boolean).length;
+}
+
+// ---- settings ----
+export const SIZES = [15, 17, 19, 21, 23, 26];
+export const SPACINGS = [1.35, 1.5, 1.7];
+export const THEMES = ["auto", "night", "sepia", "paper"];
+export const DEFAULTS = { size: 19, lh: 1.5, theme: "auto", font: "serif", mode: "page" };
+export function cleanSettings(s) {
+  const x = { ...DEFAULTS, ...(s ?? {}) };
+  return {
+    size: SIZES.includes(x.size) ? x.size : DEFAULTS.size,
+    lh: SPACINGS.includes(x.lh) ? x.lh : DEFAULTS.lh,
+    theme: THEMES.includes(x.theme) ? x.theme : DEFAULTS.theme,
+    font: x.font === "sans" ? "sans" : "serif",
+    mode: x.mode === "scroll" ? "scroll" : "page",
+  };
+}
+// Colours: night is dark grey with warm off-white (not pure white on black, which glows), sepia and paper are light.
+export const PALETTES = {
+  night: { bg: "#111214", text: "#D9D3C7", muted: "#8C877E", line: "rgba(217,211,199,0.14)", accent: "#D2B077", bar: "#1A1B1E", dark: true },
+  sepia: { bg: "#F4EBD8", text: "#3B2E22", muted: "#86735E", line: "rgba(59,46,34,0.14)", accent: "#9A5B2A", bar: "#EADFC8", dark: false },
+  paper: { bg: "#FBF9F4", text: "#1D1B19", muted: "#77716A", line: "rgba(29,27,25,0.12)", accent: "#8A4F1E", bar: "#F0EDE6", dark: false },
+};
+export function paletteFor(theme, hour) {
+  if (theme === "auto") return PALETTES[hour >= 7 && hour < 20 ? "sepia" : "night"];
+  return PALETTES[theme] ?? PALETTES.night;
+}
+
+// ---- active reading time ----
+// Time counts between turns, at most 3 minutes per page (a page takes one or two), so a reader left open doesn't
+// count. Sessions under 2 minutes aren't logged.
+export const MAX_PAGE_SEC = 180;
+export const MIN_LOG_MIN = 2;
+export function addActive(active, lastAt, now) {
+  if (!lastAt) return active;
+  return active + Math.min(MAX_PAGE_SEC, Math.max(0, (now - lastAt) / 1000));
+}
+
+// ---- listening (LibriVox recordings on archive.org) ----
+// A search per book: the title and the author's name in LibriVox's own collection. The most downloaded match wins.
+export const AUDIO = {
+  meditations: { title: "meditations", creator: "aurelius" },
+  enchiridion: { title: "enchiridion", creator: "epictetus" },
+  shortness: { title: "shortness of life", creator: "seneca" },
+  taoteching: { title: "tao te ching", creator: "lao" },
+  socrates: { title: "apology", creator: "plato" },
+  zarathustra: { title: "zarathustra", creator: "nietzsche" },
+  walden: { title: "walden", creator: "thoreau" },
+  selfreliance: { title: "self-reliance", creator: "emerson" },
+  confession: { title: "confession", creator: "tolstoy" },
+  ivan: { title: "ivan ilyich", creator: "tolstoy" },
+  bookoftea: { title: "book of tea", creator: "okakura" },
+  callwild: { title: "call of the wild", creator: "london" },
+  jekyll: { title: "jekyll", creator: "stevenson" },
+  dorian: { title: "dorian gray", creator: "wilde" },
+  frankenstein: { title: "frankenstein", creator: "shelley" },
+  montecristo: { title: "monte cristo", creator: "dumas" },
+  alps: { title: "scrambles amongst the alps", creator: "whymper" },
+  bartleby: { title: "bartleby", creator: "melville" },
+  underground: { title: "notes from underground", creator: "dostoyevsky" },
+  crime: { title: "crime and punishment", creator: "dostoyevsky" },
+  karamazov: { title: "brothers karamazov", creator: "dostoyevsky" },
+  metamorphosis: { title: "metamorphosis", creator: "kafka" },
+  trial: { title: "trial", creator: "kafka" },
+  whitenights: { title: "white nights", creator: "dostoyevsky" },
+};
+const q = (s) => String(s).replace(/[^a-z0-9 -]/gi, " ").trim().split(/\s+/).join(" AND ");
+export function audioSearchUrl(id) {
+  const a = AUDIO[id];
+  if (!a) return null;
+  const query = `collection:(librivoxaudio) AND title:(${q(a.title)}) AND creator:(${q(a.creator)})`;
+  return `https://archive.org/advancedsearch.php?q=${encodeURIComponent(query)}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=downloads&sort[]=downloads+desc&rows=8&output=json`;
+}
+// From archive.org's metadata of a LibriVox item: its chapters, in order (the 64 kbit/s MP3s).
+export function audioTracks(meta) {
+  const files = Array.isArray(meta?.files) ? meta.files : [];
+  const id = meta?.metadata?.identifier;
+  const mp3 = files.filter((f) => /\.mp3$/i.test(f?.name ?? "") && (/64kb/i.test(f.name) || /64Kbps/i.test(f.format ?? "")));
+  const list = (mp3.length ? mp3 : files.filter((f) => /\.mp3$/i.test(f?.name ?? "") && !/_?(spoken|sample)/i.test(f.name)));
+  return list
+    .map((f) => ({ file: f.name, title: String(f.title ?? f.name).replace(/_64kb|\.mp3$/gi, "").trim(), track: Number(String(f.track ?? "").split("/")[0]) || null, secs: lengthSecs(f.length) }))
+    .sort((a, b) => (a.track && b.track ? a.track - b.track : a.file.localeCompare(b.file, "en", { numeric: true })))
+    .map((x) => ({ ...x, url: id ? `https://archive.org/download/${id}/${encodeURIComponent(x.file)}` : null }));
+}
+// "1043.17" or "17:23" or "1:02:03" → seconds.
+export function lengthSecs(v) {
+  if (v == null) return null;
+  const s = String(v);
+  if (/^\d+(\.\d+)?$/.test(s)) return Math.round(Number(s));
+  const p = s.split(":").map(Number);
+  if (p.some((x) => !Number.isFinite(x))) return null;
+  return p.reduce((acc, x) => acc * 60 + x, 0);
+}
+// The best LibriVox item from a search answer: most downloads, a title that has the book's words.
+export function pickAudio(id, answer) {
+  const docs = answer?.response?.docs ?? [];
+  const a = AUDIO[id];
+  if (!a) return null;
+  const words = a.title.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
+  const ok = docs.filter((d) => {
+    const t = String(Array.isArray(d.title) ? d.title[0] : d.title ?? "").toLowerCase();
+    return words.every((w) => t.includes(w));
+  });
+  const best = (ok.length ? ok : docs).slice().sort((x, y) => (y.downloads ?? 0) - (x.downloads ?? 0))[0];
+  return best?.identifier ?? null;
+}

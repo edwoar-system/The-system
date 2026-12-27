@@ -5,6 +5,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { bookProgress, currentBook, PAGES_PER_SESSION, readLength, readPicks } from "../game/reading";
 import { SCHOOL_NAMES } from "../game/quotes";
 import { finishBook, setPage, startBook } from "../lib/reading";
+import { hasText, kindOf, minutesFor, startWpm, textOf, timeText } from "../game/books";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Label, SysButton } from "./sys";
 import { useTheme } from "../theme";
@@ -13,7 +14,7 @@ import { t } from "../i18n";
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 export const lengthText = (len) => (len.weeks ? fill(t.reading.weeks, { n: len.weeks }) : fill(t.reading.days, { n: len.days }));
 
-export default function ReadingBox({ user, player, onOpenBook, picks = 3 }) {
+export default function ReadingBox({ user, player, onOpenBook, onRead = null, picks = 3 }) {
   const { color, font } = useTheme();
   const book = currentBook(player);
   const [page, setPageText] = useState("");
@@ -31,18 +32,29 @@ export default function ReadingBox({ user, player, onOpenBook, picks = 3 }) {
 
   if (book) {
     const pr = bookProgress(book);
+    // A book you can read in the app: how far you are and the time left at your speed, and one button back in.
+    const text = book.bookId ? textOf(book.bookId) : null;
+    const read = text ? () => (onRead ? onRead(book.bookId) : onOpenBook?.(book.bookId)) : null;
+    const pct = book.pct ?? 0;
+    const wpm = player?.readWpm?.[kindOf(book.bookId)] ?? startWpm(book.bookId);
     return (
       <View style={{ gap: 8, padding: 12, borderLeftWidth: 2, borderLeftColor: color.gold, backgroundColor: "rgba(255,224,138,0.05)" }}>
         <Label tone={color.gold}>{t.reading.yourBook}</Label>
         <Text style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 23, color: "#FFFFFF" }}>{book.title}</Text>
         {book.author ? <Text style={small}>{book.author}</Text> : null}
-        {pr ? (
+        {text ? (
+          <View style={{ gap: 8 }}>
+            <View style={{ height: 3, backgroundColor: "rgba(255,224,138,0.15)" }}><View style={{ height: 3, width: `${Math.round(pct * 100)}%`, backgroundColor: color.gold }} /></View>
+            <Text style={small}>{`${fill(t.library.pctRead, { pct: Math.round(pct * 100) })}  ·  ${fill(t.reading.left, { len: timeText(minutesFor(text.words * (1 - pct), wpm), t.reader.time) })}`}</Text>
+            {read ? <SysButton label={pct > 0 ? fill(t.library.continueAt, { pct: Math.round(pct * 100) }) : t.library.readHere} onPress={read} /> : null}
+          </View>
+        ) : pr ? (
           <View style={{ gap: 5 }}>
             <View style={{ height: 3, backgroundColor: "rgba(255,224,138,0.15)" }}><View style={{ height: 3, width: `${pr.ratio * 100}%`, backgroundColor: color.gold }} /></View>
             <Text style={small}>{`${fill(t.reading.pageOf, { page: book.page, pages: book.pages })}  ·  ${fill(t.reading.left, { len: lengthText(pr) })}`}</Text>
           </View>
         ) : book.page ? <Text style={small}>{fill(t.reading.pageOnly, { page: book.page })}</Text> : null}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        {text ? null : (<View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <TextInput value={page} onChangeText={(x) => setPageText(x.replace(/[^0-9]/g, "").slice(0, 4))} placeholder={t.reading.pageNow} placeholderTextColor={color.muted}
             keyboardType="number-pad" returnKeyType="done" accessibilityLabel={t.reading.pageNow} style={[input, { width: 110 }]}
             onSubmitEditing={() => page && run(() => setPage(user.uid, player, page)).then(() => setPageText(""))} />
@@ -54,7 +66,7 @@ export default function ReadingBox({ user, player, onOpenBook, picks = 3 }) {
             style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: "center" }}>
             <Text style={link}>{fill(t.reading.plusSession, { n: PAGES_PER_SESSION })}</Text>
           </Pressable>
-        </View>
+        </View>)}
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 18 }}>
           <Pressable accessibilityRole="button" disabled={busy} onPress={() => run(() => finishBook(user.uid, player, true), fill(t.reading.doneMsg, { title: book.title }))} style={{ minHeight: 40, justifyContent: "center" }}>
             <Text style={link}>{t.reading.finished}</Text>
@@ -88,6 +100,11 @@ export default function ReadingBox({ user, player, onOpenBook, picks = 3 }) {
             <Pressable accessibilityRole="button" disabled={busy} onPress={() => run(() => startBook(user.uid, { bookId: b.id }), fill(t.reading.started, { title: b.title }))} style={{ minHeight: 40, justifyContent: "center" }}>
               <Text style={link}>{t.reading.readThis}</Text>
             </Pressable>
+            {hasText(b.id) && (onRead || onOpenBook) ? (
+              <Pressable accessibilityRole="button" onPress={() => (onRead ? onRead(b.id) : onOpenBook(b.id))} style={{ minHeight: 40, justifyContent: "center" }}>
+                <Text style={link}>{`${t.library.inApp} ›`}</Text>
+              </Pressable>
+            ) : null}
             {onOpenBook ? (
               <Pressable accessibilityRole="button" onPress={() => onOpenBook(b.id)} style={{ minHeight: 40, justifyContent: "center" }}>
                 <Text style={{ ...link, color: color.muted }}>{t.reading.whatIsIt}</Text>

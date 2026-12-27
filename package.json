@@ -5,6 +5,7 @@
   "dependencies": {
     "@bacons/apple-targets": "^5.0.0",
     "@expo-google-fonts/instrument-sans": "^0.4.2",
+    "@expo-google-fonts/literata": "^0.4.3",
     "@expo-google-fonts/oxanium": "^0.4.2",
     "@expo-google-fonts/rajdhani": "^0.4.1",
     "@expo-google-fonts/unbounded": "^0.4.1",

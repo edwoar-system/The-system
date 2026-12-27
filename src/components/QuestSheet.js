@@ -36,6 +36,7 @@ import KeyboardFit from "./KeyboardFit";
 import QuestsToggle from "./QuestsToggle";
 import ReadingBox from "./ReadingBox";
 import Library from "./Library";
+import Reader from "./Reader";
 import PoemWriter from "./PoemWriter";
 import { clearLiveTimer, setLiveTimer } from "../lib/liveActivity";
 import { isReading } from "../game/pace";
@@ -162,6 +163,7 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
   const [varShift, setVarShift] = useState(0);
   const [guideOpen, setGuideOpen] = useState(false);
   const [libBook, setLibBook] = useState(null); // a library book opened from "what to read"
+  const [readBook, setReadBook] = useState(null); // a book open in the reader (game/books.js)
   const [poemOpen, setPoemOpen] = useState(false); // the poem writer, for a poetry quest
   const poemSaved = useRef(false);
 
@@ -308,8 +310,9 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
             ) : null}
             {guideOpen ? <Guide user={user} player={player} skill={q.skill} onClose={() => setGuideOpen(false)} /> : null}
             {/* Reading: your book and how far you are, or three picks with why and how long (game/reading.js). */}
-            {!done && isReading(q) && user && player ? <ReadingBox user={user} player={player} onOpenBook={setLibBook} /> : null}
+            {!done && isReading(q) && user && player ? <ReadingBox user={user} player={player} onOpenBook={setLibBook} onRead={setReadBook} /> : null}
             {libBook ? <Library user={user} player={player} startBook={libBook} onClose={() => setLibBook(null)} /> : null}
+            {readBook ? <Reader user={user} player={player} bookId={readBook} onClose={() => setReadBook(null)} /> : null}
             {/* A poem: write it right here; saving it finishes this quest (components/PoemWriter.js). */}
             {!done && q.skill === "poetry" && user && player ? (
               <View style={{ gap: 4 }}>
