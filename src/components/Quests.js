@@ -31,7 +31,7 @@ import { usualHour } from "../game/rhythm";
 import Nudges from "./Nudges";
 import { SpreadCard, SpreadSheet } from "./Spread";
 import DidIt from "./DidIt";
-import Weather, { WeatherIcon } from "./Weather";
+import Weather, { WeatherChip } from "./Weather";
 import Evening from "./Evening";
 import DayReview from "./DayReview";
 import { TaperCard } from "./Taper";
@@ -562,7 +562,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: 96, maxWidth: 520, width: "100%", alignSelf: "center" }}>
         <Glow height={440} at={0.26} />
 
-        <Hud user={user} player={player} />
+        <Hud user={user} player={player} extra={sh("weather") ? <WeatherChip weather={weather} onPress={() => setWeatherOpen(true)} /> : null} />
 
         {/* Last night's "one thing for tomorrow". */}
         {tomorrowNote(player, nowD) ? (
@@ -769,16 +769,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         <View style={{ marginHorizontal: 14, marginTop: 10, gap: 8 }}><PhiloMorning user={user} player={player} /><ThoughtCard user={user} player={player} /><MorningCourse user={user} player={player} />{sh("week") ? <ActivityWeek user={user} player={player} /> : null}</View>
         {/* Where you are, the weather and the best-version question: useful, not urgent, so lower down. */}
         <View style={{ marginTop: 12 }} />
-        {sh("weather") ? (
-          <>
-            <SituationLine user={user} player={player} situation={sit} weather={weather} />
-            <Pressable accessibilityRole="button" accessibilityLabel={t.weatherPage.open} onPress={() => setWeatherOpen(true)} hitSlop={6}
-              style={{ alignSelf: "center", minHeight: 36, flexDirection: "row", alignItems: "center", gap: 6 }}>
-              {weather ? <WeatherIcon code={weather.code} size={18} /> : null}
-              <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.accent }}>{weather ? fill(t.weatherPage.chip, { temp: Math.round(weather.temp) }) : t.weatherPage.open}</Text>
-            </Pressable>
-          </>
-        ) : null}
+        {/* The weather itself sits at the top now (WeatherChip in the HUD); this line says where you are. */}
+        {sh("weather") ? <SituationLine user={user} player={player} situation={sit} weather={weather} /> : null}
         {!needsFirst(player) && sh("bestself") ? <BestSelf user={user} player={player} onLog={() => setDidOpen(true)} style={{ marginTop: 8, marginHorizontal: 18 }} /> : null}
         <View style={{ marginTop: 18, marginHorizontal: 14, gap: 12 }}>
           {/* Program sessions: extra side quests from the programs you follow (they don't count for the streak). */}

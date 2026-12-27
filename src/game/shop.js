@@ -92,13 +92,13 @@ export const SKINS = {
     color: { purple: "#FFE1A8", bg: "#090507", surface: "#170A10", panelTop: "#241019", panelBottom: "#0D0508", btnTop: "#341722", btnBottom: "#100508", frame: "#F8E1E7", accent: "#F0AFC1", silver: "#F0AFC1", blue: "#D48BA2", glow: "#2C0C1C", line: "rgba(240,175,193,0.17)", hi: "#FFF3F6", muted: "#BF9DAA", text: "#F5E9ED", spark: "#F6CCD6" },
   },
   snow: {
-    name: "First Snow", rarity: "rare", button: { label: "#FFFFFF", edge: "#BFE3FF", glow: "#5E8FC0" }, shape: "chamfer", backdrop: "snow",
-    blurb: "A clear night in the mountains, snow drifting down past the peaks.",
+    name: "First Snow", rarity: "rare", button: { label: "#FFFFFF", edge: "#BFE3FF", glow: "#5E8FC0" }, shape: "chamfer", backdrop: "snow", glow: false,
+    blurb: "The first snow of the winter, at night under a street lamp: flakes near and far catch its warm light as they fall, and now and then a gust blows through.",
     color: { purple: "#FFFFFF", bg: "#02060B", surface: "#0A141F", panelTop: "#0F1D2C", panelBottom: "#060C14", btnTop: "#18293C", btnBottom: "#08101A", frame: "#F2F8FF", accent: "#BFE3FF", silver: "#BFE3FF", blue: "#8DB8E0", glow: "#16314F", line: "rgba(191,227,255,0.16)", hi: "#FFFFFF", muted: "#93A6BC", text: "#EAF2FA", spark: "#FFFFFF" },
   },
   storm: {
-    name: "Storm", rarity: "rare", button: { label: "#F3F7FF", edge: "#A6BDF2", glow: "#3F63C8" }, shape: "notch", backdrop: "storm",
-    blurb: "Rain slanting through the dark, and every few seconds a bolt of lightning lights the sky.",
+    name: "Storm", rarity: "rare", button: { label: "#F3F7FF", edge: "#A6BDF2", glow: "#3F63C8" }, shape: "notch", backdrop: "storm", glow: false,
+    blurb: "A thunderstorm at night: heavy clouds you only see when lightning lights them from inside, rain bending in the gusts, and now and then a real strike.",
     color: { purple: "#FFE58A", bg: "#03050A", surface: "#0B1018", panelTop: "#121A26", panelBottom: "#070A10", btnTop: "#1B2636", btnBottom: "#090D14", frame: "#E2ECFF", accent: "#A6BDF2", silver: "#A6BDF2", blue: "#7590D6", glow: "#151E36", line: "rgba(166,189,242,0.16)", hi: "#F3F7FF", muted: "#8C98AE", text: "#E4EAF5", spark: "#CFE0FF" },
   },
   monarch: {

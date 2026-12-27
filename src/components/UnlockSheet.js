@@ -3,6 +3,7 @@
 // Ways (game/allowance.js, game/blocking.js waysOf): a free open (the rule's free opens or "free every"), the
 // quest gift (all main quests done), Earn it (push-ups), Read first (a short lesson, then free minutes) and Break
 // the seal (coins). Each ends in the seal you hold (Unlock.js), so opening an app is always a moment to think.
+import { LANGUAGE_SKILLS } from "../game/languages";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Image, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -380,7 +381,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
 // Something useful first, for a few minutes (the button opens when the time is up). Then `free` minutes open for
 // free. Read one lesson (default), meditate, practise your language or stretch; the last three are logged as a
 // session of that skill.
-const LANGS = ["japanese", "korean", "mandarin", "spanish", "french", "german", "italian", "portuguese", "russian"];
+const LANGS = LANGUAGE_SKILLS.filter((x) => x !== "latin");
 function usefulTasks(player) {
   const picked = player?.profile?.picked ?? [];
   const lang = LANGS.find((s) => picked.includes(s)) ?? LANGS.find((s) => player?.skills?.[s]);

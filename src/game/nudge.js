@@ -11,6 +11,8 @@
 // today's question), steps aside when it can't fit (an injury, a sick day, Low battery), and leans towards what you
 // actually do after a nudge (learn = { kind: { s shown, d done, n "something else" } }). Pure.
 
+import { LANGUAGE_SKILLS } from "./languages";
+
 export const NUDGE_SEL = "sel_nudge";
 // No "_" in the name (the library splits its event keys on it), and not r_/o_, so the blocking plan leaves it alone.
 export const NUDGE_ACTIVITY = "nudge";
@@ -57,7 +59,7 @@ export function defaultKinds(player) {
   out.push("breathe", "outside", "move");
   return out;
 }
-const LANG = ["japanese", "korean", "mandarin", "spanish", "french", "german", "italian", "portuguese", "russian", "latin", "chinese", "dutch", "english", "swedish"];
+const LANG = LANGUAGE_SKILLS;
 export const kindsOf = (player, s) => (s.kinds && s.kinds.length ? s.kinds : defaultKinds(player));
 
 // Can this kind be suggested today? ctx = { quest, course, book, question, injured, legsHurt, sick, battery }.

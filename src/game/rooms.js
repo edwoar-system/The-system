@@ -1,6 +1,8 @@
 // Only what you use is big. A screen with many rooms (Learn's shelves) shows the ones you opened lately as big
 // cards and the rest as small buttons under "More": everything stays one tap away, but a new player isn't buried.
 // used = { id: last opened (ms) }, kept on the phone (lib/rooms.js). Pure.
+import { LANGUAGE_SKILLS } from "./languages";
+
 export const ROOM_DAYS = 21; // opened within this many days = yours
 export const MIN_BIG = 2; // a new player still gets a couple of big ones (the defaults)
 
@@ -14,7 +16,7 @@ export function splitRooms(ids, used = {}, now = Date.now(), defaults = []) {
 }
 
 // Learn's starting rooms from what you told the System: languages, philosophy, training, else courses.
-const LANG_SKILLS = ["japanese", "spanish", "french", "german", "italian", "russian", "latin", "chinese", "korean", "dutch", "english", "swedish"];
+const LANG_SKILLS = LANGUAGE_SKILLS;
 export function learnDefaults(skills = []) {
   const has = (list) => skills.some((s) => list.includes(s));
   const out = [];

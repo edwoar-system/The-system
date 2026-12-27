@@ -250,6 +250,7 @@ function Moving({ kind, w, h, tone }) {
   else if (kind === "grid") inner = <Scan w={w} h={h} tone={tone} />;
   else if (kind === "aurora") inner = <><Aurora w={w} h={h} /><Drift kind="stars" w={w} h={h} tone="#EAFFF8" /></>;
   else if (kind === "storm") inner = <Storm w={w} h={h} tone={tone} />;
+  else if (kind === "snow") inner = <Snowfall w={w} h={h} tone={tone} />;
   else inner = <><Drift kind={kind} w={w} h={h} tone={tone} />{kind === "stars" ? <Shooting w={w} h={h} tone={tone} /> : null}</>;
   return <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: w, height: h, overflow: "hidden" }}>{inner}</View>;
 }
@@ -448,26 +449,255 @@ function AuroraBand({ W, H, k, c }) {
   );
 }
 
-// Storm: rain slanting down, and every few seconds the sky lights up with a bolt.
-function Storm({ w, h, tone }) {
-  const rain = useVals(18);
-  const flash = useVals(1)[0];
-  useRun(() => [
-    ...rain.map((v, k) => loopFrom(v, 700 + rndB(k, 1, 18) * 450, rndB(k, 2, 18))),
-    Animated.loop(Animated.sequence([Animated.delay(5200), T(flash, 1, 40), T(flash, 0.2, 70), T(flash, 0.85, 50), T(flash, 0, 420), Animated.delay(2600)])),
-  ], []);
+// ---- First Snow v2 (Dec 27, Edward: "fun, but a bit too AI") ----
+// The old one was even dots swaying on a sine over two sine-wave ridges. Now: the first snow of the winter under a
+// street lamp just off the top right. Flakes fall at three depths (many tiny ones far away, some close, a few big
+// out-of-focus ones right in front), each on its own uneven path, and they catch the lamp's warm light as they pass
+// through it. Every so often a gust pushes them all sideways, the near ones most (parallax). No ridges.
+export const LAMP = { x: 0.86, y: -0.07, dir: 106, spread: 24, reach: 1.35, warm: "#FFB868", core: "#FFE6BE" };
+// How much lamp light falls on a point: a cone pointing down from the lamp (a bit to the left), dimmer further away,
+// plus a little all round right next to it. The air itself doesn't glow: you see the cone only through the flakes in it.
+export function lampAt(x, y, w, h) {
+  const dx = x - LAMP.x * w;
+  const dy = y - LAMP.y * h;
+  const d = Math.hypot(dx, dy) / h;
+  const off = Math.abs((Math.atan2(dy, dx) * 180) / Math.PI - LAMP.dir);
+  const cone = Math.max(0, 1 - off / LAMP.spread) ** 0.8;
+  const fall = Math.max(0, 1 - d / LAMP.reach) ** 1.2;
+  return Math.min(1, cone * fall + Math.max(0, 1 - d / 0.2) * 0.4);
+}
+// Three depths: far (many, tiny), close, and a few big out-of-focus ones right in front. Outside the light they're
+// faint and cool (base); in it they light up warm (peak).
+const SNOW_LAYERS = [
+  { n: 96, size: [1.3, 1.1], base: [0.05, 0.08], peak: 0.95, curve: 0.6, bias: 0.5, dur: [18000, 8000], sway: 7, drift: 18, gust: 14, color: "lamp" },
+  { n: 36, size: [2.2, 2], base: [0.12, 0.12], peak: 1, curve: 0.7, bias: 0.3, dur: [10500, 4000], sway: 13, drift: 30, gust: 32, warm: 0.9 },
+  { n: 5, size: [16, 16], base: [0, 0], peak: 0.6, curve: 2.5, bias: 0.7, dur: [6500, 2600], sway: 28, drift: 60, gust: 66, soft: true },
+];
+const SNOW_T = [0, 0.06, 0.2, 0.35, 0.5, 0.65, 0.8, 0.92, 1];
+// Where flake k of a layer is along its fall (t = 0…1) and how bright, before the wind.
+export function flakePath(L, li, k, w, h) {
+  const r = (j) => rndB(k, j, li + 3);
+  const size = L.size[0] + r(4) * L.size[1];
+  // Some fall where the lamp's light is (bias), so its cone is full of flakes.
+  const x0 = r(13) < (L.bias ?? 0) ? w * (0.42 + r(3) * 0.64) : -20 + r(3) * (w + 40);
+  const drift = (r(12) - 0.5) * L.drift;
+  let wob = 0;
+  const xs = SNOW_T.map((t, i) => { if (i) wob += (r(6 + i) - 0.5) * L.sway; return x0 + drift * t + wob; });
+  const ys = SNOW_T.map((t) => -size * 2 + t * (h + size * 3));
+  const fade = SNOW_T.map((t) => Math.min(1, t / 0.06) * (1 - Math.max(0, (t - 0.55) / 0.45) * 0.85));
+  const base = L.base[0] + r(5) * L.base[1];
+  const lamp = SNOW_T.map((_, i) => lampAt(xs[i], ys[i], w, h) ** (L.curve ?? 1));
+  return { size, xs, ys, op: SNOW_T.map((_, i) => Math.min(1, fade[i] * (base + (L.peak - base) * lamp[i]))), warm: SNOW_T.map((_, i) => (L.warm ?? 0) * lamp[i] * fade[i]) };
+}
+// A big flake right in front, out of focus: a soft warm disc, only seen while the lamp lights it.
+const Bokeh = memo(function Bokeh({ size, color }) {
+  const id = useId("bk");
+  const r = size / 2;
+  return (
+    <Svg width={size} height={size}>
+      <Defs>
+        <RadialGradient id={id} cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor={color} stopOpacity="0.6" />
+          <Stop offset="0.5" stopColor={color} stopOpacity="0.42" />
+          <Stop offset="0.8" stopColor={color} stopOpacity="0.16" />
+          <Stop offset="1" stopColor={color} stopOpacity="0" />
+        </RadialGradient>
+      </Defs>
+      <Circle cx={r} cy={r} r={r} fill={`url(#${id})`} />
+    </Svg>
+  );
+});
+function Snowfall({ w, h, tone }) {
+  const total = SNOW_LAYERS.reduce((a, L) => a + L.n, 0);
+  const vals = useVals(total);
+  const gust = useVals(1)[0];
+  useRun(() => {
+    const runs = [];
+    let k = 0;
+    SNOW_LAYERS.forEach((L, li) => { for (let i = 0; i < L.n; i++, k++) runs.push(loopFrom(vals[k], L.dur[0] + rndB(i, 1, li + 3) * L.dur[1], rndB(i, 2, li + 3))); });
+    const ease = Easing.inOut(Easing.sin);
+    runs.push(Animated.loop(Animated.sequence([Animated.delay(6500), T(gust, 1, 2600, ease), Animated.delay(1200), T(gust, 0, 3600, ease), Animated.delay(5200), T(gust, -0.45, 2400, ease), T(gust, 0, 3000, ease)])));
+    return runs;
+  }, [w, h]);
+  let k = 0;
+  return SNOW_LAYERS.flatMap((L, li) => Array.from({ length: L.n }, (_, i) => {
+    const v = vals[k++];
+    const f = flakePath(L, li, i, w, h);
+    const tx = Animated.add(v.interpolate({ inputRange: SNOW_T, outputRange: f.xs }), Animated.multiply(gust, L.gust));
+    const ty = v.interpolate({ inputRange: SNOW_T, outputRange: f.ys });
+    const op = v.interpolate({ inputRange: SNOW_T, outputRange: f.op });
+    const warm = L.warm ? v.interpolate({ inputRange: SNOW_T, outputRange: f.warm }) : null;
+    const dot = (c) => <View style={{ width: f.size, height: f.size, borderRadius: f.size / 2, backgroundColor: c }} />;
+    return (
+      <Animated.View key={`${li}-${i}`} style={{ position: "absolute", left: 0, top: 0, width: f.size, height: f.size, transform: [{ translateX: tx }, { translateY: ty }] }}>
+        <Animated.View style={{ position: "absolute", opacity: op }}>{L.soft ? <Bokeh size={f.size} color={LAMP.core} /> : dot(L.color === "lamp" ? LAMP.core : tone)}</Animated.View>
+        {warm ? <Animated.View style={{ position: "absolute", opacity: warm }}>{dot(LAMP.core)}</Animated.View> : null}
+      </Animated.View>
+    );
+  }));
+}
+// The still part: a dark night sky, the lamp's light just off the top right (a bright bloom in the corner, a faint
+// warm wash) and its cone, very soft: snow in the air scatters a little of the light, more near the lamp. With
+// Reduce motion the flakes stand still where they'd be partway down.
+// [how far along the cone (of its length), how bright]
+const CONE_GLOWS = [[0.16, 0.09], [0.36, 0.06], [0.6, 0.04], [0.86, 0.025]];
+function SnowLamp({ w, h, tone, moving }) {
+  const sky = useId("ls");
+  const halo = useId("lh");
+  const wash = useId("lw");
+  const along = useId("lc");
+  const lx = LAMP.x * w;
+  const ly = LAMP.y * h;
+  const len = LAMP.reach * h;
+  return (
+    <G>
+      <Defs>
+        <LinearGradient id={sky} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#0C1A2E" stopOpacity="0.9" />
+          <Stop offset="0.6" stopColor="#08121F" stopOpacity="0.35" />
+          <Stop offset="1" stopColor="#08121F" stopOpacity="0" />
+        </LinearGradient>
+        <RadialGradient id={wash} cx={lx} cy={ly} r={h * 0.9} gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor="#3A2614" stopOpacity="0.8" />
+          <Stop offset="0.35" stopColor="#24180F" stopOpacity="0.45" />
+          <Stop offset="1" stopColor="#24180F" stopOpacity="0" />
+        </RadialGradient>
+        <RadialGradient id={halo} cx={lx} cy={ly} r={w * 0.5} gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor="#FFF4DE" stopOpacity="1" />
+          <Stop offset="0.14" stopColor={LAMP.core} stopOpacity="0.75" />
+          <Stop offset="0.3" stopColor={LAMP.warm} stopOpacity="0.28" />
+          <Stop offset="0.6" stopColor={LAMP.warm} stopOpacity="0.07" />
+          <Stop offset="1" stopColor={LAMP.warm} stopOpacity="0" />
+        </RadialGradient>
+        <RadialGradient id={along} cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor={LAMP.core} stopOpacity="1" />
+          <Stop offset="0.5" stopColor={LAMP.warm} stopOpacity="0.45" />
+          <Stop offset="1" stopColor={LAMP.warm} stopOpacity="0" />
+        </RadialGradient>
+      </Defs>
+      <Rect x={0} y={0} width={w} height={h} fill={`url(#${sky})`} />
+      <Rect x={0} y={0} width={w} height={h} fill={`url(#${wash})`} />
+      {CONE_GLOWS.map(([k, o]) => {
+        const a = (LAMP.dir * Math.PI) / 180;
+        const d = k * len;
+        return <Ellipse key={k} cx={lx + Math.cos(a) * d} cy={ly + Math.sin(a) * d} rx={Math.tan((LAMP.spread * Math.PI) / 180) * d * 1.1 + 8} ry={len * 0.26} fill={`url(#${along})`} fillOpacity={o} />;
+      })}
+      <Rect x={0} y={0} width={w} height={h} fill={`url(#${halo})`} />
+      {moving ? null : SNOW_LAYERS.flatMap((L, li) => Array.from({ length: L.n }, (_, i) => {
+        const f = flakePath(L, li, i, w, h);
+        const k = 1 + (i % 6);
+        return <Circle key={`${li}-${i}`} cx={f.xs[k]} cy={f.ys[k]} r={L.soft ? f.size / 2.4 : f.size / 2} fill={L.soft || f.warm[k] > 0.25 ? LAMP.core : tone} fillOpacity={L.soft ? Math.min(0.3, f.op[k]) : f.op[k]} />;
+      }))}
+    </G>
+  );
+}
+
+// ---- Storm v2 (Dec 27) ----
+// A night thunderstorm the way it looks: a heavy cloud deck at the top that you mostly see when lightning lights it
+// from inside. Rain at two depths, its slant bending with the gusts. The lightning varies: a strike with a branching
+// bolt and three flickers, then only the clouds glowing (sheet lightning), a far flash at the edge, another strike
+// somewhere else; the rain lights up with every flash. Irregular gaps, so it never ticks like a metronome.
+export function cloudLobes(w, h) {
+  const out = [];
+  // [y (of h), rx (of w), ry (of h), how many]: the mass above the screen, the deck, its belly, low bumps under it.
+  [[-0.01, 0.34, 0.1, 6], [0.07, 0.24, 0.07, 8], [0.13, 0.16, 0.05, 9], [0.17, 0.09, 0.03, 7]].forEach(([y, rx, ry, n], bi) => {
+    for (let i = 0; i < n; i++) {
+      const r = (j) => rndB(i, j, bi + 20);
+      out.push([(-0.15 + ((i + r(1)) / n) * 1.3) * w, (y + (r(2) - 0.5) * 0.045) * h, rx * w * (0.6 + r(3) * 0.8), ry * h * (0.6 + r(4) * 0.8), bi]);
+    }
+  });
+  return out;
+}
+// Soft round lobes (no hard edges): a cloud is many of them blending into each other.
+const SoftLobes = memo(function SoftLobes({ w, h, lobes, color, op }) {
+  const id = useId("sl");
+  return (
+    <Svg width={w} height={h}>
+      <Defs>
+        <RadialGradient id={id} cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor={color} stopOpacity="1" />
+          <Stop offset="0.5" stopColor={color} stopOpacity="0.7" />
+          <Stop offset="1" stopColor={color} stopOpacity="0" />
+        </RadialGradient>
+      </Defs>
+      {lobes.map(([cx, cy, rx, ry], k) => (op[k] > 0.01 ? <Ellipse key={k} cx={cx} cy={cy} rx={rx} ry={ry} fill={`url(#${id})`} fillOpacity={op[k]} /> : null))}
+    </Svg>
+  );
+});
+const STORM_RAIN = [
+  { n: 32, len: [8, 8], op: [0.07, 0.1], dur: [600, 260], width: 0.8, tan: 0.2, dtan: 0.16 },
+  { n: 12, len: [20, 16], op: [0.16, 0.14], dur: [400, 150], width: 1.1, tan: 0.27, dtan: 0.24 },
+];
+const deg = (tan) => `${((Math.atan(tan) * 180) / Math.PI).toFixed(1)}deg`;
+// One light source inside the clouds: each lobe lights up by how close it is to the source, plus a hot spot.
+const CloudLight = memo(function CloudLight({ w, h, lobes, sx, sy, r }) {
+  const op = lobes.map(([cx, cy]) => 0.9 * Math.max(0, 1 - Math.hypot(cx - sx, (cy - sy) * 1.6) / r) ** 1.3);
+  const hot = [[sx, sy, r * 0.32, r * 0.14]];
   return (
     <>
-      {rain.map((v, k) => {
-        const len = 14 + rndB(k, 4, 18) * 12;
-        const x = rndB(k, 3, 18) * (w + h * 0.3);
-        return <Animated.View key={k} style={{ position: "absolute", left: 0, top: 0, width: 1, height: len, backgroundColor: tone, opacity: 0.18 + rndB(k, 5, 18) * 0.22,
-          transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [x, x - h * 0.28] }) }, { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-len, h] }) }, { rotate: "15deg" }] }} />;
-      })}
-      <Animated.View style={{ position: "absolute", left: 0, top: 0, width: w, height: h, backgroundColor: tone, opacity: flash.interpolate({ inputRange: [0, 1], outputRange: [0, 0.16] }) }} />
-      <Animated.View style={{ position: "absolute", left: w * 0.56, top: -h * 0.02, opacity: flash }}>
-        <Lightning w={w * 0.3} h={h * 0.5} seed={5} branches={2} width={1.6} edge={tone} />
+      <SoftLobes w={w} h={h} lobes={lobes} color="#D6E1FF" op={op} />
+      <View style={{ position: "absolute", left: 0, top: 0 }}><SoftLobes w={w} h={h} lobes={hot} color="#FFFFFF" op={[0.55]} /></View>
+    </>
+  );
+});
+function Storm({ w, h, tone }) {
+  const rain = useVals(STORM_RAIN.reduce((a, L) => a + L.n, 0));
+  const [gust, a, b, sheet, far] = useVals(5);
+  useRun(() => {
+    const runs = [];
+    let k = 0;
+    STORM_RAIN.forEach((L, li) => { for (let i = 0; i < L.n; i++, k++) runs.push(loopFrom(rain[k], L.dur[0] + rndB(i, 1, li + 30) * L.dur[1], rndB(i, 2, li + 30))); });
+    const ease = Easing.inOut(Easing.sin);
+    runs.push(Animated.loop(Animated.sequence([Animated.delay(3500), T(gust, 1, 2200, ease), Animated.delay(2600), T(gust, 0.2, 3000, ease), Animated.delay(4000), T(gust, 0.7, 1600, ease), T(gust, 0, 3800, ease)])));
+    const out = Easing.out(Easing.quad);
+    runs.push(Animated.loop(Animated.sequence([
+      Animated.delay(2600), T(far, 0.9, 70), T(far, 0.2, 90), T(far, 0.55, 60), T(far, 0, 480, out),
+      Animated.delay(5400), T(a, 1, 40), T(a, 0.22, 70), T(a, 0.95, 40), T(a, 0.12, 120), T(a, 0.7, 40), T(a, 0, 560, out),
+      Animated.delay(6800), T(sheet, 0.8, 130), T(sheet, 0.3, 140), T(sheet, 0.65, 90), T(sheet, 0, 950, out),
+      Animated.delay(7600), T(b, 1, 40), T(b, 0.15, 90), T(b, 0.85, 50), T(b, 0, 640, out),
+      Animated.delay(3800),
+    ])));
+    return runs;
+  }, [w, h]);
+  const lobes = useRef(null);
+  if (!lobes.current || lobes.current.w !== w || lobes.current.h !== h) lobes.current = { w, h, list: cloudLobes(w, h) };
+  const lit = useRef(null);
+  lit.current ??= Animated.add(Animated.add(a, b), Animated.add(Animated.multiply(sheet, 0.8), Animated.multiply(far, 0.3)));
+  const light = (v, sx, sy, r) => (
+    <Animated.View style={{ position: "absolute", left: 0, top: 0, opacity: v }}>
+      <CloudLight w={w} h={h} lobes={lobes.current.list} sx={sx} sy={sy} r={r} />
+    </Animated.View>
+  );
+  let k = 0;
+  return (
+    <>
+      {light(far, w * 0.94, h * 0.03, w * 0.34)}
+      {light(sheet, w * 0.42, h * 0.1, w * 0.8)}
+      {light(a, w * 0.66, h * 0.15, w * 0.52)}
+      {light(b, w * 0.22, h * 0.15, w * 0.46)}
+      {STORM_RAIN.flatMap((L, li) => Array.from({ length: L.n }, (_, i) => {
+        const v = rain[k++];
+        const r = (j) => rndB(i, j, li + 30);
+        const len = L.len[0] + r(4) * L.len[1];
+        const x = r(3) * (w + h * (L.tan + L.dtan));
+        const base = L.op[0] + r(5) * L.op[1];
+        return (
+          <Animated.View key={`${li}-${i}`} style={{ position: "absolute", left: 0, top: 0, width: L.width, height: len, backgroundColor: tone,
+            opacity: lit.current.interpolate({ inputRange: [0, 1], outputRange: [base, Math.min(0.85, base + 0.32)], extrapolate: "clamp" }),
+            transform: [
+              { translateX: Animated.add(v.interpolate({ inputRange: [0, 1], outputRange: [x, x - h * L.tan] }), Animated.multiply(Animated.multiply(v, gust), -h * L.dtan)) },
+              { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-len, h] }) },
+              { rotate: gust.interpolate({ inputRange: [0, 1], outputRange: [deg(L.tan), deg(L.tan + L.dtan)] }) },
+            ] }} />
+        );
+      }))}
+      <Animated.View style={{ position: "absolute", left: w * 0.48, top: h * 0.13, opacity: a.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 0.25, 1] }) }}>
+        <Lightning w={w * 0.36} h={h * 0.66} seed={11} branches={3} width={1.4} edge={tone} />
       </Animated.View>
+      <Animated.View style={{ position: "absolute", left: w * 0.06, top: h * 0.14, opacity: b.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 0.25, 1] }) }}>
+        <Lightning w={w * 0.3} h={h * 0.56} seed={23} branches={2} width={1.2} edge={tone} />
+      </Animated.View>
+      <Animated.View style={{ position: "absolute", left: 0, top: 0, width: w, height: h, backgroundColor: tone, opacity: lit.current.interpolate({ inputRange: [0, 1], outputRange: [0, 0.07], extrapolate: "clamp" }) }} />
     </>
   );
 }
@@ -500,33 +730,8 @@ export function Backdrop({ kind, w, h, tone, moving }) {
       </G>
     );
   }
-  if (kind === "snow") {
-    // Two mountain ridges behind the header; the flakes move (or lie still here with Reduce motion).
-    const ridge = (base, amp, k0) => {
-      const pts = [];
-      for (let i = 0; i <= 12; i += 1) {
-        const x = (i / 12) * w;
-        const peak = Math.abs(Math.sin(i * 1.7 + k0)) * amp + (i % 2 ? amp * 0.25 : 0);
-        pts.push(`${x.toFixed(1)},${(base - peak).toFixed(1)}`);
-      }
-      return `M0,${base} L${pts.join(" L")} L${w},${base} Z`;
-    };
-    return (
-      <G>
-        <Path d={ridge(h * 0.5, h * 0.16, 0.4)} fill={tone} fillOpacity={0.045} />
-        <Path d={ridge(h * 0.56, h * 0.12, 2.1)} fill={tone} fillOpacity={0.07} />
-        {moving ? null : Array.from({ length: 22 }, (_, k) => <Circle key={k} cx={rnd(k, 1) * w} cy={rnd(k, 2) * h * 0.8} r={1 + rnd(k, 3) * 2} fill={tone} fillOpacity={0.35 * fade(rnd(k, 2) * h * 0.8)} />)}
-      </G>
-    );
-  }
-  if (kind === "storm") {
-    return (
-      <G>
-        {Array.from({ length: 5 }, (_, k) => <Ellipse key={k} cx={rnd(k, 1) * w} cy={h * (0.02 + rnd(k, 2) * 0.12)} rx={w * (0.25 + rnd(k, 3) * 0.2)} ry={h * 0.07} fill={tone} fillOpacity={0.035} />)}
-        {moving ? null : Array.from({ length: 16 }, (_, k) => { const x = rnd(k, 4) * w; const y = rnd(k, 5) * h * 0.75; return <Line key={`r${k}`} x1={x} y1={y} x2={x - 5} y2={y + 18} stroke={tone} strokeOpacity={0.15} strokeWidth={1} />; })}
-      </G>
-    );
-  }
+  if (kind === "snow") return <SnowLamp w={w} h={h} tone={tone} moving={moving} />;
+  if (kind === "storm") return <StormDeck w={w} h={h} tone={tone} moving={moving} rnd={rnd} />;
   if (kind === "aurora") {
     // Stars always; the ribbons lie still here only with Reduce motion.
     return (
@@ -550,6 +755,32 @@ export function Backdrop({ kind, w, h, tone, moving }) {
         const size = kind === "stars" ? 0.6 + rnd(k, 4) * 1.1 : 1 + rnd(k, 4) * 1.8;
         return <Circle key={k} cx={x} cy={y} r={size} fill={tone} fillOpacity={kind === "embers" ? o * 1.4 : o} />;
       })}
+    </G>
+  );
+}
+
+// Storm, still part: the cloud deck as a slightly lighter mass at the top (its underside a touch lighter, as if the
+// city lights it from below); with Reduce motion, rain streaks standing still.
+function StormDeck({ w, h, tone, moving, rnd }) {
+  const sky = useId("ss");
+  const lobe = useId("sd");
+  return (
+    <G>
+      <Defs>
+        <LinearGradient id={sky} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#0C1320" stopOpacity="0.9" />
+          <Stop offset="0.6" stopColor="#070B13" stopOpacity="0.3" />
+          <Stop offset="1" stopColor="#070B13" stopOpacity="0" />
+        </LinearGradient>
+        <RadialGradient id={lobe} cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor="#1A2335" stopOpacity="1" />
+          <Stop offset="0.5" stopColor="#151D2D" stopOpacity="0.7" />
+          <Stop offset="1" stopColor="#151D2D" stopOpacity="0" />
+        </RadialGradient>
+      </Defs>
+      <Rect x={0} y={0} width={w} height={h} fill={`url(#${sky})`} />
+      {cloudLobes(w, h).map(([cx, cy, rx, ry, band], k) => <Ellipse key={k} cx={cx} cy={cy} rx={rx} ry={ry} fill={`url(#${lobe})`} fillOpacity={band >= 2 ? 0.75 : 0.95} />)}
+      {moving ? null : Array.from({ length: 22 }, (_, k) => { const x = rnd(k, 4) * w; const y = h * (0.2 + rnd(k, 5) * 0.6); const l = 10 + rnd(k, 6) * 16; return <Line key={`r${k}`} x1={x} y1={y} x2={x - l * 0.27} y2={y + l} stroke={tone} strokeOpacity={0.1 + rnd(k, 7) * 0.12} strokeWidth={1} />; })}
     </G>
   );
 }

@@ -5,6 +5,7 @@
 //  - Night out: the morning after is a recovery day: water, a walk outside and one easy quest.
 // On these days there's no Penalty Zone and the streak holds (like sick days); no side quest or programs.
 // players.away = { from, to, kind: "travel" | "holiday" } (dates "YYYY-MM-DD"), players.nightOut = { date }.
+import { LANGUAGE_SKILLS } from "./languages";
 import { addDays } from "./streak";
 import { skillById } from "./guild";
 
@@ -22,7 +23,7 @@ export const recoveryOn = (player, dateKey) => !!player?.nightOut?.date && addDa
 export const lifeDay = (player, dateKey) => awayOn(player, dateKey) || recoveryOn(player, dateKey);
 
 // Something to learn on the way: your first language, else reading or philosophy.
-const ON_THE_WAY = ["japanese", "spanish", "french", "german", "italian", "chinese", "korean", "russian", "latin", "swedish", "dutch", "morse", "newwords", "reading", "philosophy", "medicine"];
+const ON_THE_WAY = [...LANGUAGE_SKILLS, "morse", "newwords", "reading", "philosophy", "medicine"];
 export function onTheWaySkill(player) {
   const picked = player?.profile?.picked ?? [];
   return ON_THE_WAY.find((k) => picked.includes(k) && skillById[k]) ?? "reading";

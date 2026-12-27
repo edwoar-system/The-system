@@ -30,6 +30,8 @@ const HINTS = [
   [/japan/i, ["japanese"]],
   [/spanish|espa/i, ["spanish"]], [/french/i, ["french"]], [/german/i, ["german"]], [/italian/i, ["italian"]],
   [/korean/i, ["korean"]], [/chinese|mandarin/i, ["mandarin"]], [/latin/i, ["latin"]],
+  [/swedish|svenska|sweden/i, ["swedish"]], [/norwegian|norsk/i, ["norwegian"]], [/danish|dansk/i, ["danish"]], [/dutch|nederlands/i, ["dutch"]],
+  [/polish|polski/i, ["polish"]], [/turkish|türkçe|turkce/i, ["turkish"]], [/greek|ελληνικά/i, ["greek"]], [/arabic|العربية/i, ["arabic"]],
   [/philosoph|stoic|wisdom|advice/i, ["philosophy", "reading", "journal", "conversation"]],
   [/mindful|meditat|calm|present/i, ["meditation", "breath", "journal", "silent"]],
   [/screen|phone|social media|instagram|tiktok/i, ["nophone", "silent", "craving"]],

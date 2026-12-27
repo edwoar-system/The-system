@@ -64,6 +64,25 @@ export async function here({ maxAgeMs = 60000 } = {}) {
   }
 }
 
+// The town you're in, for the weather ("Stockholm"), from the phone's own geocoder. Remembered per ~10 km;
+// null on the website or when it can't tell.
+const names = new Map();
+export async function placeName(pos) {
+  if (!pos || Platform.OS === "web") return null;
+  const k = `${pos.lat.toFixed(1)},${pos.lon.toFixed(1)}`;
+  if (names.has(k)) return names.get(k);
+  const m = L();
+  if (!m?.reverseGeocodeAsync) return null;
+  try {
+    const r = (await m.reverseGeocodeAsync({ latitude: pos.lat, longitude: pos.lon }))?.[0];
+    const name = r?.city ?? r?.subregion ?? r?.district ?? r?.region ?? null;
+    names.set(k, name);
+    return name;
+  } catch {
+    return null;
+  }
+}
+
 // ---- Places near you (OpenStreetMap) ----
 // kind -> Overpass filters. A place counts when you're within `around` metres of any part of it.
 const PLACE_QUERIES = {

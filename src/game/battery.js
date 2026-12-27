@@ -10,6 +10,7 @@
 // - No Penalty Zone (game/penalty.js), and one thing done keeps the streak (`batteryKept`, lib/day.js ensureDay).
 // - Instead of the nudges, at most `remind` gentle reminders a day, each naming one small thing (game/notify.js).
 // - The block screen suggests one of them instead of scrolling (`shieldInstead`, lib/blocking.js).
+import { LANGUAGE_SKILLS } from "./languages";
 import { skillById } from "./guild";
 import { isHard } from "./hard";
 import { dayNum } from "./skills";
@@ -19,7 +20,7 @@ export const BATTERY_MIN = [10, 15, 20];
 export const BATTERY_REMIND = [0, 1, 2, 3];
 export const BATTERY_DEFAULTS = { n: 3, min: 15, remind: 3 };
 
-export const LANGUAGES = ["japanese", "korean", "mandarin", "russian", "spanish", "french", "german", "italian", "portuguese", "latin"];
+export const LANGUAGES = LANGUAGE_SKILLS;
 // Calm ones that count as "mind" too.
 const CALM = ["meditation", "journal", "philosophy", "deepwork"];
 // Need two good hands: left out while an arm, shoulder or collarbone is hurt.

@@ -1,12 +1,13 @@
 // The weather page: now, the next 24 hours, 7 days, sunrise and sunset, the best time to go outside today and
 // what to wear. Location when it's on, otherwise a city you pick (searchable). Data: Open-Meteo (lib/weather.js).
 import { useCallback, useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Svg, { Circle, Line, Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { bestOutdoorHour, wearTips, weatherKind } from "../game/weather";
 import { fetchForecast, searchCity } from "../lib/weather";
 import { setWeatherPlace } from "../lib/player";
+import { askLocation, setLocationOn } from "../lib/location";
 import { Frame, Label } from "./sys";
 import SwipeBack from "./SwipeBack";
 import { useTheme } from "../theme";
@@ -47,6 +48,26 @@ export function WeatherIcon({ code, day = true, size = 28 }) {
       {k === "snow" ? [8, 12, 16].map((x) => <Circle key={x} cx={x} cy={18.5 + (x === 12 ? 1.5 : 0)} r={1.1} fill={line} />) : null}
       {k === "storm" ? <Path d="M13 15l-3 4h3l-2 4" fill="none" stroke={sun} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" /> : null}
     </Svg>
+  );
+}
+
+// The weather at the top of the quest screen (Edward, Dec 27: "the weather where I'm at right now, a bit higher,
+// where you can see it"): the sky now, the temperature and the place, so you see at once if it's the wrong town.
+export function WeatherChip({ weather, onPress }) {
+  const { color, font } = useTheme();
+  const tone = "rgba(159,203,255,0.32)";
+  const temp = weather ? Math.round(weather.temp) : null;
+  const where = weather ? weather.place ?? (weather.src === "home" ? t.weatherPage.homeShort : null) : null;
+  const a11y = weather ? fill(t.weatherPage.chipA11y, { temp, kind: t.weatherPage.kinds[weatherKind(weather.code)], where: where ?? t.weatherPage.here }) : t.weatherPage.open;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPress} hitSlop={4}
+      style={({ pressed }) => ({ minHeight: 30, paddingLeft: weather ? 6 : 9, paddingRight: 9, flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderColor: tone,
+        backgroundColor: pressed ? "rgba(159,203,255,0.18)" : "transparent" })}>
+      {weather ? <WeatherIcon code={weather.code} day={weather.day !== false} size={17} /> : null}
+      <Text numberOfLines={1} style={{ maxWidth: 170, fontFamily: font.bodyBold, fontSize: 11, letterSpacing: 0.5, color: color.text }}>
+        {weather ? `${temp}°${where ? `  ${where}` : ""}` : t.weatherPage.open}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -101,22 +122,42 @@ export default function Weather({ user, player, onClose }) {
   const tips = data ? wearTips(data.now, today) : [];
   const allMin = data ? Math.min(...data.daily.map((d) => d.min)) : 0;
   const allMax = data ? Math.max(...data.daily.map((d) => d.max)) : 1;
-  const where = data?.live ? t.weatherPage.here : data?.place ?? player.weatherPlace?.name ?? t.weatherPage.home;
+  const where = data?.live ? data.place ?? t.weatherPage.here : data?.place ?? player.weatherPlace?.name ?? t.weatherPage.home;
+  const [hereMsg, setHereMsg] = useState(null);
+  // Away from home with location off: one tap to use where you are now (it's the same switch as on the quest screen).
+  async function useHere() {
+    setHereMsg(null);
+    const p = await askLocation();
+    if (p !== "granted") { setHereMsg(p === "unavailable" ? t.fit.unavailable : t.fit.denied); return; }
+    await setLocationOn(user.uid, true).catch(() => {});
+    setPicking(false);
+    load(true, { ...player, locationOn: true });
+  }
 
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
       <SwipeBack home onBack={onClose}>
         <View style={{ flex: 1, backgroundColor: color.bg }}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 48, paddingHorizontal: 16, maxWidth: 600, width: "100%", alignSelf: "center", gap: 16 }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-              <Pressable accessibilityRole="button" onPress={onClose} style={{ minHeight: 44, justifyContent: "center" }}>
-                <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{`‹ ${t.weatherPage.back}`}</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => setPicking((x) => !x)} style={{ minHeight: 44, justifyContent: "center" }}>
-                <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.muted }}>{picking ? t.weatherPage.cancel : t.weatherPage.change}</Text>
+            {/* Back on the left; the top right is the QUESTS button's, so Change place sits under the title. */}
+            <Pressable accessibilityRole="button" onPress={onClose} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{`‹ ${t.weatherPage.back}`}</Text>
+            </Pressable>
+            <View style={{ gap: 2 }}>
+              <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 24, color: "#FFFFFF" }}>{fill(t.weatherPage.title, { where })}</Text>
+              <Pressable accessibilityRole="button" onPress={() => setPicking((x) => !x)} hitSlop={6} style={{ minHeight: 36, justifyContent: "center", alignSelf: "flex-start" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.muted }}>{picking ? t.weatherPage.cancel : `${t.weatherPage.change} ›`}</Text>
               </Pressable>
             </View>
-            <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 24, color: "#FFFFFF" }}>{fill(t.weatherPage.title, { where })}</Text>
+            {!player.locationOn && Platform.OS !== "web" ? (
+              <View style={{ gap: 4 }}>
+                <Pressable accessibilityRole="button" onPress={useHere} style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.16)" : "rgba(159,203,255,0.06)" })}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{t.weatherPage.useHere}</Text>
+                  <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.weatherPage.useHereSub}</Text>
+                </Pressable>
+                {hereMsg ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.gold }}>{hereMsg}</Text> : null}
+              </View>
+            ) : null}
 
             {picking || state === "none" ? (
               <View style={{ gap: 8 }}>

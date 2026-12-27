@@ -1,11 +1,18 @@
 // The Learn tab's own content: language starters. Everything else (quotes, philosophy, skills,
 // System words) comes from the rest of the game, and anything missing comes from Wikipedia.
+import { MORE_LANG_COURSES } from "./courseLangs";
+import { PHRASES } from "./courseMore";
 
 // Basic hiragana with their sounds, in table order. Katakana is the same table shifted in Unicode.
 const HIRA = "あa いi うu えe おo かka きki くku けke こko さsa しshi すsu せse そso たta ちchi つtsu てte とto なna にni ぬnu ねne のno はha ひhi ふfu へhe ほho まma みmi むmu めme もmo やya _ ゆyu _ よyo らra りri るru れre ろro わwa _ _ _ をwo んn";
 // "_" keeps the table's gaps (no yi, ye, wi, wu, we), so every row lines up with its vowels.
 export const HIRAGANA = HIRA.split(" ").map((x) => (x === "_" ? ["", ""] : [x[0], x.slice(1)]));
 export const KATAKANA = HIRAGANA.map(([k, r]) => [k ? String.fromCharCode(k.charCodeAt(0) + 0x60) : "", r]);
+
+// The new languages' pages take their phrases and alphabet from the course itself (game/courseLangs.js).
+const langData = (code) => MORE_LANG_COURSES.find((l) => l.code === code);
+const firstPhrases = (code) => (langData(code)?.phrases ?? []).slice(0, 10).map(([a, r, m]) => [a, r || "", m]);
+const alphabetRows = (code) => (langData(code)?.alphabet ?? []).map(([ch, ro, how]) => [ch, `${ro}: ${how}`]);
 
 export const LANGUAGES = [
   {
@@ -167,6 +174,143 @@ export const LANGUAGES = [
       ["Quanto custa?", "", "How much is it?"],
       ["Até logo", "", "See you later"],
     ],
+  },
+  {
+    id: "swedish",
+    name: "Swedish",
+    skill: "swedish",
+    wiki: "Swedish language",
+    intro: "A Germanic language with a melody: many words carry one of two tones. If you know English, Dutch or German, a lot looks familiar (hus, vatten, bok).",
+    steps: [
+      "Learn the sounds first: å (like 'awe'), ä (like 'eh'), ö (like the vowel in 'bird'), and the soft sj-sound.",
+      "Learn the 100 most common words, each with en or ett.",
+      "Learn that verbs don't change with the person: jag är, du är, vi är.",
+      "Say 5 sentences of your own out loud every day.",
+      "Listen daily: Swedish shows with Swedish subtitles, or a podcast for learners.",
+    ],
+    phrases: firstPhrases("sv"),
+  },
+  {
+    id: "norwegian",
+    name: "Norwegian",
+    skill: "norwegian",
+    wiki: "Norwegian language",
+    intro: "Two ways to write it: Bokmål (what most people write) and Nynorsk. Start with Bokmål. The grammar is simple; the melody takes listening.",
+    steps: [
+      "Learn the sounds: æ, ø and å, and how the spelling mostly follows the sound.",
+      "Learn the 100 most common words, each with en, ei or et.",
+      "Learn the present tense: -r on the end for everyone (jeg snakker, du snakker).",
+      "Say 5 sentences of your own out loud every day.",
+      "Listen daily: Norwegian shows with Norwegian subtitles, or a learner podcast.",
+    ],
+    phrases: firstPhrases("nb"),
+  },
+  {
+    id: "danish",
+    name: "Danish",
+    skill: "danish",
+    wiki: "Danish language",
+    intro: "Written Danish is close to Norwegian, but spoken Danish swallows sounds. Train your ear from the first day.",
+    steps: [
+      "Learn the special sounds: the soft d (like 'th' in 'this') and the little catch in the throat (stød).",
+      "Learn the 100 most common words, each with en or et.",
+      "Learn the present tense: -r on the end for everyone (jeg taler, du taler).",
+      "Say 5 sentences of your own out loud every day.",
+      "Listen daily: Danish shows with Danish subtitles, and read along when you can.",
+    ],
+    phrases: firstPhrases("da"),
+  },
+  {
+    id: "dutch",
+    name: "Dutch",
+    skill: "dutch",
+    wiki: "Dutch language",
+    intro: "Between English and German: easy to read, harder to say (the throaty g, ui, eu), and every noun is a de-word or a het-word.",
+    steps: [
+      "Learn the sounds: the throaty g, ui, eu, ij and ou.",
+      "Learn the 100 most common words, each with de or het.",
+      "Learn the present tense: ik speel, jij speelt, wij spelen.",
+      "Say 5 sentences of your own out loud every day.",
+      "Listen daily: Dutch shows with Dutch subtitles, or the simple news for kids (NOS Jeugdjournaal).",
+    ],
+    phrases: firstPhrases("nl"),
+  },
+  {
+    id: "polish",
+    name: "Polish",
+    skill: "polish",
+    wiki: "Polish language",
+    intro: "Written exactly as it sounds once you know the spelling (sz, cz, rz, ł). Seven cases change the endings of words; learn them in phrases.",
+    steps: [
+      "Learn the spelling and sounds: sz, cz, rz, ż, ł, and the nasal ą and ę.",
+      "Learn the 100 most common words.",
+      "Learn the present tense of być (to be) and mieć (to have).",
+      "Learn cases through phrases (w domu = at home, do domu = to home), not tables.",
+      "Listen daily: a learner podcast or a show with Polish subtitles.",
+    ],
+    phrases: firstPhrases("pl"),
+  },
+  {
+    id: "turkish",
+    name: "Turkish",
+    skill: "turkish",
+    wiki: "Turkish language",
+    intro: "Very regular: you build words by adding endings, and the vowels change to match (vowel harmony). No genders and no 'the'.",
+    steps: [
+      "Learn the alphabet: ı (no dot), ğ (a soft, long sound), ş, ç, ö, ü. Everything is said the way it's written.",
+      "Learn the 100 most common words.",
+      "Learn vowel harmony with -ler/-lar (plural) and -de/-da (at).",
+      "Learn the present: -iyorum, -iyorsun, -iyor.",
+      "Listen daily: a learner podcast or a series with Turkish subtitles.",
+    ],
+    phrases: firstPhrases("tr"),
+  },
+  {
+    id: "greek",
+    name: "Greek",
+    skill: "greek",
+    wiki: "Modern Greek",
+    intro: "Modern Greek, with the alphabet you know from maths (α, β, π, Σ). Learn the 24 letters first: it takes a few days.",
+    steps: [
+      "Learn the alphabet: 5 letters a day, said out loud.",
+      "Learn the letter pairs: ου = oo, αι = e, ει and οι = ee, μπ = b, ντ = d.",
+      "Learn the 100 most common words, each with ο, η or το.",
+      "Read every word out loud in Greek letters; use the Latin reading only to check.",
+      "Listen daily: a learner podcast, or Greek songs with the words.",
+    ],
+    tables: [{ title: "The alphabet", rows: alphabetRows("el") }],
+    phrases: firstPhrases("el"),
+  },
+  {
+    id: "arabic",
+    name: "Arabic",
+    skill: "arabic",
+    wiki: "Modern Standard Arabic",
+    intro: "Modern Standard Arabic: written right to left, 28 letters that join together. It's understood in every Arab country; the spoken dialects differ.",
+    steps: [
+      "Learn the 28 letters and their sounds, a few a day, right to left.",
+      "Learn how letters join: most change shape a little inside a word.",
+      "Learn the 100 most common words, reading the Arabic first.",
+      "Learn the idea of roots: k-t-b is about writing, d-r-s about studying.",
+      "Listen daily: slow news or a learner podcast; pick a dialect later if you need one.",
+    ],
+    tables: [{ title: "The alphabet", rows: alphabetRows("ar") }],
+    phrases: firstPhrases("ar"),
+  },
+  {
+    id: "russian",
+    name: "Russian",
+    skill: "russian",
+    wiki: "Russian language",
+    intro: "The Cyrillic alphabet looks hard but takes about a week, and some letters are false friends (Р = r, Н = n, В = v).",
+    steps: [
+      "Learn the alphabet: 5 letters a day, out loud.",
+      "Learn the 100 most common words.",
+      "Learn that the stress moves, and an unstressed o sounds like a.",
+      "Learn that 'to be' is left out in the present: я студент = I (am a) student.",
+      "Listen daily: a learner podcast or a film with Russian subtitles.",
+    ],
+    phrases: (PHRASES.ru ?? []).slice(0, 10).map(([a, r, m]) => [a, r || "", m]),
   },
   {
     id: "korean",

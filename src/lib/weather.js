@@ -1,24 +1,38 @@
 // The weather where you are (Open-Meteo: free, no account). Needs your location, or your saved home.
 // Checked when the app opens and every 30 minutes while it's open.
-import { useEffect, useState } from "react";
-import { here } from "./location";
+import { useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
+import { here, placeName } from "./location";
 import { badWeather } from "../game/weather";
 
-let now = null; // { code, temp, wind, rain, at, bad }
+let now = null; // { code, temp, wind, rain, day, at, bad, key, place, src: live|place|home }
 const listeners = new Set();
 export const weatherNow = () => (now && Date.now() - now.at < 2 * 3600000 ? now : null);
 
+// Where the weather is for: your location when it's on, else the city you picked, else your saved home.
+async function weatherSpot(player) {
+  const live = player?.locationOn ? await here({ maxAgeMs: 10 * 60000 }).catch(() => null) : null;
+  if (live) return { pos: live, src: "live" };
+  if (player?.weatherPlace) return { pos: player.weatherPlace, src: "place" };
+  if (player?.places?.home) return { pos: player.places.home, src: "home" };
+  return null;
+}
+
 export async function refreshWeather(player) {
-  if (now && Date.now() - now.at < 30 * 60000) return now;
-  const pos = (player?.locationOn ? await here({ maxAgeMs: 10 * 60000 }) : null) ?? player?.weatherPlace ?? player?.places?.home ?? null;
-  if (!pos) return null;
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${pos.lat.toFixed(3)}&longitude=${pos.lon.toFixed(3)}&current=temperature_2m,precipitation,weather_code,wind_speed_10m`;
+  const spot = await weatherSpot(player);
+  if (!spot) return null;
+  const { pos, src } = spot;
+  // Somewhere else (you travelled, or picked another city): ask again right away.
+  const key = `${src}:${pos.lat.toFixed(2)},${pos.lon.toFixed(2)}`;
+  if (now && now.key === key && Date.now() - now.at < 30 * 60000) return now;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${pos.lat.toFixed(3)}&longitude=${pos.lon.toFixed(3)}&current=temperature_2m,precipitation,weather_code,wind_speed_10m,is_day`;
   try {
     const res = await fetch(url);
     if (!res.ok) return now;
     const c = (await res.json()).current ?? {};
-    const w = { code: c.weather_code, temp: c.temperature_2m, wind: c.wind_speed_10m, rain: c.precipitation, at: Date.now() };
-    now = { ...w, bad: badWeather(w) };
+    const w = { code: c.weather_code, temp: c.temperature_2m, wind: c.wind_speed_10m, rain: c.precipitation, day: c.is_day !== 0, at: Date.now() };
+    const place = src === "live" ? await placeName(pos).catch(() => null) : pos.name ?? null;
+    now = { ...w, bad: badWeather(w), key, place, src };
     listeners.forEach((f) => f(now));
   } catch {
     // Keep the last answer.
@@ -29,20 +43,25 @@ export async function refreshWeather(player) {
 export function useWeather(player) {
   const [w, setW] = useState(weatherNow());
   const on = !!player?.locationOn || !!player?.places?.home || !!player?.weatherPlace;
+  // Turning location on or picking another city asks again; other changes to the player don't.
+  const where = `${!!player?.locationOn}|${player?.weatherPlace?.lat ?? ""},${player?.weatherPlace?.lon ?? ""}|${player?.places?.home?.lat ?? ""}`;
+  const live = useRef(player);
+  live.current = player;
   useEffect(() => {
     listeners.add(setW);
     return () => listeners.delete(setW);
   }, []);
   useEffect(() => {
-    if (!on) return;
+    if (!on) return undefined;
     let alive = true;
-    const tick = () => { if (alive) refreshWeather(player).catch(() => {}); };
+    const tick = () => { if (alive) refreshWeather(live.current).catch(() => {}); };
     tick();
     const id = setInterval(tick, 30 * 60000);
-    return () => { alive = false; clearInterval(id); };
-    // Only whether location is on matters here, not every change to the player.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [on]);
+    // Back in the app after a while (or after a trip): check again; refreshWeather only asks when it's stale or
+    // you're somewhere else.
+    const sub = AppState.addEventListener("change", (st) => { if (st === "active") tick(); });
+    return () => { alive = false; clearInterval(id); sub.remove(); };
+  }, [on, where]);
   return on ? w : null;
 }
 
@@ -74,7 +93,7 @@ export async function fetchForecast(player, { force = false } = {}) {
     mm: j.daily.precipitation_sum?.[i] ?? 0, sunrise: j.daily.sunrise?.[i], sunset: j.daily.sunset?.[i], uv: j.daily.uv_index_max?.[i], wind: j.daily.wind_speed_10m_max?.[i],
   }));
   const data = {
-    place: live ? null : pos.name ?? null, live: !!live,
+    place: live ? await placeName(live).catch(() => null) : pos.name ?? null, live: !!live,
     now: { temp: c.temperature_2m, feels: c.apparent_temperature, humidity: c.relative_humidity_2m, rain: c.precipitation, code: c.weather_code, wind: c.wind_speed_10m, day: c.is_day === 1 },
     hourly, daily,
   };

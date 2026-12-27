@@ -327,6 +327,33 @@ S: Phrases you'd use on a trip, then grammar.
 % portuguese
 W: Spoken from Portugal to Brazil.
 S: Choose European or Brazilian pronunciation and stick with it.
+% swedish
+W: Spoken by about 10 million people, and once you know it, Norwegian and Danish are half understood too.
+S: The sounds first (å, ä, ö), then the 100 most common words and simple phrases.
+T: Swedish shows with Swedish subtitles train the ear fast.
+% norwegian
+W: Often called the easiest language for English and Dutch speakers, and it opens Swedish and Danish too.
+S: Pick Bokmål (what most people write), learn the sounds, then the common words.
+% danish
+W: Written Danish is close to Norwegian and English; the spoken language is the real challenge, and a fun one.
+S: Listen a lot from day one: Danish swallows its consonants.
+% dutch
+W: Between English and German, spoken by about 25 million people in the Netherlands and Belgium.
+S: The sounds (g, ui, eu, ij) first, then learn every noun with de or het.
+% polish
+W: The biggest West Slavic language; once you can read Polish, Czech and Slovak look familiar.
+S: Spelling first: Polish is written exactly as it sounds. Then the common words.
+M: Fearing the cases. Learn them in phrases (w domu, do domu), not as tables.
+% turkish
+W: Regular and logical: words are built from endings like blocks. Spoken by over 80 million people.
+S: The special letters (ı, ğ, ş, ç) first, then vowel harmony with simple words.
+% greek
+W: The alphabet behind maths and science symbols, and thousands of English words come from Greek.
+S: The 24 letters first (a few days), then read every word out loud in Greek letters.
+% arabic
+W: Spoken by over 300 million people in more than 20 countries, with one of the richest written traditions in the world.
+S: The 28 letters first, right to left. Modern Standard Arabic is understood everywhere; the spoken dialects differ.
+M: Leaning on Latin letters. Read the Arabic script from the start and use the reading only as a help.
 % korean
 W: The alphabet (Hangul) can be learned in a day.
 S: Hangul first, then basic phrases.

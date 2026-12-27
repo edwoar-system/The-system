@@ -25,7 +25,7 @@ function Chip({ text, tone, filled, onPress, label }) {
   );
 }
 
-export default function Hud({ user, player }) {
+export default function Hud({ user, player, extra = null }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(null); // "streak" | null
@@ -55,6 +55,7 @@ export default function Hud({ user, player }) {
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         <Chip text={streakText} tone={streakTone} filled={!!streak} onPress={() => setOpen("streak")} />
+        {extra}
       </View>
 
       {open ? (

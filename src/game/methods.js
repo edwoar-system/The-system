@@ -1,6 +1,7 @@
 // Ways to train a skill (SkillPage → Your way → Method): pick a known method or write your own. The quest window
 // shows it as how to do today's session (game/guild.js withPrefs puts it on the quest as `method`).
 // Text lives in i18n (t.methods); here only which skills each method fits.
+import { LANGUAGE_SKILLS } from "./languages";
 export const METHODS = [
   { id: "sets", kinds: ["reps"] }, // straight sets: 3–5 sets, stop 1–2 reps before failure
   { id: "pyramid", kinds: ["reps"] }, // 1, 2, 3… up until it gets hard, then back down
@@ -18,7 +19,7 @@ export const METHODS = [
 // Which kind of skill: reps (strength), hold, skill (moves), mind (study, languages, reading, music).
 const REPS = ["pushups", "pullups", "dips", "pistol", "core", "gym", "fingers", "grip", "kettlebell"];
 const HOLD = ["planche", "frontlever", "handstand", "iso", "balance", "stretch", "splits", "mobility", "yoga"];
-const MIND = ["study", "reading", "japanese", "spanish", "french", "german", "russian", "latin", "philosophy", "music", "piano", "guitar", "coding", "chess", "newwords", "deepwork", "sheetmusic", "medicine"];
+const MIND = ["study", "reading", ...LANGUAGE_SKILLS, "philosophy", "music", "piano", "guitar", "coding", "chess", "newwords", "deepwork", "sheetmusic", "medicine"];
 export function skillKind(skill) {
   if (REPS.includes(skill)) return "reps";
   if (HOLD.includes(skill)) return "hold";

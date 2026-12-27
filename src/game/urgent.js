@@ -1,5 +1,6 @@
 // Sub-scenarios (urgent quests): a short, optional task from a skill you picked, offered only while you're home.
 // A small notice you can wave away; nothing is lost if you pass or run out of time. Pure data and rules.
+import { LANGUAGE_SKILLS } from "./languages";
 import { questCoins, questXp } from "./economy";
 import { busyBlocks, isBusy } from "./schedule";
 import { interestSkills } from "./profile";
@@ -64,7 +65,7 @@ const TASKS = [
   { id: "helphome", skill: "helphome", title: "Help out at home, 10 min", how: "Dishes, laundry, or ask what's needed.", minutes: 10, difficulty: "easy" },
 ];
 // Any language you ticked gets the same task, with its name.
-const LANGUAGES = ["japanese", "latin", "spanish", "french", "german", "italian", "portuguese", "korean", "mandarin"];
+const LANGUAGES = LANGUAGE_SKILLS;
 const langTask = (skill) => ({ id: `lang:${skill}`, skill, title: `${skillById[skill]?.name ?? skill}: 10 new words`, how: "Say each one out loud in a sentence.", minutes: 10, difficulty: "normal" });
 
 // The task for an id, with its stat from the skill.

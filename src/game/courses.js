@@ -5,6 +5,7 @@
 
 import { SCHOOLS as PHILO_SCHOOLS } from "./philo";
 import { GRAMMAR, PHRASES, PHRASE_THEMES, PY_SETS, RU_ALPHABET, RU_ALPHABET_SETS, RU_WORDS } from "./courseMore";
+import { MORE_LANG_COURSES } from "./courseLangs";
 import { MED_SETS, SHEET_SETS } from "./courseMed";
 import { CHESS_SETS, FIRSTAID_SETS, MEMORY_SETS, MORSE_SETS } from "./courseSkills";
 
@@ -895,11 +896,11 @@ const HANGUL_SETS = [[0, 6], [6, 12], [12, 17], [17, 22], [22, 26]].map(([a, b],
 }));
 
 // ---- Phrases, grammar and Russian (content in courseMore.js) ----
-const phraseSets = (lang) => PHRASE_THEMES.map((theme, i) => ({
+const phraseSets = (lang, list = PHRASES[lang], themes = PHRASE_THEMES) => themes.map((theme, i) => ({
   id: `${lang}-p-${theme}`, stage: "phrases", theme,
-  items: (PHRASES[lang] ?? []).slice(i * 10, i * 10 + 10).map(([front, reading, back]) => ({ id: `${lang}:p:${front}`, front, reading: reading || null, back, say: front })),
+  items: (list ?? []).slice(i * 10, i * 10 + 10).map(([front, reading, back]) => ({ id: `${lang}:p:${front}`, front, reading: reading || null, back, say: front })),
 })).filter((x) => x.items.length);
-const grammarSets = (lang) => (GRAMMAR[lang] ?? []).map((g) => ({
+const grammarSets = (lang, list = GRAMMAR[lang]) => (list ?? []).map((g) => ({
   id: `${lang}-g-${g.theme}`, stage: "grammar", theme: g.theme, note: g.note,
   items: g.items.map(([front, reading, back, note]) => ({ id: `${lang}:g:${front}`, front, reading: reading || null, back, say: front, ...(note ? { note } : {}) })),
 }));
@@ -927,6 +928,19 @@ export const COURSES = [
   { id: "portuguese", name: "Portuguese", skill: "portuguese", speech: "pt-BR", stages: ["words", ...MORE_STAGES], sets: [...wordSets("pt", PT_WORDS), ...more("pt")] },
 ];
 COURSES.push({ id: "russian", name: "Russian", skill: "russian", speech: "ru-RU", stages: ["alphabet", "words", ...MORE_STAGES], sets: [...RU_SETS, ...wordSets("ru", RU_WORDS), ...more("ru")] });
+// Dec 27: Swedish, Norwegian, Danish, Dutch, Polish, Turkish, Greek, Arabic and Latin (game/courseLangs.js).
+// Greek and Arabic start with their alphabet (trace it, like Cyrillic); Latin has no reading aloud.
+for (const l of MORE_LANG_COURSES) {
+  const abc = (l.alphabetSets ?? []).map(([a, b], i) => ({
+    id: `${l.code}-abc${i + 1}`, stage: "alphabet",
+    items: l.alphabet.slice(a, b).map(([ch, ro, how]) => ({ id: `${l.code}:abc:${ch}`, front: ch, back: ro, note: how, say: ch, write: true })),
+  }));
+  COURSES.push({
+    id: l.id, name: l.name, skill: l.id, speech: l.speech, lang: true,
+    stages: [...(abc.length ? ["alphabet"] : []), "words", ...MORE_STAGES],
+    sets: [...abc, ...wordSets(l.code, l.words), ...phraseSets(l.code, l.phrases, l.phraseThemes), ...grammarSets(l.code, l.grammar)],
+  });
+}
 // Philosophy as flashcards: each school's key words (from its lessons), then the thinkers and how they thought.
 // Same steps as a language: learn, quiz, test, and reviews so it sticks.
 const firstSentence = (s) => (String(s).match(/^.*?[.!?](\s|$)/)?.[0] ?? String(s)).trim();
@@ -963,7 +977,8 @@ export const courseForSkill = (skill) => COURSES.find((c) => c.skill === skill) 
 // quest is a reading (the Philosophy screen, not the flashcards); coding quests are your own projects (no redirect).
 export function questPlace(skill) {
   if (skill === "philosophy") return { id: "philosophy-home" };
-  if (skill === "coding" || skill === "chess") return null; // chess quests are games; the course is in Learn
+  // Chess quests are games and Latin quests are school passages; their courses stay in Learn.
+  if (skill === "coding" || skill === "chess" || skill === "latin") return null;
   return courseForSkill(skill);
 }
 

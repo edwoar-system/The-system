@@ -399,7 +399,7 @@ function Burst({ b, strike, big, flash = true, W, H, fs, dx, pad, style, childre
       ) : null}
       {strike ? (
         <Animated.View style={{ position: "absolute", left: cx - W * 0.22, top: -H * 2.4, opacity: io([0, 0.03, 0.08, 0.13, 0.3, 1], [0, 1, 0.2, 1, 0, 0]) }}>
-          <Lightning w={W * 0.44} h={H * 2.5} seed={3} branches={2} width={2} edge={ringColor} />
+          <Lightning w={W * 0.44} h={H * 2.5} seed={3} branches={2} width={2} edge={ringColor} fade={false} />
         </Animated.View>
       ) : null}
       {ring("r1", 0, big ? 2.1 : 1.6)}
