@@ -317,7 +317,12 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   const bedtime = day.date < todayKey() || nowD.getHours() + nowD.getMinutes() / 60 >= dayEndHour(player.profile);
   const [askMore, setAskMore] = useState(false);
   const extraCost = extraPrice(day, isHard(player));
-  const times = suggestTimes(day.mains.filter((m) => !m.done).map((m) => { const q = getQuest(m.id); return { id: m.id, minutes: q?.minutes, difficulty: q?.difficulty, usual: q?.at ?? (q?.skill ? usualHour(player.skills?.[q.skill]) : null) }; }), player, day.date, nowD.getHours() + nowD.getMinutes() / 60);
+  const openQs = day.mains.filter((m) => !m.done).map((m) => ({ id: m.id, q: getQuest(m.id) }));
+  // Autopilot's Training during training on your week (game/autopilot.js sportBlocks) keeps that block's time.
+  const times = {
+    ...suggestTimes(openQs.filter(({ q }) => !q?.inBlock).map(({ id, q }) => ({ id, minutes: q?.minutes, difficulty: q?.difficulty, usual: q?.at ?? (q?.skill ? usualHour(player.skills?.[q.skill]) : null) })), player, day.date, nowD.getHours() + nowD.getMinutes() / 60),
+    ...Object.fromEntries(openQs.filter(({ q }) => q?.inBlock && q.at != null).map(({ id, q }) => [id, q.at])),
+  };
   const toastAnim = useRef(new Animated.Value(0)).current;
 
   const quickCounts = quickToday(player);

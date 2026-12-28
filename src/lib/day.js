@@ -338,7 +338,9 @@ export async function ensureDay(uid) {
     const run = apRun(player);
     const apMarkNow = run && last ? apMark(run, last) : null;
     const apUp = apMarkNow ? { autopilot: { marks: { [last.date]: apMarkNow } } } : {};
-    tx.set(ref, { ...apUp, day: asReplace(player.day, newDay(learned, uid)), ...shield, ...sickKeep, ...(adapt ? { adapt } : {}), ...(statsWeek ? { statsWeek } : {}), ...(taperUp ?? {}), updatedAt: serverTimestamp() }, { merge: true });
+    // Today's board sees the mark (a comeback day after a missed one, game/autopilot.js apComeback).
+    const forBoard = apMarkNow ? { ...learned, autopilot: { ...run, marks: { ...(run.marks ?? {}), [last.date]: apMarkNow } } } : learned;
+    tx.set(ref, { ...apUp, day: asReplace(player.day, newDay(forBoard, uid)), ...shield, ...sickKeep, ...(adapt ? { adapt } : {}), ...(statsWeek ? { statsWeek } : {}), ...(taperUp ?? {}), updatedAt: serverTimestamp() }, { merge: true });
   });
 }
 

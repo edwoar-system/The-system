@@ -22,7 +22,7 @@ import { activeChallenge, challengeDay, challengeIds } from "./challenges";
 import { dayNum } from "./skills";
 import { skillById } from "./guild";
 import { batteryOn, batteryPicks, batterySettings } from "./battery";
-import { apDayN, apIds, apToday } from "./autopilot";
+import { apComeback, apDayN, apIds, apToday } from "./autopilot";
 
 // Rest days: muscles grow while you rest. After strength training on each of the last REST_AFTER days, today's
 // strength main quests become mobility, a walk or stretching (one note on the board). Not during a challenge.
@@ -168,7 +168,7 @@ export function applyBoardRules(board, { player, date, getQuest }) {
     const keep = mains.filter((id) => /^(d|rh|pl|ch|chs):/.test(id) || id === "nophone");
     mains = [...work, ...keep.filter((id) => !work.includes(id))];
     side = null;
-    notes.push({ id: "autopilot", day: apDayN(apr, date), of: apr.days, ...(work.length < all.length ? { off: all.length - work.length } : {}) });
+    notes.push({ id: "autopilot", day: apDayN(apr, date), of: apr.days, ...(work.length < all.length ? { off: all.length - work.length } : {}), ...(apComeback(apr, player, date) ? { comeback: true } : {}) });
   }
 
   // 4. Easy start (new players), 5. small quests (Settings)

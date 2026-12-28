@@ -102,18 +102,9 @@ export function freeSlots(player, dateKey) {
 // Quests that don't fit anywhere get no time.
 export function suggestTimes(quests, player, dateKey, nowHour = null) {
   let slots = freeSlots(player, dateKey).map((s) => ({ ...s, start: nowHour != null ? Math.max(s.start, nowHour) : s.start })).filter((s) => s.end > s.start);
-  // Your best time of day ("Your energy" in Tune) goes first: free time is cut at its edges and that part is filled first.
-  const win = { morning: [0, 12], afternoon: [12, 17], evening: [17, 30] }[player?.profile?.energy];
-  if (win) {
-    const pieces = slots.flatMap((s) => [[s.start, Math.min(s.end, win[0])], [Math.max(s.start, win[0]), Math.min(s.end, win[1])], [Math.max(s.start, win[1]), s.end]])
-      .filter(([a, b]) => b > a).map(([a, b]) => ({ start: a, end: b, inWin: a >= win[0] && b <= win[1] }));
-    slots = [...pieces.filter((p) => p.inWin), ...pieces.filter((p) => !p.inWin)];
-    // Hardest first, so the hard ones land in your best hours.
-    const rank = { hard: 0, normal: 1, easy: 2 };
-    quests = [...quests].sort((a, b) => (rank[a.difficulty] ?? 1) - (rank[b.difficulty] ?? 1));
-  }
   const out = {};
   // Your rhythm first (game/rhythm.js): a quest of a skill you usually do at a set hour goes there when it's free.
+  // (Before the free time is cut at your energy window's edges: a usual 16:00–17:20 shouldn't fail at 17:00.)
   quests.filter((q) => q.usual != null).forEach((q) => {
     const need = Math.max(10, q.minutes ?? 20) / 60;
     const at = nowHour != null && q.usual < nowHour ? null : q.usual;
@@ -124,6 +115,16 @@ export function suggestTimes(quests, player, dateKey, nowHour = null) {
     // Cut the slot around it: the part before stays, the part after starts when this one ends.
     slots.splice(k, 1, ...[{ ...sl, end: at }, { ...sl, start: at + need + 0.25 }].filter((x) => x.end - x.start > 0.15));
   });
+  // Your best time of day ("Your energy" in Tune) goes first: free time is cut at its edges and that part is filled first.
+  const win = { morning: [0, 12], afternoon: [12, 17], evening: [17, 30] }[player?.profile?.energy];
+  if (win) {
+    const pieces = slots.flatMap((s) => [[s.start, Math.min(s.end, win[0])], [Math.max(s.start, win[0]), Math.min(s.end, win[1])], [Math.max(s.start, win[1]), s.end]])
+      .filter(([a, b]) => b > a).map(([a, b]) => ({ start: a, end: b, inWin: a >= win[0] && b <= win[1] }));
+    slots = [...pieces.filter((p) => p.inWin), ...pieces.filter((p) => !p.inWin)];
+    // Hardest first, so the hard ones land in your best hours.
+    const rank = { hard: 0, normal: 1, easy: 2 };
+    quests = [...quests].sort((a, b) => (rank[a.difficulty] ?? 1) - (rank[b.difficulty] ?? 1));
+  }
   quests.filter((q) => !(q.id in out)).forEach((q) => {
     const need = Math.max(10, q.minutes ?? 20) / 60;
     const slot = slots.find((s) => s.end - s.start >= need);

@@ -12,9 +12,9 @@ import { getQuest } from "../lib/day";
 import { showSystem } from "../lib/popup";
 import { doneFeel, lockFeel, tapFeel } from "../lib/haptics";
 import {
-  AFTER, AP_DAYS, BAD, BEFORE, EVENING, FREE_STARTS, LEVELS, LOCKED_MAX_DAYS, MAX_WORK, SCHOOL_STARTS, STRICT, STRICT_RULES, TRAIN, WAYS, WEEKEND, WHY,
-  apDayN, apExitPrice, apOn, apRecord, apRun, apSettings, apStop, apTimes, apWorkDay, canStartToday, cleanPlan, defaultAnswers, gateEnd, isAp,
-  stepMin, stepOk, stepsFor, suggestWork, trainingSkills, withStrict, workChoices, workName, workTotal,
+  AFTER, AP_DAYS, BAD, BEFORE, EVENING, FREE_STARTS, LEVELS, LOCKED_MAX_DAYS, MAX_WORK, SCHOOL_HOURS, STRICT, STRICT_RULES, TRAIN, WAYS, WEEKEND, WHY,
+  apComeback, apDayN, apExitPrice, apOn, hasWorkWeek, apRecord, apRun, apSettings, apStartHour, apStop, apTimes, apWeek, apWorkDay, canStartToday, cleanPlan, defaultAnswers, gateEnd, isAp,
+  sessionsOf, stepMin, stepOk, stepsFor, suggestWork, trainNow, trainingSkills, withStrict, workChoices, workName, workTotal,
 } from "../game/autopilot";
 import { newRuleId, selOf } from "../game/blocking";
 import { committed } from "../game/commit";
@@ -37,6 +37,24 @@ export const dur = (min) => {
   return m % 60 ? fill(W().hoursMins, { h: Math.floor(m / 60), m: m % 60 }) : fill(W().hours, { h: m / 60 });
 };
 const dateText = (key) => new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+// Weekdays (0 = Monday) as text: three or more in a row as a range ("Mon–Fri"), else a list ("Tue, Thu").
+const daysText = (wds) => {
+  const d = [...new Set(wds)].sort((a, b) => a - b);
+  const runs = [];
+  for (const x of d) { const r = runs[runs.length - 1]; if (r && x === r[1] + 1) r[1] = x; else runs.push([x, x]); }
+  return runs.flatMap(([a, b]) => (b - a >= 2 ? [`${W().wd[a]}–${W().wd[b]}`] : a === b ? [W().wd[a]] : [W().wd[a], W().wd[b]])).join(", ");
+};
+const partName = (x, w) => `${workName(x.wid, w)}${x.n > 1 ? ` ${x.k}/${x.n}` : ""} · ${dur(x.min)}${x.block ? `, ${fill(w.inBlock, { label: x.block })}` : ""}`;
+// "Right after school or work" for the coming week: when each school day starts ("Mon–Thu 16:00, Fri 13:30").
+function afterList(plan, player, start) {
+  const run = { plan: { ...plan, startSchool: "after" } };
+  const by = new Map();
+  for (const d of apWeek(plan, player, start, 14).filter((x) => x.school)) {
+    const h = hhmm(apStartHour(run, player, d.date));
+    by.set(h, [...(by.get(h) ?? []), d.wd]);
+  }
+  return [...by.entries()].sort((a, b) => Math.min(...a[1]) - Math.min(...b[1])).map(([h, wds]) => `${daysText(wds)} ${h}`).join(", ");
+}
 const listText = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} ${t.config?.and?.trim?.() ?? "and"} ${items[items.length - 1]}`);
 const native = () => Platform.OS === "ios" && screenTimeAvailable();
 
@@ -133,8 +151,18 @@ export function contractLines(plan, player, start, end) {
   const { bed } = dayTimes(player?.profile);
   const out = [];
   out.push(fill(w.c.days, { n: plan.days, from: dateText(start), to: dateText(end) }));
-  out.push(fill(w.c.work, { list: listText(plan.work.map((x) => `${workName(x.id, w)} ${dur(x.min)}`)), t: dur(workTotal(plan.work)) }));
-  out.push(`${w.c.weekend[plan.weekend]} ${fill(w.c.times, { school: hhmm(plan.startSchool), free: hhmm(plan.startFree) })}`);
+  const item = (x) => (plan.sessions && sessionsOf(x.min) > 1 ? fill(w.c.sessions, { name: workName(x.id, w), t: dur(x.min), n: sessionsOf(x.min) }) : `${workName(x.id, w)} ${dur(x.min)}`);
+  out.push(fill(w.c.work, { list: listText(plan.work.map(item)), t: dur(workTotal(plan.work)) }));
+  const free = hhmm(plan.startFree);
+  const times = !hasWorkWeek(player) ? fill(w.c.timesFree, { free })
+    : plan.startSchool === "after" ? fill(w.c.timesAfter, { free }) : plan.startSchool === "morning" ? fill(w.c.timesMorning, { free }) : fill(w.c.times, { school: hhmm(plan.startSchool), free });
+  out.push(`${w.c.weekend[plan.weekend]} ${times}`);
+  // Training with an injury (game/autopilot.js trainNow): what counts now, or that it's off.
+  if (plan.work.some((x) => x.id === TRAIN)) {
+    const tn = trainNow(player, plan.work.find((x) => x.id === TRAIN)?.skills);
+    if (tn.rest || (tn.changed && !tn.skills.length)) out.push(w.c.trainOff);
+    else if (tn.changed) out.push(fill(tn.cut < 1 ? w.c.trainHalf : w.c.trainSome, { list: listText(tn.skills.map((x) => skillById[x]?.name ?? x)) }));
+  }
   out.push(w.c.sealed[plan.apps]);
   if (plan.strict !== "locked") {
     out.push(w.c.before[plan.before]);
@@ -148,6 +176,66 @@ export function contractLines(plan, player, start, end) {
   if (w.c.loosen[plan.strict]) out.push(w.c.loosen[plan.strict]);
   out.push(fill(w.c.bad, { what: w.bad[plan.bad].toLowerCase() }));
   return out;
+}
+
+// The coming week planned (game/autopilot.js apWeek): a school day and a free day as they'd go, and the days where
+// not everything fits before the gate ends. warnOnly: just the warning (the sign step).
+function WeekPreview({ plan, player, start, warnOnly }) {
+  const { color, font } = useTheme();
+  const w = W();
+  // Two weeks: a holiday week still shows a school day as it will be.
+  const week = apWeek(plan, player, start, 14);
+  const school = week.find((d) => d.work && d.school);
+  const free = week.find((d) => d.work && !d.school);
+  const short = week.filter((d) => d.work && d.short.length);
+  const off = week.some((d) => d.off?.length);
+  const ends = [...new Set(short.map((d) => hhmm(d.gateEnd)))];
+  const warn = short.length ? (
+    <View style={{ gap: 4 }}>
+      <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.bodyBold, fontSize: 14, lineHeight: 20, color: color.gold }}>{fill(w.short, { days: daysText(short.map((d) => d.wd)), end: ends.join("/") })}</Text>
+      <Small tone={color.gold}>{w.shortFix}</Small>
+    </View>
+  ) : null;
+  if (warnOnly) return warn;
+  // The day's work in order, with what's on your week in between (muted), so a gap explains itself.
+  const rows = (d) => {
+    const first = Math.min(...d.parts.map((x) => x.at));
+    const hosts = new Set(d.parts.filter((x) => x.block).map((x) => x.at));
+    const busy = (d.busy ?? []).filter((b) => b.end > first && b.start < d.done && !hosts.has(b.start)).map((b) => ({ key: `b${b.id}`, at: b.start, end: b.end, name: b.label || w.busy, muted: true }));
+    return [...d.parts.map((x) => ({ key: x.id, at: x.at, end: x.end, name: partName(x, w), gold: !x.fit })), ...busy].sort((a, b) => a.at - b.at);
+  };
+  const day = (d, title) => (
+    <View key={d.date} style={{ gap: 4 }}>
+      <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{fill(title, { day: w.wd[d.wd] })}</Text>
+      {rows(d).map((r) => (
+        <View key={r.key} style={{ flexDirection: "row", gap: 10 }}>
+          <Text style={{ width: 100, fontFamily: font.num, fontSize: 13, lineHeight: 19, color: r.gold ? color.gold : r.muted ? color.muted : color.text }}>{`${hhmm(r.at)}–${hhmm(r.end)}`}</Text>
+          <Text style={{ flex: 1, fontFamily: r.muted ? font.body : font.bodyMedium, fontSize: 13, lineHeight: 19, color: r.gold ? color.gold : r.muted ? color.muted : color.text }}>{r.name}</Text>
+        </View>
+      ))}
+      <Small tone={d.short.length ? color.gold : undefined}>
+        {d.free >= 0.25 ? fill(w.previewDone, { done: hhmm(d.done), free: dur(Math.round(d.free * 12) * 5), end: hhmm(d.gateEnd) }) : fill(w.previewTight, { done: hhmm(d.done), end: hhmm(d.gateEnd) })}
+      </Small>
+    </View>
+  );
+  return (
+    <Frame cut={12} contentStyle={{ padding: 14, gap: 12 }}>
+      <Label tone={color.hi}>{w.weekTitle}</Label>
+      {school ? day(school, w.previewSchool) : null}
+      {free ? day(free, w.previewFree) : null}
+      {off ? <Small>{w.previewOff}</Small> : null}
+      {warn ?? <Small tone={color.text}>{w.allFits}</Small>}
+    </Frame>
+  );
+}
+
+// What counts as Training, with an injury taken into account (game/autopilot.js trainNow).
+function trainLine(player, w) {
+  const names = (l) => l.map((s) => skillById[s]?.name ?? s).join(", ");
+  const n = trainNow(player);
+  if (n.rest) return w.trainRest;
+  if (n.changed) return fill(n.cut < 1 ? w.trainInjuryHalf : w.trainInjury, { list: names(n.skills) });
+  return fill(w.trainSub, { list: names(trainingSkills(player)) });
 }
 
 // ---------- The interview ----------
@@ -172,7 +260,7 @@ export function AutopilotSetup({ user, player, onClose }) {
   const allowedOk = phone && authorized();
   const gateSel = selOf(ids.gate);
   const picked = phone ? pickSize(gateSel) : 0;
-  const okToday = canStartToday(plan, player.profile);
+  const okToday = canStartToday(plan, player);
   const set = (patch) => setA((x) => {
     const n = { ...x, ...patch };
     if (!touched && ("level" in patch || "why" in patch)) n.work = suggestWork(n.why, n.level, player);
@@ -201,6 +289,7 @@ export function AutopilotSetup({ user, player, onClose }) {
   const choices = workChoices(player).filter((id) => !work.some((x) => x.id === id));
   const kept = step === "sign" ? apSettings(player.blocking, plan, { hard: isHard(player) }).kept : [];
   const start = when === "today" && okToday ? todayKey() : addDays(todayKey(), 1);
+  const hasSchool = hasWorkWeek(player);
 
   return (
     <Page onClose={back} right={(
@@ -239,7 +328,8 @@ export function AutopilotSetup({ user, player, onClose }) {
                 <View key={x.id} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: k === work.length - 1 ? 0 : 1, borderBottomColor: color.line }}>
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{name}</Text>
-                    {x.id === TRAIN ? <Small>{fill(w.trainSub, { list: trainingSkills(player).map((s) => skillById[s]?.name ?? s).join(", ") })}</Small> : null}
+                    {x.id === TRAIN ? <Small tone={trainNow(player).changed ? color.gold : undefined}>{trainLine(player, w)}</Small> : null}
+                    {sessionsOf(x.min) > 1 ? <Small>{fill(w.partsSub, { n: sessionsOf(x.min), m: dur(Math.round(x.min / sessionsOf(x.min))) })}</Small> : null}
                   </View>
                   {[["−", -1, w.less], ["+", 1, w.more]].map(([sym, dir, lbl]) => (
                     <Pressable key={sym} accessibilityRole="button" accessibilityLabel={fill(lbl, { name })} onPress={() => { tapFeel(); setTouched(true); setA((y) => ({ ...y, work: y.work.map((z) => (z.id === x.id ? { ...z, min: stepMin(z.min, dir) } : z)) })); }}
@@ -275,11 +365,19 @@ export function AutopilotSetup({ user, player, onClose }) {
 
       {step === "times" ? (
         <View style={{ gap: 12 }}>
-          <Label tone={color.hi}>{w.schoolDays}</Label>
-          <Chips list={SCHOOL_STARTS} on={a.startSchool} pick={(h) => set({ startSchool: h })} label={hhmm} />
+          {hasSchool ? (
+            <View style={{ gap: 8 }}>
+              <Label tone={color.hi}>{w.schoolDays}</Label>
+              <Option title={w.schoolStart.after} sub={fill(w.schoolStartSub.after, { list: afterList(plan, player, start) })} on={a.startSchool === "after"} onPress={() => set({ startSchool: "after" })} />
+              <Option title={w.schoolStart.morning} sub={fill(w.schoolStartSub.morning, { time: hhmm(dayTimes(player.profile).wake + 0.5) })} on={a.startSchool === "morning"} onPress={() => set({ startSchool: "morning" })} />
+              <Option title={w.schoolStart.at} on={typeof a.startSchool === "number"} onPress={() => set({ startSchool: typeof a.startSchool === "number" ? a.startSchool : 16 })} />
+              {typeof a.startSchool === "number" ? <Chips list={SCHOOL_HOURS} on={a.startSchool} pick={(h) => set({ startSchool: h })} label={hhmm} /> : null}
+            </View>
+          ) : null}
           <Label tone={color.hi}>{w.freeDays}</Label>
           <Chips list={FREE_STARTS} on={a.startFree} pick={(h) => set({ startFree: h })} label={hhmm} />
-          {!(player.schedule ?? []).length ? <Small>{w.schoolNone}</Small> : null}
+          {!hasSchool ? <Small>{w.schoolNone}</Small> : null}
+          <WeekPreview plan={plan} player={player} start={start} />
         </View>
       ) : null}
 
@@ -323,7 +421,7 @@ export function AutopilotSetup({ user, player, onClose }) {
               </Pressable>
             )
           ) : null}
-          {!phone ? <Small>{w.webApps}</Small> : null}
+          {phone ? <Small>{w.allowedHint}</Small> : <Small>{w.webApps}</Small>}
         </View>
       ) : null}
 
@@ -368,6 +466,7 @@ export function AutopilotSetup({ user, player, onClose }) {
               </View>
             ))}
           </Frame>
+          <WeekPreview plan={plan} player={player} start={start} warnOnly />
           {kept.length ? <Small tone={color.gold}>{fill(w.kept, { list: kept.map((k) => w.keptNames[k] ?? k).join(", ") })}</Small> : null}
           <Small>{phone ? w.c.honest : w.c.web}</Small>
           {err ? <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.bodyBold, fontSize: 13, lineHeight: 19, color: color.gold }}>{err}</Text> : null}
@@ -470,6 +569,7 @@ export function AutopilotPage({ user, player, onClose, onOpenQuest }) {
             <Label tone={color.hi}>{w.todayTitle}</Label>
             <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: allDone ? color.purple : color.gold }}>{allDone ? w.todayDone : fill(w.left, { t: dur(left) })}</Text>
           </View>
+          {apComeback(run, player, today) ? <View style={{ paddingHorizontal: 14, paddingBottom: 8 }}><Small tone={color.gold}>{t.boardWhy.autopilotComeback}</Small></View> : null}
           {mains.map((m, k) => {
             const q = gq(m.id);
             if (!q) return null;
@@ -524,6 +624,7 @@ export function AutopilotPage({ user, player, onClose, onOpenQuest }) {
           sure ? (
             <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
               <Small tone={color.text}>{w.stopSure}</Small>
+              {(plan.bad ?? "full") !== "full" ? <Small>{[sofar ? fill(w.stopRecord, { kept, n: sofar }) : null, w.stopNudge].filter(Boolean).join(" ")}</Small> : null}
               <View style={{ flexDirection: "row", gap: 8 }}>
                 <SysButton label={w.stopNo} style={{ flex: 1 }} onPress={() => setSure(null)} />
                 <SysButton label={w.stopYes} style={{ flex: 1 }} disabled={busy} onPress={() => go(() => stopAutopilot(user.uid, sure), w.stopped)} />

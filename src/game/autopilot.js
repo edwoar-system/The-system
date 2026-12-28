@@ -31,7 +31,10 @@
 // Finished runs go to players.autopilotLog (the last 10, a summary each). Pure: lib/autopilot.js writes.
 import { guildQuest, skillById } from "./guild";
 import { LANGUAGE_SKILLS } from "./languages";
-import { busyBlocks } from "./schedule";
+import { busyBlocks, freeSlots, hhmm } from "./schedule";
+import { GOES_BLOCK, SCHOOL_BLOCK } from "./holidays";
+import { activeInjuries, injuryLoad } from "./injury";
+import { hurts } from "./sick";
 import { dayTimes } from "./profile";
 import { ALL_DAYS, DEFAULT_LIMITS, WEEKDAYS, atHour, newRuleId } from "./blocking";
 import { dealOf, earnOf, readOf } from "./allowance";
@@ -49,8 +52,15 @@ export const STRICT = ["gentle", "firm", "strict", "locked"];
 export const MIN_STEPS = [5, 10, 15, 20, 30, 45, 60, 75, 90, 120, 150, 180, 240];
 export const MAX_WORK = 6;
 export const TRAIN = "train"; // "Training": any sport you do counts
-export const SCHOOL_STARTS = [14, 15, 15.5, 16, 16.5, 17, 18, 19];
+// School days start right after that day's school or work (its last block + 30 minutes), before it (30 minutes after
+// you wake; what doesn't fit before school goes after it), or at a set hour. Free days at a set hour.
+export const SCHOOL_HOURS = [14, 15, 15.5, 16, 16.5, 17, 17.5, 18, 18.5, 19, 20];
+export const SCHOOL_STARTS = ["after", "morning", ...SCHOOL_HOURS];
 export const FREE_STARTS = [8, 9, 10, 11, 12, 13, 14];
+// A kind of work longer than this is planned as sessions of about SESSION_LEN (240 min: 3 × 80, 150: 2 × 75).
+export const SESSION_MAX = 120;
+export const SESSION_LEN = 90;
+export const sessionsOf = (min) => (min > SESSION_MAX ? Math.ceil(min / SESSION_LEN) : 1);
 export const WEEKEND = ["same", "light", "off"];
 export const APPS = ["all", "pick"];
 export const BEFORE = ["none", "breaks", "cycle"]; // breaks before the work is done
@@ -99,6 +109,9 @@ const NOT_WORK = new Set(["nophone", "craving", "cold", "hardfirst", "money", "g
 const MIND = new Set(["INT", "WIL"]);
 const CORE = ["study", "reading", "deepwork", TRAIN, "meditation", "writing"];
 const TRAIN_FALLBACK = ["gym", "running", "pushups", "core"];
+// With an injury and none of your own sports allowed: these count (only those it allows), for half the minutes.
+const TRAIN_SAFE = ["swim", "cycle", "rowing", "core", "pushups", "pullups", "yoga", "stretch"];
+export const INJURY_TRAIN = 0.5;
 export const isLanguage = (id) => LANGUAGE_SKILLS.includes(id);
 // What a kind of work is called (words = t.autopilot: a shorter name for a few skills, "Training" for any sport).
 export const workName = (id, words = {}) => (id === TRAIN ? words.train ?? "Training" : words.workNames?.[id] ?? skillById[id]?.name ?? id);
@@ -107,6 +120,22 @@ export const workName = (id, words = {}) => (id === TRAIN ? words.train ?? "Trai
 export function trainingSkills(player) {
   const mine = (player?.profile?.picked ?? []).filter((s) => ["STR", "AGI"].includes(skillById[s]?.stat));
   return [...new Set(mine.length ? mine : TRAIN_FALLBACK)].slice(0, 8);
+}
+
+// What counts as Training today with your injuries (game/injury.js): your own sports that don't use the injured
+// part; none of them → a few that don't, for half the minutes; "no sport for now" → none (the board drops it).
+// Returns { skills, cut, rest, changed }.
+export function trainNow(player, skills = null) {
+  const base = skills?.length ? skills : trainingSkills(player);
+  const inj = activeInjuries(player);
+  if (!inj.length) return { skills: base, cut: 1, rest: false, changed: false };
+  const load = injuryLoad(inj);
+  if (load.rest) return { skills: [], cut: 0, rest: true, changed: true };
+  const ok = (s) => !!skillById[s] && !hurts({ ...(guildQuest(`g:${s}`) ?? {}), skill: s }, load);
+  const mine = base.filter(ok);
+  if (mine.length) return { skills: mine, cut: 1, rest: false, changed: mine.length < base.length };
+  const safe = TRAIN_SAFE.filter(ok);
+  return { skills: safe, cut: safe.length ? INJURY_TRAIN : 0, rest: false, changed: true };
 }
 
 // The choices in the interview: what matters most right now and your own learning skills first, then the usual ones.
@@ -131,7 +160,24 @@ export function suggestWork(why = [], level = "steady", player = null) {
   if (!out.length) { add("study", 2); add("reading", 1); }
   const total = LEVEL_MIN[level] ?? LEVEL_MIN.steady;
   const sum = out.reduce((a, x) => a + x.w, 0);
-  return out.slice(0, MAX_WORK).map(({ id, w }) => ({ id, min: Math.max(id === "meditation" ? 5 : 10, snapMin((total * w) / sum)) }));
+  const least = (id) => (id === "meditation" ? 5 : 10);
+  const list = out.slice(0, MAX_WORK).map(({ id, w }) => ({ id, w, min: Math.max(least(id), snapMin((total * w) / sum)) }));
+  // Rounding each part to the steps can miss the level (three parts of 120 gave 105): move parts a step at a time,
+  // the one that gets closest first (the most important one on a tie), until nothing gets closer.
+  for (let guard = 0; guard < 12; guard++) {
+    const diff = total - workTotal(list);
+    if (!diff) break;
+    let best = null;
+    for (const x of list) {
+      const n = stepMin(x.min, diff > 0 ? 1 : -1);
+      if (n === x.min || n < least(x.id)) continue;
+      const after = Math.abs(diff - (n - x.min));
+      if (after < Math.abs(diff) && (!best || after < best.after || (after === best.after && x.w > best.x.w))) best = { x, n, after };
+    }
+    if (!best) break;
+    best.x.min = best.n;
+  }
+  return list.map(({ id, min }) => ({ id, min }));
 }
 
 export function cleanWork(list, player = null) {
@@ -150,26 +196,45 @@ export const workTotal = (work) => (work ?? []).reduce((a, w) => a + (w.min ?? 0
 
 // ---------- The interview ----------
 
-// When school (or work) usually ends on a weekday, plus half an hour: the first school-day choice.
+// School days start right after school or work (each day from its own last block, apStartHour), unless that leaves
+// less than 2 hours before the evening lock on some day (a late shift): then before it.
 export function guessSchoolStart(player) {
-  const ends = (player?.schedule ?? []).filter((b) => (b.days ?? []).some((d) => d <= 4) && b.end <= 18).map((b) => b.end);
-  const h = ends.length ? Math.max(...ends) + 0.5 : 16;
-  return SCHOOL_STARTS.reduce((best, s) => (Math.abs(s - h) < Math.abs(best - h) ? s : best), 16);
+  const { bed } = dayTimes(player?.profile);
+  const lock = Math.min(23.75, (bed < 6 ? 24 : bed) - 1);
+  const late = (player?.schedule ?? []).some((b) => (b.days ?? []).length && isWorkBlock(b) && b.end + 0.5 > lock - 2);
+  return late ? "morning" : "after";
 }
+// Free days: an hour after you wake, not before 10:00.
+export function guessFreeStart(player) {
+  const { wake } = dayTimes(player?.profile);
+  return FREE_STARTS.find((h) => h >= Math.max(10, wake + 1)) ?? FREE_STARTS[FREE_STARTS.length - 1];
+}
+// What the reasons start on: school when your schedule has school (or you picked study or maths), a skill when you
+// learn a language or practise something, training when you picked two sports or more (and an injury allows sport). With only work on
+// your schedule it's not school: deep work.
 export function guessWhy(player) {
   const p = new Set([...(player?.profile?.picked ?? []), ...(player?.priorities ?? []).map((x) => x.skill)]);
+  const labels = (player?.schedule ?? []).map((b) => b.label ?? "");
+  const school = labels.some((l) => SCHOOL_BLOCK.test(l)) || p.has("study") || p.has("maths");
+  const sports = [...p].filter((s) => ["STR", "AGI"].includes(skillById[s]?.stat)).length;
   const out = [];
-  if (p.has("study") || p.has("maths") || (player?.schedule ?? []).length) out.push("school");
-  if ([...p].some(isLanguage)) out.push("skill");
-  return out.length ? out : ["school"];
+  if (school) out.push("school");
+  // A language, or something you practise (music, coding, chess…: your INT skills that aren't school or reading).
+  if ([...p].some((s) => isLanguage(s) || (skillById[s]?.stat === "INT" && !CORE.includes(s) && !NOT_WORK.has(s) && s !== "maths"))) out.push("skill");
+  if (sports >= 2 && !trainNow(player).rest) out.push("training");
+  if (out.length) return out;
+  return labels.some((l) => GOES_BLOCK.test(l)) ? ["skill"] : ["school"];
 }
+// Work on Saturday or Sunday: weekends count as normal days.
+const weekendWork = (player) => (player?.schedule ?? []).some((b) => GOES_BLOCK.test(b.label ?? "") && (b.days ?? []).some((d) => d >= 5));
 
 // The answers the interview starts on, from what the System knows already.
 export function defaultAnswers(player = null) {
   const why = guessWhy(player);
   const level = "steady";
   return {
-    why, level, work: suggestWork(why, level, player), startSchool: guessSchoolStart(player), startFree: 10, weekend: "light",
+    why, level, work: suggestWork(why, level, player), startSchool: guessSchoolStart(player), startFree: guessFreeStart(player),
+    weekend: weekendWork(player) ? "same" : "light",
     strict: "firm", days: 7, start: "tomorrow", apps: "all", after: "evening", evening: 60, ...STRICT_DEFAULTS.firm,
   };
 }
@@ -193,7 +258,8 @@ export function cleanPlan(a = {}, player = null) {
     why: (Array.isArray(a.why) ? a.why : []).filter((w) => WHY.includes(w)),
     level: LEVELS.includes(a.level) ? a.level : "steady",
     work: cleanWork(a.work, player),
-    startSchool: SCHOOL_STARTS.includes(a.startSchool) ? a.startSchool : 16,
+    startSchool: SCHOOL_STARTS.includes(a.startSchool) ? a.startSchool : "after",
+    sessions: true, // long work is planned as sessions (apParts)
     startFree: FREE_STARTS.includes(a.startFree) ? a.startFree : 10,
     weekend: WEEKEND.includes(a.weekend) ? a.weekend : "light",
     strict, days,
@@ -223,58 +289,162 @@ export const apWorkDay = (run, date) => !(run?.plan?.weekend === "off" && isWeek
 export const apToday = (player, date) => { const r = apRun(player); return r && apOn(player, date) && apWorkDay(r, date) ? r : null; };
 // A tired day: Low battery on, or a rough morning (check-in 1–2).
 export const apBadDay = (player, date) => batteryOn(player, date) || (player?.day?.date === date && !!player.day.rough);
+// The day after a missed day ("never miss twice", as the streak): a comeback day gets what a tired day gets, so the
+// way back in is small. The last work day before this one decides; a work day without a board counts as missed.
+export function apComeback(run, player, date) {
+  if (!run?.plan || (BAD_FACTOR[run.plan.bad] ?? 1) === 1) return false;
+  let prev = addDays(date, -1);
+  while (prev >= run.start && !apWorkDay(run, prev)) prev = addDays(prev, -1);
+  if (prev < run.start) return false;
+  const mark = run.marks?.[prev] ?? (player?.day?.date === prev ? apMark(run, player.day) : "missed");
+  return mark === "missed";
+}
 export function apFactor(run, player, date) {
   let f = 1;
   if (run?.plan?.weekend === "light" && isWeekend(date)) f *= 0.5;
-  if (apBadDay(player, date)) f *= BAD_FACTOR[run?.plan?.bad] ?? 1;
+  if (apBadDay(player, date) || apComeback(run, player, date)) f *= BAD_FACTOR[run?.plan?.bad] ?? 1;
   return f;
 }
-export const apIds = (run) => (run?.plan?.work ?? []).map((w) => `ap:${w.id}`);
 export const isAp = (id) => typeof id === "string" && id.startsWith("ap:");
 const at5 = (n) => Math.max(5, Math.round(n / 5) * 5);
+// A kind of work's minutes today (all its sessions together).
 export const apMinutes = (w, run, player, date) => at5((w?.min ?? 0) * apFactor(run, player, date));
+// The quests a plan makes: one per kind of work, or its sessions (`ap:study`, `ap:study~2`, `ap:study~3`). The
+// number of sessions comes from the plan, so it's the same every day (a short day makes them shorter). Plans from
+// before sessions (no plan.sessions) keep one quest per kind of work.
+export function apParts(run) {
+  const split = !!run?.plan?.sessions;
+  return (run?.plan?.work ?? []).flatMap((w) => {
+    const n = split ? sessionsOf(w.min) : 1;
+    return Array.from({ length: n }, (_, i) => ({ id: i ? `ap:${w.id}~${i + 1}` : `ap:${w.id}`, w, k: i + 1, n }));
+  });
+}
+export const apIds = (run) => apParts(run).map((p) => p.id);
+const partOf = (run, id) => apParts(run).find((p) => p.id === id) ?? null;
+// One quest's minutes today. Training with an injury that only allows other sports: half (trainNow).
+export function apPartMinutes(part, run, player, date) {
+  const cut = part.w.id === TRAIN ? trainNow(player, part.w.skills).cut || 1 : 1;
+  return at5((apMinutes(part.w, run, player, date) * cut) / part.n);
+}
 
-// A school day (busy blocks that day, game/schedule.js) starts at your school-day time, any other day at the free one.
-export const apStartHour = (run, player, date) => (busyBlocks(player, date).length ? run.plan.startSchool : run.plan.startFree);
-// Planned start per work quest: one after another from the start hour, 15 minutes between them. The board fits them
-// around busy blocks (game/schedule.js suggestTimes uses these as the quest's usual hour).
-export function apTimes(run, player, date) {
-  let h = apStartHour(run, player, date);
-  const out = {};
-  for (const w of run?.plan?.work ?? []) {
-    out[`ap:${w.id}`] = Math.round(h * 4) / 4;
-    h += apMinutes(w, run, player, date) / 60 + 0.25;
+// Your school or work today: busy blocks called school, work, class, a shift… (game/holidays.js GOES_BLOCK), or
+// any of 3 hours or more. Climbing at 18:00 doesn't make a day a school day; a day with none is a free day.
+const isWorkBlock = (b) => GOES_BLOCK.test(b.label ?? "") || (!b.calendar && b.end - b.start >= 3);
+export const workBlocks = (player, date) => busyBlocks(player, date).filter(isWorkBlock);
+// Training on your week (a block called Climbing, Football, Gym, Training…, or one of your sports by name): Training
+// happens there instead of in your free time. With an injury only a sport it allows counts.
+const SPORT_BLOCK = /\b(train|training|gym|sports?|fitness|workout|football|voetbal|soccer|hockey|tennis|padel|climb\w*|boulder\w*|klimmen|swim\w*|zwem\w*|run|running|hardlopen|judo|karate|box|boxing|kickbox\w*|mma|yoga|danc\w*|dansen|basketbal\w*|volleybal\w*|rowing|roeien|cycling|fietsen|wielrennen|athletics|atletiek|crossfit|pilates|ski|skiing|surf|surfing|skate|skating|golf|rugby|handbal\w*|turnen|gymnastics|calisthenics|windsurf\w*|sailing|zeilen|triathlon)\b/i;
+export function sportBlocks(player, date, skills = null) {
+  const n = trainNow(player, skills);
+  if (!n.skills.length) return [];
+  const names = n.skills.map((x) => (skillById[x]?.name ?? x).toLowerCase());
+  return busyBlocks(player, date).filter((b) => {
+    const l = (b.label ?? "").toLowerCase();
+    return !!l && (names.some((x) => l.includes(x)) || (!n.changed && SPORT_BLOCK.test(l)));
+  });
+}
+// Does your week have school or work at all (Settings › Your day › Your week)? A holiday doesn't change the answer.
+export const hasWorkWeek = (player) => (player?.schedule ?? []).some((b) => (b.days ?? []).length && isWorkBlock(b));
+const quarterUp = (h) => Math.ceil(h * 4 - 1e-6) / 4;
+// When today's work starts: a free day at your free-day hour; a school day right after its last school or work block
+// (+ 30 minutes), before it (30 minutes after you wake) or at your set hour. Never before you're up.
+export function apStartHour(run, player, date) {
+  const up = dayTimes(player?.profile).wake + 0.5;
+  const plan = run?.plan ?? {};
+  const work = workBlocks(player, date);
+  if (!work.length) return Math.max(plan.startFree ?? 10, up);
+  const s = plan.startSchool;
+  if (s === "morning") return up;
+  if (typeof s === "number") return Math.max(s, up);
+  return Math.max(quarterUp(Math.max(...work.map((b) => b.end)) + 0.5), up);
+}
+// Today's plan: each quest in the first free time that fits it (game/schedule.js freeSlots: not in a busy block, not
+// before you're up), from the start hour on, before the gate ends, 15 minutes after the one before. A gap too short
+// for the next quest can still take a later, shorter one. When nothing after the start fits, free time earlier in
+// the day does (an evening shift: the morning). What doesn't fit at all goes after the rest, with fit: false.
+// Training an injury takes off: off, no time.
+// Returns { parts: [{ id, wid, k, n, min, at, end, fit, early?, off? }], done, gateEnd, from }.
+export function apPlanDay(run, player, date, nowHour = null) {
+  const gEnd = gateEnd(run.plan, player?.profile);
+  const floor = nowHour ?? 0;
+  const from = Math.max(apStartHour(run, player, date), floor);
+  const free = freeSlots(player, date).map((s) => ({ start: Math.max(s.start, floor), end: Math.min(s.end, gEnd) }));
+  const slots = [
+    ...free.map((s) => ({ start: Math.max(s.start, from), end: s.end })),
+    ...free.map((s) => ({ start: s.start, end: Math.min(s.end, from - 0.25), early: true })),
+  ].filter((s) => s.end - s.start >= 0.1);
+  // On the quarter hour, never before the free time starts.
+  const startIn = (s) => { const q = Math.round(s.start * 4) / 4; return q < s.start - 1e-6 ? q + 0.25 : q; };
+  const parts = [];
+  const sports = apParts(run).some((p) => p.w.id === TRAIN) ? sportBlocks(player, date, run.plan.work.find((w) => w.id === TRAIN)?.skills) : [];
+  for (const p of apParts(run)) {
+    if (p.w.id === TRAIN && !trainNow(player, p.w.skills).skills.length) { parts.push({ id: p.id, wid: p.w.id, k: p.k, n: p.n, min: 0, at: null, end: null, fit: true, off: true }); continue; }
+    const min = apPartMinutes(p, run, player, date);
+    const need = min / 60;
+    // Training on your week that's long enough (80% of it): it goes there, no free time needed.
+    const sb = p.w.id === TRAIN ? sports.find((b) => (b.end - b.start) * 60 >= min * COVER - 1e-6) : null;
+    if (sb) {
+      sports.splice(sports.indexOf(sb), 1);
+      parts.push({ id: p.id, wid: p.w.id, k: p.k, n: p.n, min, at: sb.start, end: Math.min(sb.end, sb.start + need), fit: true, block: sb.label });
+      continue;
+    }
+    const slot = slots.find((s) => s.end - startIn(s) >= need - 1e-6);
+    const at = slot ? startIn(slot) : null;
+    if (slot) slot.start = at + need + 0.25;
+    parts.push({ id: p.id, wid: p.w.id, k: p.k, n: p.n, min, at, end: at == null ? null : at + need, fit: !!slot, ...(slot?.early ? { early: true } : {}) });
   }
-  return out;
+  // What didn't fit: one after another after everything that did.
+  let last = Math.max(from, ...parts.filter((x) => x.fit && !x.off).map((x) => x.end + 0.25));
+  for (const x of parts.filter((y) => !y.fit)) {
+    x.at = Math.ceil(last * 4 - 1e-6) / 4;
+    x.end = x.at + x.min / 60;
+    last = x.end + 0.25;
+  }
+  const on = parts.filter((x) => !x.off);
+  const done = on.length ? Math.max(...on.map((x) => x.end)) : from;
+  return { parts, done, gateEnd: gEnd, from };
+}
+// Planned start per work quest (the board's suggestTimes keeps them as the quests' usual hour).
+export function apTimes(run, player, date) {
+  return Object.fromEntries(apPlanDay(run, player, date).parts.filter((x) => !x.off).map((x) => [x.id, x.at]));
 }
 
 // A run that ended today can still have done work on today's board: its log entry keeps enough of the plan to
 // show it (players.autopilotLog[].plan).
 function pastRunFor(player, id) {
   const log = player?.autopilotLog ?? [];
-  for (let i = log.length - 1; i >= 0; i--) if (log[i]?.plan?.work?.some((x) => `ap:${x.id}` === id)) return log[i];
+  for (let i = log.length - 1; i >= 0; i--) if (log[i]?.plan?.work && partOf(log[i], id)) return log[i];
   return null;
 }
 
 // The quest for `ap:<work>`. words = t.autopilot (titles).
 export function autopilotQuest(id, player, words = {}, date = null) {
-  const run = apRun(player) ?? pastRunFor(player, id);
-  const w = run?.plan?.work?.find((x) => `ap:${x.id}` === id);
-  if (!w) return null;
+  const live = apRun(player);
+  const run = (live && partOf(live, id) ? live : null) ?? pastRunFor(player, id);
+  const part = run ? partOf(run, id) : null;
+  if (!part) return null;
+  const w = part.w;
   const day = date ?? (player?.day?.date || run.start);
-  const minutes = apMinutes(w, run, player, day);
+  const minutes = apPartMinutes(part, run, player, day);
   const train = w.id === TRAIN;
-  const skills = train ? (w.skills?.length ? w.skills : trainingSkills(player)) : null;
+  // Training: your sports that an injury allows (none allowed: the full list, and the board takes it off).
+  const now = train ? trainNow(player, w.skills) : null;
+  const skills = train ? (now.skills.length ? now.skills : w.skills?.length ? w.skills : trainingSkills(player)) : null;
   const skill = train ? skills[0] : w.id;
   const name = workName(w.id, words);
   const fill = (s, v) => Object.entries(v).reduce((acc, [k, x]) => acc.split(`{${k}}`).join(String(x)), String(s ?? ""));
   // The type of the skill's own quest: coins follow its "mountain" (Tune) and the repeat rule like any quest.
   const type = guildQuest(`g:${skill}`)?.type ?? "autopilot";
+  const planned = apPlanDay(run, player, day).parts.find((x) => x.id === id);
+  const how0 = fill(train ? words.questHowTrain ?? words.questHow ?? "" : words.questHow ?? "", { min: Math.ceil(minutes * COVER) });
+  const how = train && planned?.block ? `${fill(words.questHowBlock ?? "", { label: planned.block, time: hhmm(planned.at) })} ${how0}`.trim() : how0;
   return {
     id, type, autopilot: true, stat: train ? "STR" : skillById[w.id]?.stat ?? "INT", difficulty: run.plan.level === "allin" ? "hard" : "normal",
-    minutes, skill, ...(skills ? { skills } : {}), at: apTimes(run, player, day)[id] ?? null,
-    title: fill(words.questTitle ?? "{name} · {min} min", { name, min: minutes }),
-    how: fill(train ? words.questHowTrain ?? words.questHow ?? "" : words.questHow ?? "", { min: Math.ceil(minutes * COVER) }),
+    minutes, skill, ...(skills ? { skills } : {}), at: planned && !planned.off ? planned.at : null,
+    ...(part.n > 1 ? { session: part.k, sessions: part.n } : {}),
+    ...(train && planned?.block ? { inBlock: planned.block } : {}),
+    title: part.n > 1 ? fill(words.questTitleN ?? "{name} {k}/{n} · {min} min", { name, k: part.k, n: part.n, min: minutes }) : fill(words.questTitle ?? "{name} · {min} min", { name, min: minutes }),
+    how: train && now?.changed && now.skills.length ? `${how} ${fill(words.questHowInjury ?? "", { list: now.skills.map((s) => skillById[s]?.name ?? s).join(", ") })}`.trim() : how,
     tiny: null,
   };
 }
@@ -322,10 +492,29 @@ export function startMoment(profile, today) {
   const { wake } = dayTimes(profile);
   return atHour(Date.parse(`${addDays(today, 1)}T12:00:00`), wake);
 }
-// A run can start today only with time left for today's work before the gate ends.
-export function canStartToday(plan, profile, now = new Date()) {
+// A run can start today only when today's work still fits before the gate ends (planned from now, in free time).
+export function canStartToday(plan, player, now = new Date(), today = null) {
+  const date = today ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const h = now.getHours() + now.getMinutes() / 60;
-  return h + workTotal(plan.work) / 60 + 0.5 <= gateEnd(plan, profile);
+  const run = { v: 1, start: date, end: date, days: 1, plan, marks: {} };
+  const d = apPlanDay(run, { ...player, lowBattery: null, day: null }, date, h + 0.25);
+  return d.parts.some((x) => !x.off) && d.parts.every((x) => x.fit);
+}
+
+// The interview's look at the coming days (a week, or two to get past a holiday): each day's plan (no tired days),
+// so you can see your free time and what doesn't fit before you sign.
+// Returns [{ date, wd (0 = Monday), work, school, parts, off, done, free, gateEnd, short, busy }].
+export function apWeek(plan, player, start, n = 7) {
+  // Every day kept: a preview has no comeback days.
+  const run = { v: 1, start, end: addDays(start, n - 1), days: n, plan, marks: Object.fromEntries(Array.from({ length: n }, (_, i) => [addDays(start, i), "kept"])) };
+  const p = { ...player, lowBattery: null, day: null };
+  return Array.from({ length: n }, (_, i) => {
+    const date = addDays(start, i);
+    const wd = (new Date(`${date}T12:00:00`).getDay() + 6) % 7;
+    if (!apWorkDay(run, date)) return { date, wd, work: false, school: false, parts: [], done: null, free: null, gateEnd: gateEnd(plan, player?.profile), short: [] };
+    const d = apPlanDay(run, p, date);
+    return { date, wd, work: true, school: workBlocks(p, date).length > 0, parts: d.parts.filter((x) => !x.off), off: d.parts.filter((x) => x.off), done: d.done, free: Math.max(0, d.gateEnd - d.done), gateEnd: d.gateEnd, short: d.parts.filter((x) => !x.fit), busy: busyBlocks(p, date) };
+  });
 }
 
 // Is your own commitment weaker than the one a level asks for? Modes from easy to hard to get around (a wait beats a

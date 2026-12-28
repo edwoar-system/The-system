@@ -36,7 +36,7 @@ function logEntry(run, today, last, how) {
   const s = apSummary({ ...run, marks }, today, null);
   const p = run.plan ?? {};
   // Enough of the plan to still show work that's done on today's board (game/autopilot.js pastRunFor).
-  const plan = { work: p.work ?? [], level: p.level ?? null, strict: p.strict ?? null, weekend: p.weekend ?? "same", bad: p.bad ?? "full", startSchool: p.startSchool ?? 16, startFree: p.startFree ?? 10 };
+  const plan = { work: p.work ?? [], level: p.level ?? null, strict: p.strict ?? null, weekend: p.weekend ?? "same", bad: p.bad ?? "full", startSchool: p.startSchool ?? 16, sessions: !!p.sessions, startFree: p.startFree ?? 10 };
   return { start: run.start, end: run.end, days: run.days, work: s.work, level: plan.level, strict: plan.strict, plan, kept: s.kept, missed: s.missed, sick: s.sick, away: s.away, how, at: Date.now() };
 }
 
@@ -62,7 +62,7 @@ export function startAutopilot(uid, answers, when, ids = {}) {
     if (old && !apOver(player, today)) throw new Error("running");
     const now = Date.now();
     const plan = cleanPlan(answers, player);
-    const startToday = when === "today" && canStartToday(plan, player.profile, new Date(now));
+    const startToday = when === "today" && canStartToday(plan, player, new Date(now));
     const start = startToday ? today : addDays(today, 1);
     // A run that ended without being cleared (the app wasn't opened since): its rules and settings go first.
     const base = old ? restored(player.blocking, old) : { ...(player.blocking ?? {}) };
