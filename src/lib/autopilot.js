@@ -10,8 +10,9 @@ import { showSystem } from "./popup";
 import { todayKey } from "../game/quests";
 import { addDays } from "../game/streak";
 import { RULE_SLOTS, makePlan, monitorCount } from "../game/blocking";
-import { LOG_MAX, STOP_WAIT_H, apExitPrice, apMark, apOver, apRestore, apRules, apRun, apSettings, apStop, apStopDue, apSummary, canStartToday, cleanPlan, startMoment } from "../game/autopilot";
+import { LOG_MAX, STOP_WAIT_H, apExitPrice, apMark, apOn, apOver, apRestore, apRules, apRun, apSettings, apStop, apStopDue, apSummary, canStartToday, cleanPlan, startMoment } from "../game/autopilot";
 import { isHard } from "../game/hard";
+import { setNoAppDelete } from "./systemNative";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -150,6 +151,9 @@ export function useAutopilotEnd(uid, player) {
   const run = apRun(player);
   const due = !!run && (apOver(player, todayKey()) || apStopDue(run));
   const busy = useRef(false);
+  // Locked runs (build 1.11.0): apps can't be deleted while it runs, and can again once it's over or stopped.
+  const locked = !!run && run.plan?.strict === "locked" && apOn(player, todayKey()) && !due;
+  useEffect(() => { if (uid) setNoAppDelete(locked); }, [uid, locked]);
   useEffect(() => {
     if (!uid || !due || busy.current) return;
     busy.current = true;

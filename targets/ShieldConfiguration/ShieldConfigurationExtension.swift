@@ -11,6 +11,56 @@ import ManagedSettingsUI
 import UIKit
 import os
 
+// ---------- The System (build 1.11.0) ----------
+// The block screen can say how often you tried this app today and show a new line each time: the shield action
+// counts every button press per app (system_shield_tries, written by ShieldActionExtension, which may write;
+// this extension only reads). The app writes the lines (system_shield_lines) and the two sentences
+// (system_shield_try1 "First time today." / system_shield_tryn "That's {n} times today.") and puts {tries} and
+// {line} in the text only on builds that have this.
+let SYSTEM_TRIES_KEY = "system_shield_tries"
+
+// Must give the same key as ShieldActionExtension's systemTokenKey for the same app.
+func systemTokenKey<T: Encodable>(_ token: T?) -> String {
+  guard let token = token, let data = try? JSONEncoder().encode(token) else { return "none" }
+  var hash: UInt64 = 14_695_981_039_346_656_037
+  for byte in data {
+    hash ^= UInt64(byte)
+    hash = hash &* 1_099_511_628_211
+  }
+  return String(hash, radix: 16)
+}
+
+func systemDayKey() -> String {
+  let formatter = DateFormatter()
+  formatter.locale = Locale(identifier: "en_US_POSIX")
+  formatter.calendar = Calendar(identifier: .gregorian)
+  formatter.timeZone = TimeZone.current
+  formatter.dateFormat = "yyyy-MM-dd"
+  return formatter.string(from: Date())
+}
+
+// {tries} and {line} for this app: this is try number (presses so far today + 1).
+func systemShieldExtras(key: String) -> [String: String?] {
+  let state = userDefaults?.dictionary(forKey: SYSTEM_TRIES_KEY) ?? [:]
+  var before = 0
+  if (state["date"] as? String) == systemDayKey(), let counts = state["n"] as? [String: Int] {
+    before = counts[key] ?? 0
+  }
+  let n = before + 1
+  let lines = userDefaults?.stringArray(forKey: "system_shield_lines") ?? []
+  let line = lines.isEmpty ? "" : lines[(n - 1) % lines.count]
+  let template = userDefaults?.string(forKey: n == 1 ? "system_shield_try1" : "system_shield_tryn") ?? ""
+  return ["tries": template.replacingOccurrences(of: "{n}", with: String(n)), "line": line]
+}
+
+func systemAddExtras(_ placeholders: [String: String?], key: String) -> [String: String?] {
+  var out = placeholders
+  for (k, v) in systemShieldExtras(key: key) {
+    out[k] = v
+  }
+  return out
+}
+
 func convertBase64StringToImage(imageBase64String: String?) -> UIImage? {
   if let imageBase64String = imageBase64String {
     let imageData = Data(base64Encoded: imageBase64String)
@@ -142,7 +192,7 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     ]
 
     return buildShield(
-      placeholders: placeholders,
+      placeholders: systemAddExtras(placeholders, key: systemTokenKey(application.token)),
       config: config
     )
   }
@@ -159,7 +209,7 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
       categoryToken: category.token
     )
 
-    let placeholders = [
+    let placeholders: [String: String?] = [
       "applicationOrDomainDisplayName": application.localizedDisplayName,
       "token": "\(category.token!.hashValue)",
       "tokenType": "application_category",
@@ -170,7 +220,7 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     ]
 
     return buildShield(
-      placeholders: placeholders,
+      placeholders: systemAddExtras(placeholders, key: systemTokenKey(application.token)),
       config: config
     )
   }
@@ -184,7 +234,7 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
       webDomainToken: webDomain.token
     )
 
-    let placeholders = [
+    let placeholders: [String: String?] = [
       "applicationOrDomainDisplayName": webDomain.domain,
       "token": "\(webDomain.token!.hashValue)",
       "tokenType": "web_domain",
@@ -194,7 +244,7 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     ]
 
     return buildShield(
-      placeholders: placeholders,
+      placeholders: systemAddExtras(placeholders, key: systemTokenKey(webDomain.token)),
       config: config
     )
   }
@@ -211,7 +261,7 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
       categoryToken: category.token
     )
 
-    let placeholders = [
+    let placeholders: [String: String?] = [
       "applicationOrDomainDisplayName": webDomain.domain,
       "token": "\(category.token!.hashValue)",
       "tokenType": "web_domain_category",
@@ -222,7 +272,7 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     ]
 
     return buildShield(
-      placeholders: placeholders,
+      placeholders: systemAddExtras(placeholders, key: systemTokenKey(webDomain.token)),
       config: config
     )
   }

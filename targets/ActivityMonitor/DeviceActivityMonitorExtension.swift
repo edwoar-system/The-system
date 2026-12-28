@@ -22,6 +22,7 @@ class DeviceActivityMonitorExtension: DeviceActivityMonitor {
       callbackName: "intervalDidStart",
       eventName: nil
     )
+    systemKeepWakeLock(after: activity)
 
     persistToUserDefaults(
       activityName: activity.rawValue,
@@ -40,6 +41,7 @@ class DeviceActivityMonitorExtension: DeviceActivityMonitor {
       callbackName: "intervalDidEnd",
       eventName: nil
     )
+    systemKeepWakeLock(after: activity)
 
     persistToUserDefaults(
       activityName: activity.rawValue,
@@ -47,6 +49,22 @@ class DeviceActivityMonitorExtension: DeviceActivityMonitor {
     )
 
     notifyAppWithName(name: "intervalDidEnd")
+  }
+
+  // The System (build 1.11.0): while the lock that started when you stopped your alarm runs ("wake"), a change by
+  // another monitor (planned without knowing about it) mustn't lift it: the lock's own start is applied again.
+  func systemKeepWakeLock(after activity: DeviceActivityName) {
+    if activity.rawValue == "wake" { return }
+    CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
+    guard let defaults = userDefaults, let arm = defaults.dictionary(forKey: "system.wakeArm"),
+      let from = (arm["from"] as? NSNumber)?.doubleValue, let to = (arm["to"] as? NSNumber)?.doubleValue,
+      let started = (defaults.object(forKey: "system.wakeStarted") as? NSNumber)?.doubleValue,
+      started >= from, started <= to
+    else { return }
+    let minutes = max(15.0, (arm["min"] as? NSNumber)?.doubleValue ?? 60.0)
+    let nowMs = Date().timeIntervalSince1970 * 1000
+    if nowMs < started || nowMs >= started + minutes * 60000 { return }
+    self.executeActionsForEvent(activityName: "wake", callbackName: "intervalDidStart", eventName: nil)
   }
 
   func executeActionsForEvent(

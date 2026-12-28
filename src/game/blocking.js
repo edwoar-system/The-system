@@ -114,8 +114,9 @@ export function makePlan(blocking, profile, now = Date.now()) {
     adult: !!b.on && !!b.adult,
     // The block screen's look: "red" (default) or "blue".
     shield: b.shieldColor === "blue" ? "blue" : "red",
-    // Monitors kept free for other things: the distraction nudges use one (lib/nudge.js, its own "nudge").
-    reserve: b.nudge?.on ? 1 : 0,
+    // Monitors kept free for other things: the distraction nudges use one (lib/nudge.js, its own "nudge"), and so
+    // does the phone-free start that begins when you stop your alarm ("wake", lib/blocking.js armWake).
+    reserve: (b.nudge?.on ? 1 : 0) + (b.wakeAuto ? 1 : 0),
   };
 }
 
@@ -130,6 +131,9 @@ export const LOCK_SEL = "sel_lock";
 // by lib/blocking.js `prepareOnly`) go on the whitelist, which Screen Time takes out of every block. A bit cheaper.
 export const ONLY_SEL = "sel_pickonly";
 export const ONLY_OK = "sel_pickonly_ok";
+// The app you tapped on the block screen (build 1.11.0: the shield extension keeps it under this id): "only" can
+// use it instead of your own pick.
+export const TAPPED_SEL = "sel_tapped";
 export const ONLY_FACTOR = 0.75;
 const shieldOf = (ruleId) => `r_${ruleId}`;
 
@@ -179,6 +183,29 @@ export function stateAt(plan, t) {
 }
 
 export const stateKey = (s) => `${s.all ? `ALL:${s.allShield}` : "-"}|${s.sels.map((x) => `${x.sel}:${x.shield}`).join(",")}|W:${s.adult ? "A:" : ""}${(s.sites ?? []).join(",")}|T:${(s.through ?? []).join(",")}`;
+
+// The plan's states over a stretch of time, one entry per change: [[from, state], ...]. For things that start at a
+// moment only the phone knows (the lock that starts when you stop your alarm): the phone picks the entry it needs.
+export function statesBetween(plan, from, to) {
+  const edges = new Set([from]);
+  const add = (b) => { if (b > from && b <= to) edges.add(b); };
+  if (plan?.on) {
+    for (const rule of plan.rules ?? []) {
+      if (!rule.on || rule.valid === false) continue;
+      for (let d = addDays(midnight(from), -1); d <= addDays(midnight(to), 1); d = addDays(d, 1)) {
+        if (!(rule.days ?? []).includes(iosDay(d))) continue;
+        for (const p of parts(rule)) { const day = p.shift ? addDays(d, 1) : d; add(partStart(day, p)); add(partEnd(day, p)); }
+      }
+    }
+  }
+  for (const u of [plan?.lockNow?.from, plan?.lockNow?.until, plan?.unlock?.from, plan?.unlock?.until, ...Object.values(plan?.exempt ?? {})]) if (Number.isFinite(u)) add(u);
+  const out = [];
+  for (const b of [...edges].sort((x, y) => x - y)) {
+    const st = stateAt(plan, b === from ? b : b + 1000); // just after a change (a rule's own end second included)
+    if (!out.length || stateKey(out[out.length - 1][1]) !== stateKey(st)) out.push([b, st]);
+  }
+  return out;
+}
 
 // Websites you type yourself (Apple's web filter takes at most 50): "https://www.Example.com/read/1" → "example.com".
 export const MAX_SITES = 50;

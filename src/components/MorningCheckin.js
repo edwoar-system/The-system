@@ -5,7 +5,7 @@ import { playDay, revealMode, shows } from "../game/reveal";
 import { useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { notYetMorning, saveCheckin } from "../lib/day";
-import { authorized, lockNow, screenTimeAvailable } from "../lib/blocking";
+import { authorized, lockNow, screenTimeAvailable, wakeLockToday } from "../lib/blocking";
 import { logSleep } from "../lib/habits";
 import { bedFrom, morningItems, notYetUntil, tooEarly } from "../game/morning";
 import { dayTimes } from "../game/profile";
@@ -67,6 +67,10 @@ export default function MorningCheckin({ user, player }) {
   const promised = promisedWake(player, todayKey()); // minutes promised last night, or null
   const committed = promised != null;
   const canLock = screenTimeAvailable() && authorized();
+  // Stopping the alarm already started this morning's phone-free lock (build 1.11.0, lib/blocking.js armWake).
+  const savedLock = player?.blocking?.lockNow?.why === "nophone" && new Date(player.blocking.lockNow.from).toDateString() === new Date().toDateString() ? player.blocking.lockNow : null;
+  const todayLock = savedLock ?? (canLock ? wakeLockToday() : null);
+  const lockedToday = !!todayLock;
   // How long the phone stays locked when you start the day (0 = no lock). A promise can't be made shorter here.
   const [phoneMin, setPhoneMin] = useState(promised ?? 0);
   const [ownMin, setOwnMin] = useState("");
@@ -80,7 +84,7 @@ export default function MorningCheckin({ user, player }) {
       if (!skip && quality) await logSleep(user.uid, bedFrom(Math.round(wakeGuess * 4) / 4, hours), Math.round(wakeGuess * 4) / 4, quality).catch(() => null);
       const paid = await saveCheckin(user.uid, skip ? { skipped: true } : { quality, hours, kind, time: time ?? "all", feel, note: note.trim().slice(0, 200), goals, nophone: noPhone, nophoneMin: phoneMin });
       clearDraft(`morning-note:${todayKey()}`);
-      if (!skip && noPhone && canLock) await lockNow(user.uid, player, { until: Date.now() + cleanWake(phoneMin) * 60000, apps: "all", strength: "none", why: "nophone" }).catch(() => null);
+      if (!skip && noPhone && canLock && !lockedToday) await lockNow(user.uid, player, { until: Date.now() + cleanWake(phoneMin) * 60000, apps: "all", strength: "none", why: "nophone" }).catch(() => null);
       setGone(true);
       // Last night, in coins (game/bonusPay.js): once the check-in has closed.
       if (paid?.coins) {
@@ -183,7 +187,7 @@ export default function MorningCheckin({ user, player }) {
                 keyboardType="number-pad" placeholder={t.wakeLock.own} placeholderTextColor={color.muted} accessibilityLabel={t.wakeLock.ownA11y}
                 style={{ minHeight: 42, minWidth: 74, paddingHorizontal: 10, textAlign: "center", fontFamily: font.bodyBold, fontSize: 13, color: "#FFFFFF", borderWidth: 1, borderColor: ownMin ? color.frame : "rgba(159,203,255,0.22)" }} />
             </View>
-            {noPhone ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.text }}>{fill(canLock ? t.wakeLock.lockLine : t.wakeLock.questLine, { n: phoneMin })}</Text> : null}
+            {noPhone ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.text }}>{lockedToday ? fill(t.wakeLock.started, { from: fmtHM(todayLock.from), until: fmtHM(todayLock.until) }) : fill(canLock ? t.wakeLock.lockLine : t.wakeLock.questLine, { n: phoneMin })}</Text> : null}
             </> : null}
 
             <Pressable accessibilityRole="button" disabled={busy} onPress={() => save(false)}

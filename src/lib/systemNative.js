@@ -89,3 +89,14 @@ export const appIconNow = () => safe(() => N()?.appIconName?.() ?? null, null);
 export async function setAppIcon(name) {
   try { return !!(await N()?.setAppIcon?.(name ?? "")); } catch { return false; }
 }
+
+// Build 1.11.0: what this build can do (features), and Locked Autopilot's "no deleting apps".
+// Older builds have neither function: no features, and the switch does nothing.
+let feats = null;
+export function nativeFeatures() {
+  if (feats) return feats;
+  feats = new Set(safe(() => N()?.features?.(), []) ?? []);
+  return feats;
+}
+export const hasNative = (name) => nativeFeatures().has(name);
+export const setNoAppDelete = (on) => safe(() => !!N()?.setNoAppDelete?.(!!on), false);

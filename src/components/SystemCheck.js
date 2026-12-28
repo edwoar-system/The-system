@@ -8,9 +8,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import RepCamera from "./RepCamera";
 import SwipeBack from "./SwipeBack";
 import { Frame, Label, SysButton } from "./sys";
-import { RNDA, authStatus, authorize, authorized, lockNow, openBlocking, screenTimeAvailable, shieldIconState } from "../lib/blocking";
+import { RNDA, authStatus, authorize, authorized, lockNow, openBlocking, screenTimeAvailable, shieldIconState, shieldTriesToday, wakeState } from "../lib/blocking";
 import { nudgeStatus } from "../lib/nudge";
-import { alarmAuthState, alarmAuthorize, alarmsAvailable, healthAvailable, healthStepsAvailable, newAlarmId, repCameraAvailable, scheduleOnce, systemAlarmIds } from "../lib/systemNative";
+import { alarmAuthState, alarmAuthorize, alarmsAvailable, hasNative, healthAvailable, healthStepsAvailable, newAlarmId, repCameraAvailable, scheduleOnce, systemAlarmIds } from "../lib/systemNative";
 import { connectHealthAll, useSteps } from "../lib/health";
 import { blockedNow, makePlan, planMonitors } from "../game/blocking";
 import { useTheme } from "../theme";
@@ -57,6 +57,14 @@ export default function SystemCheck({ user, player, onClose }) {
       [t.check.shieldIcon, !stOk || icon.ready, stOk ? (icon.ready ? t.check.yes : icon.error ?? t.check.iconWaiting) : "–"],
       [t.check.nudge, !player.blocking?.nudge?.on || (nudge.running && !nudge.error), !player.blocking?.nudge?.on ? t.check.off
         : nudge.error ? nudge.error : nudge.running ? fill(t.check.nudgeLine, { n: nudge.apps, t: nudge.startMs ? hm(nudge.startMs) : "?" }) : nudge.apps ? t.check.nudgeStopped : t.check.nudgeNoApps],
+      // Build 1.11.0: tries counted on the block screen, and the lock that starts when you stop your alarm.
+      ...(stOk && hasNative("tries") ? [[t.check.tries, true, fill(t.check.triesLine, { n: shieldTriesToday() })]] : []),
+      ...(stOk && hasNative("wakeLock") ? [(() => {
+        const w = wakeState() ?? {};
+        const on = !!player.blocking?.wakeAuto;
+        return [t.check.wake, !w.error, w.error ? String(w.error).slice(0, 80) : !on ? t.check.off
+          : w.arm?.from ? fill(t.check.wakeArmed, { d: new Date(w.arm.from).toDateString(), started: w.started && w.started >= w.arm.from ? hm(w.started) : "–" }) : t.check.wakeNotArmed];
+      })()] : []),
     ] },
     { group: t.check.alarms, items: [
       [t.check.alarmKit, alarmOk, alarmOk ? t.check.yes : t.check.needIos26],

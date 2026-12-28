@@ -12,7 +12,7 @@ Pod::Spec.new do |s|
   s.source         = { git: '' }
   s.static_framework = true
   s.dependency 'ExpoModulesCore'
-  s.frameworks = 'HealthKit', 'AVFoundation', 'Vision', 'ActivityKit'
+  s.frameworks = 'HealthKit', 'AVFoundation', 'Vision', 'ActivityKit', 'DeviceActivity', 'ManagedSettings'
   # AlarmKit only exists on iOS 26+: link it weakly so the app still opens on older iOS.
   s.weak_frameworks = 'AlarmKit'
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }

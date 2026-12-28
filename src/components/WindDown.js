@@ -15,11 +15,11 @@ import { commitTomorrow, currentDay } from "../lib/day";
 import { todayKey } from "../game/quests";
 import { goToSleep, notSleeping } from "../lib/night";
 import { connectHealthAll as connectHealth, disconnectHealthAll as disconnectHealth } from "../lib/health";
-import { lockNow, openBlocking, screenTimeAvailable } from "../lib/blocking";
-import { lockActive, makePlan } from "../game/blocking";
+import { authorized, lockNow, openBlocking, saveBlocking, screenTimeAvailable } from "../lib/blocking";
+import { lockActive, makePlan, planMonitors } from "../game/blocking";
 import { dayTimes } from "../game/profile";
 import { fmtTime } from "./TimeInput";
-import { alarmsAvailable, healthAvailable } from "../lib/systemNative";
+import { alarmsAvailable, hasNative, healthAvailable } from "../lib/systemNative";
 import { fmtDur, fmtHM, nextAlarm, nightSummary } from "../game/alarms";
 import { saidGoodnight, clock, quietUntil } from "../game/night";
 import { journaledToday } from "../game/journal";
@@ -43,6 +43,9 @@ export default function WindDown({ user, player, onClose }) {
   const bed = saidGoodnight(player);
   const quiet = quietUntil(player);
   const next = nextAlarm(player?.alarms);
+  // Stopping a The System alarm can start tomorrow's lock (build 1.11.0, with Screen Time allowed).
+  const wakeAutoCan = hasNative("wakeLock") && alarmsAvailable() && screenTimeAvailable() && authorized();
+  const wakeAuto = !!player?.blocking?.wakeAuto;
   const healthOn = !!player?.health?.sleep;
   const wakeH = dayTimes(player?.profile).wake;
   const lockOn = lockActive(makePlan(player?.blocking, player?.profile), Date.now());
@@ -155,6 +158,24 @@ export default function WindDown({ user, player, onClose }) {
                 </View>
               ) : null}
               <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: committedTomorrow ? "#F6B45A" : color.muted }}>{committedTomorrow ? t.commit.warningOn : t.commit.warning}</Text>
+              {/* Build 1.11.0: stopping your alarm starts the lock, before you open anything (lib/blocking.js armWake). */}
+              {committedTomorrow && wakeAutoCan ? (
+                <Pressable accessibilityRole="switch" accessibilityState={{ checked: wakeAuto }} disabled={busy}
+                  onPress={() => run(async (uid) => {
+                    const next2 = !wakeAuto;
+                    if (next2 && planMonitors(makePlan({ ...(player.blocking ?? {}), wakeAuto: true }, player.profile, Date.now()), Date.now()).error) throw new Error("full");
+                    await saveBlocking(uid, { wakeAuto: next2 });
+                  })}
+                  style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingVertical: 6 }}>
+                  <View style={{ width: 44, height: 26, padding: 3, justifyContent: "center", borderWidth: 1, borderColor: wakeAuto ? color.frame : "rgba(159,203,255,0.3)", backgroundColor: wakeAuto ? "rgba(159,203,255,0.2)" : "transparent" }}>
+                    <View style={{ width: 18, height: 18, alignSelf: wakeAuto ? "flex-end" : "flex-start", backgroundColor: wakeAuto ? "#FFFFFF" : color.muted }} />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{t.commit.wakeAuto}</Text>
+                    <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{next ? t.commit.wakeAutoSub : t.commit.wakeAutoNoAlarm}</Text>
+                  </View>
+                </Pressable>
+              ) : null}
               <SysButton label={committedTomorrow ? t.commit.undo : t.commit.go} tone={committedTomorrow ? color.line : undefined} disabled={busy} onPress={() => run((uid) => commitTomorrow(uid, !committedTomorrow, wakeMin))} />
             </Frame>
 

@@ -6,9 +6,11 @@
 //
 // Sleep (HealthKit): reads Apple Health's sleep analysis (read only, nothing is written).
 // Structure follows expo-alarm-kit (MIT), with availability checks so older iOS versions still run the app.
+import DeviceActivity
 import ExpoModulesCore
 import Foundation
 import HealthKit
+import ManagedSettings
 import UIKit
 #if canImport(AlarmKit)
 import ActivityKit
@@ -20,6 +22,12 @@ import SwiftUI
 
 private let appGroup = "group.com.edwardapps.thesystem"
 private let eventsKey = "system.alarmEvents"
+// The phone-free start that begins when you stop the alarm (build 1.11.0): the app arms it the night before
+// (lib/blocking.js armWake: { from, to (ms), min }) and has already written what the "wake" monitor does when it
+// starts and ends; stopping the alarm inside that window only starts the monitor and notes the time.
+private let wakeArmKey = "system.wakeArm"
+private let wakeStartedKey = "system.wakeStarted"
+private let wakeErrorKey = "system.wakeError"
 
 // Stop/snooze presses, kept in the App Group until the app reads them (max 60).
 func systemLogAlarmEvent(kind: String, alarmId: String) {
@@ -28,6 +36,52 @@ func systemLogAlarmEvent(kind: String, alarmId: String) {
   list.append(["kind": kind, "id": alarmId, "at": Date().timeIntervalSince1970 * 1000])
   if list.count > 60 { list.removeFirst(list.count - 60) }
   defaults.set(list, forKey: eventsKey)
+}
+
+// Stop pressed: start the phone-free lock if it was promised for this morning (once a morning). Apple wants a
+// schedule of at least 15 minutes; one that would run past midnight isn't started.
+func systemStartWakeLock() {
+  let defaults = UserDefaults(suiteName: appGroup) ?? UserDefaults.standard
+  guard let arm = defaults.dictionary(forKey: wakeArmKey) else { return }
+  let nowMs = Date().timeIntervalSince1970 * 1000
+  guard let from = (arm["from"] as? NSNumber)?.doubleValue, let to = (arm["to"] as? NSNumber)?.doubleValue else { return }
+  if nowMs < from || nowMs > to { return }
+  if let started = (defaults.object(forKey: wakeStartedKey) as? NSNumber)?.doubleValue, started >= from, started <= to { return }
+  let minutes = max(15.0, (arm["min"] as? NSNumber)?.doubleValue ?? 60.0)
+  let start = Date()
+  let end = start.addingTimeInterval(minutes * 60.0)
+  let calendar = Calendar.current
+  if !calendar.isDate(start, inSameDayAs: end) { return }
+  let parts: Set<Calendar.Component> = [.hour, .minute, .second]
+  let schedule = DeviceActivitySchedule(
+    intervalStart: calendar.dateComponents(parts, from: start),
+    intervalEnd: calendar.dateComponents(parts, from: end),
+    repeats: false
+  )
+  // What it starts and ends with depends on the time: the arm carries the plan's states over the whole morning
+  // (lib/blocking.js wakeActions), the last one at or before that moment applies.
+  systemPickWakeActions(defaults, arm["starts"], at: nowMs, key: "actions_for_wake_intervalDidStart")
+  systemPickWakeActions(defaults, arm["ends"], at: nowMs + minutes * 60000, key: "actions_for_wake_intervalDidEnd")
+  // Noted first, so another monitor firing right now already keeps it on (targets/ActivityMonitor).
+  let before = defaults.object(forKey: wakeStartedKey)
+  defaults.set(nowMs, forKey: wakeStartedKey)
+  do {
+    try DeviceActivityCenter().startMonitoring(DeviceActivityName("wake"), during: schedule)
+    defaults.removeObject(forKey: wakeErrorKey)
+  } catch {
+    if let before = before { defaults.set(before, forKey: wakeStartedKey) } else { defaults.removeObject(forKey: wakeStartedKey) }
+    defaults.set(String(describing: error), forKey: wakeErrorKey)
+  }
+}
+
+func systemPickWakeActions(_ defaults: UserDefaults, _ list: Any?, at ms: Double, key: String) {
+  guard let entries = list as? [[String: Any]] else { return }
+  var pick: [Any]? = nil
+  for entry in entries {
+    guard let at = (entry["at"] as? NSNumber)?.doubleValue, let actions = entry["actions"] as? [Any] else { continue }
+    if at <= ms { pick = actions }
+  }
+  if let pick = pick { defaults.set(pick, forKey: key) }
 }
 
 #if canImport(AlarmKit)
@@ -49,6 +103,7 @@ public struct SystemAlarmStopIntent: LiveActivityIntent {
 
   public func perform() async throws -> some IntentResult {
     systemLogAlarmEvent(kind: "stop", alarmId: alarmId)
+    systemStartWakeLock()
     return .result()
   }
 }
@@ -113,6 +168,25 @@ public class SystemNativeModule: Module {
 
   public func definition() -> ModuleDefinition {
     Name("SystemNative")
+
+    // ---------- What this build can do (lib/systemNative.js nativeFeatures) ----------
+    // bgAudio: Listen keeps playing with the screen off; tapped: the block screen keeps the app you tapped;
+    // tries: the block screen counts your tries and changes its line; noDelete: apps can't be deleted (Locked
+    // Autopilot); wakeLock: stopping the alarm starts the promised phone-free start.
+    Function("features") { () -> [String] in
+      return ["bgAudio", "tapped", "tries", "noDelete", "wakeLock"]
+    }
+
+    // Locked Autopilot: no deleting apps while it runs (its own settings store, so the blocking library's resets
+    // don't touch it). Needs Screen Time access; without it nothing changes.
+    Function("setNoAppDelete") { (on: Bool) -> Bool in
+      if #available(iOS 16.0, *) {
+        let store = ManagedSettingsStore(named: ManagedSettingsStore.Name("system.nodelete"))
+        store.application.denyAppRemoval = on ? true : nil
+        return true
+      }
+      return false
+    }
 
     // ---------- Live Activities (next build, SystemLive.swift) ----------
 

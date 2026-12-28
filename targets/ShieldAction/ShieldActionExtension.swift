@@ -9,6 +9,68 @@ import FamilyControls
 import ManagedSettings
 import UIKit
 
+// ---------- The System (build 1.11.0) ----------
+// What the block screen's buttons also do, when the app asks for it in the button's config:
+//   countTry: every press is a try at that app today (system_shield_tries); the block screen shows how many
+//     and a new line each time (ShieldConfigurationExtension reads it).
+//   rememberTapped: the app (or website) you tapped is kept as the selection "sel_tapped", with when (and its
+//     name when iOS gives it), so the unlock screen can open only that app (lib/blocking.js tappedApp).
+let SYSTEM_TAPPED_SEL = "sel_tapped"
+let SYSTEM_TRIES_KEY = "system_shield_tries"
+
+// The same app gives the same key in every process (hashValue doesn't: it's seeded per process).
+func systemTokenKey<T: Encodable>(_ token: T?) -> String {
+  guard let token = token, let data = try? JSONEncoder().encode(token) else { return "none" }
+  var hash: UInt64 = 14_695_981_039_346_656_037
+  for byte in data {
+    hash ^= UInt64(byte)
+    hash = hash &* 1_099_511_628_211
+  }
+  return String(hash, radix: 16)
+}
+
+func systemDayKey() -> String {
+  let formatter = DateFormatter()
+  formatter.locale = Locale(identifier: "en_US_POSIX")
+  formatter.calendar = Calendar(identifier: .gregorian)
+  formatter.timeZone = TimeZone.current
+  formatter.dateFormat = "yyyy-MM-dd"
+  return formatter.string(from: Date())
+}
+
+func systemCountTry(key: String) {
+  let today = systemDayKey()
+  var state = userDefaults?.dictionary(forKey: SYSTEM_TRIES_KEY) ?? [:]
+  if (state["date"] as? String) != today {
+    state = ["date": today, "n": [String: Int](), "total": 0]
+  }
+  var counts = (state["n"] as? [String: Int]) ?? [:]
+  counts[key] = (counts[key] ?? 0) + 1
+  state["n"] = counts
+  state["total"] = ((state["total"] as? Int) ?? 0) + 1
+  userDefaults?.set(state, forKey: SYSTEM_TRIES_KEY)
+}
+
+func systemRememberTapped(applicationToken: ApplicationToken?, webdomainToken: WebDomainToken?) {
+  if applicationToken == nil && webdomainToken == nil { return }
+  var selection = FamilyActivitySelection()
+  if let token = applicationToken { selection.applicationTokens.insert(token) }
+  if let token = webdomainToken { selection.webDomainTokens.insert(token) }
+  setFamilyActivitySelectionById(id: SYSTEM_TAPPED_SEL, activitySelection: selection)
+  userDefaults?.set(Date().timeIntervalSince1970 * 1000, forKey: "system_tapped_at")
+  var name: String?
+  if let token = applicationToken {
+    name = Application(token: token).localizedDisplayName
+  } else if let token = webdomainToken {
+    name = WebDomain(token: token).domain
+  }
+  if let name = name, !name.isEmpty {
+    userDefaults?.set(name, forKey: "system_tapped_name")
+  } else {
+    userDefaults?.removeObject(forKey: "system_tapped_name")
+  }
+}
+
 func handleShieldAction(
   configForSelectedAction: [String: Any],
   placeholders: [String: String?],
@@ -17,6 +79,20 @@ func handleShieldAction(
   categoryToken: ActivityCategoryToken?
 ) -> ShieldActionResponse {
   logger.log("handleAction")
+  if configForSelectedAction["countTry"] as? Bool == true {
+    let key: String
+    if applicationToken != nil {
+      key = systemTokenKey(applicationToken)
+    } else if webdomainToken != nil {
+      key = systemTokenKey(webdomainToken)
+    } else {
+      key = systemTokenKey(categoryToken)
+    }
+    systemCountTry(key: key)
+  }
+  if configForSelectedAction["rememberTapped"] as? Bool == true {
+    systemRememberTapped(applicationToken: applicationToken, webdomainToken: webdomainToken)
+  }
   if let actions = configForSelectedAction["actions"] as? [[String: Any]] {
     for action in actions {
       executeGenericAction(

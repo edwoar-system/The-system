@@ -1,6 +1,7 @@
-// Listen: the LibriVox recording of a public-domain book (volunteers read them aloud; archive.org keeps the files),
-// played in the app while it's open. Listening with the screen off and lock-screen controls need the next build
-// (expo-audio's background mode). The recording is found once (game/books.js AUDIO: a search in LibriVox's
+// Listen: the LibriVox recording of a public-domain book (volunteers read them aloud; archive.org keeps the files).
+// From build 1.11.0 it keeps playing with the screen off or the app in the background (expo-audio's background mode,
+// app.json enableBackgroundPlayback) with the book on the Lock Screen (play/pause, 15 s back, 30 s ahead); older
+// builds play while the app is open. The recording is found once (game/books.js AUDIO: a search in LibriVox's
 // collection, the most downloaded match) and kept on this phone with your place in it. The time you listen counts
 // as reading (did:reading:train:<min>, from 2 minutes).
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -9,6 +10,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { audioSearchUrl, audioTracks, MIN_LOG_MIN, pickAudio } from "../game/books";
 import { bookById } from "../game/library";
+import { coverUrl } from "../lib/books";
+import { hasNative } from "../lib/systemNative";
 import { completeQuest } from "../lib/day";
 import { didId } from "../game/didit";
 import { tapFeel } from "../lib/haptics";
@@ -44,6 +47,8 @@ async function findRecording(bookId) {
 }
 
 export default function Listen({ bookId, user, pal }) {
+  // This build can keep playing with the screen off (its Info.plist has the audio background mode).
+  const background = Platform.OS === "ios" && hasNative("bgAudio");
   const [rec, setRec] = useState(null);
   const [state, setState] = useState("load"); // load | none | fail | ready
   const [cur, setCur] = useState(0);
@@ -104,9 +109,10 @@ export default function Listen({ bookId, user, pal }) {
     }
   }, [status?.isLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Leaving: back to the app's own sound settings, and the time heard logged as reading.
+  // Leaving: the Lock Screen controls go, back to the app's own sound settings, and the time heard logged as reading.
   useEffect(() => () => {
-    setAudioModeAsync({ playsInSilentMode: false, interruptionMode: "mixWithOthers" }).catch(() => {});
+    try { player.clearLockScreenControls?.(); } catch { /* an older build */ }
+    setAudioModeAsync({ playsInSilentMode: false, interruptionMode: "mixWithOthers", shouldPlayInBackground: false }).catch(() => {});
     const min = heard.current / 60;
     if (user && min >= MIN_LOG_MIN) {
       const m = Math.min(180, Math.round(min));
@@ -114,16 +120,25 @@ export default function Listen({ bookId, user, pal }) {
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The book on the Lock Screen while it plays (build 1.11.0; older builds just don't show it).
+  function lockScreen(i) {
+    if (Platform.OS === "web" || !background) return;
+    const tr = rec?.tracks?.[i];
+    const meta = { title: tr?.title || fill(t.listen.partN, { n: i + 1 }), artist: book?.author ?? "", albumTitle: book?.title ?? "", ...(coverUrl(bookId) ? { artworkUrl: coverUrl(bookId) } : {}) };
+    // The same jumps as the buttons here: 15 s back, 30 s ahead.
+    try { player.setActiveForLockScreen?.(true, meta, { showSeekBackward: true, showSeekForward: true, seekBackwardIntervalSeconds: 15, seekForwardIntervalSeconds: 30 }); } catch { /* an older build */ }
+  }
   function start(i, at = null) {
     const tr = rec?.tracks?.[i];
     if (!tr?.url) return;
-    setAudioModeAsync({ playsInSilentMode: true, interruptionMode: "doNotMix", shouldPlayInBackground: false }).catch(() => {});
+    setAudioModeAsync({ playsInSilentMode: true, interruptionMode: "doNotMix", shouldPlayInBackground: background }).catch(() => {});
     setCur(i);
     if (at != null) seekTo.current = at;
     loadedFor.current = i;
     player.replace({ uri: tr.url });
     player.setPlaybackRate(rate);
     player.play();
+    lockScreen(i);
     AsyncStorage.setItem(`listen-pos:${bookId}`, JSON.stringify({ t: i, s: at ?? 0, rate })).catch(() => {});
   }
   const toggle = () => {
@@ -206,7 +221,7 @@ export default function Listen({ bookId, user, pal }) {
           <Text style={[text, { color: pal.accent }]}>{all ? t.listen.fewer : fill(t.listen.allN, { n: tracks.length })}</Text>
         </Pressable>
       ) : null}
-      <Text style={muted}>{Platform.OS === "web" ? t.listen.webNote : t.listen.appNote}</Text>
+      <Text style={muted}>{Platform.OS === "web" ? t.listen.webNote : background ? t.listen.bgNote : t.listen.appNote}</Text>
       <Text style={muted}>{fill(t.listen.credit, { title: rec.title || rec.item })}</Text>
     </View>
   );

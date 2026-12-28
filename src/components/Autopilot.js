@@ -10,6 +10,7 @@ import { askStop, startAutopilot, stopAutopilot } from "../lib/autopilot";
 import { ALLOWED_SEL, PickerSheet, authorize, authorized, pickSize, savePickCounts, screenTimeAvailable } from "../lib/blocking";
 import { getQuest } from "../lib/day";
 import { showSystem } from "../lib/popup";
+import { hasNative } from "../lib/systemNative";
 import { doneFeel, lockFeel, tapFeel } from "../lib/haptics";
 import {
   AFTER, AP_DAYS, BAD, BEFORE, EVENING, FREE_STARTS, LEVELS, LOCKED_MAX_DAYS, MAX_WORK, SCHOOL_HOURS, STRICT, STRICT_RULES, TRAIN, WAYS, WEEKEND, WHY,
@@ -168,7 +169,11 @@ export function contractLines(plan, player, start, end) {
     out.push(w.c.before[plan.before]);
     const ways = plan.ways.map((k) => w.c.wayNames[k]);
     out.push(ways.length ? fill(w.c.ways, { list: listText(ways) }) : w.c.waysNone);
-  } else out.push(w.c.waysNone);
+  } else {
+    out.push(w.c.waysNone);
+    // Build 1.11.0: Locked also keeps apps from being deleted while it runs (lib/autopilot.js).
+    if (hasNative("noDelete")) out.push(w.c.noDelete);
+  }
   const end2 = gateEnd(plan, player?.profile);
   out.push(plan.after === "evening" ? fill(w.c.after.evening, { time: hhmm(plan.evening ? end2 : (bed < 6 ? 24 : bed)) }) : fill(w.c.after.amount, { n: plan.after }));
   if (plan.evening) out.push(fill(w.c.evening, { time: hhmm(end2) }));

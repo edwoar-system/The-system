@@ -7,7 +7,7 @@ import { AppState, Platform } from "react-native";
 import { doc, runTransaction, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { currentDay } from "./day";
-import { ALLOWED_SEL, DEFAULT_LIMITS, LOCK_SEL, ONLY_OK, ONLY_SEL, priceFactor, howMax, waysOf, actionsFor, blockedNow, exemptionsDue, lockActive, makePlan, offBlocked, planMonitors, selOf, stateAt, syncPlan, unlockPrice, unlockQuote } from "../game/blocking";
+import { ALLOWED_SEL, DEFAULT_LIMITS, LOCK_SEL, ONLY_OK, ONLY_SEL, TAPPED_SEL, priceFactor, howMax, waysOf, actionsFor, blockedNow, exemptionsDue, lockActive, makePlan, offBlocked, planMonitors, selOf, stateAt, syncPlan, unlockPrice, unlockQuote } from "../game/blocking";
 import { todayKey } from "../game/quests";
 import { bonusOf, bookUnlock, earnTarget, usageOf } from "../game/allowance";
 import { commitGate, duePatch, loosens, splitPatch } from "../game/commit";
@@ -18,6 +18,9 @@ import { QUOTES } from "../game/quotes";
 import { lockReward } from "../game/bonusPay";
 import { shieldInstead } from "../game/battery";
 import { boardKey } from "../game/penalty";
+import { WAKE_ACT, WAKE_SHIELD, wakeActions, wakeArmFor, wakeLockToSave, wakeRan, wakeRunning } from "../game/wakeLock";
+import { dayNum } from "../game/skills";
+import { hasNative } from "./systemNative";
 import { t } from "../i18n";
 
 export { ALLOWED_SEL };
@@ -206,17 +209,50 @@ function shieldFor(strength, name, until, own = null, look = "red") {
   const question = instead ? fill(t.battery.shieldLines[seed % t.battery.shieldLines.length], { skill: instead }) : t.blocking.questions[seed % t.blocking.questions.length];
   const q = SHORT_QUOTES[seed % SHORT_QUOTES.length];
   const line = own ? fill(own, { until }) : fill(strength === "none" ? t.blocking.shieldNone : strength === "coins" ? t.blocking.shieldCoins : t.blocking.shieldFree, { name, until });
-  const subtitle = `${line}\n\n${question}${q ? `\n\n“${q.text}” ${q.who}` : ""}`;
+  // Build 1.11.0: the block screen fills in how often you tried this app today and a new line each time
+  // (targets/ShieldConfiguration; the lines come from writeShieldWords). Older builds get the hourly question.
+  const middle = hasNative("tries") ? "{tries}\n{line}" : question;
+  const subtitle = `${line}\n\n${middle}${q ? `\n\n“${q.text}” ${q.who}` : ""}`;
   const icon = iconReady[look] ? { iconAppGroupRelativePath: ICONS[look] } : { iconSystemName: strength === "none" ? "lock.fill" : "lock.shield" };
   const config = { ...C, ...(LOOKS[look] ?? LOOKS.red), title: t.blocking.shieldTitle, subtitle, ...icon, primaryButtonLabel: strength === "none" ? t.blocking.shieldOk : t.blocking.shieldOpen };
   if (strength !== "none") config.secondaryButtonLabel = t.blocking.shieldOk;
+  // countTry: every press counts as a try at that app today; rememberTapped: the unlock button keeps the app you
+  // tapped, so the unlock screen can open only that one (both from build 1.11.0, ignored before).
   const actions = strength === "none"
-    ? { primary: { behavior: "close" } }
-    : { primary: { behavior: "close", actions: [{ type: "sendNotification", payload: notifyUnlock }] }, secondary: { behavior: "close" } };
+    ? { primary: { behavior: "close", countTry: true } }
+    : { primary: { behavior: "close", countTry: true, rememberTapped: true, actions: [{ type: "sendNotification", payload: notifyUnlock }] }, secondary: { behavior: "close", countTry: true } };
   return { config, actions };
 }
 
+// The lines the block screen goes through (one per try, starting somewhere else each day) and its two sentences.
+function writeShieldWords(m) {
+  if (!hasNative("tries")) return;
+  const base = instead ? t.battery.shieldLines.map((l) => fill(l, { skill: instead })) : t.blocking.questions;
+  const k = dayNum(todayKey()) % base.length;
+  safe(() => m.userDefaultsSet("system_shield_lines", [...base.slice(k), ...base.slice(0, k)]), null);
+  safe(() => m.userDefaultsSet("system_shield_try1", t.blocking.shieldTry1), null);
+  safe(() => m.userDefaultsSet("system_shield_tryn", t.blocking.shieldTryN), null);
+}
+// Tries today on the block screen (all apps together), for System check.
+export function shieldTriesToday() {
+  const st = safe(() => RNDA()?.userDefaultsGet("system_shield_tries"), null);
+  return st?.date === todayKey() ? Number(st.total) || 0 : 0;
+}
+
+// The app you tapped "Unlock in The System" on, when that was in the last 10 minutes: { at, name } (name only when
+// iOS gave it to the shield). The unlock screen can then open only that app (TAPPED_SEL).
+const TAPPED_FRESH_MS = 10 * 60000;
+export function tappedApp(now = Date.now()) {
+  const m = RNDA();
+  if (!m || !hasNative("tapped")) return null;
+  const at = Number(safe(() => m.userDefaultsGet("system_tapped_at"), 0)) || 0;
+  if (!at || now - at > TAPPED_FRESH_MS || at > now + 60000 || !hasPick(TAPPED_SEL)) return null;
+  const name = safe(() => m.userDefaultsGet("system_tapped_name"), null);
+  return { at, name: typeof name === "string" && name.trim() ? name.trim().slice(0, 40) : null };
+}
+
 function writeShields(m, plan) {
+  writeShieldWords(m);
   for (const r of plan.rules) {
     // Autopilot's rules (game/autopilot.js) say what they're for: the work first, or the evening lock.
     const own = r.auto === "ap" ? (r.kind === "bedtime" ? t.autopilot.shieldNight : t.autopilot.shieldGate) : null;
@@ -289,6 +325,70 @@ export function syncPhone(plan, now = Date.now()) {
   return res;
 }
 
+// ---------- The phone-free start when you stop your alarm (build 1.11.0) ----------
+// Promised last night (players.commit) with "Start it when I stop my alarm" on (blocking.wakeAuto): the app arms it
+// for that morning (03:00–13:00). Stopping a The System alarm in that window starts the "wake" monitor on the phone
+// (modules/system-native systemStartWakeLock) without opening the app: everything sealed for the minutes you chose,
+// no way out, under its own block screen ("wake", so a lock running at night keeps its own). Which start and end it
+// applies depends on when you stop the alarm, so the arm carries the plan's states over the whole window (`starts`,
+// `ends`) and the phone picks the right ones. While it runs, another monitor's change applies its start again
+// (targets/ActivityMonitor), so a rule ending at your wake time can't lift it. When the app opens, the lock becomes
+// the usual lockNow (why "nophone"), so the plan and the quest know it.
+// The pure parts (the arm, the lock to save, the actions by time) are in game/wakeLock.js.
+const wakeStartedAt = (m) => Number(safe(() => m.userDefaultsGet("system.wakeStarted"), 0)) || 0;
+function wakeStarted(m, player, now) {
+  if (!m || !hasNative("wakeLock")) return null;
+  return wakeLockToSave(player, wakeStartedAt(m), safe(() => m.userDefaultsGet("system.wakeArm"), null), now);
+}
+let wakeSavedAt = 0;
+function saveWakeLock(uid, lock) {
+  if (Date.now() - wakeSavedAt < 15000) return;
+  wakeSavedAt = Date.now();
+  saveBlocking(uid, { lockNow: lock }).catch(() => { wakeSavedAt = 0; });
+}
+function armWake(m, player, plan, now) {
+  if (!m || !hasNative("wakeLock") || !authorized()) return;
+  const started = wakeStartedAt(m);
+  const prev = safe(() => m.userDefaultsGet("system.wakeArm"), null);
+  // Running now: only its end follows the plan as it is now (the lock is in it once saved), and the arm stays so
+  // the extension keeps it on.
+  if (wakeRunning(prev, started, now)) {
+    const end = started + (Number(prev.min) || 60) * 60000;
+    safe(() => m.configureActions({ activityName: WAKE_ACT, callbackName: "intervalDidEnd", actions: actionsFor(stateAt(plan, end + 1000)) }), null);
+    return;
+  }
+  const arm = wakeArmFor(player, now);
+  if (!arm) {
+    if (prev) safe(() => m.userDefaultsRemove("system.wakeArm"), null);
+    // A finished "wake" monitor would only take a place among Apple's 20: let it go.
+    if ((safe(() => m.getActivities(), []) ?? []).includes(WAKE_ACT)) safe(() => m.stopMonitoring([WAKE_ACT]), null);
+    return;
+  }
+  if (wakeRan(arm, started)) return; // this morning's already ran: the phone won't start it twice
+  const { config, actions } = shieldFor("none", t.blocking.lockName, "", fill(t.blocking.shieldWake, { n: arm.min }), plan.shield);
+  safe(() => m.updateShieldWithId(config, actions, WAKE_SHIELD), null);
+  const { starts, ends } = wakeActions(plan, arm);
+  // The phone writes the right ones when it starts; these are there for an older copy of the arm.
+  safe(() => m.configureActions({ activityName: WAKE_ACT, callbackName: "intervalDidStart", actions: starts[0].actions }), null);
+  safe(() => m.configureActions({ activityName: WAKE_ACT, callbackName: "intervalDidEnd", actions: ends[0].actions }), null);
+  safe(() => m.userDefaultsSet("system.wakeArm", { ...arm, starts, ends }), null);
+}
+// The lock the alarm started this morning, read from the phone (before the app has saved it): { from, until } or null.
+export function wakeLockToday(now = Date.now()) {
+  const m = RNDA();
+  if (!m || !hasNative("wakeLock")) return null;
+  const arm = safe(() => m.userDefaultsGet("system.wakeArm"), null);
+  const started = wakeStartedAt(m);
+  if (!wakeRan(arm, started) || todayKey(new Date(started)) !== todayKey(new Date(now))) return null;
+  return { from: started, until: started + (Number(arm.min) || 60) * 60000 };
+}
+// For System check: armed for which morning, started when, and the last error.
+export function wakeState() {
+  const m = RNDA();
+  if (!m || !hasNative("wakeLock")) return null;
+  return { arm: safe(() => m.userDefaultsGet("system.wakeArm"), null), started: Number(safe(() => m.userDefaultsGet("system.wakeStarted"), 0)) || 0, error: safe(() => m.userDefaultsGet("system.wakeError"), null) };
+}
+
 // In Shell: keep the phone in step when the rules or sleep times change, and whenever the app opens or closes.
 // Also lifts a morning/quests rule once that's done.
 export function useBlockingSync(uid, player) {
@@ -298,16 +398,21 @@ export function useBlockingSync(uid, player) {
   const morningDone = morningComplete(player, day);
   const questsDone = !!day?.mains?.length && day.mains.every((m) => m.done);
   const inst = player ? shieldInstead(player, boardKey(player)) : null;
-  const key = JSON.stringify([player?.blocking ?? null, player?.profile?.wake, player?.profile?.bed, player?.profile?.wakeGoal, player?.profile?.bedGoal, morningDone, questsDone, inst]);
+  const key = JSON.stringify([player?.blocking ?? null, player?.profile?.wake, player?.profile?.bed, player?.profile?.wakeGoal, player?.profile?.bedGoal, morningDone, questsDone, inst, player?.commit ?? null]);
   useEffect(() => {
     if (!uid || !player || !screenTimeAvailable()) return;
     setShieldInstead(inst);
     const now = Date.now();
+    // The alarm started the phone-free lock while the app was closed: save it first, so this sync can't lift it
+    // (the sync runs again when it comes back from the database).
+    const wl = wakeStarted(RNDA(), player, now);
+    if (wl) { saveWakeLock(uid, wl); if (wl.until > now) return; }
     const plan = makePlan(player.blocking, player.profile, now);
     if (applyDuePending(uid, player)) return;
     const due = exemptionsDue(plan, { morningDone, questsDone }, now);
     if (Object.keys(due).length) { saveBlocking(uid, { exempt: { ...(player.blocking?.exempt ?? {}), ...due } }).catch(() => {}); return; }
     syncPhone(plan, now);
+    armWake(RNDA(), player, plan, now);
   }, [key, uid]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!uid) return undefined;
@@ -315,6 +420,8 @@ export function useBlockingSync(uid, player) {
       const p = live.current;
       if (!p || !screenTimeAvailable()) return;
       if (s === "active" && applyDuePending(uid, p)) return; // the sync runs again when the saved change comes back
+      const wl = wakeStarted(RNDA(), p, Date.now());
+      if (wl) { saveWakeLock(uid, wl); if (wl.until > Date.now()) return; }
       if (s === "active" || s === "background") { setShieldInstead(shieldInstead(p, boardKey(p))); syncPhone(makePlan(p.blocking, p.profile, Date.now())); }
     });
     return () => sub.remove();
@@ -405,9 +512,9 @@ export const unlockCtx = (player, uid) => ({ ...questCtx(player, uid), appsOnly:
 // with Screen Time's own set maths and kept as ONLY_OK. "minus" = your pick without the apps of the picked-apps rules
 // that stay; "within" = your pick that's in this option's picked-apps rules. Returns { n } (apps and websites that
 // open) or null when it can't be worked out (no pick, web, an old build).
-export function prepareOnly(quote) {
+export function prepareOnly(quote, src = ONLY_SEL) {
   const m = RNDA();
-  if (!m || !quote?.only || !hasPick(ONLY_SEL)) return null;
+  if (!m || !quote?.only || !hasPick(src)) return null;
   const TMP = `${ONLY_SEL}_tmp`;
   const count = (r) => (r ? (r.applicationCount ?? 0) + (r.webDomainCount ?? 0) : 0);
   try {
@@ -417,9 +524,9 @@ export function prepareOnly(quote) {
       if (!first) return null;
       m.union({ activitySelectionId: first }, { activitySelectionId: first }, { persistAsActivitySelectionId: TMP });
       for (const sel of rest) m.union({ activitySelectionId: TMP }, { activitySelectionId: sel }, { persistAsActivitySelectionId: TMP });
-      res = m.intersection({ activitySelectionId: ONLY_SEL }, { activitySelectionId: TMP }, { persistAsActivitySelectionId: ONLY_OK });
+      res = m.intersection({ activitySelectionId: src }, { activitySelectionId: TMP }, { persistAsActivitySelectionId: ONLY_OK });
     } else {
-      res = m.union({ activitySelectionId: ONLY_SEL }, { activitySelectionId: ONLY_SEL }, { persistAsActivitySelectionId: ONLY_OK });
+      res = m.union({ activitySelectionId: src }, { activitySelectionId: src }, { persistAsActivitySelectionId: ONLY_OK });
       for (const id of quote.only.rules) res = m.difference({ activitySelectionId: ONLY_OK }, { activitySelectionId: selOf(id) }, { persistAsActivitySelectionId: ONLY_OK });
     }
     const n = count(res);
