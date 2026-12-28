@@ -216,7 +216,10 @@ function WeekPreview({ plan, player, start, warnOnly }) {
     const first = Math.min(...d.parts.map((x) => x.at));
     const hosts = new Set(d.parts.filter((x) => x.block).map((x) => x.at));
     const busy = (d.busy ?? []).filter((b) => b.end > first && b.start < d.done && !hosts.has(b.start)).map((b) => ({ key: `b${b.id}`, at: b.start, end: b.end, name: b.label || w.busy, muted: true }));
-    const eat = plan.smart && plan.dinner != null && plan.dinner + DINNER_LEN > first && plan.dinner < d.done ? [{ key: "dinner", at: plan.dinner, end: plan.dinner + DINNER_LEN, name: w.dinnerRow, muted: true }] : [];
+    // Dinner, when nothing else is on then (your own training block at 18:00 means dinner moves, not the block).
+    const din = plan.smart && plan.dinner != null ? [plan.dinner, plan.dinner + DINNER_LEN] : null;
+    const clash = din && ((d.busy ?? []).some((x) => x.start < din[1] && x.end > din[0]) || d.parts.some((x) => x.at < din[1] && x.end > din[0]));
+    const eat = din && !clash && din[1] > first && din[0] < d.done ? [{ key: "dinner", at: din[0], end: din[1], name: w.dinnerRow, muted: true }] : [];
     return [...d.parts.map((x) => ({ key: x.id, at: x.at, end: x.end, name: partName(x, w), gold: !x.fit })), ...busy, ...eat].sort((a, b) => a.at - b.at);
   };
   const day = (d, title) => (
