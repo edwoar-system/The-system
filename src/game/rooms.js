@@ -7,9 +7,10 @@ export const ROOM_DAYS = 21; // opened within this many days = yours
 export const MIN_BIG = 2; // a new player still gets a couple of big ones (the defaults)
 
 export function splitRooms(ids, used = {}, now = Date.now(), defaults = []) {
-  const fresh = (id) => used[id] && now - used[id] < ROOM_DAYS * 86400000;
+  const fresh = (id) => used[id] > 0 && now - used[id] < ROOM_DAYS * 86400000;
   const big = ids.filter(fresh);
-  for (const id of defaults) if (big.length < MIN_BIG && ids.includes(id) && !big.includes(id)) big.push(id);
+  // A starting room you put away (used -1, long-press) stays under More.
+  for (const id of defaults) if (big.length < MIN_BIG && ids.includes(id) && !big.includes(id) && !(used[id] < 0)) big.push(id);
   const order = (id) => ids.indexOf(id);
   big.sort((a, b) => order(a) - order(b));
   return { big, small: ids.filter((id) => !big.includes(id)) };

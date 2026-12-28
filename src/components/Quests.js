@@ -50,7 +50,7 @@ import PhiloMorning from "./PhiloMorning";
 import MorningCourse from "./MorningCourse";
 import { SickCard, SickSheet } from "./Sick";
 import { onOpenHurt } from "../lib/injury";
-import { AwayCard, AwaySheet } from "./Away";
+import { AwayCard } from "./Away";
 import { InjuryCard } from "./Injury";
 import { RowCards, TogetherInvites, RowSheet } from "./InARow";
 import { BoardWhy, ChallengeCard } from "./Challenges";
@@ -81,12 +81,11 @@ import SwipeBack from "./SwipeBack";
 import { stopTrial } from "../lib/skills";
 import { dayOff } from "../game/holidays";
 import { useBoost } from "../lib/config";
-import { BatteryLine, BatteryMark, BatterySheet } from "./LowBattery";
+import { BatteryLine } from "./LowBattery";
 import { AutopilotLine, AutopilotSheet } from "./Autopilot";
 import { apDayN, apOn, apRun, isAp } from "../game/autopilot";
 import { onOpenAutopilot } from "../lib/autopilot";
 import { ThoughtCard } from "./Thoughts";
-import { batteryOn } from "../game/battery";
 import { dayText } from "./DaysOff";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -256,10 +255,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   const [spreadOpen, setSpreadOpen] = useState(false);
   const [apOpen, setApOpen] = useState(false);
   useEffect(() => onOpenAutopilot(() => setApOpen(true)), []);
-  const [awayOpen, setAwayOpen] = useState(false);
   const [hurtOpen, setHurtOpen] = useState(null); // "Sick or injured": null | "sick" | "injury" (Injuries straight away)
   useEffect(() => onOpenHurt((what) => setHurtOpen(what === "injury" ? "injury" : "sick")), []);
-  const [batteryOpen, setBatteryOpen] = useState(false);
   const [rowOpen, setRowOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
   const sit = useSituation(player)?.id ?? null;
@@ -964,33 +961,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
                   <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.rows.buttonSub}</Text>
                 </View>
               </Pressable>
-              {/* Low battery: tired or hurt, a few short things for your mind (game/battery.js). */}
-              <Pressable accessibilityRole="button" onPress={() => { setFab(false); setBatteryOpen(true); }}
-                style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(12,24,50,0.98)" }}>
-                <BatteryMark bars={1} tone={color.gold} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{batteryOn(player, day.date) ? t.battery.buttonOn : t.battery.button}</Text>
-                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{batteryOn(player, day.date) ? t.battery.buttonOnSub : t.battery.buttonSub}</Text>
-                </View>
-              </Pressable>
-              {/* Sick or injured: a cold, a fever, a broken bone, a sprain (components/Sick.js, Injury.js). */}
-              <Pressable accessibilityRole="button" onPress={() => { setFab(false); setHurtOpen("sick"); }}
-                style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(12,24,50,0.98)" }}>
-                <View style={{ width: 8, height: 8, backgroundColor: color.dangerSoft ?? color.gold, transform: [{ rotate: "45deg" }] }} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{t.sick.button}</Text>
-                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.sick.buttonSub}</Text>
-                </View>
-              </Pressable>
-              {/* Something's different: travel, a holiday, a night out (game/away.js). */}
-              {sh("more") ? <Pressable accessibilityRole="button" onPress={() => { setFab(false); setAwayOpen(true); }}
-                style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(12,24,50,0.98)" }}>
-                <View style={{ width: 8, height: 8, backgroundColor: color.purple, transform: [{ rotate: "45deg" }] }} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{t.away.button}</Text>
-                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.away.buttonSub}</Text>
-                </View>
-              </Pressable> : null}
+              {/* Sick, Injured, Low battery and Something's different are on Status now (components/HowToday.js). */}
               {sh("urgent") ? <Pressable accessibilityRole="button" disabled={busy || urgentOpen} onPress={async () => {
                 setFab(false);
                 setBusy(true);
@@ -1040,9 +1011,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
       {spreadOpen ? <SpreadSheet user={user} player={player} onClose={() => setSpreadOpen(false)} /> : null}
       {apOpen ? <AutopilotSheet user={user} player={player} onClose={() => setApOpen(false)}
         onOpenQuest={(id) => { setApOpen(false); focusTimer.current = setTimeout(() => setSheet({ id, slot: "main", done: false }), 400); }} /> : null}
-      {awayOpen ? <AwaySheet user={user} onClose={() => setAwayOpen(false)} /> : null}
       {hurtOpen ? <SickSheet user={user} player={player} injury={hurtOpen === "injury"} onClose={() => setHurtOpen(null)} /> : null}
-      {batteryOpen ? <BatterySheet user={user} player={player} onClose={() => setBatteryOpen(false)} /> : null}
       {rowOpen ? <RowSheet user={user} player={player} onClose={() => setRowOpen(false)} /> : null}
       {didOpen ? <DidIt user={user} player={player} onClose={() => setDidOpen(false)} onDone={(r, id) => { setDidOpen(false); onResult(r, id); }} /> : null}
       {sidePick ? <SidePicker user={user} player={player} onClose={() => setSidePick(false)} /> : null}

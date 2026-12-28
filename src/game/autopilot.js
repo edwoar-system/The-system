@@ -63,11 +63,12 @@ import { batteryOn } from "./battery";
 import { addDays } from "./streak";
 import { currentBook } from "./reading";
 
-export const AP_DAYS = [3, 7, 14, 21, 30];
+export const AP_DAYS = [3, 7, 14, 21, 30, 42, 66]; // 42 and 66: Build up only (it takes weeks)
 export const LOCKED_MAX_DAYS = 14;
 export const WHY = ["school", "training", "skill", "phone"];
-export const LEVELS = ["light", "steady", "hard", "allin"];
-export const LEVEL_MIN = { light: 60, steady: 120, hard: 180, allin: 270 }; // work a day to start from (minutes)
+export const LEVELS = ["build", "light", "steady", "hard", "allin"];
+// Work a day to start from (minutes). Build up: where you're going (it starts at a quarter, apStep).
+export const LEVEL_MIN = { build: 180, light: 60, steady: 120, hard: 180, allin: 270 };
 export const STRICT = ["gentle", "firm", "strict", "locked"];
 export const MIN_STEPS = [5, 10, 15, 20, 30, 45, 60, 75, 90, 120, 150, 180, 240];
 export const MAX_WORK = 6;
@@ -91,6 +92,17 @@ export const EVENING = [0, 30, 60, 90]; // the evening lock, minutes before bed 
 export const WAYS = ["coins", "earn", "read", "friend"];
 export const BAD = ["half", "quarter", "full"]; // a tired day (Low battery or a rough morning)
 export const BAD_FACTOR = { half: 0.5, quarter: 0.25, full: 1 };
+// Build up (Dec 28, Edward: "Rome wasn't built in a day: start with easy things, small wins, and build up"). Level
+// "build": the work you set is where you're going. Week 1 is a quarter of it; work of SMALL_WIN minutes or less (a
+// short meditation, a little reading) is whole from day one: those are the daily habits. After a week you keep (5 of
+// every 7 work days) one step more; a so-so week stays; a lost one (2 of 7 or fewer) goes a step back. Sick and away
+// days don't count. Gradual overload that waits for you; tiny daily habits at a fixed place in the day (Fogg, Tiny
+// Habits; Lally et al. 2010: a median of 66 days until a habit runs by itself, missing a day now and then is fine).
+export const BUILD_SHARE = [0.25, 0.4, 0.55, 0.7, 0.85, 1];
+export const SMALL_WIN = 15;
+export const HABIT_DAYS = 66;
+export const isBuild = (plan) => plan?.level === "build";
+export const smallWin = (w) => (w?.min ?? 0) <= SMALL_WIN;
 export const STEPS = ["goal", "why", "level", "work", "times", "weekend", "strict", "days", "apps", "before", "after", "evening", "ways", "bad", "sign"];
 // Round 3 (plan.smart): blocks, dinner, the goal, tests.
 export const BLOCKS = [25, 45, 60, 90]; // a block's minutes: longer work is split into blocks (15 minutes between)
@@ -180,7 +192,18 @@ export function workChoices(player) {
 }
 
 // Starting work for your answers: what each reason asks for, the level's minutes shared out by weight.
-export function suggestWork(why = [], level = "steady", player = null) {
+export function suggestWork(why = [], level = "steady", player = null, want = null) {
+  // Build up: a short meditation (and a little reading for "less phone") are the small wins; the rest is where
+  // you're going, as much as Hard.
+  if (level === "build") {
+    const wins = [{ id: "meditation", min: 10 }, ...(why.includes("phone") ? [{ id: "reading", min: 15 }] : [])];
+    const rest = suggestWork(why.filter((x) => x !== "phone"), "hard", player, LEVEL_MIN.build - workTotal(wins));
+    const kept = rest.filter((x) => !wins.some((y) => y.id === x.id));
+    // A kind that's already a small win: its minutes go to the first other one, so the total stays where you're going.
+    const lost = workTotal(rest) - workTotal(kept);
+    if (lost && kept.length) kept[0] = { ...kept[0], min: snapMin(kept[0].min + lost) };
+    return [...wins, ...kept].slice(0, MAX_WORK);
+  }
   const choices = workChoices(player);
   const lang = choices.find(isLanguage) ?? null;
   const skill = lang ?? choices.find((s) => s !== TRAIN && !CORE.includes(s)) ?? null;
@@ -191,7 +214,7 @@ export function suggestWork(why = [], level = "steady", player = null) {
   if (why.includes("training")) add(TRAIN, 2);
   if (why.includes("phone")) { add("reading", 1); add("meditation", 1); }
   if (!out.length) { add("study", 2); add("reading", 1); }
-  const total = LEVEL_MIN[level] ?? LEVEL_MIN.steady;
+  const total = want ?? LEVEL_MIN[level] ?? LEVEL_MIN.steady;
   const sum = out.reduce((a, x) => a + x.w, 0);
   const least = (id) => (id === "meditation" ? 5 : 10);
   const list = out.slice(0, MAX_WORK).map(({ id, w }) => ({ id, w, min: Math.max(least(id), snapMin((total * w) / sum)) }));
@@ -288,7 +311,7 @@ export const stepsFor = (answers, again = false) => (again ? ["goal", "sign"] : 
 export function cleanPlan(a = {}, player = null) {
   const strict = STRICT.includes(a.strict) ? a.strict : "firm";
   const locked = strict === "locked";
-  const days = AP_DAYS.includes(a.days) ? Math.min(a.days, locked ? LOCKED_MAX_DAYS : 30) : 7;
+  const days = AP_DAYS.includes(a.days) ? Math.min(a.days, locked ? LOCKED_MAX_DAYS : a.level === "build" ? 66 : 30) : 7;
   return {
     why: (Array.isArray(a.why) ? a.why : []).filter((w) => WHY.includes(w)),
     level: LEVELS.includes(a.level) ? a.level : "steady",
@@ -353,6 +376,31 @@ export function apComeback(run, player, date) {
   const mark = run.marks?.[prev] ?? (player?.day?.date === prev ? apMark(run, player.day) : "missed");
   return mark === "missed";
 }
+// Build up: the step on `date` (0 = week 1), from the weeks before it. Not a build: the last step (all of it).
+export function apStep(run, date) {
+  const top = BUILD_SHARE.length - 1;
+  if (!isBuild(run?.plan) || !date || !run?.start) return top;
+  const weeks = Math.max(0, Math.floor(daysBetween(run.start, date) / 7));
+  let step = 0;
+  for (let k = 0; k < weeks; k++) {
+    let work = 0;
+    let kept = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(run.start, k * 7 + i);
+      const m = run.marks?.[d];
+      if (!apWorkDay(run, d) || m === "sick" || m === "away") continue;
+      work += 1;
+      if (m === "kept") kept += 1;
+    }
+    if (!work) continue;
+    if (kept * 7 >= work * 5) step = Math.min(step + 1, top);
+    else if (kept * 7 <= work * 2) step = Math.max(step - 1, 0);
+  }
+  return step;
+}
+export const buildShare = (w, run, date) => (isBuild(run?.plan) && !smallWin(w) ? BUILD_SHARE[apStep(run, date)] : 1);
+// A day of week 1 (the small wins whole, the rest a quarter), for the contract and the work question.
+export const buildStart = (work = []) => work.reduce((s, x) => s + (smallWin(x) ? x.min : at5(x.min * BUILD_SHARE[0])), 0);
 export function apFactor(run, player, date) {
   let f = 1;
   if (run?.plan?.weekend === "light" && isWeekend(date)) f *= 0.5;
@@ -362,14 +410,15 @@ export function apFactor(run, player, date) {
 export const isAp = (id) => typeof id === "string" && id.startsWith("ap:");
 const at5 = (n) => Math.max(5, Math.round(n / 5) * 5);
 // A kind of work's minutes today (all its sessions together).
-export const apMinutes = (w, run, player, date) => at5((w?.min ?? 0) * apFactor(run, player, date));
+export const apMinutes = (w, run, player, date) => at5((w?.min ?? 0) * apFactor(run, player, date) * buildShare(w, run, date));
 // The quests a plan makes: one per kind of work, or its sessions (`ap:study`, `ap:study~2`, `ap:study~3`). The
 // number of sessions comes from the plan, so it's the same every day (a short day makes them shorter). Plans from
 // before sessions (no plan.sessions) keep one quest per kind of work.
-export function apParts(run) {
+// date: that day's parts (Build up: fewer blocks while it's small); none: all a run can have (looking up an id).
+export function apParts(run, date = null) {
   const split = !!run?.plan?.sessions;
   const parts = (run?.plan?.work ?? []).flatMap((w) => {
-    const n = split ? partsOf(w.min, run.plan) : 1;
+    const n = split ? partsOf(date ? (w.min ?? 0) * buildShare(w, run, date) : w.min, run.plan) : 1;
     return Array.from({ length: n }, (_, i) => ({ id: i ? `ap:${w.id}~${i + 1}` : `ap:${w.id}`, w, k: i + 1, n }));
   });
   // Hardest first (plan.smart): the order of the day and of the board. Sessions of one kind of work stay together.
@@ -385,8 +434,8 @@ export function demandOf(id) {
   if (["study", "deepwork", "writing", "maths"].includes(id) || isLanguage(id) || skillById[id]?.stat === "INT") return 1;
   return 3;
 }
-export const apIds = (run) => apParts(run).map((p) => p.id);
-const partOf = (run, id) => apParts(run).find((p) => p.id === id) ?? null;
+export const apIds = (run, date = null) => apParts(run, date).map((p) => p.id);
+const partOf = (run, id, date = null) => apParts(run, date).find((p) => p.id === id) ?? null;
 // One quest's minutes today. Training with an injury that only allows other sports: half (trainNow).
 export function apPartMinutes(part, run, player, date) {
   const cut = part.w.id === TRAIN ? trainNow(player, part.w.skills).cut || 1 : 1;
@@ -446,8 +495,8 @@ export function apPlanDay(run, player, date, nowHour = null) {
   // On the quarter hour, never before the free time starts.
   const startIn = (s) => { const q = Math.round(s.start * 4) / 4; return q < s.start - 1e-6 ? q + 0.25 : q; };
   const parts = [];
-  const sports = apParts(run).some((p) => p.w.id === TRAIN) ? sportBlocks(player, date, run.plan.work.find((w) => w.id === TRAIN)?.skills) : [];
-  for (const p of apParts(run)) {
+  const sports = apParts(run, date).some((p) => p.w.id === TRAIN) ? sportBlocks(player, date, run.plan.work.find((w) => w.id === TRAIN)?.skills) : [];
+  for (const p of apParts(run, date)) {
     if (p.w.id === TRAIN && !trainNow(player, p.w.skills).skills.length) { parts.push({ id: p.id, wid: p.w.id, k: p.k, n: p.n, min: 0, at: null, end: null, fit: true, off: true }); continue; }
     const min = apPartMinutes(p, run, player, date);
     const need = min / 60;
@@ -491,10 +540,11 @@ function pastRunFor(player, id) {
 export function autopilotQuest(id, player, words = {}, date = null) {
   const live = apRun(player);
   const run = (live && partOf(live, id) ? live : null) ?? pastRunFor(player, id);
-  const part = run ? partOf(run, id) : null;
+  if (!run) return null;
+  const day = date ?? (player?.day?.date || run.start);
+  const part = partOf(run, id, day) ?? partOf(run, id);
   if (!part) return null;
   const w = part.w;
-  const day = date ?? (player?.day?.date || run.start);
   const minutes = apPartMinutes(part, run, player, day);
   const train = w.id === TRAIN;
   // Training: your sports that an injury allows (none allowed: the full list, and the board takes it off).

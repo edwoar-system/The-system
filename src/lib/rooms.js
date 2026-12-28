@@ -15,5 +15,11 @@ export function useRooms(scope) {
     AsyncStorage.setItem(key, JSON.stringify(next)).catch(() => {});
     return next;
   });
-  return { used, mark };
+  // Long-press: back under More until you open it again (-1: not one of yours, not a starting one either).
+  const away = (id) => setUsed((u) => {
+    const next = { ...u, [id]: -1 };
+    AsyncStorage.setItem(key, JSON.stringify(next)).catch(() => {});
+    return next;
+  });
+  return { used, mark, away };
 }

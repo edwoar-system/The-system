@@ -13,6 +13,7 @@ import { clearChart, removeWhys, removeWoop, saveChart, saveIkigai, saveWheel, s
 import { addTodo } from "../lib/todos";
 import { startRow } from "../lib/inarow";
 import { doneFeel, tapFeel } from "../lib/haptics";
+import { useAutosave, useDraft } from "../lib/drafts";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 
@@ -69,8 +70,10 @@ function ChartTool({ user, player }) {
   const W = Math.min(width - 28, 520);
   const cell = Math.floor((W - 8) / 9);
   const save = (c) => { setChart(c); saveChart(user.uid, c).catch(() => {}); };
-  const setPillar = (k, v) => { const c = cleanChart(chart); c.pillars[k] = v; setChart(c); };
-  const setAction = (k, j, v) => { const c = cleanChart(chart); c.actions[k][j] = v; setChart(c); };
+  // Kept as you go (lib/drafts.js): leaving halfway loses nothing.
+  const touch = useAutosave(chart, (c) => saveChart(user.uid, c).catch(() => {}));
+  const setPillar = (k, v) => { const c = cleanChart(chart); c.pillars[k] = v; touch(); setChart(c); };
+  const setAction = (k, j, v) => { const c = cleanChart(chart); c.actions[k][j] = v; touch(); setChart(c); };
   const tint = (x) => (x?.kind === "goal" ? "rgba(255,206,102,0.22)" : x?.kind === "pillar" || x?.kind === "copy" ? "rgba(159,203,255,0.16)" : "rgba(5,10,24,0.7)");
   if (block != null) {
     const mid = block === "mid";
@@ -80,7 +83,7 @@ function ChartTool({ user, player }) {
         {mid ? (
           <>
             <Label tone={color.gold}>{t.tools.chart.goal}</Label>
-            <Field value={chart.goal} onChange={(v) => setChart({ ...chart, goal: v })} placeholder={t.tools.chart.goalPh} max={60} />
+            <Field value={chart.goal} onChange={(v) => { touch(); setChart({ ...chart, goal: v }); }} placeholder={t.tools.chart.goalPh} max={60} />
             <Label tone={color.hi}>{t.tools.chart.pillars}</Label>
             <Small>{t.tools.chart.pillarsSub}</Small>
             {chart.pillars.map((p, k) => <Field key={k} value={p} onChange={(v) => setPillar(k, v)} placeholder={fill(t.tools.chart.pillarPh, { n: k + 1, idea: PILLAR_IDEAS[k] })} max={40} />)}
@@ -140,7 +143,7 @@ function ChartTool({ user, player }) {
 // ---- WOOP ----
 function WoopTool({ user, player }) {
   const { color, font } = useTheme();
-  const [w, setW] = useState({ wish: "", outcome: "", obstacle: "", plan: "" });
+  const [w, setW, clearW] = useDraft("woop", { wish: "", outcome: "", obstacle: "", plan: "" });
   const [step, setStep] = useState(0);
   const keys = ["wish", "outcome", "obstacle", "plan"];
   const k = keys[step];
@@ -158,7 +161,7 @@ function WoopTool({ user, player }) {
       <View style={{ flexDirection: "row", gap: 8 }}>
         {step > 0 ? <SysButton label={t.tools.back} onPress={() => setStep(step - 1)} style={{ flex: 1 }} /> : null}
         {step < 3 ? <SysButton label={t.tools.next} disabled={!w[k].trim()} onPress={next} style={{ flex: 1 }} />
-          : <SysButton label={t.tools.save} disabled={!w.plan.trim()} onPress={() => { saveWoop(user.uid, w).then(() => { doneFeel(); setW({ wish: "", outcome: "", obstacle: "", plan: "" }); setStep(0); }).catch(() => {}); }} style={{ flex: 1 }} />}
+          : <SysButton label={t.tools.save} disabled={!w.plan.trim()} onPress={() => { saveWoop(user.uid, w).then(() => { doneFeel(); clearW(); setStep(0); }).catch(() => {}); }} style={{ flex: 1 }} />}
       </View>
       {saved.map((x) => (
         <Frame key={x.id} kind="quiet" contentStyle={{ padding: 12, gap: 4 }}>
@@ -229,7 +232,7 @@ function WheelTool({ user, player }) {
 // ---- The 5 whys ----
 function WhysTool({ user, player }) {
   const { color, font } = useTheme();
-  const [w, setW] = useState({ problem: "", whys: [""], fix: "" });
+  const [w, setW, clearW] = useDraft("whys", { problem: "", whys: [""], fix: "" });
   const saved = player?.tools?.whys ?? [];
   const setWhy = (i, v) => { const whys = [...w.whys]; whys[i] = v; if (i === whys.length - 1 && v.trim() && whys.length < 5) whys.push(""); setW({ ...w, whys }); };
   return (
@@ -247,7 +250,7 @@ function WhysTool({ user, player }) {
         <>
           <Label tone={color.gold}>{t.tools.whys.fix}</Label>
           <Field value={w.fix} onChange={(v) => setW({ ...w, fix: v })} placeholder={t.tools.whys.fixPh} multiline max={200} />
-          <SysButton label={t.tools.save} disabled={!w.fix.trim()} onPress={() => saveWhys(user.uid, { ...w, whys: w.whys.filter((x) => x.trim()) }).then(() => { doneFeel(); setW({ problem: "", whys: [""], fix: "" }); }).catch(() => {})} />
+          <SysButton label={t.tools.save} disabled={!w.fix.trim()} onPress={() => saveWhys(user.uid, { ...w, whys: w.whys.filter((x) => x.trim()) }).then(() => { doneFeel(); clearW(); }).catch(() => {})} />
         </>
       ) : <Small>{t.tools.whys.keepGoing}</Small>}
       {saved.map((x) => (
@@ -270,17 +273,18 @@ function IkigaiTool({ user, player }) {
   const { color, font } = useTheme();
   const [v, setV] = useState(() => ({ love: "", good: "", need: "", paid: "", note: "", ...(player?.tools?.ikigai ?? {}) }));
   const [ok, setOk] = useState(false);
+  const touch = useAutosave(v, (x) => saveIkigai(user.uid, x).catch(() => {}));
   return (
     <View style={{ gap: 10 }}>
       <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 21, color: color.text }}>{t.tools.ikigai.how}</Text>
       {IKIGAI.map((k) => (
         <View key={k} style={{ gap: 4 }}>
           <Label tone={color.hi}>{t.tools.ikigai.parts[k]}</Label>
-          <Field value={v[k]} onChange={(x) => { setOk(false); setV({ ...v, [k]: x }); }} placeholder={t.tools.ikigai.ph[k]} multiline max={300} />
+          <Field value={v[k]} onChange={(x) => { setOk(false); touch(); setV({ ...v, [k]: x }); }} placeholder={t.tools.ikigai.ph[k]} multiline max={300} />
         </View>
       ))}
       <Label tone={color.gold}>{t.tools.ikigai.meet}</Label>
-      <Field value={v.note} onChange={(x) => { setOk(false); setV({ ...v, note: x }); }} placeholder={t.tools.ikigai.meetPh} multiline max={300} />
+      <Field value={v.note} onChange={(x) => { setOk(false); touch(); setV({ ...v, note: x }); }} placeholder={t.tools.ikigai.meetPh} multiline max={300} />
       <SysButton label={ok ? t.tools.saved : t.tools.save} onPress={() => saveIkigai(user.uid, v).then(() => { doneFeel(); setOk(true); }).catch(() => {})} />
       <Small>{t.tools.ikigai.honest}</Small>
     </View>

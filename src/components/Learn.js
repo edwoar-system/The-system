@@ -32,6 +32,7 @@ import { Frame, Glow, Label, SysButton } from "./sys";
 import { learnDefaults, splitRooms } from "../game/rooms";
 import { interestSkills } from "../game/profile";
 import { useRooms } from "../lib/rooms";
+import { tapFeel } from "../lib/haptics";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 import SwipeBack from "./SwipeBack";
@@ -231,7 +232,7 @@ function SkillsPage({ onClose, onOpenSkill }) {
 }
 
 export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCourse, onCourseFocusDone }) {
-  const { used, mark } = useRooms("learn"); // what you opened lately is big, the rest small (game/rooms.js)
+  const { used, mark, away } = useRooms("learn"); // what you opened lately is big, the rest small (game/rooms.js)
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState("");
@@ -351,7 +352,8 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
         ) : null}
 
         {!needle ? rooms.big.map((id) => shelfById[id]).map((s) => (
-          <Pressable key={s.id} accessibilityRole="button" onPress={() => { mark(s.id); s.go(); }} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
+          <Pressable key={s.id} accessibilityRole="button" accessibilityHint={t.learn.awayHint} onPress={() => { mark(s.id); s.go(); }}
+            onLongPress={() => { tapFeel(); away(s.id); }} delayLongPress={450} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
             <Frame cut={14} contentStyle={{ padding: 16, gap: 4 }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
                 <Text style={{ fontFamily: font.bold, fontSize: 18, color: "#FFFFFF" }}>{t.learn.shelves[s.id].title}</Text>
@@ -365,6 +367,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
         {!needle && rooms.small.length ? (
           <View style={{ gap: 8, marginTop: 6 }}>
             <Label tone={color.muted}>{t.learn.moreRooms}</Label>
+            {rooms.big.length ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.learn.awayHint}</Text> : null}
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
               {rooms.small.map((id) => shelfById[id]).map((s) => (
                 <Pressable key={s.id} accessibilityRole="button" onPress={() => { mark(s.id); s.go(); }}

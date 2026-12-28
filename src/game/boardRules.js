@@ -163,7 +163,7 @@ export function applyBoardRules(board, { player, date, getQuest }) {
   // 3b. Autopilot: your work for the day is the board (at planned times, game/autopilot.js apTimes). Duties, rehab,
   // the phone-free hour, your own plans and a challenge's items stay; work an injury rules out steps aside.
   if (apr) {
-    const all = apIds(apr).filter((id) => !!q(id));
+    const all = apIds(apr, date).filter((id) => !!q(id));
     const work = all.filter((id) => injOk(id));
     const keep = mains.filter((id) => /^(d|rh|pl|ch|chs):/.test(id) || id === "nophone");
     mains = [...work, ...keep.filter((id) => !work.includes(id))];

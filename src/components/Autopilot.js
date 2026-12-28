@@ -13,7 +13,7 @@ import { showSystem } from "../lib/popup";
 import { hasNative } from "../lib/systemNative";
 import { doneFeel, lockFeel, tapFeel } from "../lib/haptics";
 import {
-  AFTER, AP_DAYS, BAD, BEFORE, BLOCKS, DINNERS, DINNER_LEN, EVENING, FOCUS_MAX, FREE_STARTS, GOAL_MAX, LEVELS, LOCKED_MAX_DAYS, MAX_WORK, NOTE_MAX, SCHOOL_HOURS, STRICT, STRICT_RULES, TEST_MAX, TEST_NAME_MAX, TRAIN, WAYS, WEEKEND, WHY,
+  AFTER, AP_DAYS, BUILD_SHARE, HABIT_DAYS, apStep, buildStart, isBuild, smallWin, BAD, BEFORE, BLOCKS, DINNERS, DINNER_LEN, EVENING, FOCUS_MAX, FREE_STARTS, GOAL_MAX, LEVELS, LOCKED_MAX_DAYS, MAX_WORK, NOTE_MAX, SCHOOL_HOURS, STRICT, STRICT_RULES, TEST_MAX, TEST_NAME_MAX, TRAIN, WAYS, WEEKEND, WHY,
   apComeback, apDayN, apExitPrice, apFocus, apFocused, apOn, apPlanDay, hasWorkWeek, apRecord, apRun, apSettings, apStartHour, apStop, apTimes, apWeek, apWorkDay, canStartToday, cleanPlan, cleanTests, defaultAnswers, gateEnd, isAp,
   partsOf, stepMin, stepOk, stepsFor, suggestWork, trainNow, trainingSkills, withStrict, workChoices, workName, workTotal,
 } from "../game/autopilot";
@@ -155,6 +155,8 @@ export function contractLines(plan, player, start, end) {
   const item = (x) => (plan.sessions && partsOf(x.min, plan) > 1 ? fill(w.c.sessions, { name: workName(x.id, w), t: dur(x.min), n: partsOf(x.min, plan) }) : `${workName(x.id, w)} ${dur(x.min)}`);
   if (plan.goal) out.push(fill(w.c.goal, { goal: plan.goal }));
   out.push(fill(w.c.work, { list: listText(plan.work.map(item)), t: dur(workTotal(plan.work)) }));
+  // Build up (game/autopilot.js apStep): where it starts and how it grows.
+  if (isBuild(plan)) out.push(fill(w.c.build, { start: dur(buildStart(plan.work)), t: dur(workTotal(plan.work)) }));
   // Round 3 (plan.smart): blocks, hardest first, what exactly, tests, dinner.
   if (plan.smart) {
     out.push(fill(w.c.blocks, { n: plan.block }));
@@ -239,6 +241,7 @@ function WeekPreview({ plan, player, start, warnOnly }) {
   return (
     <Frame cut={12} contentStyle={{ padding: 14, gap: 12 }}>
       <Label tone={color.hi}>{w.weekTitle}</Label>
+      {isBuild(plan) ? <Small>{w.previewBuild}</Small> : null}
       {school ? day(school, w.previewSchool) : null}
       {free ? day(free, w.previewFree) : null}
       {off ? <Small>{w.previewOff}</Small> : null}
@@ -350,6 +353,9 @@ export function AutopilotSetup({ user, player, onClose }) {
   const set = (patch) => setA((x) => {
     const n = { ...x, ...patch };
     if (!touched && ("level" in patch || "why" in patch)) n.work = suggestWork(n.why, n.level, player);
+    // Build up takes weeks; the other levels stay at a month at most.
+    if (patch.level === "build" && (n.days ?? 0) < 21) n.days = 42;
+    if ("level" in patch && patch.level !== "build" && (n.days ?? 0) > 30) n.days = 30;
     return n;
   });
   const okStep = stepOk(step, a) && !(step === "apps" && a.apps === "pick" && phone && !picked);
@@ -482,6 +488,7 @@ export function AutopilotSetup({ user, player, onClose }) {
             })}
           </Frame>
           <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: color.gold }}>{fill(w.total, { t: dur(workTotal(work)) })}</Text>
+          {isBuild(a) ? <Small tone={color.text}>{fill(w.buildWork, { start: dur(buildStart(work)) })}</Small> : null}
           <View style={{ gap: 6 }}>
             <Label tone={color.hi}>{w.blocksTitle}</Label>
             <Chips list={BLOCKS} on={a.block} pick={(n) => set({ block: n })} label={(n) => fill(w.mins, { m: n })} />
@@ -537,7 +544,7 @@ export function AutopilotSetup({ user, player, onClose }) {
 
       {step === "days" ? (
         <View style={{ gap: 12 }}>
-          <Chips list={AP_DAYS.filter((n) => a.strict !== "locked" || n <= LOCKED_MAX_DAYS)} on={a.days} pick={(n) => set({ days: n })} label={(n) => fill(w.days, { n })} />
+          <Chips list={AP_DAYS.filter((n) => (a.strict !== "locked" || n <= LOCKED_MAX_DAYS) && (isBuild(a) ? n >= 14 : n <= 30))} on={a.days} pick={(n) => set({ days: n })} label={(n) => fill(w.days, { n })} />
           {a.strict === "locked" ? <Small>{w.lockedMax}</Small> : null}
           <Label tone={color.hi}>{w.startTitle}</Label>
           <View style={{ gap: 8 }}>
@@ -767,6 +774,14 @@ export function AutopilotPage({ user, player, onClose, onOpenQuest }) {
       <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 26, color: "#FFFFFF" }}>{waiting ? w.waiting : fill(w.dayOf, { n: apDayN(run, today), of: run.days })}</Text>
       <Small>{`${w.strict[plan.strict]} · ${w.levels[plan.level]} · ${fill(w.ends, { date: dateText(run.end) })}`}</Small>
       {plan.goal ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 15, lineHeight: 21, color: color.text }}>{fill(w.goalLine, { goal: plan.goal })}</Text> : null}
+      {isBuild(plan) && today >= run.start ? (
+        <View style={{ gap: 2 }}>
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 14, lineHeight: 20, color: color.gold }}>
+            {fill(w.buildNow, { week: Math.floor((apDayN(run, today) - 1) / 7) + 1, step: apStep(run, today) + 1, of: BUILD_SHARE.length, pct: Math.round(BUILD_SHARE[apStep(run, today)] * 100) })}
+          </Text>
+          {plan.work.some(smallWin) ? <Small>{fill(w.buildWins, { list: listText(plan.work.filter(smallWin).map((x) => `${workName(x.id, w)} ${dur(x.min)}`)), n: kept, of: HABIT_DAYS })}</Small> : null}
+        </View>
+      ) : null}
 
       {phone && !authorized() ? (
         <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>

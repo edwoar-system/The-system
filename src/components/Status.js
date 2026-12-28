@@ -19,6 +19,7 @@ import ThenNowCard from "./ThenNow";
 import { pastYou, progressOpts } from "../game/progress";
 import Setup from "./Setup";
 import { BodyCard } from "./Body";
+import HowToday from "./HowToday";
 import QuoteLibrary from "./QuoteLibrary";
 import QuotePage from "./QuotePage";
 import StatInfo from "./StatInfo";
@@ -260,6 +261,9 @@ export default function Status({ user, player, error, onOpenQuests, onOpenSettin
           {t.status.mainsToday} <Text style={{ fontFamily: font.num, fontSize: 17, color: color.text }}>{mainsDone}/{day.mains.length}</Text>
         </Text>
       </View>
+
+      {/* How you are today: sick, injured, low battery, something's different (components/HowToday.js). */}
+      <HowToday user={user} player={player} date={day.date} />
 
       {/* Your collection of habits (shadow army / your sky / trophy hall), and how far you've come. */}
       <CollectionCard player={player} onOpen={() => setCollection(true)} />
