@@ -264,7 +264,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
   const closeCourse = () => { setCourse(null); if (courseBack) setPage(courseBack); setCourseBack(null); };
   const openSkill = (id) => { setPage(null); onOpenSkill?.(id); };
 
-  // Local results while you type: quotes, philosophy, languages, skills and System words.
+  // Local results while you type: languages, tools, philosophy, skills, System words, books, poems and quotes.
   const needle = q.trim().toLowerCase();
   const local = needle.length < 2 ? [] : [
     ...LANGUAGES.filter((l) => has(l.name, needle)).map((l) => ({ key: `l${l.id}`, title: l.name, sub: t.learn.kinds.language, go: () => setPage({ kind: "lang", id: l.id }) })),
@@ -276,6 +276,8 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
       .map(({ s, l, n }) => ({ key: `pl${s.id}${n}`, title: l.title, sub: `${t.learn.kinds.philosophy}: ${s.name}`, go: () => setPage({ kind: "philo", id: s.id, n }) })),
     ...Object.values(skillById).filter((s) => has(s.name, needle)).map((s) => ({ key: `s${s.id}`, title: s.name, sub: t.learn.kinds.skill, go: () => openSkill(s.id) })),
     ...TERMS.filter((k) => has(t.explain.terms[k].title, needle)).map((k) => ({ key: `t${k}`, title: t.explain.terms[k].title, sub: t.learn.kinds.word, go: () => setPage({ kind: "words" }) })),
+    ...BOOKS.filter((b) => has(b.title, needle) || has(b.author, needle)).slice(0, 5).map((b) => ({ key: `b${b.id}`, title: b.title, sub: `${t.learn.kinds.book}: ${b.author}`, go: () => setPage({ kind: "library", book: b.id }) })),
+    ...POEMS.filter((p) => has(p.title, needle) || has(p.author, needle)).slice(0, 4).map((p) => ({ key: `po${p.id}`, title: p.title, sub: `${t.learn.kinds.poem}: ${p.author}`, go: () => setPage({ kind: "poems", poem: p.id }) })),
     ...QUOTES.filter((x) => has(x.text, needle) || has(x.who, needle)).slice(0, 6).map((x) => ({ key: `q${x.id}`, title: `“${x.text}”`, sub: x.who ?? t.learn.kinds.quote, go: () => setQuote(x) })),
   ].slice(0, 12);
 
@@ -291,7 +293,8 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
     { id: "courses", go: () => setPage({ kind: "courseList" }), n: COURSES.length },
     { id: "quotes", go: () => setPage({ kind: "quotes" }), n: QUOTES.length },
     { id: "philosophy", go: () => setPage({ kind: "philoList" }), n: PHILOSOPHY.length },
-    { id: "library", go: () => setPage({ kind: "library" }), n: BOOKS.length + POEMS.length },
+    { id: "library", go: () => setPage({ kind: "library" }), n: BOOKS.length },
+    { id: "poems", go: () => setPage({ kind: "poems" }), n: POEMS.length },
     { id: "word", go: () => setPage({ kind: "word" }), n: WORDS.length },
     { id: "workouts", go: () => setPage({ kind: "workouts" }), n: ROUTINES.length },
     { id: "exercises", go: () => setPage({ kind: "exercises" }), n: EXERCISES.length },
@@ -302,7 +305,9 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
     { id: "thoughts", go: () => setPage({ kind: "thoughts" }), n: EXERCISES_Q.length + OPEN_Q.length },
   ];
   const shelfById = Object.fromEntries(shelves.map((x) => [x.id, x]));
-  const rooms = splitRooms(shelves.map((x) => x.id), used, Date.now(), learnDefaults([...(interestSkills(player.profile ?? {}) ?? [])]));
+  // Poems became their own room on Dec 28: if you used Books and poems lately, Poems starts as yours too.
+  const usedNow = used.poems || !used.library ? used : { ...used, poems: used.library };
+  const rooms = splitRooms(shelves.map((x) => x.id), usedNow, Date.now(), learnDefaults([...(interestSkills(player.profile ?? {}) ?? [])]));
 
   return (
     <View style={{ flex: 1, backgroundColor: color.bg }}>
@@ -452,7 +457,8 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
           ))}
         </Page>
       ) : null}
-      {page?.kind === "library" ? <Library user={user} player={player} onClose={() => setPage(null)} /> : null}
+      {page?.kind === "library" ? <Library user={user} player={player} startBook={page.book ?? null} listBack onClose={() => setPage(null)} /> : null}
+      {page?.kind === "poems" ? <Library mode="poems" user={user} player={player} startPoem={page.poem ?? null} listBack onClose={() => setPage(null)} /> : null}
       {page?.kind === "tools" ? <Toolbox user={user} player={player} start={page.start ?? null} onClose={() => setPage(null)} /> : null}
       {page?.kind === "thoughts" ? <ThoughtsHome user={user} player={player} onClose={() => setPage(null)} /> : null}
       {page?.kind === "word" ? <WordOfDay user={user} player={player} onClose={() => setPage(null)} /> : null}

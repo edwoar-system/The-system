@@ -20,6 +20,11 @@ async function readLog(uid) {
   const snap = await getDocs(query(collection(db, "players", uid, "log"), orderBy("at", "desc"), limit(250)));
   return snap.docs.map((d) => d.data());
 }
+// Course progress (players/{uid}/courses/{id}): sets passed and the cards' review boxes.
+async function readCourses(uid) {
+  const snap = await getDocs(collection(db, "players", uid, "courses"));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
 async function readJournals(uid) {
   const snap = await getDocs(query(collection(db, "players", uid, "journal"), orderBy("date", "desc"), limit(3)));
   return snap.docs.map((d) => d.data());
@@ -34,12 +39,12 @@ export function ForClaudeSheet({ user, player, onClose }) {
   useEffect(() => {
     let alive = true;
     setData(null);
-    Promise.all([readLog(user.uid).catch(() => null), notes ? readJournals(user.uid).catch(() => []) : Promise.resolve([]), notes ? recentThoughts(user.uid, 3) : Promise.resolve([])])
-      .then(([log, journals, thoughts]) => { if (alive) setData({ log: log ?? [], journals, thoughts, failed: log == null }); });
+    Promise.all([readLog(user.uid).catch(() => null), notes ? readJournals(user.uid).catch(() => []) : Promise.resolve([]), notes ? recentThoughts(user.uid, 3) : Promise.resolve([]), readCourses(user.uid).catch(() => [])])
+      .then(([log, journals, thoughts, courses]) => { if (alive) setData({ log: log ?? [], journals, thoughts, courses, failed: log == null }); });
     return () => { alive = false; };
   }, [user.uid, notes]);
   const text = data ? claudeText(player, {
-    today: todayKey(), now: Date.now(), log: data.log, journals: data.journals, thoughts: data.thoughts, withNotes: notes, words: t.forClaude,
+    today: todayKey(), now: Date.now(), log: data.log, journals: data.journals, thoughts: data.thoughts, courses: data.courses, withNotes: notes, words: t.forClaude, holidays: t.holidays,
     titleOf: (id) => getQuest(id, player)?.title ?? null,
   }) : "";
   async function send() {

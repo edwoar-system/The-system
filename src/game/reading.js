@@ -37,15 +37,15 @@ export function bookProgress(book) {
 
 // The daily-quote schools you picked in Tune → the books that fit them.
 const FOR_SCHOOL = {
-  absurdism: ["stranger", "sisyphus", "plague", "underground", "trial", "metamorphosis", "bartleby", "zarathustra", "confession"],
-  stoicism: ["meditations", "enchiridion", "shortness", "ivan"],
-  greek: ["socrates", "meditations", "enchiridion"],
+  absurdism: ["stranger", "sisyphus", "plague", "underground", "trial", "metamorphosis", "bartleby", "zarathustra", "confession", "ridiculous", "candide"],
+  stoicism: ["meditations", "enchiridion", "shortness", "ivan", "consolation"],
+  greek: ["socrates", "meditations", "enchiridion", "symposium"],
   buddhism: ["bookoftea", "ivan", "meditations"],
   taoism: ["taoteching", "bookoftea"],
-  cynicism: ["underground", "zarathustra"],
+  cynicism: ["underground", "zarathustra", "candide"],
   pragmatism: ["plague", "selfreliance"],
-  transcendentalism: ["walden", "selfreliance"],
-  warrior: ["alps", "callwild", "montecristo", "bookoftea"],
+  transcendentalism: ["walden", "selfreliance", "prophet"],
+  warrior: ["alps", "callwild", "montecristo", "bookoftea", "bushido"],
 };
 
 // The library in its groups, in order (start → next → big), each group shortest first.

@@ -10,6 +10,7 @@ import { tapFeel } from "../lib/haptics";
 import WindDown from "./WindDown";
 import HealthPage from "./HealthPage";
 import { SickSheet } from "./Sick";
+import { activeInjuries } from "../game/injury";
 import { fmtSteps, stepGoal, useSteps } from "../lib/health";
 import { JOURNAL_FROM_HOUR } from "../game/journal";
 import { saidGoodnight } from "../game/night";
@@ -32,9 +33,9 @@ function Glass({ level, c, w }) {
 function Dusk({ c }) {
   return <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M3 18h18M6 21h12M16 14.5A5 5 0 0 1 9.5 8a5 5 0 1 0 6.5 6.5z" fill="none" stroke={c} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" /></Svg>;
 }
-// Sick: a thermometer.
+// Sick or injured: a thermometer and a small cross.
 function Thermo({ c }) {
-  return <Svg width={16} height={20} viewBox="0 0 24 24"><Path d="M10 4a2 2 0 0 1 4 0v10.3a4 4 0 1 1-4 0zM12 15v-5" fill="none" stroke={c} strokeWidth={1.6} strokeLinecap="round" /></Svg>;
+  return <Svg width={22} height={20} viewBox="0 0 30 24"><Path d="M8 4a2 2 0 0 1 4 0v10.3a4 4 0 1 1-4 0zM10 15v-5M23 7v8M19 11h8" fill="none" stroke={c} strokeWidth={1.6} strokeLinecap="round" /></Svg>;
 }
 // Steps: a footprint.
 function Foot({ c }) {
@@ -56,6 +57,7 @@ export default function BodyIcons({ user, player, onSleep, onMore }) {
   const [health, setHealth] = useState(false);
   const [sick, setSick] = useState(false);
   const isSick = !!player?.sick?.since;
+  const isHurt = activeInjuries(player).length > 0;
   const steps = useSteps(user?.uid, player);
   const goal = stepGoal(player);
   const { effects, bars } = statusEffects(player);
@@ -97,9 +99,10 @@ export default function BodyIcons({ user, player, onSleep, onMore }) {
           <Dusk c={evening ? "#FFFFFF" : color.text} />
           {asleep ? <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: "#FFFFFF" }}>✓</Text> : null}
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={isSick ? t.sick.pillOn : t.sick.pill} onPress={() => setSick(true)}
-          style={({ pressed }) => ({ ...pill, borderColor: isSick ? color.gold : pill.borderColor, backgroundColor: pressed ? "rgba(159,203,255,0.14)" : "transparent" })}>
-          <Thermo c={isSick ? color.gold : color.muted} />
+        {/* Sick or injured: a thermometer with a small cross (a broken bone goes here too). */}
+        <Pressable accessibilityRole="button" accessibilityLabel={isSick ? t.sick.pillOn : isHurt ? t.sick.pillHurt : t.sick.pill} onPress={() => setSick(true)}
+          style={({ pressed }) => ({ ...pill, borderColor: isSick || isHurt ? color.gold : pill.borderColor, backgroundColor: pressed ? "rgba(159,203,255,0.14)" : "transparent" })}>
+          <Thermo c={isSick || isHurt ? color.gold : color.muted} />
         </Pressable>
       </View>
       {effectLine ? (

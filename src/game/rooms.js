@@ -22,7 +22,8 @@ export function learnDefaults(skills = []) {
   const out = [];
   if (has(LANG_SKILLS)) out.push("languages");
   if (has(["philosophy", "stoic"])) out.push("philosophy");
-  if (has(["reading", "writing", "poetry"])) out.push("library");
+  if (has(["reading"])) out.push("library");
+  if (has(["poetry", "writing"])) out.push("poems");
   if (has(["gym", "pushups", "pullups", "core", "stretch", "planche", "handstand", "frontlever"])) out.push("workouts");
   if (has(["philosophy", "stoic", "journal", "meditation"])) out.push("thoughts");
   out.push("courses", "philosophy", "word");

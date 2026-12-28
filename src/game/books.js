@@ -20,7 +20,7 @@ import { BOOK_TEXTS } from "./bookTexts";
 
 export const SITE = "https://edwoar-system.github.io/The-system";
 export const WPM = { fiction: 260, nonfiction: 238 };
-const NONFICTION = new Set(["meditations", "enchiridion", "shortness", "taoteching", "socrates", "zarathustra", "walden", "selfreliance", "confession", "bookoftea", "alps"]);
+const NONFICTION = new Set(["meditations", "enchiridion", "shortness", "taoteching", "socrates", "zarathustra", "walden", "selfreliance", "confession", "bookoftea", "alps", "prophet", "symposium", "bushido", "consolation"]);
 
 export const hasText = (id) => !!BOOK_TEXTS[id];
 export const textOf = (id) => (BOOK_TEXTS[id] ? { id, ...BOOK_TEXTS[id] } : null);
@@ -172,6 +172,19 @@ export const AUDIO = {
   metamorphosis: { title: "metamorphosis", creator: "kafka" },
   trial: { title: "trial", creator: "kafka" },
   whitenights: { title: "white nights", creator: "dostoyevsky" },
+  // Dec 28. The Chekhov and Poe selections are ours, so no single recording matches them.
+  ridiculous: { title: "ridiculous man", creator: "dostoyevsky" },
+  howmuchland: { title: "how much land", creator: "tolstoy" },
+  prophet: { title: "prophet", creator: "gibran" },
+  symposium: { title: "symposium", creator: "plato" },
+  candide: { title: "candide", creator: "voltaire" },
+  darkness: { title: "heart of darkness", creator: "conrad" },
+  timemachine: { title: "time machine", creator: "wells" },
+  bushido: { title: "bushido", creator: "nitobe" },
+  gatsby: { title: "great gatsby", creator: "fitzgerald" },
+  wallpaper: { title: "yellow wallpaper", creator: "gilman" },
+  consolation: { title: "consolation of philosophy", creator: "boethius" },
+  ethanfrome: { title: "ethan frome", creator: "wharton" },
 };
 const q = (s) => String(s).replace(/[^a-z0-9 -]/gi, " ").trim().split(/\s+/).join(" AND ");
 export function audioSearchUrl(id) {

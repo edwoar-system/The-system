@@ -11,6 +11,7 @@ import { BODY_PARTS, DOCTOR_DAYS, SICK_KINDS, SICK_LEVELS, noSport, sickDays, si
 import { todayKey } from "../game/quests";
 import { useTheme } from "../theme";
 import { InjurySheet } from "./Injury";
+import { activeInjuries, injuryDays } from "../game/injury";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -48,15 +49,20 @@ export function SickNotes({ player }) {
   );
 }
 
-export function SickSheet({ user, player, onClose }) {
+// "Sick or injured" (Dec 28, Edward: "I can't find where I can really put in that I have a broken bone"): the
+// thermometer under the body, + QUEST, Settings › Health and its search all lead here. Injured comes first, as a
+// clear choice (a broken bone, a sprain, an operation, a concussion → Injuries, planned for weeks); being sick
+// (a cold, a fever) is the form below. `injury`: open Injuries straight away.
+export function SickSheet({ user, player, onClose, injury = false }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const now = player?.sick ?? null;
+  const hurt = activeInjuries(player);
   const [kind, setKind] = useState(now?.kind ?? null);
   const [where, setWhere] = useState(now?.where ?? []);
   const [level, setLevel] = useState(now?.level ?? null);
   const [busy, setBusy] = useState(false);
-  const [injuries, setInjuries] = useState(false);
+  const [injuries, setInjuries] = useState(injury);
   const ready = kind && level && (kind !== "injury" || where.length);
   const effects = kind && level ? [
     t.sick.fx.safe,
@@ -79,9 +85,16 @@ export function SickSheet({ user, player, onClose }) {
             </Pressable>
             <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 26, color: "#FFFFFF" }}>{now ? fill(t.sick.titleOn, { n: sickDays(player, todayKey()) }) : t.sick.title}</Text>
             <Text style={{ ...text, color: color.muted }}>{now ? t.sick.subOn : t.sick.sub}</Text>
-            <Pressable accessibilityRole="button" onPress={() => setInjuries(true)} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
-              <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.injury.fromSick}</Text>
-            </Pressable>
+            {/* Injured: a broken bone, a sprain, an operation, a concussion. Its own page (game/injury.js). */}
+            <Frame cut={10} contentStyle={{ padding: 14, gap: 8 }}>
+              <Label tone={color.hi}>{t.sick.hurtTitle}</Label>
+              <Text style={text}>{t.sick.hurtSub}</Text>
+              {hurt.map((x) => (
+                <Text key={x.id} style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.gold }}>{fill(t.sick.hurtNow, { part: t.injury.partsTitle[x.part] ?? x.part, kind: t.injury.kindShort[x.kind ?? "strain"] ?? "", n: injuryDays(x, todayKey()) })}</Text>
+              ))}
+              <SysButton label={hurt.length ? t.sick.hurtOpen : t.sick.hurtAdd} onPress={() => setInjuries(true)} />
+            </Frame>
+            <Label tone={color.hi}>{t.sick.sickTitle}</Label>
             {now ? (
               <Frame cut={10} contentStyle={{ padding: 14, gap: 10 }}>
                 <SickNotes player={player} />
@@ -93,6 +106,9 @@ export function SickSheet({ user, player, onClose }) {
               <Chips list={SICK_KINDS} on={kind} pick={setKind} label={(k) => t.sick.kinds[k]} />
               {kind === "injury" ? (
                 <>
+                  <Pressable accessibilityRole="button" onPress={() => setInjuries(true)} style={{ minHeight: 40, justifyContent: "center" }}>
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 13, lineHeight: 19, color: color.gold }}>{t.injury.fromSick}</Text>
+                  </Pressable>
                   <Text style={{ ...text, fontFamily: font.bodyMedium }}>{t.sick.whereQ}</Text>
                   <Chips list={BODY_PARTS} on={where} pick={(p) => setWhere(where.includes(p) ? where.filter((x) => x !== p) : [...where, p])} label={(p) => t.sick.parts[p]} />
                 </>

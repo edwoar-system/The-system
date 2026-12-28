@@ -73,6 +73,33 @@ BOOKS = [
          chapter=r"^Chapter (One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten)$", subtitle_line=True, notice=WYLLIE.format(year=2003), pg=7849),
     dict(id="metamorphosis-de", repo=GT + "Die-Verwandlung_22367", txt="22367-8.txt", enc="latin-1", title="Die Verwandlung", author="Franz Kafka", lang="de",
          chapter=r"^(I|II|III)\.$", pg=22367),
+    # Dec 28 (Edward: "more books… some books aren't able to read right now, like White Nights… I really like many
+    # of these books because they're short"): mostly short ones. Garnett died in 1946, the rest earlier.
+    dict(id="whitenights", repo=GT + "White-Nights-and-Other-StoriesThe-Novels-of-Fyodor-Dostoevsky-Volume-X_36034", txt="36034.txt", enc="ascii",
+         title="White Nights", author="Fyodor Dostoevsky", by="Constance Garnett", start=r"^WHITE NIGHTS$", stop=r"^\s+NOTES FROM UNDERGROUND",
+         chapter=r"^(FIRST NIGHT|SECOND NIGHT|THIRD NIGHT|FOURTH NIGHT|MORNING)$", title_case=True, pg=36034),
+    dict(id="ridiculous", repo=GT + "Short-Stories_40745", txt="40745.txt", enc="ascii", title="The Dream of a Ridiculous Man", author="Fyodor Dostoevsky",
+         by="Constance Garnett", start=r"^THE DREAM OF A RIDICULOUS MAN$", chapter=r"^(I|II|III|IV|V)$", pg=40745),
+    dict(id="howmuchland", repo=SE + "leo-tolstoy_short-fiction_various-translators", title="How Much Land Does a Man Need?", author="Leo Tolstoy",
+         by="Louise and Aylmer Maude", files=["how-much-land-does-a-man-need"]),
+    dict(id="chekhov", repo=SE + "anton-chekhov_short-fiction_constance-garnett", title="The Bet and Other Stories", author="Anton Chekhov", by="Constance Garnett",
+         files=["the-bet", "misery", "vanka", "the-student", "gooseberries", "the-lady-with-the-dog"], order=True),
+    dict(id="prophet", repo=SE + "kahlil-gibran_the-prophet", title="The Prophet", author="Kahlil Gibran", file_titles=True, skip_files=r"^epigraph"),
+    dict(id="symposium", repo=SE + "plato_dialogues_benjamin-jowett", title="Symposium", author="Plato", by="Benjamin Jowett", files=["symposium"],
+         skip_sections=r"-introduction$"),
+    dict(id="candide", repo=SE + "voltaire_candide_the-modern-library", title="Candide", author="Voltaire", by=None, skip_files=r"^introduction"),
+    dict(id="darkness", repo=SE + "joseph-conrad_short-fiction", title="Heart of Darkness", author="Joseph Conrad", files=["heart-of-darkness"]),
+    dict(id="timemachine", repo=SE + "h-g-wells_the-time-machine", title="The Time Machine", author="H. G. Wells"),
+    dict(id="bushido", repo=GT + "Bushido-the-Soul-of-Japan_12096", txt="12096-0.txt", enc="utf-8", title="Bushido: The Soul of Japan", author="Inazo Nitobe",
+         start=r"^BUSHIDO AS AN ETHICAL SYSTEM", caps_join=True, chapter=r"^[A-Z][A-Z ,.'’;:?-]{5,}$", title_case=True, run_in=True, pg=12096),
+    dict(id="gatsby", repo=SE + "f-scott-fitzgerald_the-great-gatsby", title="The Great Gatsby", author="F. Scott Fitzgerald"),
+    dict(id="wallpaper", repo=GT + "The-Yellow-Wallpaper_1952", txt="1952-0.txt", enc="utf-8", title="The Yellow Wallpaper", author="Charlotte Perkins Gilman",
+         chapter=r"^THE YELLOW WALLPAPER$", title_case=True, skip_lines=r"^By Charlotte Perkins Gilman$", pg=1952),
+    dict(id="consolation", repo=SE + "boethius_the-consolation-of-philosophy_h-r-james", title="The Consolation of Philosophy", author="Boethius", by="H. R. James",
+         flat_all=True),
+    dict(id="poe", repo=SE + "edgar-allan-poe_short-fiction", title="The Telltale Heart and Other Stories", author="Edgar Allan Poe",
+         files=["the-telltale-heart", "the-cask-of-amontillado", "the-masque-of-the-red-death", "the-black-cat", "the-fall-of-the-house-of-usher", "the-pit-and-the-pendulum"], order=True),
+    dict(id="ethanfrome", repo=SE + "edith-wharton_ethan-frome", title="Ethan Frome", author="Edith Wharton", skip_files=r"^introduction", file_titles=True),
 ]
 
 # ---------- small helpers ----------
@@ -324,13 +351,16 @@ def se_book(b):
         subs = [c for c in sec if local(c.tag) == "section"]
         # A titled piece whose parts are only numbered (Zarathustra's discourses, the 81 short chapters of the Tao Te
         # Ching inside a part, Seneca's sections) stays one chapter, the numbers as headings inside it.
-        flat = (bool(subs) and all(re.fullmatch(r"[0-9IVXLCDM]+\.?", (title_of(x)[0] or "").strip()) and not title_of(x)[1] for x in subs)
+        flat = b.get("flat_all") and bool(subs) or (bool(subs) and all(re.fullmatch(r"[0-9IVXLCDM]+\.?", (title_of(x)[0] or "").strip()) and not title_of(x)[1] for x in subs)
                 and sum(words(" ".join(x.itertext())) for x in subs) / len(subs) < 1200)
         for c in sec:
             if is_title(c):
                 continue
             if local(c.tag) == "section" and flat:
-                ht = (title_of(c)[0] or "").strip().rstrip(".")
+                ct, cs = title_of(c)
+                ht = (ct or "").strip().rstrip(".")
+                if ht and cs and b.get("flat_all"):
+                    ht = f"{ht}. {cs}"
                 if ht:
                     content.append({"h": ht})
                 for x in c:
@@ -347,6 +377,9 @@ def se_book(b):
         if content:
             chapters.append({"t": t, "s": s, "c": chain, "b": content, "id": sid})
 
+    if want and b.get("order"):
+        # A selection in our own order (the best-known story first), not the collection's.
+        files = sorted([f for f in files if f[:-6] in want], key=lambda f: want.index(f[:-6]))
     for f in files:
         stem = f[:-6]
         if stem in SKIP_FILES:
@@ -357,9 +390,17 @@ def se_book(b):
             continue
         root = ET.parse(os.path.join(d, "src/epub/text", f)).getroot()
         body = next(x for x in root if local(x.tag) == "body")
+        head = next((x for x in root if local(x.tag) == "head"), None)
+        ftitle = next(("".join(x.itertext()).strip() for x in (head if head is not None else []) if local(x.tag) == "title"), None)
         for sec in body:
             if local(sec.tag) in ("section", "article"):
+                n0 = len(chapters)
                 walk(sec, [], True)
+                # A piece with no heading of its own (The Prophet's "On Love", Ethan Frome's prologue): the file's title.
+                if b.get("file_titles") and ftitle:
+                    for c in chapters[n0:]:
+                        if not c.get("t") and not c.get("s") and not c.get("c"):
+                            c["t"] = ftitle
     url = "https://standardebooks.org/ebooks/" + b["repo"].split("/")[1].replace("_", "/")
     col = open(os.path.join(d, "src/epub/text/colophon.xhtml"), encoding="utf-8").read()
     col = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", col))
@@ -378,12 +419,44 @@ def smart_quotes(s):
     return s.replace("'", "’")
 
 
+TITLE_SMALL = {"a", "an", "and", "as", "at", "but", "by", "for", "from", "in", "into", "nor", "of", "on", "or", "the", "to", "with"}
+
+
+def nice_title(t):
+    """FIRST NIGHT → First Night; RECTITUDE OR JUSTICE, → Rectitude or Justice."""
+    t = t.strip().rstrip(".,;:")
+    if t != t.upper():
+        return t
+    ws = t.lower().split()
+    return " ".join(w if (i and w in TITLE_SMALL) else w[:1].upper() + w[1:] for i, w in enumerate(ws))
+
+
 def pg_book(b):
+    """A Project Gutenberg text. Options: start/stop (regexes on the raw line: one story out of a collection),
+    chapter (a heading line), title_case (FIRST NIGHT → First Night), skip_lines, caps_join (a heading over two lines
+    in capitals), run_in (Bushido's headings are part of a sentence: "…a correct sense of / COURAGE, … / to the
+    consideration of which…": the sentence moves whole into the new chapter, the heading in it in bold)."""
     d = os.path.join(CACHE, b["repo"].split("/")[1])
-    raw = open(os.path.join(d, b["txt"]), encoding=b["enc"], errors="replace").read().replace("\r\n", "\n")
+    raw = open(os.path.join(d, b["txt"]), encoding=b["enc"], errors="replace").read().replace("\r\n", "\n").lstrip("\ufeff")
     body = raw.split("*** START OF", 1)[1].split("\n", 1)[1].split("*** END OF", 1)[0]
     body = re.split(r"\nEnd of (the )?Project Gutenberg", body)[0]
     lines = body.split("\n")
+    if b.get("start"):
+        k = next(i for i, ln in enumerate(lines) if re.match(b["start"], ln))
+        lines = lines[k:]
+    if b.get("stop"):
+        k = next((i for i, ln in enumerate(lines) if i > 0 and re.match(b["stop"], ln)), len(lines))
+        lines = lines[:k]
+    if b.get("caps_join"):
+        caps = lambda x: bool(x.strip()) and bool(re.fullmatch(r"[A-Z][A-Z ,.'’;:-]*", x.strip())) and len(x.strip()) > 3
+        joined = []
+        for ln in lines:
+            if joined and caps(ln) and caps(joined[-1]) and not re.search(r"[.]$", joined[-1].strip()):
+                joined[-1] = joined[-1].rstrip() + " " + ln.strip()
+            else:
+                joined.append(ln)
+        lines = joined
+    skip = re.compile(b["skip_lines"]) if b.get("skip_lines") else None
     rx = re.compile(b["chapter"])
     chapters, cur, para = [], None, []
 
@@ -394,17 +467,39 @@ def pg_book(b):
             if b.get("lang") == "de":
                 t = t.replace(" -- ", " – ").replace("--", "–")
             else:
-                t = smart_quotes(t.replace(" - ", " – "))
+                # "--" is the typewriter's dash: an em dash, like the printed book.
+                t = smart_quotes(re.sub(r"\s*--\s*", "—", t).replace(" - ", " – "))
             t = re.sub(r"_([^_]+)_", r"<i>\1</i>", t)
             cur["b"].append(t)
         para.clear()
 
     i = 0
+    carry = None  # run_in: the start of a sentence that ends in the next chapter's heading
     while i < len(lines):
         ln = lines[i]
+        if skip and skip.match(ln.strip()):
+            i += 1
+            continue
         if rx.match(ln.strip()):
             flush()
-            cur = {"t": ln.strip().rstrip("."), "s": None, "c": [], "b": []}
+            head = ln.strip()
+            if b.get("run_in") and chapters and chapters[-1]["b"]:
+                last = chapters[-1]["b"][-1]
+                if isinstance(last, str) and not re.search(r"[.!?”\"’)]$", last.strip()):
+                    # The last sentence start: after . ! ? (and a closing quote), before a capital or an opening quote.
+                    ends = [m.end() for m in re.finditer(r"[.!?][”\"’]?\s+(?=[A-Z“\"‘])", last)]
+                    cut = ends[-1] if ends else 0
+                    frag = last[cut:]
+                    rest = last[:cut]
+                    if rest.strip():
+                        chapters[-1]["b"][-1] = rest.strip()
+                    else:
+                        chapters[-1]["b"].pop()
+                    words_in = re.sub(r"\s+", " ", head.lower()).rstrip()
+                    words_in = re.sub(r"\bbushido\b", "Bushido", words_in)
+                    words_in = re.sub(r"\bjapan\b", "Japan", words_in)
+                    carry = f"{frag.strip()} <b>{words_in.rstrip(',.')}</b>{',' if head.endswith(',') else ''}"
+            cur = {"t": nice_title(head) if b.get("title_case") else head.rstrip("."), "s": None, "c": [], "b": []}
             if b.get("subtitle_line") and i + 1 < len(lines) and lines[i + 1].strip():
                 cur["s"] = lines[i + 1].strip().replace(" - ", " · ")
                 i += 1
@@ -412,6 +507,9 @@ def pg_book(b):
         elif not ln.strip():
             flush()
         elif cur is not None:
+            if carry is not None and not para:
+                ln = carry + " " + ln.strip()
+                carry = None
             para.append(ln)
         i += 1
     flush()
@@ -444,12 +542,12 @@ def shape(chs):
                 cur = {"t": c["t"], "last": c["t"], "s": None, "c": c["c"], "b": []}
                 grouped.append(cur)
                 cw = 0
-            cur["b"].append({"h": f"{c['t']}. {c['s']}" if c.get("s") else c["t"] or ""})
+            cur["b"].append({"h": f"{c['t'] or ''}. {c['s']}".lstrip(". ") if c.get("s") else c["t"] or ""})
             cur["b"] += c["b"]
             cur["last"] = c["t"]
             cw += w
         for g in grouped:
-            if g["last"] != g["t"]:
+            if g["last"] != g["t"] and g["t"] and g["last"]:
                 g["t"] = f"{g['t']}–{g['last']}"
             g.pop("last")
         out = grouped

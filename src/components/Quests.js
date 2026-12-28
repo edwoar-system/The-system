@@ -48,7 +48,8 @@ import { DuelNotice } from "./Duels";
 import ActivityWeek from "./ActivityWeek";
 import PhiloMorning from "./PhiloMorning";
 import MorningCourse from "./MorningCourse";
-import { SickCard } from "./Sick";
+import { SickCard, SickSheet } from "./Sick";
+import { onOpenHurt } from "../lib/injury";
 import { AwayCard, AwaySheet } from "./Away";
 import { InjuryCard } from "./Injury";
 import { RowCards, TogetherInvites, RowSheet } from "./InARow";
@@ -256,6 +257,8 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   const [apOpen, setApOpen] = useState(false);
   useEffect(() => onOpenAutopilot(() => setApOpen(true)), []);
   const [awayOpen, setAwayOpen] = useState(false);
+  const [hurtOpen, setHurtOpen] = useState(null); // "Sick or injured": null | "sick" | "injury" (Injuries straight away)
+  useEffect(() => onOpenHurt((what) => setHurtOpen(what === "injury" ? "injury" : "sick")), []);
   const [batteryOpen, setBatteryOpen] = useState(false);
   const [rowOpen, setRowOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
@@ -970,6 +973,15 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
                   <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{batteryOn(player, day.date) ? t.battery.buttonOnSub : t.battery.buttonSub}</Text>
                 </View>
               </Pressable>
+              {/* Sick or injured: a cold, a fever, a broken bone, a sprain (components/Sick.js, Injury.js). */}
+              <Pressable accessibilityRole="button" onPress={() => { setFab(false); setHurtOpen("sick"); }}
+                style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(12,24,50,0.98)" }}>
+                <View style={{ width: 8, height: 8, backgroundColor: color.dangerSoft ?? color.gold, transform: [{ rotate: "45deg" }] }} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{t.sick.button}</Text>
+                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.sick.buttonSub}</Text>
+                </View>
+              </Pressable>
               {/* Something's different: travel, a holiday, a night out (game/away.js). */}
               {sh("more") ? <Pressable accessibilityRole="button" onPress={() => { setFab(false); setAwayOpen(true); }}
                 style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(12,24,50,0.98)" }}>
@@ -1029,6 +1041,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
       {apOpen ? <AutopilotSheet user={user} player={player} onClose={() => setApOpen(false)}
         onOpenQuest={(id) => { setApOpen(false); focusTimer.current = setTimeout(() => setSheet({ id, slot: "main", done: false }), 400); }} /> : null}
       {awayOpen ? <AwaySheet user={user} onClose={() => setAwayOpen(false)} /> : null}
+      {hurtOpen ? <SickSheet user={user} player={player} injury={hurtOpen === "injury"} onClose={() => setHurtOpen(null)} /> : null}
       {batteryOpen ? <BatterySheet user={user} player={player} onClose={() => setBatteryOpen(false)} /> : null}
       {rowOpen ? <RowSheet user={user} player={player} onClose={() => setRowOpen(false)} /> : null}
       {didOpen ? <DidIt user={user} player={player} onClose={() => setDidOpen(false)} onDone={(r, id) => { setDidOpen(false); onResult(r, id); }} /> : null}

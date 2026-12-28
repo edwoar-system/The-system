@@ -35,6 +35,7 @@ import SealLook from "./SealLook";
 import ProgressSettings from "./ProgressSettings";
 import { findSettings, sectionOf } from "../game/settingsFind";
 import HealthPage from "./HealthPage";
+import { SickSheet } from "./Sick";
 import SystemCheck from "./SystemCheck";
 import Connections from "./Connections";
 import { askLocation, savePlace, setLocationOn } from "../lib/location";
@@ -963,6 +964,7 @@ export default function Settings({ user, player, synced, onTour, openSection, on
   const [feedback, setFeedback] = useState(false);
   const [gymOpen, setGymOpen] = useState(false);
   const [healthOpen, setHealthOpen] = useState(false);
+  const [hurtOpen, setHurtOpen] = useState(null); // Sick or injured: null | "sick" | "injury"
   const [checkOpen, setCheckOpen] = useState(false);
   const [claudeOpen, setClaudeOpen] = useState(false);
   const [linksOpen, setLinksOpen] = useState(false);
@@ -977,6 +979,7 @@ export default function Settings({ user, player, synced, onTour, openSection, on
     if (go === "health") return setHealthOpen(true);
     if (go === "check") return setCheckOpen(true);
     if (go === "links") return setLinksOpen(true);
+    if (go === "injury" || go === "sick") return setHurtOpen(go);
     setOpenGroup(sectionOf(go));
     setTimeout(() => scrollToPlace(go), 120);
     return null;
@@ -1124,7 +1127,13 @@ export default function Settings({ user, player, synced, onTour, openSection, on
       </Section>
       {/* Health and connected apps: both open their own page. */}
       <Section title={t.settings.healthTitle} sub={t.settings.healthSub} {...fold("health")}>
-        <Part id="healthPage" first title={t.health.section} sub={t.health.sectionSub} onPart={onPart}>
+        <Part id="hurt" first title={t.settings.hurtPart} sub={t.settings.hurtPartSub} onPart={onPart}>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <SysButton label={t.settings.hurtInjury} onPress={() => setHurtOpen("injury")} style={{ flex: 1 }} />
+            <SysButton label={t.settings.hurtSick} onPress={() => setHurtOpen("sick")} style={{ flex: 1 }} />
+          </View>
+        </Part>
+        <Part id="healthPage" title={t.health.section} sub={t.health.sectionSub} onPart={onPart}>
           <SysButton label={t.health.open} onPress={() => setHealthOpen(true)} />
         </Part>
         <Part id="links" title={t.connect.title} sub={t.connect.sectionSub} onPart={onPart}>
@@ -1132,6 +1141,7 @@ export default function Settings({ user, player, synced, onTour, openSection, on
         </Part>
       </Section>
       {healthOpen ? <HealthPage user={user} player={player} onClose={() => setHealthOpen(false)} /> : null}
+      {hurtOpen ? <SickSheet user={user} player={player} injury={hurtOpen === "injury"} onClose={() => setHurtOpen(null)} /> : null}
       {linksOpen ? <Connections user={user} player={player} onClose={() => setLinksOpen(false)} /> : null}
 
       <GroupLabel text={t.settings.groups.app} />

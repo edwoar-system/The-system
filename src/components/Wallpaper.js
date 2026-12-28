@@ -2,8 +2,8 @@
 // a line from The System, or your name, drawn in your skin at the size of your screen. The top stays calm: the
 // Lock Screen clock goes there. Works without a new build: react-native-svg draws it and turns it into a PNG
 // (toDataURL); the iPhone shares it (Save Image), the website downloads it.
-import { useRef, useState } from "react";
-import { Dimensions, Modal, PixelRatio, Platform, Pressable, ScrollView, Share, Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Dimensions, Modal, Platform, Pressable, ScrollView, Share, Text, TextInput, View } from "react-native";
 import Svg, { Defs, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../theme";
@@ -43,7 +43,11 @@ function Lines({ x, cy, lines, size, lead = 1.25, family, color, anchor = "middl
   );
 }
 
-// The picture itself, in screen points (W × H); toDataURL scales it to the screen's pixels.
+// The picture itself, in screen points (W × H). The iPhone saves a hidden copy drawn at exactly W × H points:
+// react-native-svg's toDataURL draws with the view's own size (iOS `drawRect` uses `self.bounds`), so drawing the
+// small preview into a screen-sized picture left it in the top-left corner and the rest blank (Dec 28, Edward: "a
+// big part is white, only top left is the image"). Its renderer uses the screen's scale: 402 × 874 points → a
+// 1206 × 2622 PNG, the phone's own size.
 function Picture({ W, H, layout, goal, pillars, line, player, ids }) {
   const { color, font, backdrop = "glow", glowOff } = useTheme();
   const n = nameLight(player, color);
@@ -208,15 +212,18 @@ export default function Wallpaper({ player, onClose }) {
   const screen = Dimensions.get("screen");
   const W = Math.round(screen.width) || 402;
   const H = Math.round(screen.height) || 874;
-  const ratio = Platform.OS === "web" ? 3 : PixelRatio.get();
+  const ratio = 3; // the website's PNG: 3 pixels a point, like the iPhone's own picture
   const start = wallGoal(player);
   const [layout, setLayout] = useState(start.goal ? "goal" : "window");
   const [goal, setGoal] = useState(start.goal);
   const [lineIdx, setLineIdx] = useState(0);
   const [own, setOwn] = useState("");
   const [state, setState] = useState(null); // null | "busy" | "saved" | "failed"
+  const [exporting, setExporting] = useState(false); // the full-size copy is there to be saved (iPhone)
   const svg = useRef(null);
+  const full = useRef(null);
   const ids = useRef({ glow: `wg${Math.random().toString(36).slice(2, 8)}`, fade: `wf${Math.random().toString(36).slice(2, 8)}` }).current;
+  const fullIds = useRef({ glow: `xg${Math.random().toString(36).slice(2, 8)}`, fade: `xf${Math.random().toString(36).slice(2, 8)}` }).current;
   const line = own.trim() || t.phone.wall.lines[lineIdx] || "";
   // The preview: the whole screen, scaled to fit beside the controls.
   const pw = Math.min(250, Math.round(W * 0.6));
@@ -240,26 +247,38 @@ export default function Wallpaper({ player, onClose }) {
       }
       return;
     }
-    if (!svg.current?.toDataURL) { setState("failed"); return; }
+    // The iPhone: the full-size copy mounts, then the effect below turns it into a PNG.
     setState("busy");
-    svg.current.toDataURL(async (base64) => {
-      try {
-        const uri = `data:image/png;base64,${base64}`;
-        // A real PNG file shares best (Save Image); the picture as data is the fallback.
-        let url = uri;
-        try {
-          const { ImageManipulator, SaveFormat } = require("expo-image-manipulator");
-          const img = await ImageManipulator.manipulate(uri).renderAsync();
-          const out = await img.saveAsync({ format: SaveFormat.PNG });
-          if (out?.uri) url = out.uri;
-        } catch { /* keep the data */ }
-        await Share.share({ url });
-        setState("saved");
-      } catch {
-        setState("failed");
-      }
-    }, { width: Math.round(W * ratio), height: Math.round(H * ratio) });
+    setExporting(true);
   }
+  useEffect(() => {
+    if (!exporting) return undefined;
+    const id = setTimeout(() => {
+      const s = full.current;
+      if (!s?.toDataURL) { setState("failed"); setExporting(false); return; }
+      s.toDataURL(async (base64) => {
+        try {
+          if (!base64) throw new Error("empty");
+          const uri = `data:image/png;base64,${base64}`;
+          // A real PNG file shares best (Save Image); the picture as data is the fallback.
+          let url = uri;
+          try {
+            const { ImageManipulator, SaveFormat } = require("expo-image-manipulator");
+            const img = await ImageManipulator.manipulate(uri).renderAsync();
+            const out = await img.saveAsync({ format: SaveFormat.PNG });
+            if (out?.uri) url = out.uri;
+          } catch { /* keep the data */ }
+          await Share.share({ url });
+          setState("saved");
+        } catch {
+          setState("failed");
+        } finally {
+          setExporting(false);
+        }
+      }, { width: W, height: H });
+    }, 150);
+    return () => clearTimeout(id);
+  }, [exporting]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const chip = (on, label, onPress, key) => (
     <Pressable key={key} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={onPress}
@@ -313,6 +332,14 @@ export default function Wallpaper({ player, onClose }) {
             {Platform.OS === "web" && state === "saved" ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.accent }}>{t.phone.wall.savedWeb}</Text> : null}
             {state === "failed" ? <Text style={{ fontFamily: font.body, fontSize: 13, color: color.dangerSoft }}>{t.phone.wall.failed}</Text> : null}
           </ScrollView>
+          {/* The full-size copy for saving (iPhone only, only while saving): laid out at W × H, never seen. */}
+          {exporting ? (
+            <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: "absolute", left: 0, top: 0, width: W, height: H, opacity: 0 }}>
+              <Svg ref={full} width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
+                <Picture W={W} H={H} layout={layout} goal={goal} pillars={start.pillars} line={line} player={player} ids={fullIds} />
+              </Svg>
+            </View>
+          ) : null}
         </View>
       </KeyboardFit>
     </Modal>

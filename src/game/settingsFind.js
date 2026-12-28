@@ -1,6 +1,7 @@
 // Search in Settings: type "time limit", "penalty", "alarm"… and jump to the right place.
 // Each entry: id (its label is t.settings.find.items[id]), words to match, and where it goes:
-// a Settings section or part id (see PART_OF), or "blocking" | "health" | "check" | "links" (pages opened from Settings).
+// a Settings section or part id (see PART_OF), or "blocking" | "health" | "check" | "links" | "injury" | "sick" (pages
+// opened from Settings).
 export const FIND = [
   { id: "penalty", go: "s5", words: ["penalty", "zone", "punishment", "punish", "severity", "harsh", "light", "pressure", "off"] },
   { id: "deadline", go: "s5", words: ["deadline", "midnight", "due", "time", "late", "end of day", "penalty"] },
@@ -9,7 +10,9 @@ export const FIND = [
   { id: "pace", go: "s5q", words: ["how much", "pace", "chill", "steady", "driven", "quests a day", "number of quests", "fewer", "more"] },
   { id: "reading", go: "s5q", words: ["reading", "books", "read"] },
   { id: "small", go: "s5q", words: ["small quests", "tiny", "2 minute", "two minute", "bad day"] },
-  { id: "battery", go: "s5q", words: ["low battery", "battery", "tired", "exhausted", "low energy", "energy", "injured", "broken", "recovery", "can't do much", "less"] },
+  { id: "injury", go: "injury", words: ["injury", "injured", "broken", "broken bone", "bone", "fracture", "broke", "sprain", "sprained", "hurt", "pain", "cast", "sling", "operation", "surgery", "concussion", "physio", "collarbone", "knee", "ankle", "wrist"] },
+  { id: "sick", go: "sick", words: ["sick", "ill", "cold", "fever", "flu", "stomach", "headache", "sick mode", "unwell"] },
+  { id: "battery", go: "s5q", words: ["low battery", "battery", "tired", "exhausted", "low energy", "energy", "recovery", "can't do much", "less"] },
   { id: "simple", go: "s5v", words: ["simple mode", "simple", "less", "clutter"] },
   { id: "progress", go: "prog", words: ["progress", "past you", "ghost", "then and now", "growth", "collection", "shadow army", "army", "shadows", "stars", "sky", "constellation", "trophy", "trophies", "effects", "screen effect", "corny"] },
   { id: "reveal", go: "s5v", words: ["what it shows", "show", "hidden", "hide", "features", "grow", "everything", "overwhelm", "too much", "new"] },
@@ -56,7 +59,7 @@ export const PART_OF = {
   // KISS, Dec 26: what you see and progress effects moved to Look and feel; the anonymous counts to What you share.
   s5v: "s11", prog: "s11", s11feel: "s11", learn: "s9",
   s6: "day", hol: "day", morning: "day", s10: "day", agenda: "day", s3: "day",
-  links: "health",
+  links: "health", hurt: "health",
   check: "help", claude: "help", s13: "help", s14: "help", s15: "help",
 };
 export const sectionOf = (id) => PART_OF[id] ?? id;

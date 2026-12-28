@@ -5,6 +5,7 @@
 //   gym              the gym (Skills tab)
 //   quest?id=...     that quest's window on the board (widgets: tap a quest)
 //   lock             App blocking, where Lock in now is (the Lock in control)
+//   injury | sick    Sick or injured (injury: straight to Injuries, for a broken bone or a sprain)
 // The route (app/do/[action].js) only queues the action; Shell runs it once you're logged in.
 import { useEffect, useState } from "react";
 import { quickLog } from "./quick";
@@ -44,6 +45,9 @@ async function run(uid, { action, params }, goTo) {
   } else if (action === "autopilot") {
     goTo({ tab: "quests" });
     setTimeout(() => require("./autopilot").openAutopilot(), 300);
+  } else if (action === "injury" || action === "sick") {
+    goTo({ tab: "quests" });
+    setTimeout(() => require("./injury").openHurt(action), 300);
   } else if (TABS.includes(action)) {
     goTo({ tab: action });
   }
