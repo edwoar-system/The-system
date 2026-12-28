@@ -205,7 +205,7 @@ export function notificationPlan(player, uid, now = new Date()) {
         const q = autopilotQuest(id, player, t.autopilot, key);
         const h = outsideBusy(busy, h0, end - 0.5);
         if (!q || h == null) return;
-        add({ id: `ap-${key}-${id}`, date: at(base, 0, Math.floor(h), Math.round((h % 1) * 60)), title: fill(t.autopilot.notifyTitle, { title: q.title }), body: t.autopilot.notifyBody, data: { kind: "quests" } });
+        add({ id: `ap-${key}-${id}`, date: at(base, 0, Math.floor(h), Math.round((h % 1) * 60)), title: fill(t.autopilot.notifyTitle, { title: q.title }), body: q.focus || t.autopilot.notifyBody, data: { kind: "quests" } });
       });
     }
     // Your schedule: a reminder 10 minutes before each busy block.

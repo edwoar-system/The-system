@@ -13,6 +13,8 @@ import { Frame, Glow, Label, SysButton } from "./sys";
 import { eveningDone } from "./todayRows";
 import { commitTomorrow, currentDay } from "../lib/day";
 import { todayKey } from "../game/quests";
+import { addDays } from "../game/streak";
+import { PlanCard } from "./Autopilot";
 import { goToSleep, notSleeping } from "../lib/night";
 import { connectHealthAll as connectHealth, disconnectHealthAll as disconnectHealth } from "../lib/health";
 import { authorized, lockNow, openBlocking, saveBlocking, screenTimeAvailable } from "../lib/blocking";
@@ -141,6 +143,9 @@ export default function WindDown({ user, player, onClose }) {
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.blocking.sleepMore}</Text>
               </Pressable>
             </Frame>
+
+            {/* Autopilot (round 3): tomorrow's blocks, what exactly, planned tonight (components/Autopilot.js PlanCard). */}
+            <PlanCard user={user} player={player} date={addDays(todayKey(), 1)} />
 
             {/* Phone-free first hour tomorrow: chosen tonight (it starts the moment you wake). Lived on the quest board before. */}
             <Frame cut={12} contentStyle={{ padding: 16, gap: 8 }}>

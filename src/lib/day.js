@@ -61,7 +61,7 @@ import { applyBoardRules, easyStartOn, partsOf, smallOn } from "../game/boardRul
 import { rehabQuest } from "../game/injury";
 import { awayQuest, lifeDay } from "../game/away";
 import { challengeQuest, markDay } from "../game/challenges";
-import { COVER, apMark, apRun, autopilotQuest, isAp } from "../game/autopilot";
+import { COVER, apDayMinutes, apMark, apRun, autopilotQuest, isAp } from "../game/autopilot";
 import { t as words } from "../i18n";
 import { showSystem } from "./popup";
 
@@ -337,7 +337,9 @@ export async function ensureDay(uid) {
     // Autopilot (game/autopilot.js): the day that ended goes on the run's record (kept, missed, sick or away).
     const run = apRun(player);
     const apMarkNow = run && last ? apMark(run, last) : null;
-    const apUp = apMarkNow ? { autopilot: { marks: { [last.date]: apMarkNow } } } : {};
+    // …and the minutes you focused that day (round 3: the run's page adds them up).
+    const apMins = apMarkNow ? apDayMinutes(run, last, player, words.autopilot) : 0;
+    const apUp = apMarkNow ? { autopilot: { marks: { [last.date]: apMarkNow }, ...(apMins ? { mins: { [last.date]: apMins } } : {}) } } : {};
     // Today's board sees the mark (a comeback day after a missed one, game/autopilot.js apComeback).
     const forBoard = apMarkNow ? { ...learned, autopilot: { ...run, marks: { ...(run.marks ?? {}), [last.date]: apMarkNow } } } : learned;
     tx.set(ref, { ...apUp, day: asReplace(player.day, newDay(forBoard, uid)), ...shield, ...sickKeep, ...(adapt ? { adapt } : {}), ...(statsWeek ? { statsWeek } : {}), ...(taperUp ?? {}), updatedAt: serverTimestamp() }, { merge: true });

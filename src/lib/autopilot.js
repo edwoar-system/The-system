@@ -10,13 +10,14 @@ import { showSystem } from "./popup";
 import { todayKey } from "../game/quests";
 import { addDays } from "../game/streak";
 import { RULE_SLOTS, makePlan, monitorCount } from "../game/blocking";
-import { LOG_MAX, STOP_WAIT_H, apExitPrice, apMark, apOn, apOver, apRestore, apRules, apRun, apSettings, apStop, apStopDue, apSummary, canStartToday, cleanPlan, startMoment } from "../game/autopilot";
+import { FOCUS_MAX, LOG_MAX, NOTE_MAX, STOP_WAIT_H, apExitPrice, apFocused, apMark, apOn, apOver, apRestore, apRules, apRun, apSettings, apStop, apStopDue, apSummary, canStartToday, cleanPlan, cleanText, startMoment } from "../game/autopilot";
 import { isHard } from "../game/hard";
 import { setNoAppDelete } from "./systemNative";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const HOUR = 3600000;
+const durText = (min) => { const m = Math.round(min); return m < 60 ? fill(t.autopilot.mins, { m }) : m % 60 ? fill(t.autopilot.hoursMins, { h: Math.floor(m / 60), m: m % 60 }) : fill(t.autopilot.hours, { h: m / 60 }); };
 
 // The blocking map with a run's rules, exemptions and settings taken out again (null = wasn't set before).
 function restored(blocking, run) {
@@ -28,7 +29,7 @@ function restored(blocking, run) {
 
 // What a finished run leaves in the log (the last LOG_MAX). `last` = the player's board: when it's a day of the run
 // that has no mark yet (the new day's mark comes with ensureDay, which may not have run yet), it counts too.
-function logEntry(run, today, last, how) {
+function logEntry(run, today, last, how, player = null) {
   const marks = { ...(run.marks ?? {}) };
   if (last?.date && !marks[last.date]) {
     const m = apMark(run, last);
@@ -36,9 +37,20 @@ function logEntry(run, today, last, how) {
   }
   const s = apSummary({ ...run, marks }, today, null);
   const p = run.plan ?? {};
-  // Enough of the plan to still show work that's done on today's board (game/autopilot.js pastRunFor).
-  const plan = { work: p.work ?? [], level: p.level ?? null, strict: p.strict ?? null, weekend: p.weekend ?? "same", bad: p.bad ?? "full", startSchool: p.startSchool ?? 16, sessions: !!p.sessions, startFree: p.startFree ?? 10 };
-  return { start: run.start, end: run.end, days: run.days, work: s.work, level: plan.level, strict: plan.strict, plan, kept: s.kept, missed: s.missed, sick: s.sick, away: s.away, how, at: Date.now() };
+  // Enough of the plan to still show work that's done on today's board (game/autopilot.js pastRunFor), with the
+  // blocks, dinner and order it was planned with.
+  const plan = {
+    work: p.work ?? [], level: p.level ?? null, strict: p.strict ?? null, weekend: p.weekend ?? "same", bad: p.bad ?? "full", startSchool: p.startSchool ?? 16, sessions: !!p.sessions, startFree: p.startFree ?? 10,
+    ...(p.smart ? { smart: true, block: p.block ?? null, dinner: p.dinner ?? null, tests: p.tests ?? [], goal: p.goal ?? "" } : {}),
+  };
+  // The minutes you focused: the days that ended, and the last board when it's still a day of the run.
+  const mins = apFocused(run, player, today, last?.date && last.date >= run.start && last.date <= run.end ? last : null, t.autopilot).total;
+  return {
+    start: run.start, end: run.end, days: run.days, work: s.work, level: plan.level, strict: plan.strict, plan, kept: s.kept, missed: s.missed, sick: s.sick, away: s.away, how, at: Date.now(),
+    mins, ...(p.goal ? { goal: p.goal } : {}),
+    // For "run it again": the whole plan and the gate's id (apps picked on the phone are kept under it).
+    again: { plan: p, gate: run.rules?.gate ?? null },
+  };
 }
 
 // The fields that end a run now. how: done | stopped | coins | shield | wait. rebuild: today's open work turns back
@@ -47,7 +59,7 @@ function endFields(player, uid, how, extra = {}) {
   const run = apRun(player);
   const today = todayKey();
   const blocking = restored(player.blocking, run);
-  const log = [...(player.autopilotLog ?? []), logEntry(run, today, player.day, how)].slice(-LOG_MAX);
+  const log = [...(player.autopilotLog ?? []), logEntry(run, today, player.day, how, player)].slice(-LOG_MAX);
   const next = { autopilot: deleteField(), autopilotLog: log, blocking: asReplace(player.blocking, blocking), ...extra };
   const view = { autopilot: null, blocking };
   return { next, view, log: log[log.length - 1] };
@@ -75,7 +87,7 @@ export function startAutopilot(uid, answers, when, ids = {}) {
     const need = monitorCount(makePlan(blocking, player.profile, now));
     if (need > RULE_SLOTS) { const e = new Error("slots"); e.n = need; throw e; }
     const run = { v: 1, since: now, start, days: plan.days, end: addDays(start, plan.days - 1), plan, rules: { gate: gate.id, ...(night ? { night: night.id } : {}) }, set, saved, marks: {} };
-    const next = { autopilot: run, blocking: asReplace(player.blocking, blocking), ...(old ? { autopilotLog: [...(player.autopilotLog ?? []), logEntry(old, today, null, "done")].slice(-LOG_MAX) } : {}) };
+    const next = { autopilot: run, blocking: asReplace(player.blocking, blocking), ...(old ? { autopilotLog: [...(player.autopilotLog ?? []), logEntry(old, today, null, "done", player)].slice(-LOG_MAX) } : {}) };
     const out = startToday ? rebuildOpen(player, next, uid, { autopilot: run, blocking }) : next;
     tx.set(playerRef(uid), { ...out, updatedAt: serverTimestamp() }, { merge: true });
     return { start, today: startToday, kept };
@@ -141,6 +153,38 @@ export function endAutopilot(uid) {
   });
 }
 
+// What exactly, for one day (planned the evening before or that morning): { [work id]: text }; empty lines go.
+// note = what got in the way today (one line, optional), on the run's record for that day.
+export function savePlanFor(uid, date, focus, note = null, noteDate = null) {
+  return runTransaction(db, async (tx) => {
+    const player = (await tx.get(playerRef(uid))).data() ?? {};
+    const run = apRun(player);
+    if (!run) throw new Error("no");
+    const clean = Object.fromEntries(Object.entries(focus ?? {}).map(([k, v]) => [k, cleanText(v, FOCUS_MAX)]).filter(([, v]) => v));
+    // Only a few days are kept: the ones still to come and the last three.
+    const from = addDays(todayKey(), -3);
+    const days = Object.fromEntries(Object.entries({ ...(run.focus ?? {}), [date]: clean }).filter(([d, v]) => d >= from && Object.keys(v ?? {}).length));
+    // Replaced, not merged: a line you cleared goes (lib/day.js asReplace).
+    const patch = { focus: asReplace(run.focus ?? {}, days) };
+    if (note != null && noteDate) {
+      const n = cleanText(note, NOTE_MAX);
+      const notes = { ...(run.notes ?? {}) };
+      if (n) notes[noteDate] = n; else delete notes[noteDate];
+      patch.notes = asReplace(run.notes ?? {}, notes);
+    }
+    tx.set(playerRef(uid), { autopilot: patch, updatedAt: serverTimestamp() }, { merge: true });
+  });
+}
+
+// After a run: did you reach its goal? value: "yes" | "partly" | "no", on its log entry (by its time).
+export function answerGoal(uid, at, value) {
+  return runTransaction(db, async (tx) => {
+    const player = (await tx.get(playerRef(uid))).data() ?? {};
+    const log = (player.autopilotLog ?? []).map((x) => (x?.at === at ? { ...x, goalHit: ["yes", "partly", "no"].includes(value) ? value : null } : x));
+    tx.set(playerRef(uid), { autopilotLog: log, updatedAt: serverTimestamp() }, { merge: true });
+  });
+}
+
 // Open the Autopilot sheet from anywhere (a link, Settings search); the quest board shows it.
 const openers = new Set();
 export const onOpenAutopilot = (fn) => { openers.add(fn); return () => openers.delete(fn); };
@@ -163,7 +207,7 @@ export function useAutopilotEnd(uid, player) {
       const off = (log.sick ?? 0) + (log.away ?? 0);
       const n = Math.max(0, (log.work ?? log.days) - off);
       const share = n ? log.kept / n : 0;
-      const lines = [fill(t.autopilot.endLine, { kept: log.kept, n }), ...(off ? [fill(t.autopilot.endOff, { n: off })] : []), t.autopilot.endSub[share >= 0.85 ? "great" : share >= 0.5 ? "ok" : "low"]];
+      const lines = [fill(t.autopilot.endLine, { kept: log.kept, n }), ...(log.mins ? [fill(t.autopilot.endFocused, { t: durText(log.mins) })] : []), ...(off ? [fill(t.autopilot.endOff, { n: off })] : []), t.autopilot.endSub[share >= 0.85 ? "great" : share >= 0.5 ? "ok" : "low"], ...(log.goal ? [t.autopilot.endGoal] : [])];
       showSystem({ title: t.autopilot.endTitle, lines, tone: share >= 0.5 ? "buff" : "info" });
     }).catch(() => {}).finally(() => { busy.current = false; });
   }, [uid, due]);

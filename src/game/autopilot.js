@@ -22,12 +22,31 @@
 //     work gets a time.
 //   - Opal's Deep Focus can't be ended early, but keeps an emergency pass once a week. The emergency pass stays at
 //     every level here (game/pass.js).
+// Round 3 (Dec 28, Edward: "make it so I can just put it in for a few days and then be as productive as possible"),
+// for plans made from now on (plan.smart):
+//   - A goal for the run and the tests coming up (step "goal"): specific, hard goals beat "do your best" (Locke &
+//     Latham 2002). The goal is on the run's page, and the end asks whether you reached it.
+//   - Every block says what exactly to do (apFocus): your own line for it (planned the evening before: making a
+//     specific plan for an unfinished goal stops it nagging, Masicampo & Baumeister 2011), else the System's pick, so
+//     a day never starts with choosing (Edward: wanting to be efficient → choice paralysis → nothing).
+//   - Study before tests is spread out (studyFocus): practice testing and distributed practice are the two techniques
+//     rated high utility (Dunlosky et al. 2013). Each test comes back every few days, the last day is a self-test and
+//     an early night, several subjects in one day are mixed over its blocks.
+//   - Hardest first (DEMAND): a short meditation to start, then the hard mind work, then training, then reading. Hard
+//     thinking goes best at your own best time (the synchrony effect, e.g. Goldstein et al. 2007 in teenagers).
+//   - Blocks of 25–90 minutes (plan.block, 45 to start) with 15 minutes between them, the phone still locked: a phone
+//     break left people slower and less able afterwards than other breaks (Kang & Kurtzberg 2019).
+//   - Dinner stays free (plan.dinner): a plan that runs through dinner gets missed.
+//   - Small wins you can see (Amabile & Kramer 2011): the minutes you focused, per day and in total (run.mins).
+//   - The evening before: a line on what got in the way (reflection, Di Stefano et al. 2014) and tomorrow's lines.
 // What iOS allows: with your own (individual) Screen Time permission no app can lock you in completely; with the
 // phone's passcode you can turn The System's Screen Time access off in Settings. The contract says so before you sign.
 //
 // players.autopilot = { v: 1, since (ms), start: "YYYY-MM-DD" (day 1), days, end: "YYYY-MM-DD" (the last day),
 //   plan (cleanPlan), rules: { gate, night }, set: { blocking fields it set }, saved: { what they were },
-//   marks: { "YYYY-MM-DD": "kept" | "missed" | "sick" | "away" }, stopAt?: ms (Strict: stopping waits a day) }
+//   marks: { "YYYY-MM-DD": "kept" | "missed" | "sick" | "away" }, stopAt?: ms (Strict: stopping waits a day),
+//   mins: { "YYYY-MM-DD": focused minutes that day }, focus: { "YYYY-MM-DD": { [work id]: what exactly } },
+//   notes: { "YYYY-MM-DD": what got in the way } }
 // Finished runs go to players.autopilotLog (the last 10, a summary each). Pure: lib/autopilot.js writes.
 import { guildQuest, skillById } from "./guild";
 import { LANGUAGE_SKILLS } from "./languages";
@@ -42,6 +61,7 @@ import { friendOf } from "./friendAsk";
 import { committed } from "./commit";
 import { batteryOn } from "./battery";
 import { addDays } from "./streak";
+import { currentBook } from "./reading";
 
 export const AP_DAYS = [3, 7, 14, 21, 30];
 export const LOCKED_MAX_DAYS = 14;
@@ -61,6 +81,8 @@ export const FREE_STARTS = [8, 9, 10, 11, 12, 13, 14];
 export const SESSION_MAX = 120;
 export const SESSION_LEN = 90;
 export const sessionsOf = (min) => (min > SESSION_MAX ? Math.ceil(min / SESSION_LEN) : 1);
+// A plan with blocks (round 3): as many blocks as fit the minutes best (90 in blocks of 45: 2; 60: 1; 120: 3 × 40).
+export const partsOf = (min, plan) => (plan?.block ? Math.max(1, Math.round((min || 0) / plan.block)) : sessionsOf(min));
 export const WEEKEND = ["same", "light", "off"];
 export const APPS = ["all", "pick"];
 export const BEFORE = ["none", "breaks", "cycle"]; // breaks before the work is done
@@ -69,7 +91,18 @@ export const EVENING = [0, 30, 60, 90]; // the evening lock, minutes before bed 
 export const WAYS = ["coins", "earn", "read", "friend"];
 export const BAD = ["half", "quarter", "full"]; // a tired day (Low battery or a rough morning)
 export const BAD_FACTOR = { half: 0.5, quarter: 0.25, full: 1 };
-export const STEPS = ["why", "level", "work", "times", "weekend", "strict", "days", "apps", "before", "after", "evening", "ways", "bad", "sign"];
+export const STEPS = ["goal", "why", "level", "work", "times", "weekend", "strict", "days", "apps", "before", "after", "evening", "ways", "bad", "sign"];
+// Round 3 (plan.smart): blocks, dinner, the goal, tests.
+export const BLOCKS = [25, 45, 60, 90]; // a block's minutes: longer work is split into blocks (15 minutes between)
+export const BLOCK_DEFAULT = 45;
+export const DINNERS = [17, 17.5, 18, 18.5, 19, 19.5, 20]; // dinner starts (DINNER_LEN long); null = no set time
+export const DINNER_DEFAULT = 18;
+export const DINNER_LEN = 0.75;
+export const GOAL_MAX = 80;
+export const TEST_MAX = 6;
+export const TEST_NAME_MAX = 40;
+export const FOCUS_MAX = 80;
+export const NOTE_MAX = 140;
 export const COVER = 0.8; // the share of a block's minutes that counts it as done (as game/dayCheck.js COVER_SHARE)
 export const STOP_WAIT_H = 24; // Strict: stopping early waits this long
 export const EXIT_PER_DAY = 40; // Firm: stopping early costs this much per day left…
@@ -236,6 +269,7 @@ export function defaultAnswers(player = null) {
     why, level, work: suggestWork(why, level, player), startSchool: guessSchoolStart(player), startFree: guessFreeStart(player),
     weekend: weekendWork(player) ? "same" : "light",
     strict: "firm", days: 7, start: "tomorrow", apps: "all", after: "evening", evening: 60, ...STRICT_DEFAULTS.firm,
+    goal: "", tests: [], block: BLOCK_DEFAULT, dinner: DINNER_DEFAULT,
   };
 }
 
@@ -247,7 +281,8 @@ export function withStrict(answers, strict) {
 }
 
 // The steps the interview shows (Locked has no choice about breaks, ways in or free time: they're skipped).
-export const stepsFor = (answers) => STEPS.filter((s) => !(answers?.strict === "locked" && ["before", "after", "ways"].includes(s)));
+// Running the same plan again: only the goal (a new run, a new goal) and the contract.
+export const stepsFor = (answers, again = false) => (again ? ["goal", "sign"] : STEPS.filter((s) => !(answers?.strict === "locked" && ["before", "after", "ways"].includes(s))));
 
 // Normalised answers: what a run keeps (unknown values fall back, Locked forces its limits).
 export function cleanPlan(a = {}, player = null) {
@@ -269,7 +304,26 @@ export function cleanPlan(a = {}, player = null) {
     evening: EVENING.includes(a.evening) ? a.evening : 60,
     ways: locked ? [] : [...new Set((a.ways ?? []).filter((w) => WAYS.includes(w)))],
     bad: BAD.includes(a.bad) ? a.bad : "half",
+    // Round 3: what you want done, the tests coming up, blocks, dinner, hardest first and a line for each block.
+    smart: true,
+    goal: cleanText(a.goal, GOAL_MAX),
+    tests: cleanTests(a.tests),
+    block: BLOCKS.includes(a.block) ? a.block : BLOCK_DEFAULT,
+    dinner: a.dinner === null || a.dinner === "none" ? null : DINNERS.includes(a.dinner) ? a.dinner : DINNER_DEFAULT,
   };
+}
+// One line of your own: trimmed, single spaces, at most `max` characters.
+export const cleanText = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+// Tests and deadlines: a name and a date each, by date, at most TEST_MAX.
+export function cleanTests(list) {
+  const out = [];
+  for (const x of Array.isArray(list) ? list : []) {
+    const name = cleanText(x?.name, TEST_NAME_MAX);
+    if (!name || !DATE_RE.test(String(x?.date ?? "")) || Number.isNaN(Date.parse(`${x.date}T12:00:00`))) continue;
+    out.push({ name, date: x.date });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date)).slice(0, TEST_MAX);
 }
 export function stepOk(step, answers) {
   if (step === "why") return (answers?.why ?? []).length > 0;
@@ -314,10 +368,22 @@ export const apMinutes = (w, run, player, date) => at5((w?.min ?? 0) * apFactor(
 // before sessions (no plan.sessions) keep one quest per kind of work.
 export function apParts(run) {
   const split = !!run?.plan?.sessions;
-  return (run?.plan?.work ?? []).flatMap((w) => {
-    const n = split ? sessionsOf(w.min) : 1;
+  const parts = (run?.plan?.work ?? []).flatMap((w) => {
+    const n = split ? partsOf(w.min, run.plan) : 1;
     return Array.from({ length: n }, (_, i) => ({ id: i ? `ap:${w.id}~${i + 1}` : `ap:${w.id}`, w, k: i + 1, n }));
   });
+  // Hardest first (plan.smart): the order of the day and of the board. Sessions of one kind of work stay together.
+  if (!run?.plan?.smart) return parts;
+  return parts.map((p, i) => ({ p, i })).sort((a, b) => demandOf(a.p.w.id) - demandOf(b.p.w.id) || a.i - b.i).map((x) => x.p);
+}
+// What a kind of work asks of you, for its place in the day: a short meditation as the start, then the hard mind
+// work (study, deep work, languages, maths, your INT skills), then training, then reading and the rest.
+export function demandOf(id) {
+  if (id === "meditation") return 0;
+  if (id === TRAIN) return 2;
+  if (id === "reading") return 3;
+  if (["study", "deepwork", "writing", "maths"].includes(id) || isLanguage(id) || skillById[id]?.stat === "INT") return 1;
+  return 3;
 }
 export const apIds = (run) => apParts(run).map((p) => p.id);
 const partOf = (run, id) => apParts(run).find((p) => p.id === id) ?? null;
@@ -368,7 +434,11 @@ export function apPlanDay(run, player, date, nowHour = null) {
   const gEnd = gateEnd(run.plan, player?.profile);
   const floor = nowHour ?? 0;
   const from = Math.max(apStartHour(run, player, date), floor);
-  const free = freeSlots(player, date).map((s) => ({ start: Math.max(s.start, floor), end: Math.min(s.end, gEnd) }));
+  // Dinner (plan.smart): its time stays free.
+  const dinner = run.plan?.smart && run.plan.dinner != null ? [run.plan.dinner, run.plan.dinner + DINNER_LEN] : null;
+  const free = freeSlots(player, date)
+    .flatMap((s) => (dinner && s.start < dinner[1] && s.end > dinner[0] ? [{ start: s.start, end: dinner[0] }, { start: dinner[1], end: s.end }] : [s]))
+    .map((s) => ({ start: Math.max(s.start, floor), end: Math.min(s.end, gEnd) }));
   const slots = [
     ...free.map((s) => ({ start: Math.max(s.start, from), end: s.end })),
     ...free.map((s) => ({ start: s.start, end: Math.min(s.end, from - 0.25), early: true })),
@@ -437,16 +507,81 @@ export function autopilotQuest(id, player, words = {}, date = null) {
   const type = guildQuest(`g:${skill}`)?.type ?? "autopilot";
   const planned = apPlanDay(run, player, day).parts.find((x) => x.id === id);
   const how0 = fill(train ? words.questHowTrain ?? words.questHow ?? "" : words.questHow ?? "", { min: Math.ceil(minutes * COVER) });
-  const how = train && planned?.block ? `${fill(words.questHowBlock ?? "", { label: planned.block, time: hhmm(planned.at) })} ${how0}`.trim() : how0;
+  const how1 = train && planned?.block ? `${fill(words.questHowBlock ?? "", { label: planned.block, time: hhmm(planned.at) })} ${how0}`.trim() : how0;
+  // What exactly (plan.smart): your own line for it, else the System's pick.
+  const focus = run.plan?.smart ? apFocus(run, player, day, part, words) : null;
+  const how = focus?.text ? `${focus.text} ${how1}`.trim() : how1;
   return {
     id, type, autopilot: true, stat: train ? "STR" : skillById[w.id]?.stat ?? "INT", difficulty: run.plan.level === "allin" ? "hard" : "normal",
     minutes, skill, ...(skills ? { skills } : {}), at: planned && !planned.off ? planned.at : null,
     ...(part.n > 1 ? { session: part.k, sessions: part.n } : {}),
     ...(train && planned?.block ? { inBlock: planned.block } : {}),
+    ...(focus?.text ? { focus: focus.text, focusFrom: focus.src } : {}),
     title: part.n > 1 ? fill(words.questTitleN ?? "{name} {k}/{n} · {min} min", { name, k: part.k, n: part.n, min: minutes }) : fill(words.questTitle ?? "{name} · {min} min", { name, min: minutes }),
     how: train && now?.changed && now.skills.length ? `${how} ${fill(words.questHowInjury ?? "", { list: now.skills.map((s) => skillById[s]?.name ?? s).join(", ") })}`.trim() : how,
     tiny: null,
   };
+}
+
+// ---------- What exactly (round 3) ----------
+
+// Study before tests, spread out: the tests still ahead (not today's), each coming back every few days in turn, the
+// one tomorrow first as a last review, and a test in 3 days or less every day. n = study blocks today. dayN = the run's
+// day (1, 2…), so the turn moves on each day. Returns [{ name, date, days, last }] (at most n; empty without tests).
+export function studyFocus(tests, date, n = 1, dayN = 1) {
+  const ahead = cleanTests(tests).filter((x) => x.date > date).map((x) => ({ ...x, days: daysBetween(date, x.date) }));
+  if (!ahead.length || n < 1) return [];
+  const near = ahead.filter((x) => x.days <= 3);
+  const rest = ahead.filter((x) => x.days > 3);
+  const turn = rest.length ? rest.map((_, i) => rest[(i + dayN - 1) % rest.length]) : [];
+  const out = [...near, ...turn].slice(0, n).map((x) => ({ ...x, last: x.days === 1 }));
+  // More blocks than subjects: the nearest one again.
+  while (out.length < n) out.push({ ...ahead[0], last: ahead[0].days === 1 });
+  return out;
+}
+
+// What to do in one block today: your own line for that kind of work (run.focus[date][work id], planned the evening
+// before or that morning), else the System's pick from what it knows. words = t.autopilot (focus.*).
+// Returns { text, src: "you" | "test" | "goal" | "book" | "lang" | "train" | "plain" }.
+export function apFocus(run, player, date, part, words = {}) {
+  const f = words.focus ?? {};
+  const fill = (s, v) => Object.entries(v).reduce((acc, [k, x]) => acc.split(`{${k}}`).join(String(x)), String(s ?? ""));
+  const id = part.w.id;
+  const mine = cleanText(run?.focus?.[date]?.[id], FOCUS_MAX);
+  if (mine) return { text: fill(f.mine ?? "{text}", { text: mine }), src: "you" };
+  const dayN = Math.max(1, apDayN(run, date));
+  if (id === "study") {
+    const blocks = apParts(run).filter((p) => p.w.id === "study").length;
+    const pick = studyFocus(run.plan?.tests, date, blocks, dayN)[part.k - 1];
+    if (pick) return { text: fill(pick.last ? f.testLast : f.test, { name: pick.name, when: pick.days === 1 ? f.tomorrow ?? "tomorrow" : fill(f.inDays ?? "in {n} days", { n: pick.days }) }), src: "test" };
+    return { text: f.study ?? "", src: "plain" };
+  }
+  if ((id === "deepwork" || id === "writing") && run.plan?.goal) return { text: fill(f.goal, { goal: run.plan.goal }), src: "goal" };
+  if (id === "reading") {
+    const b = currentBook(player);
+    return b ? { text: fill(f.book, { title: b.title }), src: "book" } : { text: f.reading ?? "", src: "plain" };
+  }
+  if (isLanguage(id)) return { text: fill(f.lang, { name: workName(id, words) }), src: "lang" };
+  if (id === TRAIN) {
+    const now = trainNow(player, part.w.skills);
+    const list = now.skills.length ? now.skills : part.w.skills ?? [];
+    // A different one of your sports each day (and each block).
+    const s = list.length ? list[(dayN - 1 + part.k - 1) % list.length] : null;
+    return s ? { text: fill(f.train, { name: skillById[s]?.name ?? s }), src: "train" } : { text: "", src: "plain" };
+  }
+  return { text: f[id] ?? f.skill ?? "", src: "plain" };
+}
+
+// The minutes you focused on a finished board of the run: the Autopilot work that's done, at that day's length.
+export function apDayMinutes(run, board, player, words = {}) {
+  if (!run || !board?.date) return 0;
+  return (board.mains ?? []).filter((m) => isAp(m.id) && m.done).reduce((sum, m) => sum + (autopilotQuest(m.id, { ...player, autopilot: run }, words, board.date)?.minutes ?? 0), 0);
+}
+// All of it so far: the days that ended (run.mins) and today's done work.
+export function apFocused(run, player, today, board = null, words = {}) {
+  const past = Object.entries(run?.mins ?? {}).filter(([d]) => d !== today).reduce((s, [, n]) => s + (Number(n) || 0), 0);
+  const now = board?.date === today ? apDayMinutes(run, board, player, words) : 0;
+  return { total: past + now, today: now, days: Object.keys(run?.mins ?? {}).filter((d) => d !== today).length + (now ? 1 : 0) };
 }
 
 // ---------- App blocking ----------

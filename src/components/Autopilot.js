@@ -2,20 +2,20 @@
 // what the System knows), the contract you hold to sign, and while it runs the page with today's plan, your apps, the
 // record and the way out your level allows. Also the line in the MAIN QUESTS card and the Settings row.
 import { useMemo, useRef, useState } from "react";
-import { Animated, Easing, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Animated, Easing, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import SwipeBack from "./SwipeBack";
 import { Frame, Label, SysButton, alpha } from "./sys";
-import { askStop, startAutopilot, stopAutopilot } from "../lib/autopilot";
+import { answerGoal, askStop, savePlanFor, startAutopilot, stopAutopilot } from "../lib/autopilot";
 import { ALLOWED_SEL, PickerSheet, authorize, authorized, pickSize, savePickCounts, screenTimeAvailable } from "../lib/blocking";
 import { getQuest } from "../lib/day";
 import { showSystem } from "../lib/popup";
 import { hasNative } from "../lib/systemNative";
 import { doneFeel, lockFeel, tapFeel } from "../lib/haptics";
 import {
-  AFTER, AP_DAYS, BAD, BEFORE, EVENING, FREE_STARTS, LEVELS, LOCKED_MAX_DAYS, MAX_WORK, SCHOOL_HOURS, STRICT, STRICT_RULES, TRAIN, WAYS, WEEKEND, WHY,
-  apComeback, apDayN, apExitPrice, apOn, hasWorkWeek, apRecord, apRun, apSettings, apStartHour, apStop, apTimes, apWeek, apWorkDay, canStartToday, cleanPlan, defaultAnswers, gateEnd, isAp,
-  sessionsOf, stepMin, stepOk, stepsFor, suggestWork, trainNow, trainingSkills, withStrict, workChoices, workName, workTotal,
+  AFTER, AP_DAYS, BAD, BEFORE, BLOCKS, DINNERS, DINNER_LEN, EVENING, FOCUS_MAX, FREE_STARTS, GOAL_MAX, LEVELS, LOCKED_MAX_DAYS, MAX_WORK, NOTE_MAX, SCHOOL_HOURS, STRICT, STRICT_RULES, TEST_MAX, TEST_NAME_MAX, TRAIN, WAYS, WEEKEND, WHY,
+  apComeback, apDayN, apExitPrice, apFocus, apFocused, apOn, apPlanDay, hasWorkWeek, apRecord, apRun, apSettings, apStartHour, apStop, apTimes, apWeek, apWorkDay, canStartToday, cleanPlan, cleanTests, defaultAnswers, gateEnd, isAp,
+  partsOf, stepMin, stepOk, stepsFor, suggestWork, trainNow, trainingSkills, withStrict, workChoices, workName, workTotal,
 } from "../game/autopilot";
 import { newRuleId, selOf } from "../game/blocking";
 import { committed } from "../game/commit";
@@ -152,8 +152,17 @@ export function contractLines(plan, player, start, end) {
   const { bed } = dayTimes(player?.profile);
   const out = [];
   out.push(fill(w.c.days, { n: plan.days, from: dateText(start), to: dateText(end) }));
-  const item = (x) => (plan.sessions && sessionsOf(x.min) > 1 ? fill(w.c.sessions, { name: workName(x.id, w), t: dur(x.min), n: sessionsOf(x.min) }) : `${workName(x.id, w)} ${dur(x.min)}`);
+  const item = (x) => (plan.sessions && partsOf(x.min, plan) > 1 ? fill(w.c.sessions, { name: workName(x.id, w), t: dur(x.min), n: partsOf(x.min, plan) }) : `${workName(x.id, w)} ${dur(x.min)}`);
+  if (plan.goal) out.push(fill(w.c.goal, { goal: plan.goal }));
   out.push(fill(w.c.work, { list: listText(plan.work.map(item)), t: dur(workTotal(plan.work)) }));
+  // Round 3 (plan.smart): blocks, hardest first, what exactly, tests, dinner.
+  if (plan.smart) {
+    out.push(fill(w.c.blocks, { n: plan.block }));
+    out.push(w.c.hardFirst);
+    const tests = cleanTests(plan.tests).filter((x) => x.date >= start);
+    if (tests.length && plan.work.some((x) => x.id === "study")) out.push(fill(w.c.tests, { list: listText(tests.map((x) => `${x.name} (${dateText(x.date)})`)) }));
+    if (plan.dinner != null) out.push(fill(w.c.dinner, { from: hhmm(plan.dinner), to: hhmm(plan.dinner + DINNER_LEN) }));
+  }
   const free = hhmm(plan.startFree);
   const times = !hasWorkWeek(player) ? fill(w.c.timesFree, { free })
     : plan.startSchool === "after" ? fill(w.c.timesAfter, { free }) : plan.startSchool === "morning" ? fill(w.c.timesMorning, { free }) : fill(w.c.times, { school: hhmm(plan.startSchool), free });
@@ -207,7 +216,8 @@ function WeekPreview({ plan, player, start, warnOnly }) {
     const first = Math.min(...d.parts.map((x) => x.at));
     const hosts = new Set(d.parts.filter((x) => x.block).map((x) => x.at));
     const busy = (d.busy ?? []).filter((b) => b.end > first && b.start < d.done && !hosts.has(b.start)).map((b) => ({ key: `b${b.id}`, at: b.start, end: b.end, name: b.label || w.busy, muted: true }));
-    return [...d.parts.map((x) => ({ key: x.id, at: x.at, end: x.end, name: partName(x, w), gold: !x.fit })), ...busy].sort((a, b) => a.at - b.at);
+    const eat = plan.smart && plan.dinner != null && plan.dinner + DINNER_LEN > first && plan.dinner < d.done ? [{ key: "dinner", at: plan.dinner, end: plan.dinner + DINNER_LEN, name: w.dinnerRow, muted: true }] : [];
+    return [...d.parts.map((x) => ({ key: x.id, at: x.at, end: x.end, name: partName(x, w), gold: !x.fit })), ...busy, ...eat].sort((a, b) => a.at - b.at);
   };
   const day = (d, title) => (
     <View key={d.date} style={{ gap: 4 }}>
@@ -243,6 +253,70 @@ function trainLine(player, w) {
   return fill(w.trainSub, { list: names(trainingSkills(player)) });
 }
 
+// One line to type (the goal, a test's name, a block's line).
+function inputStyle(color, font) {
+  return { minHeight: 46, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" };
+}
+
+// A test or deadline: its name and a day in the coming four weeks.
+function TestAdder({ onAdd }) {
+  const { color, font } = useTheme();
+  const w = W();
+  const [name, setName] = useState("");
+  const [date, setDate] = useState(null);
+  const days = useMemo(() => Array.from({ length: 28 }, (_, k) => addDays(todayKey(), k + 1)), []);
+  const ok = name.trim().length > 0 && !!date;
+  return (
+    <Frame cut={12} contentStyle={{ padding: 12, gap: 10 }}>
+      <TextInput value={name} onChangeText={setName} placeholder={w.testName} placeholderTextColor={color.muted} maxLength={TEST_NAME_MAX} accessibilityLabel={w.testName} style={inputStyle(color, font)} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        {days.map((d) => {
+          const on = d === date;
+          return (
+            <Pressable key={d} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={dateText(d)} onPress={() => { tapFeel(); setDate(d); }}
+              style={{ minWidth: 52, minHeight: 48, paddingHorizontal: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 11, color: on ? "#FFFFFF" : color.muted }}>{new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: "short" })}</Text>
+              <Text style={{ fontFamily: font.num, fontSize: 15, color: on ? "#FFFFFF" : color.text }}>{new Date(`${d}T12:00:00`).getDate()}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      <SysButton label={w.testAdd} disabled={!ok} onPress={() => { onAdd({ name, date }); setName(""); setDate(null); }} />
+    </Frame>
+  );
+}
+
+// The last run: how it went, its goal (did you reach it?), and the same plan again.
+const lastRunOf = (player) => { const log = player?.autopilotLog ?? []; return log.length ? log[log.length - 1] : null; };
+function LastRun({ user, entry }) {
+  const { color, font } = useTheme();
+  const w = W();
+  const [hit, setHit] = useState(entry.goalHit ?? null);
+  const n = Math.max(0, (entry.work ?? entry.days ?? 0) - (entry.sick ?? 0) - (entry.away ?? 0));
+  return (
+    <Frame kind="hero" cut={14} contentStyle={{ padding: 16, gap: 8 }}>
+      <Label tone={color.hi}>{w.lastTitle}</Label>
+      <Text style={{ fontFamily: font.bodyBold, fontSize: 16, color: "#FFFFFF" }}>{`${dateText(entry.start)} – ${dateText(entry.end)}`}</Text>
+      <Small tone={color.text}>{[fill(w.lastKept, { kept: entry.kept ?? 0, n }), entry.mins ? fill(w.lastFocused, { t: dur(entry.mins) }) : null].filter(Boolean).join(" · ")}</Small>
+      {entry.goal ? (
+        <View style={{ gap: 8, paddingTop: 4 }}>
+          <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>{fill(hit ? w.goalWas : w.goalAsk, { goal: entry.goal })}</Text>
+          {hit ? <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: hit === "yes" ? color.purple : color.gold }}>{w.goalHit[hit]}</Text> : (
+            <View style={{ flexDirection: "row", gap: 6 }}>
+              {["yes", "partly", "no"].map((k) => (
+                <Pressable key={k} accessibilityRole="button" onPress={() => { tapFeel(); setHit(k); answerGoal(user.uid, entry.at, k).catch(() => setHit(null)); }}
+                  style={{ flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" }}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.text }}>{w.goalBtn[k]}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+        </View>
+      ) : null}
+    </Frame>
+  );
+}
+
 // ---------- The interview ----------
 
 export function AutopilotSetup({ user, player, onClose }) {
@@ -252,12 +326,16 @@ export function AutopilotSetup({ user, player, onClose }) {
   const [touched, setTouched] = useState(false); // work changed by hand: level and reasons stop re-suggesting it
   const [i, setI] = useState(0);
   const [when, setWhen] = useState("tomorrow");
-  const [ids] = useState(() => ({ gate: newRuleId(), night: newRuleId() }));
+  const [ids, setIds] = useState(() => ({ gate: newRuleId(), night: newRuleId() }));
+  // A run before: start on how it went and "run it again" (the same plan, a new goal). again = the short way.
+  const last = useMemo(() => lastRunOf(player), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [mode, setMode] = useState(() => (last ? "choose" : "new"));
+  const [again, setAgain] = useState(false);
   const [picker, setPicker] = useState(null);
   const [, bump] = useState(0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
-  const steps = stepsFor(a);
+  const steps = stepsFor(a, again);
   const step = steps[Math.min(i, steps.length - 1)];
   const at = steps.indexOf(step);
   const plan = cleanPlan(a, player);
@@ -273,7 +351,7 @@ export function AutopilotSetup({ user, player, onClose }) {
   });
   const okStep = stepOk(step, a) && !(step === "apps" && a.apps === "pick" && phone && !picked);
   const next = () => { tapFeel(); setErr(null); setI(Math.min(steps.length - 1, at + 1)); };
-  const back = () => { if (at <= 0) onClose(); else { setErr(null); setI(at - 1); } };
+  const back = () => { if (at <= 0) { if (last) { setAgain(false); setMode("choose"); } else onClose(); } else { setErr(null); setI(at - 1); } };
 
   async function sign() {
     if (busy) return;
@@ -287,6 +365,34 @@ export function AutopilotSetup({ user, player, onClose }) {
       setErr(e?.message === "slots" ? fill(w.errors.slots, { n: e.n ?? "" }) : e?.message === "running" ? w.errors.running : w.errors.failed);
       setBusy(false);
     }
+  }
+
+  function runAgain() {
+    tapFeel();
+    const p = last?.again?.plan ?? {};
+    setA({ ...defaultAnswers(player), ...p, goal: "", tests: cleanTests(p.tests).filter((x) => x.date > todayKey()), start: "tomorrow" });
+    setTouched(true);
+    // Apps picked on the phone were kept under the old gate's id: the new gate uses it again.
+    if (p.apps === "pick" && last?.again?.gate) setIds((x) => ({ ...x, gate: last.again.gate }));
+    setAgain(true); setI(0); setMode("new");
+  }
+  if (mode === "choose") {
+    return (
+      <Page onClose={onClose}>
+        <Label tone={color.hi}>{w.title}</Label>
+        <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 24, lineHeight: 30, color: "#FFFFFF" }}>{w.chooseTitle}</Text>
+        <LastRun user={user} entry={last} />
+        {last?.again?.plan?.work?.length ? (
+          <View style={{ gap: 6 }}>
+            <SysButton label={w.again} onPress={runAgain} />
+            <Small>{fill(w.againSub, { n: last.again.plan.days ?? last.days, level: w.levels[last.again.plan.level] ?? "", strict: w.strict[last.again.plan.strict] ?? "" })}</Small>
+          </View>
+        ) : null}
+        <Pressable accessibilityRole="button" onPress={() => { tapFeel(); setMode("new"); }} style={{ minHeight: 48, justifyContent: "center", alignSelf: "center" }}>
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: color.accent }}>{w.newOne}</Text>
+        </Pressable>
+      </Page>
+    );
   }
 
   const q = w.q[step];
@@ -312,6 +418,27 @@ export function AutopilotSetup({ user, player, onClose }) {
       <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 24, lineHeight: 30, color: "#FFFFFF" }}>{q.title}</Text>
       {q.sub ? <Text style={{ fontFamily: font.body, fontSize: 15, lineHeight: 22, color: color.text }}>{q.sub}</Text> : null}
 
+      {step === "goal" ? (
+        <View style={{ gap: 12 }}>
+          <TextInput value={a.goal ?? ""} onChangeText={(v) => setA((x) => ({ ...x, goal: v }))} placeholder={w.goalPlaceholder} placeholderTextColor={color.muted} maxLength={GOAL_MAX}
+            accessibilityLabel={w.goalLabel} style={inputStyle(color, font)} />
+          <Label tone={color.hi}>{w.testsTitle}</Label>
+          <Small>{w.testsSub}</Small>
+          {cleanTests(a.tests).map((x) => (
+            <View key={`${x.name}-${x.date}`} style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 }}>
+              <Text style={{ flex: 1, fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{x.name}</Text>
+              <Text style={{ fontFamily: font.num, fontSize: 14, color: color.text }}>{dateText(x.date)}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel={fill(w.remove, { name: x.name })} onPress={() => { tapFeel(); setA((y) => ({ ...y, tests: cleanTests(y.tests).filter((z) => !(z.name === x.name && z.date === x.date)) })); }}
+                style={{ width: 40, height: 44, alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 16, color: color.muted }}>✕</Text>
+              </Pressable>
+            </View>
+          ))}
+          {cleanTests(a.tests).length < TEST_MAX ? <TestAdder onAdd={(x) => setA((y) => ({ ...y, tests: cleanTests([...(y.tests ?? []), x]) }))} /> : null}
+          {cleanTests(a.tests).length && !(a.work ?? []).some((x) => x.id === "study") ? <Small tone={color.gold}>{w.testsNoStudy}</Small> : null}
+        </View>
+      ) : null}
+
       {step === "why" ? (
         <View style={{ gap: 8 }}>
           {WHY.map((k) => <Option key={k} multi title={w.why[k]} on={a.why.includes(k)} onPress={() => set({ why: a.why.includes(k) ? a.why.filter((x) => x !== k) : [...a.why, k] })} />)}
@@ -334,7 +461,7 @@ export function AutopilotSetup({ user, player, onClose }) {
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{name}</Text>
                     {x.id === TRAIN ? <Small tone={trainNow(player).changed ? color.gold : undefined}>{trainLine(player, w)}</Small> : null}
-                    {sessionsOf(x.min) > 1 ? <Small>{fill(w.partsSub, { n: sessionsOf(x.min), m: dur(Math.round(x.min / sessionsOf(x.min))) })}</Small> : null}
+                    {partsOf(x.min, plan) > 1 ? <Small>{fill(w.partsSub, { n: partsOf(x.min, plan), m: dur(Math.round(x.min / partsOf(x.min, plan) / 5) * 5) })}</Small> : null}
                   </View>
                   {[["−", -1, w.less], ["+", 1, w.more]].map(([sym, dir, lbl]) => (
                     <Pressable key={sym} accessibilityRole="button" accessibilityLabel={fill(lbl, { name })} onPress={() => { tapFeel(); setTouched(true); setA((y) => ({ ...y, work: y.work.map((z) => (z.id === x.id ? { ...z, min: stepMin(z.min, dir) } : z)) })); }}
@@ -352,6 +479,11 @@ export function AutopilotSetup({ user, player, onClose }) {
             })}
           </Frame>
           <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: color.gold }}>{fill(w.total, { t: dur(workTotal(work)) })}</Text>
+          <View style={{ gap: 6 }}>
+            <Label tone={color.hi}>{w.blocksTitle}</Label>
+            <Chips list={BLOCKS} on={a.block} pick={(n) => set({ block: n })} label={(n) => fill(w.mins, { m: n })} />
+            <Small>{fill(w.blocksSub, { n: a.block })}</Small>
+          </View>
           {work.length < MAX_WORK ? (
             <View style={{ gap: 6 }}>
               <Label>{w.add}</Label>
@@ -374,7 +506,7 @@ export function AutopilotSetup({ user, player, onClose }) {
             <View style={{ gap: 8 }}>
               <Label tone={color.hi}>{w.schoolDays}</Label>
               <Option title={w.schoolStart.after} sub={fill(w.schoolStartSub.after, { list: afterList(plan, player, start) })} on={a.startSchool === "after"} onPress={() => set({ startSchool: "after" })} />
-              <Option title={w.schoolStart.morning} sub={fill(w.schoolStartSub.morning, { time: hhmm(dayTimes(player.profile).wake + 0.5) })} on={a.startSchool === "morning"} onPress={() => set({ startSchool: "morning" })} />
+              <Option title={w.schoolStart.morning} sub={`${fill(w.schoolStartSub.morning, { time: hhmm(dayTimes(player.profile).wake + 0.5) })}${player.profile?.energy === "morning" ? ` ${w.morningBest}` : ""}`} on={a.startSchool === "morning"} onPress={() => set({ startSchool: "morning" })} />
               <Option title={w.schoolStart.at} on={typeof a.startSchool === "number"} onPress={() => set({ startSchool: typeof a.startSchool === "number" ? a.startSchool : 16 })} />
               {typeof a.startSchool === "number" ? <Chips list={SCHOOL_HOURS} on={a.startSchool} pick={(h) => set({ startSchool: h })} label={hhmm} /> : null}
             </View>
@@ -382,6 +514,9 @@ export function AutopilotSetup({ user, player, onClose }) {
           <Label tone={color.hi}>{w.freeDays}</Label>
           <Chips list={FREE_STARTS} on={a.startFree} pick={(h) => set({ startFree: h })} label={hhmm} />
           {!hasSchool ? <Small>{w.schoolNone}</Small> : null}
+          <Label tone={color.hi}>{w.dinnerTitle}</Label>
+          <Chips list={[...DINNERS, "none"]} on={a.dinner === null ? "none" : a.dinner} pick={(h) => set({ dinner: h === "none" ? null : h })} label={(h) => (h === "none" ? w.dinnerNone : hhmm(h))} />
+          <Small>{w.dinnerSub}</Small>
           <WeekPreview plan={plan} player={player} start={start} />
         </View>
       ) : null}
@@ -472,6 +607,14 @@ export function AutopilotSetup({ user, player, onClose }) {
             ))}
           </Frame>
           <WeekPreview plan={plan} player={player} start={start} warnOnly />
+          {again ? (
+            <View style={{ gap: 8 }}>
+              {okToday ? ["tomorrow", "today"].map((k) => <Option key={k} title={w.start[k]} sub={w.startSub[k]} on={when === k} onPress={() => setWhen(k)} />) : null}
+              <Pressable accessibilityRole="button" onPress={() => { tapFeel(); setAgain(false); setI(1); }} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{w.changeRest}</Text>
+              </Pressable>
+            </View>
+          ) : null}
           {kept.length ? <Small tone={color.gold}>{fill(w.kept, { list: kept.map((k) => w.keptNames[k] ?? k).join(", ") })}</Small> : null}
           <Small>{phone ? w.c.honest : w.c.web}</Small>
           {err ? <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.bodyBold, fontSize: 13, lineHeight: 19, color: color.gold }}>{err}</Text> : null}
@@ -515,6 +658,65 @@ function Squares({ rec }) {
   );
 }
 
+// What exactly, for each kind of work on a day of the run: your own line (or the System's pick, shown faded), and
+// one line on what got in the way today. Before noon it plans today, after it tomorrow (the evening before: the
+// run's page and Wind down). date: a day to plan; null = that choice.
+export function PlanCard({ user, player, date = null }) {
+  const { color, font } = useTheme();
+  const w = W();
+  const run = apRun(player);
+  const today = todayKey();
+  const h = new Date().getHours();
+  const day = date ?? (h < 12 && run && apOn(player, today) && apWorkDay(run, today) ? today : addDays(today, 1));
+  const [lines, setLines] = useState(() => ({ ...(run?.focus?.[day] ?? {}) }));
+  const [note, setNote] = useState(() => run?.notes?.[today] ?? "");
+  const [state, setState] = useState(null); // saving | saved | error
+  const parts = useMemo(() => (run && day >= run.start && day <= run.end && apWorkDay(run, day) ? apPlanDay(run, player, day).parts.filter((x) => !x.off) : []), [run, player, day]);
+  if (!run?.plan?.smart || !parts.length) return null;
+  // One line per kind of work, with its blocks' times; the System's pick as the faded hint.
+  const bare = { ...run, focus: {} };
+  const kinds = [];
+  for (const x of parts) {
+    let k = kinds.find((y) => y.id === x.wid);
+    if (!k) {
+      const part = { w: run.plan.work.find((y) => y.id === x.wid) ?? { id: x.wid }, k: x.k, n: x.n };
+      k = { id: x.wid, times: [], hint: apFocus(bare, player, day, part, w).text };
+      kinds.push(k);
+    }
+    k.times.push(hhmm(x.at));
+  }
+  const evening = day !== today;
+  async function save() {
+    if (state === "saving") return;
+    setState("saving");
+    try { await savePlanFor(user.uid, day, lines, evening ? note : null, today); doneFeel(); setState("saved"); } catch { setState("error"); }
+  }
+  return (
+    <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
+      <Label tone={color.hi}>{evening ? fill(w.planTomorrow, { day: dateText(day) }) : w.planToday}</Label>
+      <Small>{w.planSub}</Small>
+      {kinds.map((k) => (
+        <View key={k.id} style={{ gap: 4 }}>
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{`${workName(k.id, w)} · ${k.times.join(", ")}`}</Text>
+          {/* The System's pick, in full: it counts when you leave the line empty. */}
+          {k.hint ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: (lines[k.id] ?? "").trim() ? color.muted : color.text, textDecorationLine: (lines[k.id] ?? "").trim() ? "line-through" : "none" }}>{fill(w.planPick, { text: k.hint })}</Text> : null}
+          <TextInput value={lines[k.id] ?? ""} onChangeText={(v) => { setLines((x) => ({ ...x, [k.id]: v })); setState(null); }} placeholder={w.planPh} placeholderTextColor={color.muted}
+            maxLength={FOCUS_MAX} accessibilityLabel={fill(w.planFor, { name: workName(k.id, w) })} style={inputStyle(color, font)} />
+        </View>
+      ))}
+      {evening ? (
+        <View style={{ gap: 4 }}>
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{w.planNote}</Text>
+          <TextInput value={note} onChangeText={(v) => { setNote(v); setState(null); }} placeholder={w.planNotePh} placeholderTextColor={color.muted} maxLength={NOTE_MAX}
+            accessibilityLabel={w.planNote} style={inputStyle(color, font)} />
+        </View>
+      ) : null}
+      <SysButton label={state === "saved" ? w.planSaved : state === "saving" ? w.planSaving : w.planSave} disabled={state === "saving" || state === "saved"} onPress={save} />
+      {state === "error" ? <Small tone={color.gold}>{w.errors.failed}</Small> : null}
+    </Frame>
+  );
+}
+
 export function AutopilotPage({ user, player, onClose, onOpenQuest }) {
   const { color, font } = useTheme();
   const w = W();
@@ -537,6 +739,7 @@ export function AutopilotPage({ user, player, onClose, onOpenQuest }) {
   const allDone = !!day?.mains?.length && day.mains.every((m) => m.done);
   const rec = apRecord(run, today, day);
   const kept = rec.filter((r) => r.mark === "kept").length;
+  const focused = apFocused(run, player, today, day, w);
   // Days that count so far: the past work days, and today once it's kept.
   const sofar = rec.filter((r) => r.work && !r.future && r.mark !== "sick" && r.mark !== "away" && (!r.today || r.mark === "kept")).length;
   const kind = apStop(run);
@@ -560,6 +763,7 @@ export function AutopilotPage({ user, player, onClose, onOpenQuest }) {
       <Label tone={color.hi}>{w.title}</Label>
       <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 26, color: "#FFFFFF" }}>{waiting ? w.waiting : fill(w.dayOf, { n: apDayN(run, today), of: run.days })}</Text>
       <Small>{`${w.strict[plan.strict]} · ${w.levels[plan.level]} · ${fill(w.ends, { date: dateText(run.end) })}`}</Small>
+      {plan.goal ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 15, lineHeight: 21, color: color.text }}>{fill(w.goalLine, { goal: plan.goal })}</Text> : null}
 
       {phone && !authorized() ? (
         <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
@@ -584,6 +788,7 @@ export function AutopilotPage({ user, player, onClose, onOpenQuest }) {
                 <Text style={{ width: 48, fontFamily: font.num, fontSize: 14, color: color.muted }}>{times[m.id] != null ? hhmm(times[m.id]) : ""}</Text>
                 <View style={{ flex: 1, gap: 4 }}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{q.title}</Text>
+                  {q.focus && !m.done ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.text }}>{q.focus}</Text> : null}
                   {!m.done && did > 0 ? (
                     <View style={{ height: 3, backgroundColor: "rgba(159,203,255,0.15)" }}><View style={{ height: 3, width: `${Math.round((did / q.minutes) * 100)}%`, backgroundColor: color.purple }} /></View>
                   ) : null}
@@ -596,6 +801,8 @@ export function AutopilotPage({ user, player, onClose, onOpenQuest }) {
         </Frame>
       ) : !waiting ? <Small>{w.freeDay}</Small> : null}
 
+      <PlanCard user={user} player={player} />
+
       <Frame cut={12} contentStyle={{ padding: 14, gap: 6 }}>
         <Label tone={color.hi}>{w.appsTitle}</Label>
         <Text style={{ fontFamily: font.bodyMedium, fontSize: 15, lineHeight: 21, color: "#FFFFFF" }}>{apps}</Text>
@@ -607,6 +814,7 @@ export function AutopilotPage({ user, player, onClose, onOpenQuest }) {
           {sofar ? <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.purple }}>{fill(w.recordLine, { kept, n: sofar })}</Text> : null}
         </View>
         <Squares rec={rec} />
+        {focused.total ? <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.purple }}>{fill(focused.today ? w.focusedToday : w.focused, { t: dur(focused.total), today: dur(focused.today) })}</Text> : null}
       </Frame>
 
       <Frame cut={12} contentStyle={{ padding: 14, gap: 8 }}>
