@@ -9,7 +9,7 @@ import { deleteField, doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { completeQuest } from "./day";
 import { didId } from "../game/didit";
-import { bookUrl, MIN_LOG_MIN, textOf } from "../game/books";
+import { baseOf, bookUrl, MIN_LOG_MIN, numberAt, numberStart, plainOf, textOf } from "../game/books";
 import { bookById } from "../game/library";
 
 const ref = (uid) => doc(db, "players", uid);
@@ -49,21 +49,26 @@ export const loadIndex = (id) => loadFile(id, `${id}.json`);
 export const loadPart = (id, k) => loadFile(id, `${id}-${k}.json`);
 export const coverUrl = (id) => (textOf(id)?.cover ? bookUrl(`${id}.jpg`, siteBase()) : null);
 
+// A book and its plain version, when it has one: kept, started over and opened together.
+const versions = (id) => (plainOf(id) ? [baseOf(id), plainOf(id)] : [id]);
+
 // Is this book on the phone already (so it opens without a connection)?
 export async function isSaved(id) {
-  if (web) return false;
-  const t = textOf(id);
-  if (!t) return false;
-  const keys = [`book:${t.rev}:${id}.json`, ...Array.from({ length: t.parts }, (_, k) => `book:${t.rev}:${id}-${k}.json`)];
+  if (web || !textOf(id)) return false;
+  const keys = versions(id).flatMap((e) => {
+    const t = textOf(e);
+    return [`book:${t.rev}:${e}.json`, ...Array.from({ length: t.parts }, (_, k) => `book:${t.rev}:${e}-${k}.json`)];
+  });
   const got = await AsyncStorage.multiGet(keys).catch(() => []);
   return got.length === keys.length && got.every(([, v]) => !!v);
 }
 // Keep the whole book on the phone (all its parts), for reading without a connection.
 export async function saveForOffline(id) {
-  const t = textOf(id);
-  if (!t) return;
-  await loadIndex(id);
-  for (let k = 0; k < t.parts; k++) await loadPart(id, k);
+  if (!textOf(id)) return;
+  for (const e of versions(id)) {
+    await loadIndex(e);
+    for (let k = 0; k < textOf(e).parts; k++) await loadPart(e, k);
+  }
 }
 // Old versions of books (a rebuilt rev) are removed.
 export async function tidyBookCache() {
@@ -96,23 +101,55 @@ export function newerPos(a, b) {
   if (!b) return a;
   return (b.at ?? 0) > (a.at ?? 0) ? b : a;
 }
+// One chapter's blocks.
+export async function chapterBlocks(id, i) {
+  const idx = await loadIndex(id);
+  const c = idx.ch[i];
+  if (!c) return [];
+  const part = await loadPart(id, c.k);
+  return part[i - idx.ch.findIndex((x) => x.k === c.k)] ?? [];
+}
+// Where to open a book: { id, pos }. With a plain version next to it you go on in the version you read last; when one
+// version is asked for (`only`), that one opens, at the chapter you were in.
+export async function lastPlace(id, player, only = false) {
+  const placeIn = async (e) => {
+    const there = player?.books?.[e]; // only a progress number when just the plain version was read
+    return newerPos(await localPos(e), there?.ch != null ? there : null);
+  };
+  const plain = plainOf(id);
+  if (!plain) return { id, pos: await placeIn(id) };
+  const base = baseOf(id);
+  const [a, b] = [await placeIn(base), await placeIn(plain)];
+  const last = (b?.at ?? 0) > (a?.at ?? 0) ? plain : base;
+  const pos = last === plain ? b : a;
+  if (!only || last === id || !pos) return { id: only ? id : last, pos };
+  const n = numberAt(await chapterBlocks(last, pos.ch ?? 0), pos.p ?? 0);
+  return { id, pos: { ch: pos.ch ?? 0, p: numberStart(await chapterBlocks(id, pos.ch ?? 0), n), f: 0 } };
+}
 
 // Closing the book: where you are, your speed, this book as "your book", and the time read as a session.
 // Returns the completeQuest result when a session was logged (for the clear window), else null.
-export async function closeBook(uid, player, { id, pos, pct, wpm, kind, minutes, done = false }) {
+// `text` = the edition you were reading. A plain version counts for its book: the place is its own, the progress,
+// "your book" and finishing it are the book's.
+export async function closeBook(uid, player, { id: text, pos, pct, wpm, kind, minutes, done = false }) {
   if (!uid) return null;
+  const id = plainOf(text) ? baseOf(text) : text;
   const lib = bookById[id];
   const t = textOf(id);
+  const far = Math.round(pct * 1000) / 1000;
   const write = {
-    books: { [id]: { ch: pos.ch, p: pos.p, f: pos.f ?? 0, pct: Math.round(pct * 1000) / 1000, at: Date.now(), ...(done ? { done: true } : {}) } },
+    books: {
+      [text]: { ch: pos.ch, p: pos.p, f: pos.f ?? 0, pct: far, at: Date.now(), ...(done ? { done: true } : {}) },
+      ...(text !== id ? { [id]: { pct: far, ...(done ? { done: true } : {}) } } : {}),
+    },
     ...(wpm ? { readWpm: { [kind]: wpm } } : {}),
     updatedAt: serverTimestamp(),
   };
   // Reading a while makes it your book (the reading quest and the library show it).
   if (minutes >= MIN_LOG_MIN && lib && player?.reading?.bookId !== id) {
-    write.reading = { title: lib.title, author: lib.author, bookId: id, page: 0, pages: null, pct: write.books[id].pct, inApp: true, at: Date.now() };
+    write.reading = { title: lib.title, author: lib.author, bookId: id, page: 0, pages: null, pct: far, inApp: true, at: Date.now() };
   } else if (player?.reading?.bookId === id) {
-    write.reading = { pct: write.books[id].pct, inApp: true };
+    write.reading = { pct: far, inApp: true };
   }
   if (done && lib) write.booksDone = [...new Set([...(player?.booksDone ?? []), id])];
   await setDoc(ref(uid), write, { merge: true });
@@ -124,6 +161,7 @@ export async function closeBook(uid, player, { id, pos, pct, wpm, kind, minutes,
 
 // Start again from the beginning (the account forgets where you were in this book).
 export async function restartBook(uid, id) {
-  await AsyncStorage.removeItem(posKey(id)).catch(() => {});
-  if (uid) await setDoc(ref(uid), { books: { [id]: deleteField() }, updatedAt: serverTimestamp() }, { merge: true });
+  const all = versions(id);
+  for (const e of all) await AsyncStorage.removeItem(posKey(e)).catch(() => {});
+  if (uid) await setDoc(ref(uid), { books: Object.fromEntries(all.map((e) => [e, deleteField()])), updatedAt: serverTimestamp() }, { merge: true });
 }

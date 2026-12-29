@@ -25,8 +25,21 @@ const NONFICTION = new Set(["meditations", "enchiridion", "shortness", "taotechi
 export const hasText = (id) => !!BOOK_TEXTS[id];
 export const textOf = (id) => (BOOK_TEXTS[id] ? { id, ...BOOK_TEXTS[id] } : null);
 export const kindOf = (id) => (NONFICTION.has(id) ? "nonfiction" : "fiction");
-// Other editions of a book (the German original of Die Verwandlung): id → [{ id, lang }].
-export const EDITIONS = { metamorphosis: [{ id: "metamorphosis-de", lang: "de" }] };
+// Other editions of a book: id → [{ id, lang | plain }]. The German original of Die Verwandlung is a book of its own
+// (its own place and progress). `plain` = the same chapters in plainer words (the Tao Te Ching next to Legge): one
+// progress for the two, and the reader's menu switches between them at the chapter you're in.
+export const EDITIONS = {
+  metamorphosis: [{ id: "metamorphosis-de", lang: "de" }],
+  taoteching: [{ id: "taoteching-plain", plain: true }],
+};
+// The library book an edition belongs to, and the plain version of a book (null when it has none). An edition in
+// another language has no plain version of its own.
+export const baseOf = (id) => Object.keys(EDITIONS).find((b) => EDITIONS[b].some((e) => e.id === id)) ?? id;
+export function plainOf(id) {
+  const base = baseOf(id);
+  const plain = EDITIONS[base]?.find((e) => e.plain)?.id ?? null;
+  return plain && hasText(plain) && (id === base || id === plain) ? plain : null;
+}
 
 // Where the files are: the website's own folder on the web (so the test site reads its own copies), the live site
 // in the app.
@@ -106,7 +119,35 @@ export const plain = (s) => String(s ?? "").replace(/<\/?[ib]>/g, "");
 export function blockWords(b) {
   if (typeof b === "string") return plain(b).split(/\s+/).filter(Boolean).length;
   if (b?.v) return b.v.join(" ").split(/\s+/).filter(Boolean).length;
-  return plain(b?.h ?? b?.q ?? "").split(/\s+/).filter(Boolean).length;
+  return plain(b?.h ?? b?.q ?? b?.n ?? "").split(/\s+/).filter(Boolean).length;
+}
+
+// ---- the same chapter in two versions ----
+// The Tao Te Ching's numbered chapters are headings inside Part I and Part II, the same ones in both versions.
+// Which numbered chapter block p is in (0 = the first; what comes before the first heading counts as the first).
+export function numberAt(blocks, p) {
+  let n = -1;
+  for (let i = 0; i < (blocks?.length ?? 0) && i <= p; i++) if (blocks[i]?.h != null) n++;
+  return Math.max(0, n);
+}
+// Its heading's block. For the first one the very start, so an introduction shows too.
+export function numberStart(blocks, n) {
+  if (!(n > 0)) return 0;
+  let k = -1;
+  for (let i = 0; i < (blocks?.length ?? 0); i++) if (blocks[i]?.h != null && ++k === n) return i;
+  return 0;
+}
+// The numbered chapter you're looking at: `offs` = where each block starts, `y` the top of what's on screen, `view`
+// its height, `line` = a line's height. A heading in the top third (or just off the top) is the one you're at; else
+// the chapter the top line is in.
+export function numberInView(blocks, offs, y, view, line = 26) {
+  let at = 0;
+  for (let i = 0; i < (blocks?.length ?? 0); i++) {
+    const top = offs[i] ?? Infinity;
+    if (top <= y + 2) at = i;
+    if (blocks[i]?.h != null && top >= y - line && top <= y + view / 3) return numberAt(blocks, i);
+  }
+  return numberAt(blocks, at);
 }
 
 // ---- settings ----

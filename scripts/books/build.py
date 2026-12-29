@@ -9,13 +9,14 @@ Sources
 - Project Gutenberg texts through the GITenberg mirror on GitHub, for Kafka: David Wyllie's English translations
   (the translator lets anyone re-use them under the Project Gutenberg License; the notice goes with the text) and
   the German original of Die Verwandlung (public domain).
+- Our own: the plain English version of the Tao Te Ching (plain/taoteching.txt says how it's made).
 Only books whose author and translator died 70+ years ago, so they're free in the EU too, not just in the US.
 
 Run: python3 scripts/books/build.py [id …]   (clones what's missing into $BOOKS_CACHE, default /tmp/se)
 Format (version 1): { v, id, title, author, by, lang, src, url, cover, notice?, words,
   ch: [{ t (title), s? (subtitle), c? ([part, book] it sits in), w (words), b: [blocks] }] }
 A block is a paragraph string (only <i>…</i> and a speaker's <b>…</b> inside), or { h } a heading, { v: [lines] } verse, { q } a quote,
-{ br: 1 } a break between sections.
+{ br: 1 } a break between sections, { n } a small note. { v, f: 1 } = verse against the left edge (the plain Tao Te Ching).
 """
 import hashlib
 import json
@@ -48,6 +49,8 @@ BOOKS = [
     dict(id="enchiridion", repo=SE + "epictetus_short-works_george-long", title="The Enchiridion", author="Epictetus", by="George Long", files=["the-enchiridion"]),
     dict(id="shortness", repo=SE + "seneca_dialogues_aubrey-stewart", title="On the Shortness of Life", author="Seneca", by="Aubrey Stewart", files=["on-the-shortness-of-life"]),
     dict(id="taoteching", repo=SE + "laozi_tao-te-ching_james-legge", title="Tao Te Ching", author="Laozi", by="James Legge", files=["tao-te-ching"]),
+    # The same 81 chapters in plain English: its own files, one book in the app (game/books.js EDITIONS).
+    dict(id="taoteching-plain", own="plain/taoteching.txt", title="Tao Te Ching", author="Laozi", by="Claude", parts=[("Part I", 1, 37), ("Part II", 38, 81)]),
     dict(id="socrates", repo=SE + "plato_dialogues_benjamin-jowett", title="The Last Days of Socrates", author="Plato", by="Benjamin Jowett",
          files=["euthyphro", "apology", "crito", "phaedo"], skip_sections=r"-introduction$"),
     dict(id="zarathustra", repo=SE + "friedrich-nietzsche_thus-spake-zarathustra_thomas-common", title="Thus Spake Zarathustra", author="Friedrich Nietzsche", by="Thomas Common",
@@ -125,7 +128,7 @@ def block_words(b):
         return words(b)
     if "v" in b:
         return sum(words(x) for x in b["v"])
-    return words(b.get("h") or b.get("q") or "")
+    return words(b.get("h") or b.get("q") or b.get("n") or "")
 
 
 def tidy(s):
@@ -516,6 +519,35 @@ def pg_book(b):
     meta = {"src": "Project Gutenberg", "url": f"https://www.gutenberg.org/ebooks/{b['pg']}", "cover": None}
     return chapters, meta, None
 
+# ---------- our own text (plain/<name>.txt) ----------
+
+def own_book(b):
+    """Chapters "=== n" of verse (a blank line = a new stanza) with "* " notes, gathered in the book's parts: the same
+    headings as the other version, so the reader can switch between them at the same chapter."""
+    text = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), b["own"]), encoding="utf-8").read()
+    pieces = re.split(r"^=== (\w+)\n", text, flags=re.M)[1:]
+    got = {}
+    for key, body in zip(pieces[::2], pieces[1::2]):
+        blocks, stanza = [], []
+        for ln in body.split("\n") + [""]:
+            ln = ln.strip()
+            if ln and not ln.startswith("* "):
+                stanza.append(ln)
+                continue
+            if stanza:
+                blocks.append({"v": stanza, "f": 1})
+                stanza = []
+            if ln:
+                blocks.append({"n": ln[2:]})
+        got[key] = blocks
+    chapters = []
+    for t, a, z in b["parts"]:
+        blocks = list(got.get("intro", [])) if not chapters else []
+        for n in range(a, z + 1):
+            blocks += [{"h": str(n)}] + got[str(n)]
+        chapters.append({"t": t, "s": None, "c": [], "b": blocks})
+    return chapters, {"src": "The System", "url": None, "cover": None}, None
+
 # ---------- shaping ----------
 
 def shape(chs):
@@ -578,7 +610,7 @@ def shape(chs):
 
 
 def build(b):
-    chs, meta, img = (pg_book if b["repo"].startswith(GT) else se_book)(b)
+    chs, meta, img = (own_book if b.get("own") else pg_book if b["repo"].startswith(GT) else se_book)(b)
     chs = shape(chs)
     if b.get("notice") and chs:
         # The licence goes with the text, where you start reading (the Project Gutenberg License asks for that).
@@ -588,6 +620,9 @@ def build(b):
     data = {"v": 1, "id": b["id"], "title": b["title"], "author": b["author"], "by": b.get("by"), "lang": b.get("lang", "en"), **meta}
     if b.get("notice"):
         data["notice"] = b["notice"]
+    if b.get("own"):
+        # Our own text gets corrections that can leave the word count as it was: this changes rev with every edit.
+        data["x"] = hashlib.sha1(json.dumps([c["b"] for c in chs], ensure_ascii=False).encode("utf-8")).hexdigest()[:8]
     data["words"] = sum(c["w"] for c in chs)
     data["ch"] = []
     for c in chs:
@@ -628,6 +663,8 @@ def build(b):
 
 
 def fetch(b):
+    if b.get("own"):
+        return
     d = os.path.join(CACHE, b["repo"].split("/")[1])
     if not os.path.isdir(d):
         os.makedirs(CACHE, exist_ok=True)

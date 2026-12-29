@@ -12,9 +12,9 @@ import { useFonts } from "expo-font";
 import { Literata_400Regular } from "@expo-google-fonts/literata/400Regular";
 import { Literata_400Regular_Italic } from "@expo-google-fonts/literata/400Regular_Italic";
 import { Literata_600SemiBold } from "@expo-google-fonts/literata/600SemiBold";
-import { AUDIO, DEFAULTS, SIZES, SPACINGS, addActive, bookPct, chapterName, cleanSettings, groupLabel, kindOf, learnWpm, minutesFor, paletteFor, plain, runs, startWpm, timeText, wordsLeft } from "../game/books";
+import { AUDIO, DEFAULTS, SIZES, SPACINGS, addActive, baseOf, bookPct, chapterName, cleanSettings, groupLabel, kindOf, learnWpm, minutesFor, numberInView, numberStart, paletteFor, plain, plainOf, runs, startWpm, textOf, timeText, wordsLeft } from "../game/books";
 import { bookById } from "../game/library";
-import { closeBook, keepPos, loadIndex, loadPart, localPos, newerPos } from "../lib/books";
+import { chapterBlocks, closeBook, keepPos, lastPlace, loadIndex, loadPart } from "../lib/books";
 import { addMyQuote } from "../lib/player";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import Listen from "./Listen";
@@ -41,12 +41,14 @@ const Block = memo(function Block({ b, prev, st, f, onLayout }) {
   if (b.h != null) return <Text onLayout={onLayout} style={[st.h, prev == null && { marginTop: 0 }]}>{plain(b.h)}</Text>;
   if (b.v) {
     return (
-      <View onLayout={onLayout} style={[st.verse, b.q && st.verseQ, prev == null && { marginTop: 0 }]}>
+      <View onLayout={onLayout} style={[st.verse, b.q && st.verseQ, b.f && st.verseF, (prev == null || (b.f && prev.h != null)) && { marginTop: 0 }]}>
         {b.v.map((l, k) => <Text key={k} style={st.line}><Runs s={l} f={f} /></Text>)}
       </View>
     );
   }
   if (b.q != null) return <Text onLayout={onLayout} style={[st.q, prev != null && typeof prev === "string" && st.afterP]}><Runs s={b.q} f={f} /></Text>;
+  // A small note under a chapter; the next one right below it is indented like a paragraph.
+  if (b.n != null) return <Text onLayout={onLayout} style={[st.n, prev != null && prev.n == null && st.afterP]}>{prev?.n != null ? "\u2003" : ""}<Runs s={b.n} f={f} /></Text>;
   if (b.br) return <Text onLayout={onLayout} style={st.br}>⁂</Text>;
   return <View onLayout={onLayout} />;
 });
@@ -79,8 +81,13 @@ export default function Reader({ user, player, bookId, start = null, onClose }) 
   const insets = useSafeAreaInsets();
   const { width: W, height: H } = useWindowDimensions();
   const [fontsOk] = useFonts({ Literata_400Regular, Literata_400Regular_Italic, Literata_600SemiBold });
-  const book = bookById[bookId] ?? bookById[bookId.replace(/-de$/, "")];
-  const kind = kindOf(bookId.replace(/-de$/, ""));
+  const base = baseOf(bookId);
+  const book = bookById[base];
+  const kind = kindOf(base);
+  const plainId = plainOf(bookId); // the same chapters in plain words: the menu switches between the two
+  const [ed, setEd] = useState(bookId); // the edition on screen
+  const edNow = useRef(bookId);
+  const [edErr, setEdErr] = useState(false);
   const [index, setIndex] = useState(null);
   const [err, setErr] = useState(null);
   const [ch, setCh] = useState(null);
@@ -91,12 +98,13 @@ export default function Reader({ user, player, bookId, start = null, onClose }) 
   const [page, setPage] = useState(0);
   const [pages, setPages] = useState(1);
   const [laid, setLaid] = useState(0);
-  const [wpm, setWpm] = useState(player?.readWpm?.[kind] ?? startWpm(bookId));
+  const [wpm, setWpm] = useState(player?.readWpm?.[kind] ?? startWpm(base));
   const [still, setStill] = useState(false);
   const [listenOn, setListenOn] = useState(false); // the player stays while you read, once opened
   const offs = useRef([]);
   const contentH = useRef(0);
   const target = useRef(null); // after the next layout: { p } (a block) or { end: true }
+  const at = useRef(null); // just switched version: { ch, n, y, t } = the numbered chapter it landed on, and when
   const scroller = useRef(null);
   const fade = useRef(new Animated.Value(1)).current;
   const lastTurn = useRef(Date.now());
@@ -125,12 +133,16 @@ export default function Reader({ user, player, bookId, start = null, onClose }) 
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Open the book where you left it (the newer of this phone's and your account's place), or at `start`.
-  const openChapter = useCallback(async (idx, i, land) => {
+  const openChapter = useCallback(async (idx, i, land, id = edNow.current) => {
     const c = idx.ch[i];
     if (!c) return;
     try {
-      const part = await loadPart(bookId, c.k);
+      const part = await loadPart(id, c.k);
       const first = idx.ch.findIndex((x) => x.k === c.k);
+      edNow.current = id;
+      setEd(id);
+      setIndex(idx);
+      at.current = null;
       offs.current = [];
       contentH.current = 0;
       target.current = land;
@@ -140,22 +152,20 @@ export default function Reader({ user, player, bookId, start = null, onClose }) 
       setCh(i);
       // The next part of a long book comes down while you read this one.
       const next = idx.ch[i + 1];
-      if (next && next.k !== c.k) loadPart(bookId, next.k).catch(() => {});
+      if (next && next.k !== c.k) loadPart(id, next.k).catch(() => {});
     } catch {
       setErr("load");
     }
-  }, [bookId]);
+  }, []);
   useEffect(() => {
     let live = true;
     (async () => {
       try {
-        const idx = await loadIndex(bookId);
+        const { id, pos } = start ? { id: bookId, pos: start } : await lastPlace(bookId, player, bookId !== base);
+        const idx = await loadIndex(id);
         if (!live) return;
-        setIndex(idx);
-        const remote = player?.books?.[bookId] ?? null;
-        const pos = start ?? newerPos(await localPos(bookId), remote);
         const i = Math.max(0, Math.min(idx.ch.length - 1, pos?.ch ?? 0));
-        await openChapter(idx, i, { p: pos?.p ?? 0, f: pos?.f ?? 0 });
+        await openChapter(idx, i, { p: pos?.p ?? 0, f: pos?.f ?? 0 }, id);
       } catch {
         if (live) setErr("load");
       }
@@ -168,17 +178,24 @@ export default function Reader({ user, player, bookId, start = null, onClose }) 
     if (!blocks || !contentH.current) return;
     const n = paged ? Math.max(1, Math.ceil((contentH.current - 2) / pageH)) : 1;
     setPages(n);
-    const tg = target.current;
+    // Switching version lands on a chapter's number: do it again when the heading above it gets its final height,
+    // right after the first layout.
+    const again = at.current?.land && Date.now() - at.current.t < 600 ? at.current.land : null;
+    const tg = target.current ?? again;
     if (!tg) return;
     target.current = null;
     const top = offs.current[tg.p] ?? 0;
     const end = offs.current[tg.p + 1] ?? contentH.current;
     const y = tg.p ? top + (tg.f ?? 0) * Math.max(0, end - top) : 0;
     if (paged) {
-      if (tg.end) setPage(n - 1);
-      else setPage(Math.max(0, Math.min(n - 1, Math.floor((y + 2) / pageH))));
+      const pg = tg.end ? n - 1 : Math.max(0, Math.min(n - 1, Math.floor((y + 2) / pageH)));
+      setPage(pg);
+      if (tg.n != null) at.current = { ch, n: tg.n, y: pg * pageH, t: at.current?.t ?? Date.now(), land: tg };
     } else {
-      const sy = tg.end ? Math.max(0, contentH.current - (H - topH - botH)) : y;
+      const most = Math.max(0, contentH.current - (H - topH - botH)); // as far down as it scrolls
+      const sy = tg.end ? most : Math.min(y, most);
+      scrollY.current = sy;
+      if (tg.n != null) at.current = { ch, n: tg.n, y: sy, t: at.current?.t ?? Date.now(), land: tg };
       requestAnimationFrame(() => scroller.current?.scrollTo({ y: sy, animated: false }));
     }
   }, [laid, pageH, paged]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -209,8 +226,8 @@ export default function Reader({ user, player, bookId, start = null, onClose }) 
   const scrollY = useRef(0);
   useEffect(() => {
     if (ch == null || target.current) return;
-    keepPos(bookId, posNow());
-  }, [ch, page, scrollFrac]); // eslint-disable-line react-hooks/exhaustive-deps
+    keepPos(ed, posNow());
+  }, [ch, page, scrollFrac, ed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Turning pages: the time on a page teaches the reader your speed and counts as reading.
   const turned = useCallback(() => {
@@ -239,12 +256,33 @@ export default function Reader({ user, player, bookId, start = null, onClose }) 
     if (paged && page > 0) return flip(() => setPage(page - 1));
     if (ch > 0) flip(() => openChapter(index, ch - 1, { end: true }));
   }, [index, ch, page, paged, turned, flip, openChapter]);
+  // The other version at the same numbered chapter. Both are loaded before anything changes, so without a connection
+  // you stay where you are.
+  const switchTo = async (id) => {
+    if (id === ed || ch == null || !index) return;
+    tapFeel();
+    turned();
+    const y = paged ? page * pageH : scrollY.current;
+    const here = at.current;
+    // Not moved since the last switch: the same chapter again, however short it is.
+    const n = here && here.ch === ch && Math.abs(here.y - y) < lineH ? here.n : numberInView(blocks, offs.current, y, paged ? pageH : H - topH - botH, lineH);
+    try {
+      const idx = await loadIndex(id);
+      const p = numberStart(await chapterBlocks(id, ch), n);
+      setEdErr(false);
+      await openChapter(idx, ch, { p, n }, id);
+      keepPos(id, { ch, p, f: 0 });
+    } catch {
+      setEdErr(true);
+    }
+  };
   const goChapter = (i) => { setSheet(null); setChrome(false); turned(); openChapter(index, i, { p: 0 }); };
 
   // Taps and swipes over the page.
   const touch = useRef({ x: 0, y: 0, t: 0 });
   const handlers = useRef({});
-  handlers.current = { next, prev, toggle: () => setChrome((c) => !c), long: (y) => {
+  const menu = () => { setEdErr(false); setChrome((c) => !c); };
+  handlers.current = { next, prev, toggle: menu, long: (y) => {
     const i = blockAt(page * pageH + y);
     const b = blocks?.[i];
     const s = typeof b === "string" ? b : b?.q ?? (b?.v ? b.v.join("\n") : null);
@@ -287,6 +325,7 @@ export default function Reader({ user, player, bookId, start = null, onClose }) 
   const change = (patch) => {
     const s = cleanSettings({ ...settings, ...patch });
     target.current = posNow();
+    at.current = null;
     setSettings(s);
     AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(s)).catch(() => {});
   };
@@ -303,11 +342,11 @@ export default function Reader({ user, player, bookId, start = null, onClose }) 
     AsyncStorage.getItem(WPM_KEY).then((s) => AsyncStorage.setItem(WPM_KEY, JSON.stringify({ ...(s ? JSON.parse(s) : {}), [kind]: wpm }))).catch(() => {});
     let res = null;
     if (user && index && ch != null) {
-      try { res = await closeBook(user.uid, player, { id: bookId, pos: posNow(), pct: done ? 1 : pct, wpm, kind, minutes, done }); } catch { res = null; }
+      try { res = await closeBook(user.uid, player, { id: ed, pos: posNow(), pct: done ? 1 : pct, wpm, kind, minutes, done }); } catch { res = null; }
     }
     closing.current = false;
     if (leave) onClose?.(res ? { minutes: Math.round(minutes), res } : null);
-  }, [user, player, index, ch, bookId, posNow, pct, wpm, kind, onClose]);
+  }, [user, player, index, ch, ed, posNow, pct, wpm, kind, onClose]);
   useEffect(() => {
     const sub = AppState.addEventListener("change", (s) => { if (s === "background") finish(false, false); });
     return () => sub.remove();
@@ -320,6 +359,8 @@ export default function Reader({ user, player, bookId, start = null, onClose }) 
       h: { ...base, fontFamily: f.b, marginTop: lineH, textAlign: "center" },
       verse: { marginTop: lineH, paddingLeft: Math.round(size * 1) },
       verseQ: { paddingLeft: Math.round(size * 2) },
+      verseF: { paddingLeft: 0 },
+      n: { ...base, fontSize: Math.round(size * 0.82), color: pal.muted },
       line: base,
       q: { ...base, paddingLeft: Math.round(size * 1.5), color: pal.text },
       afterP: { marginTop: lineH },
@@ -330,7 +371,7 @@ export default function Reader({ user, player, bookId, start = null, onClose }) 
   const onBlock = useCallback((i) => (e) => { offs.current[i] = e.nativeEvent.layout.y; }, []);
   const chapter = index?.ch?.[ch];
   const body = blocks && chapter ? (
-    <View style={{ width: colW, alignSelf: "center" }} onLayout={(e) => { contentH.current = Math.round(e.nativeEvent.layout.height); setLaid((n) => n + 1); }}>
+    <View key={ed} style={{ width: colW, alignSelf: "center" }} onLayout={(e) => { contentH.current = Math.round(e.nativeEvent.layout.height); setLaid((n) => n + 1); }}>
       <Head ch={chapter} f={f} pal={pal} size={size} lineH={lineH} />
       {blocks.map((b, i) => <Block key={`${ch}-${i}`} b={b} prev={i ? blocks[i - 1] : null} st={st} f={f} onLayout={onBlock(i)} />)}
       {!paged ? (
@@ -353,7 +394,7 @@ export default function Reader({ user, player, bookId, start = null, onClose }) 
         {err ? (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32, gap: 16 }}>
             <Text style={{ fontFamily: SERIF.r, fontSize: 18, lineHeight: 27, color: pal.text, textAlign: "center" }}>{t.reader.loadFailed}</Text>
-            <Pressable accessibilityRole="button" onPress={() => { setErr(null); setIndex(null); loadIndex(bookId).then((idx) => { setIndex(idx); return openChapter(idx, 0, { p: 0 }); }).catch(() => setErr("load")); }} style={[btn, { borderWidth: 1, borderColor: pal.line }]}>
+            <Pressable accessibilityRole="button" onPress={() => { setErr(null); setIndex(null); loadIndex(edNow.current).then((idx) => openChapter(idx, 0, { p: 0 })).catch(() => setErr("load")); }} style={[btn, { borderWidth: 1, borderColor: pal.line }]}>
               <Text style={btnText}>{t.reader.retry}</Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => onClose?.(null)} style={btn}><Text style={[btnText, { color: pal.muted }]}>{t.reader.close}</Text></Pressable>
@@ -391,7 +432,7 @@ export default function Reader({ user, player, bookId, start = null, onClose }) 
                   const max = Math.max(1, e.nativeEvent.contentSize.height - e.nativeEvent.layoutMeasurement.height);
                   setScrollFrac(Math.max(0, Math.min(1, y / max)));
                 }}>
-                <Pressable accessible={false} onPress={() => setChrome((c) => !c)}>{body}</Pressable>
+                <Pressable accessible={false} onPress={menu}>{body}</Pressable>
               </ScrollView>
             )}
 
@@ -402,7 +443,7 @@ export default function Reader({ user, player, bookId, start = null, onClose }) 
                   <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 6, minHeight: 52 }}>
                     <Pressable accessibilityRole="button" accessibilityLabel={t.reader.close} onPress={() => finish()} style={btn}><Text style={[btnText, { fontSize: 22 }]}>‹</Text></Pressable>
                     <Text numberOfLines={1} style={{ flex: 1, fontFamily: SERIF.b, fontSize: 15, color: pal.text }}>{index?.title ?? book?.title ?? ""}</Text>
-                    {AUDIO[bookId.replace(/-de$/, "")] ? (
+                    {AUDIO[base] ? (
                       <Pressable accessibilityRole="button" accessibilityLabel={t.reader.listen} onPress={() => { setListenOn(true); setSheet("listen"); }} style={btn}><Text style={btnText}>{t.reader.listenShort}</Text></Pressable>
                     ) : null}
                     <Pressable accessibilityRole="button" accessibilityLabel={t.reader.contents} onPress={() => setSheet("toc")} style={btn}><Text style={btnText}>☰</Text></Pressable>
@@ -410,6 +451,19 @@ export default function Reader({ user, player, bookId, start = null, onClose }) 
                   </View>
                 </View>
                 <View style={{ position: "absolute", bottom: 0, left: 0, right: 0, paddingBottom: insets.bottom + 6, paddingTop: 8, paddingHorizontal: side, backgroundColor: pal.bar, borderTopWidth: 1, borderColor: pal.line, gap: 8 }}>
+                  {plainId ? (
+                    <>
+                      <View accessibilityRole="radiogroup" accessibilityLabel={t.reader.version} style={{ flexDirection: "row", gap: 8 }}>
+                        {[plainId, base].map((id) => (
+                          <Pressable key={id} accessibilityRole="radio" accessibilityState={{ selected: ed === id }} onPress={() => switchTo(id)}
+                            style={{ flex: 1, minHeight: 44, paddingHorizontal: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: ed === id ? pal.accent : pal.line, backgroundColor: ed === id ? pal.bg : "transparent" }}>
+                            <Text numberOfLines={1} style={[btnText, { color: ed === id ? pal.accent : pal.text }]}>{id === plainId ? t.reader.plain : textOf(id)?.by ?? t.reader.original}</Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                      {edErr ? <Text accessibilityLiveRegion="polite" style={[small, { textAlign: "center", color: pal.accent }]}>{t.reader.versionFailed}</Text> : null}
+                    </>
+                  ) : null}
                   <View style={{ height: 3, backgroundColor: pal.line }}><View style={{ height: 3, width: `${pct * 100}%`, backgroundColor: pal.accent }} /></View>
                   <Text style={[small, { textAlign: "center" }]}>{fill(t.reader.where, { ch: (ch ?? 0) + 1, of: index.ch.length, pct: Math.round(pct * 100), book: timeText(leftBook, t.reader.time) })}</Text>
                   <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
@@ -436,7 +490,7 @@ export default function Reader({ user, player, bookId, start = null, onClose }) 
               <Pressable accessibilityRole="button" onPress={() => setSheet(null)} style={btn}><Text style={[btnText, { color: pal.accent }]}>{t.reader.done}</Text></Pressable>
             </View>
             <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 18, gap: 14, maxWidth: 560, width: "100%", alignSelf: "center" }}>
-              <Listen bookId={bookId.replace(/-de$/, "")} user={user} pal={pal} />
+              <Listen bookId={base} user={user} pal={pal} />
             </ScrollView>
           </View>
         ) : null}

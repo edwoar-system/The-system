@@ -106,13 +106,14 @@ function BookPage({ book, user, player, onBook, onRead }) {
         </View>
       </View>
       <Text style={{ fontFamily: font.bodyMedium, fontSize: 16, lineHeight: 23, color: color.gold }}>{book.line}</Text>
-      {/* The whole book, here: read it (or go on where you were), listen to it, the German original. */}
+      {/* The whole book, here: read it (or go on where you were), the German original or a plain version, listen to it. */}
       {text ? (
         <View style={{ gap: 10 }}>
           <SysButton label={pct != null && pct < 0.995 ? fill(t.library.continueAt, { pct: Math.round(pct * 100) }) : pct != null ? t.library.readAgain : t.library.readHere} onPress={() => onRead(book.id)} />
           {editions.map((e) => (
             <Pressable key={e.id} accessibilityRole="button" onPress={() => onRead(e.id)} style={{ minHeight: 40, justifyContent: "center" }}>
-              <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{t.library.german}</Text>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{e.plain ? t.library.plain : t.library.german}</Text>
+              {e.plain ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.library.plainSub}</Text> : null}
             </Pressable>
           ))}
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: listen }} onPress={() => setListen((v) => !v)} style={{ minHeight: 44, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", paddingHorizontal: 14 }}>
@@ -181,6 +182,7 @@ function BookPage({ book, user, player, onBook, onRead }) {
         <View style={{ gap: 6, marginTop: 4 }}>
           <Label tone={color.hi}>{t.library.edition}</Label>
           <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 18, color: color.muted }}>{text.notice ? t.library.pgLine : fill(t.library.editionLine, { by: text.by ? fill(t.library.translatedBy, { by: text.by }) : "", src: text.src })}</Text>
+          {editions.some((e) => e.plain) ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 18, color: color.muted }}>{t.library.plainLine}</Text> : null}
           {text.credit ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 18, color: color.muted }}>{text.credit}</Text> : null}
           {Platform.OS !== "web" ? (
             <Pressable accessibilityRole="button" disabled={saved === true || saved === "busy"} onPress={() => { setSaved("busy"); saveForOffline(book.id).then(() => setSaved(true)).catch(() => setSaved(false)); }} style={{ minHeight: 40, justifyContent: "center" }}>

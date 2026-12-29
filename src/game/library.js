@@ -498,7 +498,7 @@ export const BOOKS = [
     id: "taoteching",
     group: "start",
     level: "medium",
-    tip: "One or two chapters a day, slowly, maybe twice. Legge's old translation adds words in brackets: skip them when they get in the way.",
+    tip: "One or two chapters a day, slowly: the plain version first, then Legge's old translation. The words in brackets are his own, so skip them when they get in the way.",
     title: "Tao Te Ching",
     author: "Laozi",
     year: "c. 400 BC",
