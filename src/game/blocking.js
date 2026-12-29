@@ -445,19 +445,27 @@ export function unlockQuote(plan, limits, t = Date.now(), date, profile, pick = 
   };
   const options = [];
   if (alls.length) options.push(option("rest", alls));
-  // A picked-apps rule opens on its own when its apps can get through the all-apps rules (no no-way-out all-apps
-  // rule or lock blocks everything): the other apps stay blocked and only this rule's price counts.
+  // One block opens on its own, always (Dec 29, Edward: "it cancels all blocks when you want to unlock only one"): it
+  // never lifts the all-apps blocks with it. Under those, iOS lets single apps through but no category: a block of
+  // single apps goes through as it is; one with a whole category (or not known) needs its apps ticked once on the
+  // phone (needs: "cats", lib/blocking.js catSel). Only this block's price counts.
   const appsOnly = new Set(ctx.appsOnly ?? []);
-  const passable = alls.length > 0 && !(s.lock && plan.lockNow?.apps === "all") && !active.some(({ rule }) => rule.apps === "all" && rule.strength === "none");
-  for (const r of liftable.filter((x) => x.apps !== "all")) options.push(passable && appsOnly.has(r.id) ? option(r.id, [r], [r.id]) : option(r.id, [r, ...alls]));
-  if (options.length > 1) options.push(option("all", liftable));
+  // Behind a no-way-out all-apps rule or an all-apps lock nothing opens: don't sell it.
+  if ((s.lock && plan.lockNow?.apps === "all") || active.some(({ rule }) => rule.apps === "all" && rule.strength === "none")) return { ok: false, reason: "none" };
+  const blocks = liftable.filter((x) => x.apps !== "all");
+  for (const r of blocks) {
+    const ready = !alls.length || appsOnly.has(r.id);
+    if (ready || !ctx.web) options.push({ ...option(r.id, [r], alls.length ? [r.id] : null), ...(ready ? {} : { needs: "cats" }) }); // the website has no Apple list to tick in
+  }
+  if (blocks.length + (alls.length ? 1 : 0) > 1) options.push(option("all", liftable));
   // Open ones first, then the ones with a free open, then the cheapest.
   options.sort((a, b) => (a.cool ? 1 : 0) - (b.cool ? 1 : 0) || (b.free > 0) - (a.free > 0) || a.per15 - b.per15 || a.ruleIds.length - b.ruleIds.length);
   const open = options.filter((o) => !o.cool);
   if (!open.length) return { ok: false, reason: "cooling", until: Math.min(...options.map((o) => o.cool)), options };
   const chosen = open.find((o) => o.id === pick) ?? open[0]; // default: the best open one
   // Autopilot's Strict gate (game/autopilot.js): no paying your way in, only the other ways (`rule.pay === false`).
-  const noPay = chosen.ruleIds.some((id) => (plan.rules ?? []).find((r) => r.id === id)?.pay === false);
+  // A block that goes through a Strict all-apps gate doesn't get you past it with coins either.
+  const noPay = [...chosen.ruleIds, ...(chosen.through ? alls.map((r) => r.id) : [])].some((id) => (plan.rules ?? []).find((r) => r.id === id)?.pay === false);
   const paidOk = !noPay && !(chosen.coins && l.maxUnlocks > 0 && used >= l.maxUnlocks);
   const deal = chosen.coins ? questDeal(limits, ctx, bonus) : null;
   const earn = chosen.coins ? earnNow(limits, bonus) : null;
@@ -466,24 +474,25 @@ export function unlockQuote(plan, limits, t = Date.now(), date, profile, pick = 
   const anyFree = chosen.free > 0 || (deal?.free ?? 0) > 0 || earn?.ok || read?.ok || friend?.ok;
   if (!paidOk && !anyFree) return { ok: false, reason: noPay ? "work" : "limit", max: l.maxUnlocks, options };
   const stillBlocked = active.length > chosen.ruleIds.length || s.lock;
-  // Only the apps you pick (ONLY_SEL): with every all-apps block lifted by this option, the pick minus the apps of
-  // the picked-apps rules it doesn't lift ("minus"); with all-apps rules staying (a rule that opens on its own), the
-  // pick within this option's picked-apps rules ("within"). Rules with whole categories can't be worked out on the
-  // phone, so then it isn't offered; nor during a lock or a no-way-out all-apps rule.
+  // Only the apps you pick (ONLY_SEL), as { in, out }: the pick, only what's in the blocks of `in` (null: anything),
+  // without the apps of the blocks of `out`. This option's own blocks when they hold single apps; else the phone can't
+  // look inside them, and it's the pick without the other blocks' apps, priced as the dearest block it can be in.
+  // Never past a lock, or next to a no-way-out block with a whole category (it could be in there).
   const chosenSet = new Set(chosen.ruleIds);
-  const pickedOut = active.filter(({ rule }) => rule.apps !== "all" && !chosenSet.has(rule.id)).map(({ rule }) => rule.id);
-  const pickedIn = active.filter(({ rule }) => rule.apps !== "all" && chosenSet.has(rule.id)).map(({ rule }) => rule.id);
-  const allsStay = active.some(({ rule }) => rule.apps === "all" && !chosenSet.has(rule.id));
-  const noWall = !s.lock && !active.some(({ rule }) => rule.apps === "all" && rule.strength === "none");
-  const onlyOk = noWall && (allsStay ? pickedIn.length > 0 && pickedIn.every((id) => appsOnly.has(id)) : pickedOut.every((id) => appsOnly.has(id)));
-  // within (with "minus"): nothing seals all apps and this option's rules hold only apps, so an app outside them isn't
-  // sealed: it can't be what you're opening (never pay for an app that's already open).
-  const known = !allsStay && !active.some(({ rule }) => rule.apps === "all") && pickedIn.length > 0 && pickedIn.every((id) => appsOnly.has(id));
-  const only = onlyOk ? (allsStay ? { mode: "within", rules: pickedIn } : { mode: "minus", rules: pickedOut, ...(known ? { within: pickedIn } : {}) }) : null;
+  const picks = active.filter(({ rule }) => rule.apps !== "all").map(({ rule }) => rule);
+  const mine = picks.filter((r) => chosenSet.has(r.id)).map((r) => r.id);
+  const others = picks.filter((r) => !chosenSet.has(r.id));
+  const unknown = others.filter((r) => !appsOnly.has(r.id));
+  const walls = others.filter((r) => r.strength === "none" && appsOnly.has(r.id)).map((r) => r.id);
+  const inside = mine.length > 0 && mine.every((id) => appsOnly.has(id)) && (chosen.through || !alls.length);
+  const dearer = unknown.some((r) => rulePrice(r, limits, date) > chosen.per15);
+  const only = s.lock || unknown.some((r) => r.strength === "none") ? null
+    : inside ? { in: mine, out: walls }
+      : dearer ? null : { in: null, out: others.filter((r) => appsOnly.has(r.id)).map((r) => r.id) };
   const f = chosen.coins ? priceFactor(limits, profile, t, date) : { factor: 1, parts: [] };
   return { ok: true, options, chosen: chosen.id, ruleIds: chosen.ruleIds, coins: chosen.coins, pricePer15: chosen.per15, factor: f.factor, parts: f.parts,
     max: Math.max(1, Math.min(l.unlockMax, chosen.capLeft)), capLeft: chosen.capLeft, stillBlocked, left: l.maxUnlocks > 0 ? l.maxUnlocks - used : null,
-    free: chosen.free, freeHow: chosen.freeHow, nextFree: chosen.nextFree, through: chosen.through ?? null, deal, earn, read, friend, paidOk, only };
+    free: chosen.free, freeHow: chosen.freeHow, nextFree: chosen.nextFree, through: chosen.through ?? null, needs: chosen.needs ?? null, walls, deal, earn, read, friend, paidOk, only };
 }
 // Opening one app (UnlockSheet's default): a quote for every option that can open single apps, best first, so the
 // phone can find the block your app is in (lib/blocking.js bestOnly) and you never have to know it. `first` = the

@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import RepCamera from "./RepCamera";
 import SwipeBack from "./SwipeBack";
 import { Frame, Label, SysButton } from "./sys";
-import { RNDA, authStatus, authorize, authorized, lockNow, openBlocking, openNow, screenTimeAvailable, shieldIconState, shieldTriesToday, wakeState } from "../lib/blocking";
+import { RNDA, authStatus, authorize, authorized, lockNow, openBlocking, openNow, phoneBlocks, screenTimeAvailable, shieldIconState, shieldTriesToday, wakeState } from "../lib/blocking";
 import { nudgeStatus } from "../lib/nudge";
 import { alarmAuthState, alarmAuthorize, alarmsAvailable, hasNative, healthAvailable, healthStepsAvailable, newAlarmId, repCameraAvailable, scheduleOnce, systemAlarmIds } from "../lib/systemNative";
 import { connectHealthAll, useSteps } from "../lib/health";
@@ -37,6 +37,7 @@ export default function SystemCheck({ user, player, onClose }) {
   const onPhone = stOk ? safe(() => RNDA()?.getActivities?.() ?? [], []) : [];
   const now = plan ? safe(() => blockedNow(plan, Date.now())) : null;
   const open = stOk ? safe(() => openNow(player)) : null;
+  const phone = stOk ? safe(() => phoneBlocks()) : null;
   const rules = (player.blocking?.rules ?? []).filter((r) => r.on !== false).length;
   const nudge = stOk ? safe(() => nudgeStatus(), {}) ?? {} : {};
 
@@ -56,7 +57,8 @@ export default function SystemCheck({ user, player, onClose }) {
         planned ? fill(t.check.monitorsLine, { plan: planned.monitors?.length ?? 0, phone: onPhone.length }) + (planned.error ? ` · ${planned.error}` : "") : "–"],
       [t.check.blockedNow, true, now ? fill(t.check.blockedUntil, { t: hm(now.until) }) : t.check.nothingBlocked],
       // What the last unlock really opened on this phone (Dec 29: one app opened everything after a pass).
-      ...(open ? [[t.check.openNow, true, `${fill(open.pass ? t.check.openPass : open.only ? t.check.openOnly : t.check.openBlock, { t: hm(open.until) })} · ${fill(t.check.openPhone, { s: open.all ? t.check.openAll : open.sealed, a: open.apps })}`]] : []),
+      ...(open ? [[t.check.openNow, true, fill({ pass: t.check.openPass, app: t.check.openOnly, block: t.check.openBlock, all: t.check.openEvery }[open.what], { t: hm(open.until), names: open.rules.map((r) => r.name || t.blocking.kinds[r.kind]).join(", ") })]] : []),
+      ...(phone ? [[t.check.openPhoneTitle, true, fill(t.check.openPhone, { s: phone.all ? t.check.openAll : phone.sealed, a: phone.through })]] : []),
       [t.check.shieldIcon, !stOk || icon.ready, stOk ? (icon.ready ? t.check.yes : icon.error ?? t.check.iconWaiting) : "–"],
       [t.check.nudge, !player.blocking?.nudge?.on || (nudge.running && !nudge.error), !player.blocking?.nudge?.on ? t.check.off
         : nudge.error ? nudge.error : nudge.running ? fill(t.check.nudgeLine, { n: nudge.apps, t: nudge.startMs ? hm(nudge.startMs) : "?" }) : nudge.apps ? t.check.nudgeStopped : t.check.nudgeNoApps],

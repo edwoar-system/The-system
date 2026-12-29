@@ -63,6 +63,15 @@ export function savePickCounts(sel, meta) {
   const counts = { ...pickCounts(), [sel]: { apps: meta?.applicationCount ?? 0, cats: meta?.categoryCount ?? 0, sites: meta?.webDomainCount ?? 0 } };
   safe(() => m.userDefaultsSet(COUNTS_KEY, counts), null);
 }
+// How many apps and categories a pick holds; one from before the app counted them is counted now.
+export function pickCount(sel) {
+  const c = pickCounts()[sel];
+  if (c || !hasPick(sel)) return c ?? null;
+  const meta = safe(() => RNDA().activitySelectionMetadata({ activitySelectionId: sel }), null);
+  if (!meta) return null;
+  savePickCounts(sel, meta);
+  return { apps: meta.applicationCount ?? 0, cats: meta.categoryCount ?? 0, sites: meta.webDomainCount ?? 0 };
+}
 export const pickSize = (sel) => { const c = pickCounts()[sel]; return c ? c.apps + c.cats + c.sites : hasPick(sel) ? 1 : 0; };
 // Saved app lists (`blocking.lists` = [{ id, name }]): the apps stay on this phone as selection `list_<id>`.
 export const listSel = (id) => `list_${id}`;
@@ -498,48 +507,58 @@ export function questCtx(player, uid) {
 // Picked-apps rules whose pick (on this phone) holds only apps and websites: they can open on their own
 // (unlockQuote `appsOnly`). A pick with whole categories, or one we don't know the size of, can't.
 export function appsOnlyRules(rules) {
-  const counts = pickCounts();
   return (rules ?? []).filter((r) => {
     if (r.apps === "all") return false;
-    const c = counts[selOf(r.id)];
+    const c = pickCount(selOf(r.id));
     return !!c && c.cats === 0 && c.apps + c.sites > 0;
   }).map((r) => r.id);
 }
 // Everything unlockQuote needs from outside the rules.
-export const unlockCtx = (player, uid) => ({ ...questCtx(player, uid), appsOnly: appsOnlyRules(player?.blocking?.rules) });
+export const unlockCtx = (player, uid) => ({ ...questCtx(player, uid), appsOnly: appsOnlyRules(player?.blocking?.rules), web: !screenTimeAvailable() });
 
 // Open only the apps you pick (game/blocking.js ONLY_SEL): what the chosen option may open of your pick, worked out
-// with Screen Time's own set maths and kept as ONLY_OK. "minus" = your pick without the apps of the picked-apps rules
-// that stay; "within" = your pick that's in this option's picked-apps rules. Returns { n } (apps and websites that
-// open) or null when it can't be worked out (no pick, web, an old build).
-export function prepareOnly(quote, src = ONLY_SEL) {
-  const m = RNDA();
-  if (!m || !quote?.only || !hasPick(src)) return null;
+// with Screen Time's own set maths and kept as ONLY_OK (quote.only = { in, out }, unlockQuote). Returns { n } (apps and
+// websites that open) or null when it can't be worked out (no pick, web, an old build).
+const by = (id) => ({ activitySelectionId: id });
+const TMP = `${ONLY_SEL}_tmp`;
+function toOk(m, sources, inside, out) {
   const count = (r) => (r ? (r.applicationCount ?? 0) + (r.webDomainCount ?? 0) : 0);
-  const by = (id) => ({ activitySelectionId: id });
-  const keepOk = { persistAsActivitySelectionId: ONLY_OK };
-  const TMP = `${ONLY_SEL}_tmp`;
-  // All apps of these rules together, kept as TMP.
-  const together = (ids) => ids.map(selOf).forEach((sel, k) => m.union(by(k ? TMP : sel), by(sel), { persistAsActivitySelectionId: TMP }));
+  const keep = (id) => ({ persistAsActivitySelectionId: id });
+  // Several selections together, kept as `into`.
+  const together = (sels, into) => sels.reduce((r, sel, k) => m.union(by(k ? into : sel), by(sel), keep(into)), null);
   try {
-    let res = null;
-    if (quote.only.mode === "within") {
-      if (!quote.only.rules.length) return null;
-      together(quote.only.rules);
-      res = m.intersection(by(src), by(TMP), keepOk);
-    } else {
-      res = m.union(by(src), by(src), keepOk);
-      for (const id of quote.only.rules) res = m.difference(by(ONLY_OK), by(selOf(id)), keepOk);
-      if (quote.only.within?.length) { together(quote.only.within); res = m.intersection(by(ONLY_OK), by(TMP), keepOk); }
-    }
-    const n = count(res);
+    let res = together(sources, ONLY_OK);
+    if (inside) { together(inside.map(selOf), TMP); res = m.intersection(by(ONLY_OK), by(TMP), keep(ONLY_OK)); }
+    for (const id of out) res = m.difference(by(ONLY_OK), by(selOf(id)), keep(ONLY_OK));
     savePickCounts(ONLY_OK, res);
-    return { n };
+    return { n: count(res) };
   } catch {
     return null;
   }
 }
-
+export function prepareOnly(quote, src = ONLY_SEL) {
+  const m = RNDA();
+  if (!m || !quote?.only || !hasPick(src)) return null;
+  return toOk(m, [src], quote.only.in, quote.only.out);
+}
+// One whole block that holds a category, while an all-apps block is on: iOS lets single apps through that, never a
+// category, and doesn't say which apps are in one. So you tick the block's categories once in Apple's list with every
+// app in them included (kept as catSel(id)): from then on the block opens on its own and everything else stays shut.
+export const catSel = (id) => `cats_${id}`;
+// Ticked, and still the block's own categories (all of them, no others)?
+export function catsReady(id) {
+  const m = RNDA();
+  const mine = pickCount(selOf(id));
+  const seen = m && hasPick(catSel(id)) ? safe(() => m.activitySelectionMetadata(by(catSel(id))), null) : null;
+  if (!mine || !seen || !(seen.applicationCount > 0)) return false;
+  const both = safe(() => m.intersection(by(catSel(id)), by(selOf(id)), {}), null)?.categoryCount ?? 0;
+  return both === mine.cats && both === (seen.categoryCount ?? 0);
+}
+export function prepareBlock(quote) {
+  const m = RNDA();
+  if (!m || quote?.needs !== "cats" || !catsReady(quote.chosen)) return null;
+  return toOk(m, [selOf(quote.chosen), catSel(quote.chosen)], null, quote.walls ?? []);
+}
 // The option that opens the app you tapped or picked: the first (best) one that opens all of it, else the one that
 // opens the most of it. quotes = game/blocking.js onlyQuotes. Returns { pick, n } with ONLY_OK set for it, or null.
 // sealedPicks (for the tapped app) = the picked-apps rules that block now. iOS sometimes gives the block screen another
@@ -565,13 +584,20 @@ export function bestOnly(quotes, src = ONLY_SEL, sealedPicks = null) {
   prepareOnly(best.q, src);
   return { pick: best.pick, n: best.n };
 }
-// What an unlock leaves open on this phone, for System check: { pass, only, apps, all, sealed } or null.
+// What an unlock leaves open: what = "pass" | "all" | "app" (the one you picked) | "block" (with its names).
 export function openNow(player, now = Date.now()) {
-  const u = player?.blocking?.unlock;
+  const b = player?.blocking;
+  const u = b?.unlock;
   if (!u || now < (u.from ?? 0) || now >= (u.until ?? 0)) return null;
-  const last = safe(() => RNDA()?.userDefaultsGet("lastBlockUpdate"), null) ?? {};
-  return { until: u.until, pass: !!u.pass, only: !!u.only && !u.pass, apps: Number(last.whitelistAppCount) || 0, all: !!last.blockingAllModeEnabled,
-    sealed: (Number(last.blocklistAppCount) || 0) + (Number(last.blocklistCategoryCount) || 0) };
+  const ids = u.block ? [u.block] : u.rules ?? [];
+  const what = u.pass ? "pass" : u.only && !u.block ? "app" : ids.length ? "block" : "all";
+  return { until: u.until, what, rules: (b.rules ?? []).filter((r) => ids.includes(r.id)) };
+}
+// What this phone really blocks and lets through right now (counts only), for System check.
+export function phoneBlocks() {
+  const last = safe(() => RNDA()?.userDefaultsGet("lastBlockUpdate"), null);
+  if (!last) return null;
+  return { all: !!last.blockingAllModeEnabled, sealed: (Number(last.blocklistAppCount) || 0) + (Number(last.blocklistCategoryCount) || 0), through: Number(last.whitelistAppCount) || 0 };
 }
 
 // Unlock for `minutes`: checks the strength, limits, allowances and coins again inside a transaction.
@@ -601,9 +627,12 @@ export async function unlockFor(uid, minutes, pick = null, how = "pay", proof = 
     if (!waysOf(quote).includes(how)) throw new Error(how === "pay" ? "limit" : "gone");
     if (how === "read" && (proof.readMs ?? 0) < (quote.read?.min ?? 0) * 60000 - 1500) throw new Error("read");
     if (how === "earn" && (proof.reps ?? 0) < earnTarget(quote.earn, proof.ex ?? "pushup")) throw new Error("earn");
-    // Only the apps you picked: offered for this option, and worked out on this phone just before (prepareOnly).
+    // Only the apps you picked, or a whole block that holds a category (needs: "cats"): offered for this option, and
+    // worked out on this phone just before (prepareOnly, prepareBlock).
     const only = !!proof.only;
-    if (only && (!quote.only || !(pickSize(ONLY_OK) > 0))) throw new Error("only");
+    const block = !only && quote.needs === "cats";
+    if (only && !quote.only) throw new Error("only");
+    if ((only || block) && !(pickSize(ONLY_OK) > 0)) throw new Error(block ? "cats" : "only");
     const m = Math.max(1, Math.min(Number(minutes) || 0, howMax(quote, how), given));
     const price = unlockPrice(quote, m, how, only);
     if ((p.coins ?? 0) < price) throw new Error("coins");
@@ -613,10 +642,11 @@ export async function unlockFor(uid, minutes, pick = null, how = "pay", proof = 
     const until = now + Math.round(m * 60000);
     const rules = (p.blocking?.rules ?? []).filter((r) => quote.ruleIds.includes(r.id));
     const booked = bookUnlock(usageOf(p.blocking, date), bonusOf(p.blocking, date), { rules, how: quote.coins ? how : "pay", minutes: m, freeHow: quote.freeHow, now, until });
-    const everything = quote.chosen === "all" || quote.options.length === 1;
+    // Only "Everything" opens everything; one block opens that block, also when another one starts in the meantime.
+    const everything = quote.chosen === "all";
     const blocking = {
       ...(p.blocking ?? {}),
-      unlock: only ? { from: now, until, date, how, rules: [], only: true }
+      unlock: only || block ? { from: now, until, date, how, rules: [], only: true, ...(block ? { block: quote.chosen } : {}) }
         : { from: now, until, date, how, ...(everything ? {} : { rules: quote.ruleIds }), ...(quote.through?.length && !everything ? { through: quote.through } : {}) },
       unlocks: paid ? { date, n: used + 1 } : p.blocking?.unlocks ?? { date, n: used },
       ruleUnlocks: booked.usage, // rise per paid unlock, free opens, minutes towards the cap, cooldowns

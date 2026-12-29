@@ -11,7 +11,7 @@ import NumberField from "./NumberField";
 import UnlockSheet from "./UnlockSheet";
 import NudgeSettings from "./NudgeSettings";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
-import { ALLOWED_SEL, PickerSheet, addListTo, authorize, authorized, cancelPending, cancelSel, commitPick, commitSave, endLock, endLockPrice, listSel, lockNow, pendingSels, pickSize, queueSel, restoreSel, saveBlocking, savePickCounts, screenTimeAvailable, selLooser, selToken, syncPhone, unlockCtx } from "../lib/blocking";
+import { ALLOWED_SEL, PickerSheet, addListTo, authorize, authorized, cancelPending, cancelSel, commitPick, commitSave, endLock, endLockPrice, listSel, lockNow, openNow, pendingSels, pickSize, queueSel, restoreSel, saveBlocking, savePickCounts, screenTimeAvailable, selLooser, selToken, syncPhone, unlockCtx } from "../lib/blocking";
 import { FRIEND_MAX, friendOf } from "../game/friendAsk";
 import { CAP_AFTER, CAP_COOL, CYCLE_EVERY, CYCLE_MIN, EARN_EXERCISES, EARN_MIN, EARN_REPS, FREE_MIN, FREE_N, READ_FREE, READ_MIN, allowLine, allowOf, dealOf, earnOf, earnTarget, readOf } from "../game/allowance";
 import { COMMIT_CHOICES, COMMIT_KEY, COMMIT_MODES, EDIT_OPEN_MIN, commitGate, commitOf, commitLooser, committed, loosens } from "../game/commit";
@@ -101,6 +101,7 @@ export default function Blocking({ user, player, onClose, onQuests }) {
   const blocked = blockedNow(plan, now);
   const quote = blocked ? unlockQuote(plan, b, now, todayKey(), player?.profile, null, unlockCtx(player, user.uid)) : null;
   const unlockedUntil = unlockActive(plan, now) ? b.unlock.until : null;
+  const nowOpen = openNow(player, now);
   const lockOn = lockActive(plan, now);
   const endQ = lockOn ? endLockPrice(player, now) : null;
   const usedSlots = monitorCount(plan, now);
@@ -298,7 +299,7 @@ export default function Blocking({ user, player, onClose, onQuests }) {
                 </Text>
                 <Chip on={b.on} label={b.on ? t.blocking.on : t.blocking.off} onPress={() => { const why = b.on ? offBlocked(plan, { hard, lockWhile }) : null; return b.on ? (why ? say(errText(why === "autopilot" ? "autopilot" : "off"), "now") : guard({ on: false }, "now")) : run(() => saveBlocking(user.uid, { on: true })); }} />
               </View>
-              {blocked && unlockedUntil ? <Small>{b.unlock.only ? fill(t.blocking.nowOnly, { time: clock(unlockedUntil) }) : `${fill(t.blocking.nowUnlocked, { time: clock(unlockedUntil) })} · ${t.blocking.stillBlocked}`}</Small> : null}
+              {blocked && unlockedUntil ? <Small>{nowOpen?.what === "app" ? fill(t.blocking.nowOnly, { time: clock(unlockedUntil) }) : nowOpen?.what === "block" ? fill(t.blocking.nowBlock, { time: clock(unlockedUntil), name: nowOpen.rules.map((r) => r.name || t.blocking.kinds[r.kind]).join(", ") }) : `${fill(t.blocking.nowUnlocked, { time: clock(unlockedUntil) })} · ${t.blocking.stillBlocked}`}</Small> : null}
               {blocked ? <Small>{fill(t.blocking.nowBlockedBy, { names: [...blocked.rules.map(({ rule }) => rule.name || t.blocking.kinds[rule.kind]), ...(blocked.lock ? [t.blocking.lockName] : [])].join(", ") })}</Small> : null}
               {/* Opening something: one screen with every way (free opens, the quest gift, earn it, read first, coins). */}
               {blocked ? (
