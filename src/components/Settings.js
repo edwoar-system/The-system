@@ -3,7 +3,7 @@ import { VOICE_MAX_LINES, myLines, ownLines, pickedIds } from "../game/voice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PACES, READS, paceOf, readOf } from "../game/pace";
 import { Image, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
-import * as Updates from "expo-updates";
+import { VersionLine } from "./UpdatePill";
 import { sendPasswordResetEmail, signOut } from "firebase/auth";
 import { linkedProviders, socialAvailable, socialSignIn } from "../lib/socialAuth";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -33,6 +33,8 @@ import { FEATURES, REVEAL_MODES, playDay, revealMode, shows } from "../game/reve
 import { setReveal, setShow } from "../lib/reveal";
 import SealLook from "./SealLook";
 import ProgressSettings from "./ProgressSettings";
+import Resets from "./Resets";
+import Fold, { FoldList } from "./Fold";
 import { findSettings, sectionOf } from "../game/settingsFind";
 import HealthPage from "./HealthPage";
 import { SickSheet } from "./Sick";
@@ -47,7 +49,7 @@ import { urgentPerDayOf } from "../game/urgent";
 import { DEADLINES, MIN_WAYS, REDEMPTIONS, WAY_SIZES, deadlineFor, redemptionTitle, severityFor, waySize } from "../game/penalty";
 import { todayKey } from "../game/quests";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
-import { COIN_PILL_W } from "./CoinPill";
+import TabHead from "./TabHead";
 import { Button } from "./ui";
 import { DifficultyChips, SeverityChips, UrgentChips } from "./systemChoices";
 import Tune from "./Tune";
@@ -70,6 +72,9 @@ import { go as nav } from "../lib/nav";
 import { getQuest } from "../lib/day";
 import { skillById } from "../game/guild";
 
+// Which list each line is in (you, the game, the app, the rest).
+const GROUP_OF = { profile: "you", s2: "you", day: "you", s7: "you", s5: "game", block: "game", health: "game", s12: "app", phone: "app", s11: "app", s9: "app", help: "more", reset: "more", s16: "more" };
+
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
 function Input({ label, value, onChangeText, keyboardType, width, maxLength }) {
@@ -84,33 +89,22 @@ function Input({ label, value, onChangeText, keyboardType, width, maxLength }) {
   );
 }
 
-// A settings group. With onToggle it folds: only its title shows until you open it (one open at a time).
 // A small heading over a group of settings.
 function GroupLabel({ text }) {
-  const { color, font } = useTheme();
-  return <Text style={{ marginTop: 22, marginBottom: 2, paddingHorizontal: 4, fontFamily: font.bold, fontSize: 11, letterSpacing: 3, color: color.muted }}>{text}</Text>;
+  const { color } = useTheme();
+  return <Label tone={color.muted} style={{ marginTop: 24, marginBottom: 8, paddingHorizontal: 2 }}>{text}</Label>;
 }
 
-function Section({ title, sub, children, open = true, onToggle, onLayout }) {
+// One line of the Settings list (components/Fold.js): its name and what it's set to or holds; it opens in place, one
+// at a time. `sub`: a sentence at the top of what opens.
+function Section({ id, value, sub, children, ...fold }) {
   const { color, font } = useTheme();
-  const head = (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-      <View style={{ flex: 1, gap: 4 }}>
-        <Label tone={color.hi}>{String(title ?? "").toUpperCase()}</Label>
-        {sub && (open || !onToggle) ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{sub}</Text> : null}
-      </View>
-      {onToggle ? <Text style={{ fontFamily: font.bold, fontSize: 18, color: color.muted, transform: [{ rotate: open ? "90deg" : "0deg" }] }}>›</Text> : null}
-    </View>
-  );
+  const w = t.settings.list[id];
   return (
-    <View onLayout={onLayout}>
-    <Frame cut={14} style={{ marginTop: onToggle ? 6 : 14 }} contentStyle={{ padding: onToggle && !open ? 13 : 16, gap: 12 }}>
-      {onToggle ? (
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={onToggle} style={{ minHeight: 28, justifyContent: "center" }}>{head}</Pressable>
-      ) : head}
-      {open ? children : null}
-    </Frame>
-    </View>
+    <Fold title={w.name} value={value ?? w.line} {...fold}>
+      {sub ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{sub}</Text> : null}
+      {children}
+    </Fold>
   );
 }
 
@@ -935,12 +929,15 @@ export default function Settings({ user, player, synced, onTour, openSection, on
   // One section open at a time; opening one scrolls it to the top so you don't hunt for it.
   const scrollRef = useRef(null);
   const sectionY = useRef({});
-  // Parts of a section (game/settingsFind.js PART_OF): where they sit inside it (the frame starts 6 below the section).
+  // Parts of a section (game/settingsFind.js PART_OF): where they sit in what opens; groups: where each list starts.
   const partY = useRef({});
+  const bodyY = useRef({});
+  const groupY = useRef({});
+  const list = (g) => ({ onLayout: (e) => { groupY.current[g] = e.nativeEvent.layout.y; } });
   const onPart = (id, y) => { partY.current[id] = y; };
   const yOf = (id) => {
     const sec = sectionOf(id);
-    return (sectionY.current[sec] ?? 0) + (sec !== id && partY.current[id] != null ? 6 + partY.current[id] : 0);
+    return (groupY.current[GROUP_OF[sec]] ?? 0) + (sectionY.current[sec] ?? 0) + (sec !== id && partY.current[id] != null ? (bodyY.current[sec] ?? 0) + partY.current[id] : 0);
   };
   const scrollToPlace = (id) => scrollRef.current?.scrollTo({ y: Math.max(0, yOf(id) - 8), animated: true });
   useEffect(() => {
@@ -950,12 +947,14 @@ export default function Settings({ user, player, synced, onTour, openSection, on
     return () => clearTimeout(id);
   }, [openSection]); // eslint-disable-line react-hooks/exhaustive-deps
   const fold = (id) => ({
+    id,
     open: openGroup === id,
+    onBody: (y) => { bodyY.current[id] = y; },
     onLayout: (e) => { sectionY.current[id] = e.nativeEvent.layout.y; },
     onToggle: () => {
       const opening = openGroup !== id;
       setOpenGroup(opening ? id : null);
-      if (opening) setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, (sectionY.current[id] ?? 0) - 8), animated: true }), 60);
+      if (opening) setTimeout(() => scrollToPlace(id), 60);
     },
   });
   const { color, font } = useTheme();
@@ -1004,11 +1003,7 @@ export default function Settings({ user, player, synced, onTour, openSection, on
     <ScrollView ref={scrollRef} style={{ flex: 1, backgroundColor: color.bg }} keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: 40, paddingHorizontal: 14, maxWidth: 520, width: "100%", alignSelf: "center" }}>
       <Glow height={380} at={0.18} />
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 4 }}>
-        <Label tone={color.hi} style={{ letterSpacing: 5, fontSize: 12 }}>{t.status.system}</Label>
-        <View style={{ width: COIN_PILL_W, height: 32 }} />
-      </View>
-      <Text accessibilityRole="header" style={{ marginTop: 20, marginBottom: 6, textAlign: "center", fontFamily: font.bold, fontSize: 26, letterSpacing: 1, color: "#FFFFFF" }}>{t.settings.title}</Text>
+      <TabHead title={t.settings.title} style={{ marginBottom: 10 }} />
       {/* Search: "time limit", "penalty", "alarm"… jumps to the place (game/settingsFind.js). */}
       <TextInput value={find} onChangeText={setFind} placeholder={t.settings.find.hint} placeholderTextColor={color.muted} accessibilityLabel={t.settings.find.label}
         autoCorrect={false} autoCapitalize="none" returnKeyType="search" onSubmitEditing={() => found[0] && jump(found[0].go)}
@@ -1026,7 +1021,8 @@ export default function Settings({ user, player, synced, onTour, openSection, on
       ) : null}
 
       <GroupLabel text={t.settings.groups.you} />
-      <Section title={t.settings.profile} {...fold("profile")}>
+      <FoldList {...list("you")}>
+      <Section value={player.name} {...fold("profile")}>
         <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-end" }}>
           <View style={{ flex: 1 }}><Input label={t.settings.name} value={name} onChangeText={(v) => { setName(v); setNameError(null); }} maxLength={24} /></View>
         </View>
@@ -1035,11 +1031,11 @@ export default function Settings({ user, player, synced, onTour, openSection, on
         ) : <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{namePrice ? fill(t.settings.nameHint, { n: namePrice }) : t.settings.nameHintFree}</Text>}
         {nameError ? <Text style={{ fontFamily: font.body, fontSize: 13, color: "#F6B45A" }}>{nameError}</Text> : null}
       </Section>
-      <Section title={t.tune.title} sub={t.tune.sub} {...fold("s2")}>
+      <Section sub={t.tune.sub} {...fold("s2")}>
         <Tune user={user} player={player} />
       </Section>
       {/* Your day (KISS, Dec 25): your week, morning, reminders, calendar and places in one section. */}
-      <Section title={t.settings.dayTitle} sub={t.settings.daySub} {...fold("day")}>
+      <Section {...fold("day")}>
         <Part id="s6" first title={t.schedule.section} sub={t.schedule.sectionSub} onPart={onPart}>
           <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, color: color.text }}>{fill(t.schedule.summary, { n: (player.schedule ?? []).length })}</Text>
           <SysButton label={t.schedule.open} onPress={() => setSchedOpen(true)} />
@@ -1061,16 +1057,18 @@ export default function Settings({ user, player, synced, onTour, openSection, on
         </Part>
       </Section>
       {schedOpen ? <Schedule user={user} player={player} onClose={() => setSchedOpen(false)} /> : null}
-      <Section title={t.gym.section} sub={t.gym.sectionSub} {...fold("s7")}>
+      <Section value={player.gym ? TEMPLATES[player.gym.template]?.name ?? t.gymPlus.ownSplit : t.settings.list.s7.none} sub={t.gym.sectionSub} {...fold("s7")}>
         <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, color: color.text }}>
           {player.gym ? fill(t.gym.summary, { name: TEMPLATES[player.gym.template]?.name ?? t.gymPlus.ownSplit, days: player.gym.mode === "free" ? fill(t.gymPlus.perWeekShort, { n: player.gym.perWeek ?? 3 }) : player.gym.weekdays.map((d) => t.gym.weekdays[d]).join(" ") || t.gym.noDays }) : t.gym.none}
         </Text>
         <SysButton label={player.gym ? t.gym.edit : t.gym.setUp} onPress={() => setGymOpen(true)} />
       </Section>
       {gymOpen ? <GymSetup user={user} player={player} onClose={() => setGymOpen(false)} /> : null}
+      </FoldList>
 
       <GroupLabel text={t.settings.groups.game} />
-      <Section title={t.settings.system} sub={t.settings.systemSub} {...fold("s5")}>
+      <FoldList {...list("game")}>
+      <Section value={fill(t.settings.list.s5.now, { zone: t.penalty.severities[pendingSeverity ?? severity], quests: t.difficulty.names?.[difficultyOf(player)] ?? difficultyOf(player) })} {...fold("s5")}>
         <Part id="s5" first onPart={onPart}>
           {/* The Penalty Zone first: it's what people come here for. */}
           <View style={{ gap: 8, marginBottom: 8 }}>
@@ -1121,12 +1119,11 @@ export default function Settings({ user, player, synced, onTour, openSection, on
           <ProofChoice user={user} player={player} />
         </Part>
       </Section>
-      <Section title={t.blocking.section} sub={t.blocking.sectionSub} {...fold("block")}>
-        <Text style={{ fontFamily: font.body, fontSize: 13, color: color.text }}>{player?.blocking?.on ? fill(t.blocking.summaryOn, { n: (player.blocking.rules ?? []).filter((r) => r.on).length }) : t.blocking.summaryOff}</Text>
+      <Section value={player?.blocking?.on ? fill(t.blocking.summaryOn, { n: (player.blocking.rules ?? []).filter((r) => r.on).length }) : t.blocking.off} sub={t.blocking.sectionSub} {...fold("block")}>
         <SysButton label={t.blocking.open} onPress={openBlocking} />
       </Section>
       {/* Health and connected apps: both open their own page. */}
-      <Section title={t.settings.healthTitle} sub={t.settings.healthSub} {...fold("health")}>
+      <Section {...fold("health")}>
         <Part id="hurt" first title={t.settings.hurtPart} sub={t.settings.hurtPartSub} onPart={onPart}>
           <View style={{ flexDirection: "row", gap: 8 }}>
             <SysButton label={t.settings.hurtInjury} onPress={() => setHurtOpen("injury")} style={{ flex: 1 }} />
@@ -1143,17 +1140,19 @@ export default function Settings({ user, player, synced, onTour, openSection, on
       {healthOpen ? <HealthPage user={user} player={player} onClose={() => setHealthOpen(false)} /> : null}
       {hurtOpen ? <SickSheet user={user} player={player} injury={hurtOpen === "injury"} onClose={() => setHurtOpen(null)} /> : null}
       {linksOpen ? <Connections user={user} player={player} onClose={() => setLinksOpen(false)} /> : null}
+      </FoldList>
 
       <GroupLabel text={t.settings.groups.app} />
-      <Section title={t.notify.section} {...fold("s12")}>
+      <FoldList {...list("app")}>
+      <Section {...fold("s12")}>
         <Notifications user={user} player={player} />
         <Voice user={user} player={player} />
       </Section>
-      <Section title={t.phone.section} sub={t.phone.sectionSub} {...fold("phone")}>
+      <Section sub={t.phone.sectionSub} {...fold("phone")}>
         <OnPhone user={user} player={player} />
       </Section>
       {/* Look and feel (KISS, Dec 26): what you see and the effects moved here from the Penalty Zone section. */}
-      <Section title={t.feel.title} sub={t.feel.sub} {...fold("s11")}>
+      <Section {...fold("s11")}>
         <Part id="s5v" first title={t.settings.parts.view} onPart={onPart}>
           <WhatShows user={user} player={player} track={track} />
           <Pressable accessibilityRole="switch" accessibilityState={{ checked: player.simple === true }}
@@ -1177,7 +1176,7 @@ export default function Settings({ user, player, synced, onTour, openSection, on
         </Part>
       </Section>
       {/* What you share (KISS, Dec 26): what friends see, and the anonymous counts (moved from Your quests). */}
-      <Section title={t.privacy.title} sub={t.privacy.sub} {...fold("s9")}>
+      <Section {...fold("s9")}>
         <Part id="s9" first title={t.privacy.friendsTitle} sub={t.privacy.friendsSub} onPart={onPart}>
           <Privacy user={user} player={player} />
         </Part>
@@ -1196,10 +1195,12 @@ export default function Settings({ user, player, synced, onTour, openSection, on
           </Pressable>
         </Part>
       </Section>
+      </FoldList>
 
       <GroupLabel text={t.settings.groups.more} />
+      <FoldList {...list("more")}>
       {/* Help (KISS, Dec 25): how it works, a tip, the system check and the quest log in one section. */}
-      <Section title={t.settings.helpTitle} sub={t.settings.helpSub} {...fold("help")}>
+      <Section {...fold("help")}>
         <Part id="s14" first title={t.explain.section} sub={t.explain.sectionSub} onPart={onPart}>
           {onTour ? <SysButton label={t.tour.start} onPress={onTour} /> : null}
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: wordsOpen }} onPress={() => setWordsOpen((v) => !v)} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
@@ -1223,23 +1224,27 @@ export default function Settings({ user, player, synced, onTour, openSection, on
       {checkOpen ? <SystemCheck user={user} player={player} onClose={() => setCheckOpen(false)} /> : null}
       {claudeOpen ? <ForClaudeSheet user={user} player={player} onClose={() => setClaudeOpen(false)} /> : null}
       {feedback ? <FeedbackSheet user={user} player={player} onClose={() => setFeedback(false)} /> : null}
-      <Section title={t.settings.account} {...fold("s16")}>
+      <Section sub={t.resets.sub} {...fold("reset")}>
+        <Resets user={user} player={player} />
+      </Section>
+      <Section {...fold("s16")}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <View style={{ width: 7, height: 7, transform: [{ rotate: "45deg" }], backgroundColor: synced ? color.accent : color.muted }} />
           <Text style={{ fontFamily: font.body, fontSize: 13, color: synced ? color.accent : color.muted }}>{synced ? t.home.synced : t.home.syncing}</Text>
         </View>
-        {Platform.OS !== "web" ? (
-          <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{Updates.isEmbeddedLaunch ? t.home.builtIn : t.home.overTheAir}</Text>
-        ) : null}
+        <VersionLine />
         <ChangePassword />
         <ConnectLogins />
         <Button kind="text" label={t.home.logout} onPress={() => signOut(auth)} style={{ alignSelf: "flex-start", paddingHorizontal: 0 }} />
         <DeleteAccount />
       </Section>
+      </FoldList>
       {isTester(player) ? (
-        <Section title={t.tester.title} sub={t.tester.sub}>
+        <Frame cut={14} style={{ marginTop: 24 }} contentStyle={{ padding: 16, gap: 12 }}>
+          <Label tone={color.hi}>{t.tester.title}</Label>
+          <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{t.tester.sub}</Text>
           <Tester user={user} player={player} />
-        </Section>
+        </Frame>
       ) : null}
 
     </ScrollView>

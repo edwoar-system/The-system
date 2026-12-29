@@ -13,6 +13,7 @@ import { nudgeStatus } from "../lib/nudge";
 import { alarmAuthState, alarmAuthorize, alarmsAvailable, hasNative, healthAvailable, healthStepsAvailable, newAlarmId, repCameraAvailable, scheduleOnce, systemAlarmIds } from "../lib/systemNative";
 import { connectHealthAll, useSteps } from "../lib/health";
 import { blockedNow, makePlan, planMonitors } from "../game/blocking";
+import UpdatePill, { versionText } from "./UpdatePill";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 
@@ -99,7 +100,7 @@ export default function SystemCheck({ user, player, onClose }) {
   ];
 
   function report() {
-    const lines = [`System check ${new Date().toISOString()} · ${Platform.OS} ${Platform.Version}`];
+    const lines = [`System check ${new Date().toISOString()} · ${Platform.OS} ${Platform.Version}${versionText() ? ` · ${versionText()}` : ""}`];
     for (const g of rows) { lines.push(`\n${g.group}`); for (const [name, ok, v] of g.items) lines.push(`${ok ? "OK " : "!! "} ${name}: ${v}`); }
     for (const x of tests) if (msg[x.k]) lines.push(`test ${x.k}: ${msg[x.k]}`);
     Share.share({ message: lines.join("\n") }).catch(() => {});
@@ -115,6 +116,8 @@ export default function SystemCheck({ user, player, onClose }) {
             </Pressable>
             <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 26, color: "#FFFFFF" }}>{t.check.title}</Text>
             <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{ios ? t.check.sub : t.check.webOnly}</Text>
+            {versionText() ? <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.text }}>{versionText()}</Text> : null}
+            <UpdatePill />
             {rows.map((g) => (
               <Frame key={g.group} cut={10} contentStyle={{ padding: 14, gap: 8 }}>
                 <Label tone={color.hi}>{g.group}</Label>

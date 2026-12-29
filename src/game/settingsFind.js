@@ -49,6 +49,7 @@ export const FIND = [
   { id: "account", go: "s16", words: ["account", "password", "email", "log out", "logout", "sign out", "delete", "google", "apple", "login"] },
   { id: "name", go: "profile", words: ["name", "profile", "nickname"] },
   { id: "links", go: "links", words: ["connected apps", "chess.com", "github", "strava", "spotify", "connect"] },
+  { id: "reset", go: "reset", words: ["reset", "start over", "default", "defaults", "clear", "undo", "back to normal", "start again", "remove rules", "delete rules"] },
   { id: "check", go: "check", words: ["system check", "not working", "debug", "broken", "report"] },
 ];
 

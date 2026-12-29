@@ -14,7 +14,7 @@ import { pendingAskId } from "../game/friendAsk";
 import RepCamera from "./RepCamera";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
 import { cameraCounts } from "../lib/repCamera";
-import { PickerSheet, bestOnly, catSel, catsReady, openNow, pickSize, prepareBlock, prepareOnly, savePickCounts, screenTimeAvailable, spendPass, tappedApp, unlockCtx, unlockFor } from "../lib/blocking";
+import { PickerSheet, bestOnly, catSel, catsReady, forgetPicks, openNow, pickSize, prepareBlock, prepareOnly, savePickCounts, screenTimeAvailable, spendPass, tappedApp, unlockCtx, unlockFor } from "../lib/blocking";
 import { completeQuest } from "../lib/day";
 import { DEFAULT_LIMITS, ONLY_FACTOR, ONLY_SEL, TAPPED_SEL, UNLOCK_STEPS, blockedNow, howMax, makePlan, onlyQuotes, splitWays, unlockActive, unlockPrice, unlockQuote, waysOf } from "../game/blocking";
 import { allowOf, earnChoices, earnTarget, ruleAllow, usageOf } from "../game/allowance";
@@ -24,6 +24,7 @@ import { todayKey } from "../game/quests";
 import { QUOTES } from "../game/quotes";
 import { SCHOOLS } from "../game/philo";
 import { doneFeel, tapFeel } from "../lib/haptics";
+import UpdatePill from "./UpdatePill";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 
@@ -120,16 +121,16 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   const onlyOn = onlyMode && (onlyInfo?.n ?? 0) > 0;
   const sealedPicks = (blocked?.rules ?? []).filter(({ rule }) => rule.apps !== "all").map(({ rule }) => rule.id);
   const workOut = (from) => (from === "tapped" ? bestOnly(quotes, TAPPED_SEL, sealedPicks) : bestOnly(quotes, ONLY_SEL));
-  // Start with the app you tapped on its block screen; when iOS didn't say which (a whole category or all apps are
-  // blocked), with the apps you picked last time; else the first thing to do is pick one.
+  // Start with the app you tapped on its block screen. When iOS didn't say which (a whole category or all apps are
+  // blocked), you pick it, always from an empty list: the apps of last time came along with the new one (Dec 29,
+  // Edward: "when I open Brave, Instagram and TikTok also get unlocked").
   const started = useRef(false);
   useEffect(() => {
     if (!onlyCan || started.current) return;
     started.current = true;
     const mine = tapped ? workOut("tapped") : null;
-    if (mine) { setSrc("tapped"); setOnlyInfo(mine); return; }
-    setSrc("pick");
-    setOnlyInfo(workOut("pick"));
+    setSrc(mine ? "tapped" : "pick");
+    setOnlyInfo(mine);
   }, [onlyCan]); // eslint-disable-line react-hooks/exhaustive-deps
   // What's sealed changed while this is open (a block started or ended): work it out again.
   const quotesKey = quotes.map((q) => `${q.chosen}:${(q.only.in ?? ["*"]).join(",")}:${q.only.out.join(",")}`).join("|");
@@ -143,6 +144,9 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
     if (picking === "cats") { setTickedFor(quote.chosen); setPicking(null); setMsg(null); return; }
     setPicking(null); setSrc("pick"); setOnlyInfo(workOut("pick") ?? (pickSize(ONLY_SEL) > 0 ? { n: 0 } : null)); setMsg(null);
   };
+  // `way`: the way you tapped before an app was picked; it goes on with that by itself once there's one.
+  const [way, setWay] = useState(null);
+  const pickApp = (h = null) => { forgetPicks(ONLY_SEL); setSrc("pick"); setOnlyInfo(null); setWay(h); setPicking("only"); };
   const errText = (code) => t.gate.errors[code] ?? t.gate.errors.failed;
   async function usePass() {
     setBusy(true);
@@ -153,13 +157,19 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   const choose = (h) => {
     tapFeel();
     // "Only apps I pick" with nothing (usable) picked yet: pick first.
-    if (onlyMode && !onlyOn) { setPicking("only"); return; }
-    if (needCats) { setPicking("cats"); return; }
+    if (onlyMode && !onlyOn) { pickApp(h); return; }
+    if (needCats) { setWay(h); setPicking("cats"); return; }
     if (h === "read") setStep("read");
     else if (h === "earn") setStep("earn");
     else if (h === "friend") setStep("friend");
     else openSeal(h);
   };
+  const ready = onlyMode ? onlyOn : !needCats;
+  useEffect(() => {
+    if (!way || picking) return;
+    setWay(null);
+    if (ready && ways.includes(way)) choose(way);
+  }, [way, picking, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Rows ----
   const Row = ({ id, title, sub, right, rightTone }) => (
@@ -242,6 +252,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
               </Pressable>
               <Coins value={coins} size={20} />
             </View>
+            <UpdatePill />
 
             {/* NOTICE */}
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 4 }}>
@@ -294,11 +305,8 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
                             onPress={() => {
                               tapFeel(); setMsg(null);
                               if (v === "whole") { setOnly(false); return; }
-                              setOnly(true); setSrc(v);
-                              // The last pick is kept: use it straight away, else Apple's list opens.
-                              const info = workOut(v);
-                              if (info) setOnlyInfo(info);
-                              else if (v === "pick") { setOnlyInfo(null); setPicking("only"); } else setOnlyInfo({ n: 0 });
+                              setOnly(true);
+                              if (v === "tapped") { setSrc(v); setOnlyInfo(workOut(v) ?? { n: 0 }); } else pickApp();
                             }}
                             style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
                             <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.muted }}>{label}</Text>
@@ -307,12 +315,12 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
                       })}
                     </View>
                     {only ? <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                      <Text style={{ flex: 1, fontFamily: font.body, fontSize: 12, lineHeight: 17, color: onlyOn ? color.text : color.gold }}>
+                      <Text style={{ flex: 1, fontFamily: font.body, fontSize: 12, lineHeight: 17, color: onlyOn && onlyInfo.n === 1 ? color.text : color.gold }}>
                         {onlyOn ? fill(src === "tapped" ? t.gate.onlyTapped : onlyInfo.n === 1 ? t.gate.onlyOne : t.gate.onlyMany, { n: onlyInfo.n, pct: Math.round((1 - ONLY_FACTOR) * 100) })
-                            : src === "tapped" ? t.gate.tappedNone : onlyInfo ? t.gate.onlyNone : t.gate.onlyFirst}
+                            : src === "tapped" ? t.gate.tappedNone : onlyInfo?.cats ? t.gate.onlyCats : onlyInfo ? t.gate.onlyNone : t.gate.onlyFirst}
                       </Text>
                       {src === "pick" ? (
-                        <Pressable accessibilityRole="button" onPress={() => { tapFeel(); setPicking("only"); }} style={{ minHeight: 40, justifyContent: "center" }}>
+                        <Pressable accessibilityRole="button" onPress={() => { tapFeel(); pickApp(); }} style={{ minHeight: 40, justifyContent: "center" }}>
                           <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{onlyInfo ? t.gate.onlyChange : t.gate.onlyPickNow}</Text>
                         </Pressable>
                       ) : null}
@@ -416,7 +424,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
           question={words.question} quote={words.quote} errorText={errText}
           /* The wait is for coins and free opens. Push-ups, reading or something useful already took time: no wait. */
           pause={seal.how === "earn" || seal.how === "read" || seal.how === "friend" ? 0 : limits.pause ?? 5}
-          note={seal.how === "pay" ? null : t.gate.ways[seal.how]}
+          note={[seal.how === "pay" ? null : t.gate.ways[seal.how], !seal.proof?.only && quote?.chosen === "all" ? null : t.gate.restShut, t.unlock.note].filter(Boolean).join(" ")}
           onConfirm={async () => {
             // Worked out again right before opening, in case a rule started meanwhile.
             if (seal.proof?.only && !((prepareOnly(quote, srcSel)?.n ?? 0) > 0)) throw new Error("only");

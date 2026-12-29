@@ -8,7 +8,7 @@ import { Animated, Easing, Pressable, ScrollView, Text, View } from "react-nativ
 import Svg, { Polygon, Defs, Line, LinearGradient, Stop } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { setPlayerName, toggleFavQuote } from "../lib/player";
-import { currentDay, currentStreak, getQuest } from "../lib/day";
+import { currentDay, currentStreak } from "../lib/day";
 import { levelFromXp, statValue } from "../game/economy";
 import { STATS, todayKey } from "../game/quests";
 import { Button, Field } from "./ui";
@@ -167,8 +167,6 @@ export default function Status({ user, player, error, onOpenQuests, onOpenSettin
   const star = (id) => toggleFavQuote(user.uid, id, !favs.includes(id)).catch(() => {});
   const day = currentDay(player, user.uid);
   const stats = Object.fromEntries(STATS.map((s) => [s, statValue(player.statXp?.[s] ?? 0)]));
-  const next = day.mains.find((m) => !m.done);
-  const nextQ = next ? getQuest(next.id) : null;
   const mainsDone = day.mains.filter((m) => m.done).length;
   const n = (v) => Math.round(v * k);
   // Seeing yourself grow (game/progress.js; each part can be switched off in Settings → Progress and effects).
@@ -257,9 +255,11 @@ export default function Status({ user, player, error, onOpenQuests, onOpenSettin
         <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>
           {t.status.streak} <Text style={{ fontFamily: font.num, fontSize: 17, color: color.text }}>{currentStreak(player)}</Text> {t.status.days}
         </Text>
-        <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>
-          {t.status.mainsToday} <Text style={{ fontFamily: font.num, fontSize: 17, color: color.text }}>{mainsDone}/{day.mains.length}</Text>
-        </Text>
+        <Pressable accessibilityRole="button" onPress={onOpenQuests} hitSlop={10}>
+          <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>
+            {t.status.mainsToday} <Text style={{ fontFamily: font.num, fontSize: 17, color: color.text }}>{mainsDone}/{day.mains.length}</Text> <Text style={{ color: color.accent }}>›</Text>
+          </Text>
+        </Pressable>
       </View>
 
       {/* How you are today: sick, injured, low battery, something's different (components/HowToday.js). */}
@@ -275,26 +275,15 @@ export default function Status({ user, player, error, onOpenQuests, onOpenSettin
       {shop ? <Shop user={user} player={player} onClose={() => setShop(false)} /> : null}
       {quotePage ? <QuotePage quote={quote} starred={favs.includes(quote.id)} onStar={() => star(quote.id)} onClose={() => setQuotePage(false)} /> : null}
 
-      <Pressable accessibilityRole="button" onPress={onOpenQuests} style={({ pressed }) => ({ marginTop: 22, marginHorizontal: 14, transform: [{ scale: pressed ? 0.99 : 1 }] })}>
-        <Frame kind="premium" cut={16} contentStyle={{ padding: 16, flexDirection: "row", alignItems: "center", gap: 14 }}>
-          {nextQ ? (
-            <>
-              <View style={{ flex: 1, gap: 3 }}>
-                <Label tone={color.hi} style={{ letterSpacing: 2 }}>{t.status.nextMain}</Label>
-                <Text style={{ fontFamily: font.bold, fontSize: 18, color: "#FFFFFF" }}>{nextQ.title}</Text>
-                <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>
-                  {fill(t.status.nextMainSub, { stat: nextQ.stat, min: nextQ.minutes })}
-                </Text>
-              </View>
-            </>
-          ) : (
-            <View style={{ flex: 1, gap: 3 }}>
-              <Label tone={color.reward} style={{ letterSpacing: 2 }}>{needsFirst(player) ? t.status.firstTitle : t.status.allDone}</Label>
-              <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{needsFirst(player) ? t.status.firstSub : t.status.allDoneSub}</Text>
-            </View>
-          )}
-        </Frame>
-      </Pressable>
+      {/* A new player: the first quests are waiting on the quest screen. (Your next quest itself lives there.) */}
+      {needsFirst(player) ? (
+        <Pressable accessibilityRole="button" onPress={onOpenQuests} style={({ pressed }) => ({ marginTop: 22, marginHorizontal: 14, transform: [{ scale: pressed ? 0.99 : 1 }] })}>
+          <Frame kind="premium" cut={16} contentStyle={{ padding: 16, gap: 3 }}>
+            <Label tone={color.reward} style={{ letterSpacing: 2 }}>{t.status.firstTitle}</Label>
+            <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.status.firstSub}</Text>
+          </Frame>
+        </Pressable>
+      ) : null}
 
       <BodyCard user={user} player={player} />
 

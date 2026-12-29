@@ -7,10 +7,12 @@ import { AppState, Platform } from "react-native";
 import { doc, runTransaction, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { asReplace, currentDay } from "./day";
-import { ALLOWED_SEL, DEFAULT_LIMITS, LOCK_SEL, ONLY_OK, ONLY_SEL, TAPPED_SEL, priceFactor, howMax, waysOf, actionsFor, blockedNow, exemptionsDue, lockActive, makePlan, offBlocked, planMonitors, selOf, stateAt, syncPlan, unlockPrice, unlockQuote } from "../game/blocking";
+import { ALLOWED_SEL, DEFAULT_LIMITS, LOCK_SEL, MONITORS_KEY, ONLY_OK, ONLY_SEL, TAPPED_SEL, priceFactor, howMax, waysOf, actionsFor, blockedNow, exemptionsDue, lockActive, makePlan, offBlocked, planMonitors, selOf, stateAt, syncPlan, unlockPrice, unlockQuote } from "../game/blocking";
 import { todayKey } from "../game/quests";
 import { bonusOf, bookUnlock, earnTarget, usageOf } from "../game/allowance";
 import { commitGate, duePatch, loosens, splitPatch } from "../game/commit";
+import { afterReset, resetBlocked, savedAfterReset } from "../game/blockReset";
+import { isHard } from "../game/hard";
 import { PASS_MIN, passState } from "../game/pass";
 import { askState } from "../game/friendAsk";
 import { MORNING_DEFAULT } from "../game/morning";
@@ -62,6 +64,16 @@ export function savePickCounts(sel, meta) {
   if (!m) return;
   const counts = { ...pickCounts(), [sel]: { apps: meta?.applicationCount ?? 0, cats: meta?.categoryCount ?? 0, sites: meta?.webDomainCount ?? 0 } };
   safe(() => m.userDefaultsSet(COUNTS_KEY, counts), null);
+}
+// Forget a pick on this phone (Apple's list opens with nothing ticked). SEL_IDS: where the library keeps them.
+const SEL_IDS = "familyActivitySelectionIds";
+export function forgetPicks(test) {
+  const m = RNDA();
+  if (!m) return;
+  const gone = typeof test === "function" ? test : (id) => id === test;
+  const drop = (all) => Object.fromEntries(Object.entries(all ?? {}).filter(([id]) => !gone(id)));
+  safe(() => m.userDefaultsSet(SEL_IDS, drop(m.userDefaultsGet(SEL_IDS))), null);
+  safe(() => m.userDefaultsSet(COUNTS_KEY, drop(pickCounts())), null);
 }
 // How many apps and categories a pick holds; one from before the app counted them is counted now.
 export function pickCount(sel) {
@@ -250,7 +262,7 @@ export function shieldTriesToday() {
 
 // The app you tapped "Unlock in The System" on, when that was in the last 10 minutes: { at, name } (name only when
 // iOS gave it to the shield). The unlock screen can then open only that app (TAPPED_SEL).
-const TAPPED_FRESH_MS = 10 * 60000;
+const TAPPED_FRESH_MS = 3 * 60000; // longer ago: it could have been another app since
 export function tappedApp(now = Date.now()) {
   const m = RNDA();
   if (!m || !hasNative("tapped")) return null;
@@ -573,6 +585,8 @@ export function bestOnly(quotes, src = ONLY_SEL, sealedPicks = null) {
   if (!m) return null;
   if (src === TAPPED_SEL && sealedPicks && safe(() => m.userDefaultsGet("system_tapped_how"), null) !== "cat" && !inOneOf(m, src, sealedPicks)) return null;
   const c = src === ONLY_SEL ? pickCounts()[ONLY_SEL] : null;
+  // A ticked category would open everything in it (iOS lets the whole category through): never with "only this app".
+  if (c?.cats > 0) return { n: 0, cats: true };
   const want = c ? c.apps + c.sites : 1;
   let best = null;
   for (const q of quotes ?? []) {
@@ -730,12 +744,58 @@ export async function setBlockingOn(uid, player, on, hard) {
   return commitSave(uid, { on });
 }
 
+// Reset app blocking (game/blockReset.js): your rules, locks, lists, limits and the apps you ticked go, on the account
+// and on this phone; coins, EXP and streak stay. A commitment still counts: "coins" is paid here, the timer and the
+// question come from the screen.
+export async function resetBlocking(uid) {
+  const after = await runTransaction(db, async (tx) => {
+    const p = (await tx.get(ref(uid))).data() ?? {};
+    const now = Date.now();
+    const stop = resetBlocked(p.blocking, p.profile, { hard: isHard(p), now });
+    if (stop) throw new Error(`reset:${stop.why}`);
+    const gate = commitGate(p.blocking ?? {}, now);
+    if (!gate.ok) throw new Error("once");
+    const cost = gate.mode === "coins" ? gate.coins : 0;
+    if ((p.coins ?? 0) < cost) throw new Error("coins");
+    const blocking = afterReset(p.blocking, p.autopilot, now);
+    const saved = savedAfterReset(p.autopilot);
+    tx.set(ref(uid), {
+      blocking: p.blocking ? asReplace(p.blocking, blocking) : blocking,
+      ...(blocking.rules.length && saved ? { autopilot: { saved } } : {}),
+      ...(cost ? { coins: p.coins - cost, coinsSpent: (p.coinsSpent ?? 0) + cost } : {}),
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+    return { blocking, profile: p.profile };
+  });
+  cleanPhone(after.blocking, after.profile);
+  return true;
+}
+// Wipes what the phone keeps for blocking (picks, waiting picks, schedules, blocks), then builds it up again from
+// what's left, so nothing from before can linger.
+function cleanPhone(blocking, profile) {
+  const m = RNDA();
+  if (!m) return;
+  const keep = new Set((blocking.rules ?? []).map((r) => selOf(r.id)));
+  forgetPicks((id) => !keep.has(id));
+  safe(() => m.userDefaultsSet(PENDING_SEL, {}), null);
+  for (const k of ["system_tapped_at", "system_tapped_name"]) safe(() => m.userDefaultsRemove(k), null);
+  const mine = (safe(() => m.getActivities(), []) ?? []).filter((n) => n.startsWith("r_") || n.startsWith("o_"));
+  if (mine.length) safe(() => m.stopMonitoring(mine), null);
+  safe(() => m.userDefaultsSet(MONITORS_KEY, {}), null);
+  safe(() => m.clearWhitelist(), null);
+  safe(() => m.disableBlockAllMode("reset"), null);
+  safe(() => m.resetBlocks("reset"), null);
+  safe(() => m.clearWebContentFilterPolicy("reset"), null);
+  syncPhone(makePlan(blocking, profile));
+}
+
 export { blockedNow, lockActive };
 
 // Open the App blocking screen from anywhere (Settings, Wind down, a shield notification); Shell shows it.
 const openers = new Set();
 export const onOpenBlocking = (fn) => { openers.add(fn); return () => openers.delete(fn); };
-export const openBlocking = () => openers.forEach((fn) => fn());
+// part: opens with that part unfolded ("reset" from Settings → Reset).
+export const openBlocking = (part = null) => openers.forEach((fn) => fn(typeof part === "string" ? part : null));
 // The unlock screen (UnlockSheet), from the block screen's notification, the shop and thesystem://do/unlock.
 const gateOpeners = new Set();
 export const onOpenGate = (fn) => { gateOpeners.add(fn); return () => gateOpeners.delete(fn); };

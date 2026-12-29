@@ -29,6 +29,7 @@ import { FAMILIES, FOCUS, familyIds, familyOf, moreThanBase, topMuscles } from "
 import { SCHOOLS } from "../game/philo";
 import QuotePage from "./QuotePage";
 import { Frame, Glow, Label, SysButton } from "./sys";
+import TabHead from "./TabHead";
 import { learnDefaults, splitRooms } from "../game/rooms";
 import { interestSkills } from "../game/profile";
 import { useRooms } from "../lib/rooms";
@@ -314,10 +315,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
     <View style={{ flex: 1, backgroundColor: color.bg }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: 40, paddingHorizontal: 14, maxWidth: 520, width: "100%", alignSelf: "center", gap: 12 }}>
         <Glow height={380} at={0.2} />
-        <View style={{ alignItems: "center", gap: 4, marginTop: 10, marginBottom: 6 }}>
-          <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 26, letterSpacing: 1, color: "#FFFFFF" }}>{t.learn.title}</Text>
-          <Text style={{ fontFamily: font.body, fontSize: 14, color: color.muted, textAlign: "center" }}>{t.learn.sub}</Text>
-        </View>
+        <TabHead title={t.learn.tab} sub={t.learn.sub} style={{ marginBottom: 6 }} />
 
         <View style={{ flexDirection: "row", gap: 6 }}>
           <TextInput value={q} onChangeText={(v) => { setQ(v); if (!v.trim()) setWiki(null); }} onSubmitEditing={search} returnKeyType="search"

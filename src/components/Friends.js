@@ -16,6 +16,7 @@ import AsksSection from "./Asks";
 import { UnlockAsksSection } from "./FriendAsk";
 import { RankHex } from "./skillParts";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
+import TabHead from "./TabHead";
 import { useTheme } from "../theme";
 import { REACTIONS, SPONSOR_AMOUNTS, eventLine, observerHint, reactFriend, sponsorFriend, useObservers, watchFriend } from "../lib/observers";
 import { auraPower } from "../game/nameStyles";
@@ -514,17 +515,39 @@ export default function Friends({ user, player }) {
   const full = (friends?.length ?? 0) >= MAX_FRIENDS;
   const msg = { none: t.friends.notFound, self: t.friends.self, friend: t.friends.already, sent: t.friends.sent, error: t.friends.failed };
 
+  // Nobody yet: this is the first thing you need. With friends it goes to the bottom.
+  const addFriend = (
+    <Section title={t.friends.add} sub={t.friends.addSub}>
+      {/* Your code and theirs: the two ways to become friends, together. */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.friends.yourCode}</Text>
+          <Text selectable accessibilityLabel={code ? code.split("").join(" ") : undefined}
+            style={{ fontFamily: font.num, fontSize: 30, letterSpacing: 6, color: code ? "#FFFFFF" : color.muted }}>{code ?? "······"}</Text>
+        </View>
+        <SysButton label={t.friends.share} disabled={!code} onPress={() => Share.share({ message: fill(t.friends.shareText, { code }) }).catch(() => {})} style={{ minHeight: 44 }} />
+      </View>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <TextInput value={input} onChangeText={(v) => { setInput(cleanCode(v)); setFound(null); }} autoCapitalize="characters" autoCorrect={false}
+          placeholder={t.friends.theirCode} placeholderTextColor="#4A5A7A" accessibilityLabel={t.friends.codeLabel} returnKeyType="search" onSubmitEditing={find}
+          style={{ flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 14, fontFamily: input ? font.num : font.body, fontSize: input ? 20 : 15, letterSpacing: input ? 4 : 0, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+        <SysButton label={t.friends.find} disabled={busy || input.length < 6} onPress={find} style={{ minHeight: 48 }} />
+      </View>
+      {found?.uid ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Text style={{ flex: 1, fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{found.name}</Text>
+          <SysButton label={t.friends.send} disabled={busy || full} onPress={send} style={{ minHeight: 44 }} />
+        </View>
+      ) : found ? <Text style={{ fontFamily: font.body, fontSize: 13, color: found === "sent" ? color.accent : color.muted }}>{msg[found]}</Text> : null}
+      {full ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.friends.full, { n: MAX_FRIENDS })}</Text> : null}
+    </Section>
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: color.bg }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: 40, maxWidth: 520, width: "100%", alignSelf: "center" }}>
         <Glow height={420} at={0.18} />
-        <Text accessibilityRole="header" style={{ marginTop: 20, marginBottom: 6, textAlign: "center", fontFamily: font.bold, fontSize: 26, letterSpacing: 1, color: "#FFFFFF" }}>{t.friends.title}</Text>
-
-        {/* Party quests are switched off for now (they need the newest Firestore rules). Set PARTIES_ON to bring them back. */}
-        {PARTIES_ON ? <PartySection user={user} player={player} friends={friends ?? []} /> : null}
-        <DuelsSection user={user} player={player} friends={friends ?? []} preset={challenge} onPreset={() => setChallenge(null)} />
-        <UnlockAsksSection user={user} />
-        <AsksSection user={user} player={player} friends={friends ?? []} />
+        <TabHead title={t.friends.title} style={{ marginHorizontal: 14, marginBottom: 6 }} />
 
         {requests?.length ? (
           <Section title={t.friends.requests}>
@@ -540,8 +563,7 @@ export default function Friends({ user, player }) {
           </Section>
         ) : null}
 
-        <ObserverList uid={user.uid} friends={friends ?? []} />
-        <WeekBoard user={user} player={player} friends={friends ?? []} />
+        <UnlockAsksSection user={user} />
 
         <Section title={t.friends.list} right={friends?.length ? <Text style={{ fontFamily: font.num, fontSize: 15, color: color.muted }}>{friends.length}</Text> : null}>
           {friends === null ? <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.friends.loading}</Text> : null}
@@ -569,29 +591,16 @@ export default function Friends({ user, player }) {
           })}
         </Section>
 
-        <Section title={t.friends.add} sub={t.friends.addSub}>
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <TextInput value={input} onChangeText={(v) => { setInput(cleanCode(v)); setFound(null); }} autoCapitalize="characters" autoCorrect={false}
-              placeholder="ABC123" placeholderTextColor="#4A5A7A" accessibilityLabel={t.friends.codeLabel} returnKeyType="search" onSubmitEditing={find}
-              style={{ flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 14, fontFamily: font.num, fontSize: 20, letterSpacing: 4, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
-            <SysButton label={t.friends.find} disabled={busy || input.length < 6} onPress={find} style={{ minHeight: 48 }} />
-          </View>
-          {found?.uid ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <Text style={{ flex: 1, fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{found.name}</Text>
-              <SysButton label={t.friends.send} disabled={busy || full} onPress={send} style={{ minHeight: 44 }} />
-            </View>
-          ) : found ? <Text style={{ fontFamily: font.body, fontSize: 13, color: found === "sent" ? color.accent : color.muted }}>{msg[found]}</Text> : null}
-          {full ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.friends.full, { n: MAX_FRIENDS })}</Text> : null}
-        </Section>
+        {friends && !friends.length ? addFriend : null}
 
-        <Section title={t.friends.yourCode} sub={t.friends.yourCodeSub}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <Text selectable accessibilityLabel={code ? code.split("").join(" ") : undefined}
-              style={{ flex: 1, fontFamily: font.num, fontSize: 32, letterSpacing: 6, color: code ? "#FFFFFF" : color.muted }}>{code ?? "······"}</Text>
-            <SysButton label={t.friends.share} disabled={!code} onPress={() => Share.share({ message: fill(t.friends.shareText, { code }) }).catch(() => {})} style={{ minHeight: 44 }} />
-          </View>
-        </Section>
+        {/* What you do together. */}
+        {/* Party quests are switched off for now (they need the newest Firestore rules). Set PARTIES_ON to bring them back. */}
+        {PARTIES_ON ? <PartySection user={user} player={player} friends={friends ?? []} /> : null}
+        <DuelsSection user={user} player={player} friends={friends ?? []} preset={challenge} onPreset={() => setChallenge(null)} />
+        {friends?.length ? <AsksSection user={user} player={player} friends={friends} /> : null}
+        <WeekBoard user={user} player={player} friends={friends ?? []} />
+        <ObserverList uid={user.uid} friends={friends ?? []} />
+        {friends?.length ? addFriend : null}
       </ScrollView>
       {open ? <FriendPage friend={friends?.find((f) => f.uid === open.uid) ?? open} me={user.uid} myName={name} myTitle={shownTitle(player)?.name ?? null} myHint={observerHint(player)} myCoins={player.coins ?? 0} trollsDone={player.trollsDone ?? 0} onClose={() => setOpen(null)} onChallenge={(f) => { setOpen(null); setChallenge(f); }} /> : null}
     </View>

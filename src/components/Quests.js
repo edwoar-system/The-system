@@ -1,6 +1,6 @@
 // Quest board (design v0.1, version B): one System window with today's goals, the reward and the penalty warning.
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { Animated, Easing, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { END_PARTS, FREE_FIT_SWAPS, boardSource, doChallenge, buyExtraTime, refreshOpenMains, completeQuest, currentDay, undoLastQuest, getQuest, rewardPreview, swapToFit, tickStart } from "../lib/day";
 import { useSituation } from "../lib/location";
@@ -14,6 +14,8 @@ import { quickLog } from "../lib/quick";
 import { SIDE_BONUS, todayKey } from "../game/quests";
 import { activeAppTime } from "../game/shop";
 import Guild from "./Guild";
+import QuestMenu from "./QuestMenu";
+import MoreToday from "./MoreToday";
 import { requestUrgent } from "../lib/urgent";
 import { ECONOMY } from "../game/economy";
 import { Coins, Frame, Glow, HexBadge, HexCheck, Label, alpha, nativeDriver } from "./sys";
@@ -83,7 +85,7 @@ import { dayOff } from "../game/holidays";
 import { useBoost } from "../lib/config";
 import { BatteryLine } from "./LowBattery";
 import { AutopilotLine, AutopilotSheet } from "./Autopilot";
-import { apDayN, apOn, apRun, isAp } from "../game/autopilot";
+import { isAp } from "../game/autopilot";
 import { onOpenAutopilot } from "../lib/autopilot";
 import { ThoughtCard } from "./Thoughts";
 import { dayText } from "./DaysOff";
@@ -251,6 +253,14 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   const focusTimer = useRef(null);
   const [trollOpen, setTrollOpen] = useState(null);
   const [fab, setFab] = useState(false);
+  // What you picked in the + QUEST menu (components/QuestMenu.js). The menu slides away first, then the next screen opens.
+  async function pickFromMenu(id) {
+    setFab(false);
+    const open = { did: setDidOpen, autopilot: setApOpen, spread: setSpreadOpen, row: setRowOpen, guild: setGuild }[id];
+    if (open) { open(true); return; }
+    setBusy(true);
+    try { await requestUrgent(user.uid); } catch (e) { showToast({ error: true, text: e?.message === "no-skills" ? t.urgent.noSkills : t.urgent.open }); } finally { setBusy(false); }
+  }
   const [didOpen, setDidOpen] = useState(false);
   const [spreadOpen, setSpreadOpen] = useState(false);
   const [apOpen, setApOpen] = useState(false);
@@ -734,58 +744,12 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         {/* Days in a row you're trying (game/inarow.js): right under the main quests, so it's always clear. */}
         {(player.rows ?? []).some((r) => r.status === "on") ? <View style={{ marginTop: 12, marginHorizontal: 14 }}><RowCards user={user} player={player} /></View> : null}
         <TogetherInvites user={user} player={player} style={{ marginTop: 12, marginHorizontal: 14 }} />
-        {/* Extra quests you asked for (Request a quest): quests too, so right under the main ones. */}
-        {day.guild.length ? <View style={{ marginTop: 12, marginHorizontal: 14 }}>{questList(t.board.guildQuests, day.guild, "guild", t.board.guildHint)}</View> : null}
         {/* What's different today (sick, away, injured, a duel, a challenge): right under the main quests it changes. */}
         <View style={{ marginHorizontal: 14, marginTop: 10, gap: 8 }}><DuelNotice user={user} player={player} /><SickCard user={user} player={player} /><AwayCard user={user} player={player} /><InjuryCard user={user} player={player} /><ChallengeCard user={user} player={player} /></View>
-        {/* Your morning (Settings → Morning), as much as the check-in said there's time for. */}
-        {/* The morning routine only in the morning (until 14:00): it makes no sense at night. */}
-        {sh("routine") && !day.start.done && nowD.getHours() < 14 && (morningNow.items.length || morningNow.challenge) ? checklist("start", morningNow.items, day.startTicks) : null}
-        {sh("routine") && day.start.done && morningNow.challenge && !day.challengeDone && nowD.getHours() < 13 ? checklist("start", [], day.startTicks) : null}
-
-        {/* Your own reminders for today (Settings), to tick off. */}
-        {todaysReminders.length ? (
-          <Frame kind="quiet" style={{ marginTop: 14, marginHorizontal: 14 }} cut={10} contentStyle={{ paddingVertical: 10, paddingHorizontal: 16, gap: 4 }}>
-            <Label tone={color.accent}>{t.reminders.board}</Label>
-            {todaysReminders.map((r) => {
-              const on = reminderDone(player, r.id);
-              const due = !on && minutesOf(r.time) <= nowD.getHours() * 60 + nowD.getMinutes();
-              return (
-                <View key={r.id} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 }}>
-                  <Text style={{ width: 48, fontFamily: font.num, fontSize: 15, color: due ? "#F6B45A" : on ? color.muted : color.accent }}>{r.time}</Text>
-                  <Text style={{ flex: 1, fontFamily: font.bodyMedium, fontSize: 15, color: on ? color.muted : color.text, textDecorationLine: on ? "line-through" : "none" }}>{r.text}</Text>
-                  <HexCheck size={30} done={on} disabled={on} onPress={() => { tapFeel(); tickReminder(user.uid, player, r.id).catch(() => showToast({ error: true })); }}
-                    label={fill(on ? t.board.isDone : t.board.markDone, { title: r.text })} />
-                </View>
-              );
-            })}
-          </Frame>
-        ) : null}
-        {sh("evening") && bedtime && !day.end?.done ? checklist("end", END_PARTS, day.endTicks) : null}
-        {day.checkin?.plan && !(day.goals ?? []).length ? (
-          <Text style={{ marginTop: 10, marginHorizontal: 18, fontFamily: font.bodyMedium, fontSize: 13, color: color.text }}>
-            <Text style={{ fontFamily: font.bold, fontSize: 10, letterSpacing: 2, color: color.accent }}>{`${t.morning.planLabel}  `}</Text>{day.checkin.plan}
-          </Text>
-        ) : null}
-        {/* KISS: one list (today / this week / big goals) instead of priorities, goals, to-dos and week plans. */}
-        <YourList user={user} player={player} day={day} sh={sh} style={{ marginTop: 14, marginHorizontal: 14 }} />
-        {/* The evening journal and the day review come after the main quests, so they never push the board down. */}
-        {sh("evening") && (bedtime || nowD.getHours() >= JOURNAL_FROM_HOUR) && !journaledToday(day) ? (
-          <Evening user={user} done={eveningDone(player, day)} style={{ marginTop: 14, marginHorizontal: 14 }} />
-        ) : null}
-        {/* The day review: the whole day, a grade and a reward (from 19:00 or after the journal). */}
-        {sh("review") ? <DayReview user={user} player={player} day={day} now={nowD} style={{ marginTop: 14, marginHorizontal: 14 }} /> : null}
-        {/* Extras for later in the screen: today's loose plan, small asks, slowly stop, the morning cards, active days. */}
-        <View style={{ marginTop: 10, marginHorizontal: 14 }}><SpreadCard user={user} player={player} onToast={showToast} /></View>
-        {sh("nudges") ? <View style={{ marginTop: 10, marginHorizontal: 14 }}><Nudges user={user} player={player} onToast={showToast} /></View> : null}
-        <TaperCard user={user} player={player} style={{ marginTop: 8, marginHorizontal: 14 }} />
-        <View style={{ marginHorizontal: 14, marginTop: 10, gap: 8 }}><PhiloMorning user={user} player={player} /><ThoughtCard user={user} player={player} /><MorningCourse user={user} player={player} />{sh("week") ? <ActivityWeek user={user} player={player} /> : null}</View>
-        {/* Where you are, the weather and the best-version question: useful, not urgent, so lower down. */}
-        <View style={{ marginTop: 12 }} />
-        {/* The weather itself sits at the top now (WeatherChip in the HUD); this line says where you are. */}
-        {sh("weather") ? <SituationLine user={user} player={player} situation={sit} weather={weather} /> : null}
-        {!needsFirst(player) && sh("bestself") ? <BestSelf user={user} player={player} onLog={() => setDidOpen(true)} style={{ marginTop: 8, marginHorizontal: 18 }} /> : null}
-        <View style={{ marginTop: 18, marginHorizontal: 14, gap: 12 }}>
+        {/* Extra quests you asked for (Request a quest): quests too, so right under the main ones. */}
+        {day.guild.length ? <View style={{ marginTop: 12, marginHorizontal: 14 }}>{questList(t.board.guildQuests, day.guild, "guild", t.board.guildHint)}</View> : null}
+        {/* The other quests belong with the main ones (Dec 29): programs, trials, the side quest, trolls, chores. */}
+        <View style={{ marginTop: 12, marginHorizontal: 14, gap: 12 }}>
           {/* Program sessions: extra side quests from the programs you follow (they don't count for the streak). */}
           {programList.length && !simple && sh("programs") ? questList(t.board.programQuests, programList, "program", t.board.programHint) : null}
           {trials.length && !simple && sh("programs") ? (
@@ -909,9 +873,58 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
               })}
             </Frame>
           ) : null}
-          {/* Everything you cleared today, at the bottom: the day's score. */}
-          <TodayLog player={player} day={day} onOpenSkill={onOpenSkill} />
         </View>
+        {/* Your morning (Settings → Morning), as much as the check-in said there's time for. */}
+        {/* The morning routine only in the morning (until 14:00): it makes no sense at night. */}
+        {sh("routine") && !day.start.done && nowD.getHours() < 14 && (morningNow.items.length || morningNow.challenge) ? checklist("start", morningNow.items, day.startTicks) : null}
+        {sh("routine") && day.start.done && morningNow.challenge && !day.challengeDone && nowD.getHours() < 13 ? checklist("start", [], day.startTicks) : null}
+
+        {/* Your own reminders for today (Settings), to tick off. */}
+        {todaysReminders.length ? (
+          <Frame kind="quiet" style={{ marginTop: 14, marginHorizontal: 14 }} cut={10} contentStyle={{ paddingVertical: 10, paddingHorizontal: 16, gap: 4 }}>
+            <Label tone={color.accent}>{t.reminders.board}</Label>
+            {todaysReminders.map((r) => {
+              const on = reminderDone(player, r.id);
+              const due = !on && minutesOf(r.time) <= nowD.getHours() * 60 + nowD.getMinutes();
+              return (
+                <View key={r.id} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 }}>
+                  <Text style={{ width: 48, fontFamily: font.num, fontSize: 15, color: due ? "#F6B45A" : on ? color.muted : color.accent }}>{r.time}</Text>
+                  <Text style={{ flex: 1, fontFamily: font.bodyMedium, fontSize: 15, color: on ? color.muted : color.text, textDecorationLine: on ? "line-through" : "none" }}>{r.text}</Text>
+                  <HexCheck size={30} done={on} disabled={on} onPress={() => { tapFeel(); tickReminder(user.uid, player, r.id).catch(() => showToast({ error: true })); }}
+                    label={fill(on ? t.board.isDone : t.board.markDone, { title: r.text })} />
+                </View>
+              );
+            })}
+          </Frame>
+        ) : null}
+        {sh("evening") && bedtime && !day.end?.done ? checklist("end", END_PARTS, day.endTicks) : null}
+        {day.checkin?.plan && !(day.goals ?? []).length ? (
+          <Text style={{ marginTop: 10, marginHorizontal: 18, fontFamily: font.bodyMedium, fontSize: 13, color: color.text }}>
+            <Text style={{ fontFamily: font.bold, fontSize: 10, letterSpacing: 2, color: color.accent }}>{`${t.morning.planLabel}  `}</Text>{day.checkin.plan}
+          </Text>
+        ) : null}
+        {/* KISS: one list (today / this week / big goals) instead of priorities, goals, to-dos and week plans. */}
+        <YourList user={user} player={player} day={day} sh={sh} style={{ marginTop: 14, marginHorizontal: 14 }} />
+        {/* The evening journal and the day review come after the main quests, so they never push the board down. */}
+        {sh("evening") && (bedtime || nowD.getHours() >= JOURNAL_FROM_HOUR) && !journaledToday(day) ? (
+          <Evening user={user} done={eveningDone(player, day)} style={{ marginTop: 14, marginHorizontal: 14 }} />
+        ) : null}
+        {/* The day review: the whole day, a grade and a reward (from 19:00 or after the journal). */}
+        {sh("review") ? <DayReview user={user} player={player} day={day} now={nowD} style={{ marginTop: 14, marginHorizontal: 14 }} /> : null}
+        {/* Plans that run now: today's loose plan (Spread it out) and Slowly stop. */}
+        <View style={{ marginTop: 10, marginHorizontal: 14 }}><SpreadCard user={user} player={player} onToast={showToast} /></View>
+        <TaperCard user={user} player={player} style={{ marginTop: 8, marginHorizontal: 14 }} />
+        {/* Nice to have, never needed: one line that opens in place and stays how you left it (Dec 29, "really full"). */}
+        <MoreToday fold={sh("nudges") || sh("week") || sh("bestself")}>
+          {sh("nudges") ? <Nudges user={user} player={player} onToast={showToast} /> : null}
+          <PhiloMorning user={user} player={player} /><ThoughtCard user={user} player={player} /><MorningCourse user={user} player={player} />
+          {sh("week") ? <ActivityWeek user={user} player={player} /> : null}
+          {/* The weather itself sits at the top (WeatherChip in the HUD); this line says where you are. */}
+          {sh("weather") ? <SituationLine user={user} player={player} situation={sit} weather={weather} /> : null}
+          {!needsFirst(player) && sh("bestself") ? <BestSelf user={user} player={player} onLog={() => setDidOpen(true)} /> : null}
+        </MoreToday>
+        {/* Everything you cleared today, at the bottom: the day's score. */}
+        <View style={{ marginTop: 18, marginHorizontal: 14 }}><TodayLog player={player} day={day} onOpenSkill={onOpenSkill} /></View>
       </ScrollView>
 
       {/* Always in reach while you scroll: ask for a quest (urgent, or one from the guild). */}
@@ -921,70 +934,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         <Text style={{ fontFamily: font.bold, fontSize: 22, color: color.accent, marginTop: -2 }}>+</Text>
         <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 1.5, color: "#FFFFFF" }}>{t.board.fab}</Text>
       </Pressable>
-      {fab ? (
-        <Modal transparent animationType="fade" visible onRequestClose={() => setFab(false)}>
-          <Pressable accessibilityLabel={t.board.fabClose} onPress={() => setFab(false)} style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.6)", justifyContent: "flex-end" }}>
-            <View style={{ padding: 14, paddingBottom: insets.bottom + 70, gap: 10, maxWidth: 520, width: "100%", alignSelf: "center" }}>
-              {/* What you did on your own: playing around, a real session, or pushing to your limit. */}
-              <Pressable accessibilityRole="button" onPress={() => { setFab(false); setDidOpen(true); }}
-                style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(16,30,60,0.98)" }}>
-                <View style={{ width: 8, height: 8, backgroundColor: "#FFFFFF", transform: [{ rotate: "45deg" }] }} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{t.did.button}</Text>
-                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.did.buttonSub}</Text>
-                </View>
-              </Pressable>
-              {/* Autopilot: the System runs your days (game/autopilot.js). */}
-              <Pressable accessibilityRole="button" onPress={() => { setFab(false); setApOpen(true); }}
-                style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(16,24,52,0.98)" }}>
-                <View style={{ width: 8, height: 8, backgroundColor: color.purple, transform: [{ rotate: "45deg" }] }} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{apRun(player) && apOn(player, day.date) ? fill(t.autopilot.buttonOn, { n: apDayN(apRun(player), day.date), of: apRun(player).days }) : t.autopilot.button}</Text>
-                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{apRun(player) ? t.autopilot.buttonOnSub : t.autopilot.buttonSub}</Text>
-                </View>
-              </Pressable>
-              {/* Spread it out: totals over the next hours → a loose plan. */}
-              {sh("more") ? <Pressable accessibilityRole="button" onPress={() => { setFab(false); setSpreadOpen(true); }}
-                style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(12,24,50,0.98)" }}>
-                <View style={{ width: 8, height: 8, backgroundColor: color.hi, transform: [{ rotate: "45deg" }] }} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{t.spread.button}</Text>
-                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.spread.buttonSub}</Text>
-                </View>
-              </Pressable> : null}
-              {/* Days in a row: one thing every day, 21 days or more (game/inarow.js). */}
-              <Pressable accessibilityRole="button" onPress={() => { setFab(false); setRowOpen(true); }}
-                style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(12,24,50,0.98)" }}>
-                <View style={{ width: 8, height: 8, backgroundColor: color.gold, transform: [{ rotate: "45deg" }] }} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{t.rows.button}</Text>
-                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.rows.buttonSub}</Text>
-                </View>
-              </Pressable>
-              {/* Sick, Injured, Low battery and Something's different are on Status now (components/HowToday.js). */}
-              {sh("urgent") ? <Pressable accessibilityRole="button" disabled={busy || urgentOpen} onPress={async () => {
-                setFab(false);
-                setBusy(true);
-                try { await requestUrgent(user.uid); } catch (e) { showToast({ error: true, text: e?.message === "no-skills" ? t.urgent.noSkills : t.urgent.open }); } finally { setBusy(false); }
-              }} style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: "rgba(246,180,90,0.6)", backgroundColor: "rgba(20,14,6,0.97)", opacity: urgentOpen ? 0.5 : 1 }}>
-                <View style={{ width: 8, height: 8, backgroundColor: "#F6B45A", transform: [{ rotate: "45deg" }] }} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#F6B45A" }}>{t.urgent.ask}</Text>
-                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{urgentOpen ? t.urgent.open : t.urgent.askHint}</Text>
-                </View>
-              </Pressable> : null}
-              <Pressable accessibilityRole="button" onPress={() => { setFab(false); setGuild(true); }}
-                style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(8,16,34,0.97)" }}>
-                <View style={{ width: 8, height: 8, backgroundColor: color.accent, transform: [{ rotate: "45deg" }] }} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{t.board.guildButton}</Text>
-                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.board.guildTitle}</Text>
-                </View>
-              </Pressable>
-            </View>
-          </Pressable>
-        </Modal>
-      ) : null}
+      {fab ? <QuestMenu player={player} date={day.date} busy={busy} urgent={sh("urgent")} spread={sh("more")} urgentOpen={urgentOpen} onClose={() => setFab(false)} onPick={pickFromMenu} /> : null}
 
       {toast ? (
         <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: insets.top + 54, alignItems: "center",

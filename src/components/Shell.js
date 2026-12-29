@@ -208,7 +208,7 @@ function ShellBody({ user, state, tryOn }) {
   // A weekly snapshot of your numbers, for Past you and Then and now (game/progress.js).
   useProgressSnap(user.uid, player);
   const [blockingOpen, setBlockingOpen] = useState(false);
-  useEffect(() => onOpenBlocking(() => setBlockingOpen(true)), []);
+  useEffect(() => onOpenBlocking((part) => setBlockingOpen(part ?? true)), []); // part: that part open
   const [gateOpen, setGateOpen] = useState(null); // the unlock screen: { pick }
   const [instead, setInstead] = useState(null); // a distraction nudge was tapped: its data (components/Instead.js)
   const [shopOpen, setShopOpen] = useState(false);
@@ -421,7 +421,7 @@ function ShellBody({ user, state, tryOn }) {
       {player && penaltyView ? <PenaltyZone user={user} player={player} intro={penaltyView === "intro"} onClose={() => setPenaltyView(null)} /> : null}
       {player?.notice && !player.notice.seen && !penaltyView ? <ShieldNotice player={player} onClose={() => dismissNotice(user.uid)} /> : null}
       {inPenalty ? <PenaltyBar player={player} onOpen={() => setPenaltyView("manual")} /> : null}
-      {player && blockingOpen ? <Blocking user={user} player={player} onClose={() => setBlockingOpen(false)} onQuests={() => { setBlockingOpen(false); goTo({ tab: "quests" }); }} /> : null}
+      {player && blockingOpen ? <Blocking user={user} player={player} openAt={typeof blockingOpen === "string" ? blockingOpen : null} onClose={() => setBlockingOpen(false)} onQuests={() => { setBlockingOpen(false); goTo({ tab: "quests" }); }} /> : null}
       {player && shopOpen ? <Shop user={user} player={player} onClose={() => setShopOpen(false)} /> : null}
       {player && gateOpen ? (
         <UnlockSheet user={user} player={player} initialPick={gateOpen.pick} onClose={() => setGateOpen(null)}

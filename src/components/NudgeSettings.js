@@ -19,7 +19,10 @@ const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc
 const hhmm = (c) => `${String(c.hour).padStart(2, "0")}:${String(c.minute).padStart(2, "0")}`;
 const safe = (f, d) => { try { return f(); } catch { return d; } };
 
-export default function NudgeSettings({ user, player }) {
+const FrameBox = ({ children }) => <Frame cut={12} contentStyle={{ padding: 16, gap: 8 }}>{children}</Frame>;
+const BareBox = ({ children }) => <View style={{ gap: 8 }}>{children}</View>;
+// bare: inside a foldable part (App blocking), so no frame and no title of its own.
+export default function NudgeSettings({ user, player, bare = false }) {
   const { color, font } = useTheme();
   const W = t.instead;
   const s = nudgeSettings(player?.blocking);
@@ -80,6 +83,7 @@ export default function NudgeSettings({ user, player }) {
     ...(player?.blocking?.lists ?? []).filter((l) => pickSize(listSel(l.id)) > 0).map((l) => ({ sel: listSel(l.id), name: l.name })),
   ].slice(0, 6) : [];
 
+  const Box = bare ? BareBox : FrameBox;
   const status = !native ? W.status.web
     : !st.authorized ? W.status.allow
     : !s.on ? W.status.off
@@ -89,12 +93,12 @@ export default function NudgeSettings({ user, player }) {
     : W.status.starting;
 
   return (
-    <Frame cut={12} contentStyle={{ padding: 16, gap: 8 }}>
+    <Box>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <Label tone={color.hi} style={{ flex: 1 }}>{W.title}</Label>
+        {bare ? <View style={{ flex: 1 }}><Small>{W.sub}</Small></View> : <Label tone={color.hi} style={{ flex: 1 }}>{W.title}</Label>}
         <Chip on={s.on} label={s.on ? W.on : W.off} disabled={busy} onPress={() => turn(!s.on)} />
       </View>
-      <Small>{W.sub}</Small>
+      {bare ? null : <Small>{W.sub}</Small>}
       {s.on ? (
         <>
           <Head>{W.appsHead}</Head>
@@ -142,6 +146,6 @@ export default function NudgeSettings({ user, player }) {
           onDismissRequest={() => { setPicker(false); bump((x) => x + 1); nudgeSyncNow(user.uid, player)?.catch?.(() => {}); }} />
       ) : null}
       {tryIt ? <Instead user={user} player={player} data={null} onClose={() => setTryIt(false)} /> : null}
-    </Frame>
+    </Box>
   );
 }
