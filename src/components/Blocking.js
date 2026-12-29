@@ -298,7 +298,7 @@ export default function Blocking({ user, player, onClose, onQuests }) {
                 </Text>
                 <Chip on={b.on} label={b.on ? t.blocking.on : t.blocking.off} onPress={() => { const why = b.on ? offBlocked(plan, { hard, lockWhile }) : null; return b.on ? (why ? say(errText(why === "autopilot" ? "autopilot" : "off"), "now") : guard({ on: false }, "now")) : run(() => saveBlocking(user.uid, { on: true })); }} />
               </View>
-              {blocked && unlockedUntil ? <Small>{fill(t.blocking.nowUnlocked, { time: clock(unlockedUntil) })} · {t.blocking.stillBlocked}</Small> : null}
+              {blocked && unlockedUntil ? <Small>{b.unlock.only ? fill(t.blocking.nowOnly, { time: clock(unlockedUntil) }) : `${fill(t.blocking.nowUnlocked, { time: clock(unlockedUntil) })} · ${t.blocking.stillBlocked}`}</Small> : null}
               {blocked ? <Small>{fill(t.blocking.nowBlockedBy, { names: [...blocked.rules.map(({ rule }) => rule.name || t.blocking.kinds[rule.kind]), ...(blocked.lock ? [t.blocking.lockName] : [])].join(", ") })}</Small> : null}
               {/* Opening something: one screen with every way (free opens, the quest gift, earn it, read first, coins). */}
               {blocked ? (

@@ -476,11 +476,22 @@ export function unlockQuote(plan, limits, t = Date.now(), date, profile, pick = 
   const allsStay = active.some(({ rule }) => rule.apps === "all" && !chosenSet.has(rule.id));
   const noWall = !s.lock && !active.some(({ rule }) => rule.apps === "all" && rule.strength === "none");
   const onlyOk = noWall && (allsStay ? pickedIn.length > 0 && pickedIn.every((id) => appsOnly.has(id)) : pickedOut.every((id) => appsOnly.has(id)));
-  const only = onlyOk ? (allsStay ? { mode: "within", rules: pickedIn } : { mode: "minus", rules: pickedOut }) : null;
+  // within (with "minus"): nothing seals all apps and this option's rules hold only apps, so an app outside them isn't
+  // sealed: it can't be what you're opening (never pay for an app that's already open).
+  const known = !allsStay && !active.some(({ rule }) => rule.apps === "all") && pickedIn.length > 0 && pickedIn.every((id) => appsOnly.has(id));
+  const only = onlyOk ? (allsStay ? { mode: "within", rules: pickedIn } : { mode: "minus", rules: pickedOut, ...(known ? { within: pickedIn } : {}) }) : null;
   const f = chosen.coins ? priceFactor(limits, profile, t, date) : { factor: 1, parts: [] };
   return { ok: true, options, chosen: chosen.id, ruleIds: chosen.ruleIds, coins: chosen.coins, pricePer15: chosen.per15, factor: f.factor, parts: f.parts,
     max: Math.max(1, Math.min(l.unlockMax, chosen.capLeft)), capLeft: chosen.capLeft, stillBlocked, left: l.maxUnlocks > 0 ? l.maxUnlocks - used : null,
     free: chosen.free, freeHow: chosen.freeHow, nextFree: chosen.nextFree, through: chosen.through ?? null, deal, earn, read, friend, paidOk, only };
+}
+// Opening one app (UnlockSheet's default): a quote for every option that can open single apps, best first, so the
+// phone can find the block your app is in (lib/blocking.js bestOnly) and you never have to know it. `first` = the
+// block you came from (App blocking), looked at first.
+export function onlyQuotes(plan, limits, t = Date.now(), date, profile, ctx = {}, first = null) {
+  const options = unlockQuote(plan, limits, t, date, profile, null, ctx).options ?? [];
+  return options.filter((o) => !o.cool).sort((a, b) => (b.id === first) - (a.id === first))
+    .map((o) => unlockQuote(plan, limits, t, date, profile, o.id, ctx)).filter((q) => q.ok && q.only);
 }
 // Coins for `minutes` (any number, 8.5 too): the price per 15 minutes, pro rata, times the surcharges, minus the
 // quest deal. how: pay (default) | free | quests | earn | read (no coins).

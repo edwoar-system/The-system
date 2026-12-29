@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
 import { doc, runTransaction, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
-import { currentDay } from "./day";
+import { asReplace, currentDay } from "./day";
 import { ALLOWED_SEL, DEFAULT_LIMITS, LOCK_SEL, ONLY_OK, ONLY_SEL, TAPPED_SEL, priceFactor, howMax, waysOf, actionsFor, blockedNow, exemptionsDue, lockActive, makePlan, offBlocked, planMonitors, selOf, stateAt, syncPlan, unlockPrice, unlockQuote } from "../game/blocking";
 import { todayKey } from "../game/quests";
 import { bonusOf, bookUnlock, earnTarget, usageOf } from "../game/allowance";
@@ -341,10 +341,10 @@ function wakeStarted(m, player, now) {
   return wakeLockToSave(player, wakeStartedAt(m), safe(() => m.userDefaultsGet("system.wakeArm"), null), now);
 }
 let wakeSavedAt = 0;
-function saveWakeLock(uid, lock) {
+function saveWakeLock(uid, lock, player) {
   if (Date.now() - wakeSavedAt < 15000) return;
   wakeSavedAt = Date.now();
-  saveBlocking(uid, { lockNow: lock }).catch(() => { wakeSavedAt = 0; });
+  saveBlocking(uid, { lockNow: asReplace(player?.blocking?.lockNow, lock) }).catch(() => { wakeSavedAt = 0; });
 }
 function armWake(m, player, plan, now) {
   if (!m || !hasNative("wakeLock") || !authorized()) return;
@@ -406,7 +406,7 @@ export function useBlockingSync(uid, player) {
     // The alarm started the phone-free lock while the app was closed: save it first, so this sync can't lift it
     // (the sync runs again when it comes back from the database).
     const wl = wakeStarted(RNDA(), player, now);
-    if (wl) { saveWakeLock(uid, wl); if (wl.until > now) return; }
+    if (wl) { saveWakeLock(uid, wl, player); if (wl.until > now) return; }
     const plan = makePlan(player.blocking, player.profile, now);
     if (applyDuePending(uid, player)) return;
     const due = exemptionsDue(plan, { morningDone, questsDone }, now);
@@ -421,7 +421,7 @@ export function useBlockingSync(uid, player) {
       if (!p || !screenTimeAvailable()) return;
       if (s === "active" && applyDuePending(uid, p)) return; // the sync runs again when the saved change comes back
       const wl = wakeStarted(RNDA(), p, Date.now());
-      if (wl) { saveWakeLock(uid, wl); if (wl.until > Date.now()) return; }
+      if (wl) { saveWakeLock(uid, wl, p); if (wl.until > Date.now()) return; }
       if (s === "active" || s === "background") { setShieldInstead(shieldInstead(p, boardKey(p))); syncPhone(makePlan(p.blocking, p.profile, Date.now())); }
     });
     return () => sub.remove();
@@ -515,19 +515,22 @@ export const unlockCtx = (player, uid) => ({ ...questCtx(player, uid), appsOnly:
 export function prepareOnly(quote, src = ONLY_SEL) {
   const m = RNDA();
   if (!m || !quote?.only || !hasPick(src)) return null;
-  const TMP = `${ONLY_SEL}_tmp`;
   const count = (r) => (r ? (r.applicationCount ?? 0) + (r.webDomainCount ?? 0) : 0);
+  const by = (id) => ({ activitySelectionId: id });
+  const keepOk = { persistAsActivitySelectionId: ONLY_OK };
+  const TMP = `${ONLY_SEL}_tmp`;
+  // All apps of these rules together, kept as TMP.
+  const together = (ids) => ids.map(selOf).forEach((sel, k) => m.union(by(k ? TMP : sel), by(sel), { persistAsActivitySelectionId: TMP }));
   try {
     let res = null;
     if (quote.only.mode === "within") {
-      const [first, ...rest] = quote.only.rules.map(selOf);
-      if (!first) return null;
-      m.union({ activitySelectionId: first }, { activitySelectionId: first }, { persistAsActivitySelectionId: TMP });
-      for (const sel of rest) m.union({ activitySelectionId: TMP }, { activitySelectionId: sel }, { persistAsActivitySelectionId: TMP });
-      res = m.intersection({ activitySelectionId: src }, { activitySelectionId: TMP }, { persistAsActivitySelectionId: ONLY_OK });
+      if (!quote.only.rules.length) return null;
+      together(quote.only.rules);
+      res = m.intersection(by(src), by(TMP), keepOk);
     } else {
-      res = m.union({ activitySelectionId: src }, { activitySelectionId: src }, { persistAsActivitySelectionId: ONLY_OK });
-      for (const id of quote.only.rules) res = m.difference({ activitySelectionId: ONLY_OK }, { activitySelectionId: selOf(id) }, { persistAsActivitySelectionId: ONLY_OK });
+      res = m.union(by(src), by(src), keepOk);
+      for (const id of quote.only.rules) res = m.difference(by(ONLY_OK), by(selOf(id)), keepOk);
+      if (quote.only.within?.length) { together(quote.only.within); res = m.intersection(by(ONLY_OK), by(TMP), keepOk); }
     }
     const n = count(res);
     savePickCounts(ONLY_OK, res);
@@ -537,7 +540,43 @@ export function prepareOnly(quote, src = ONLY_SEL) {
   }
 }
 
+// The option that opens the app you tapped or picked: the first (best) one that opens all of it, else the one that
+// opens the most of it. quotes = game/blocking.js onlyQuotes. Returns { pick, n } with ONLY_OK set for it, or null.
+// sealedPicks (for the tapped app) = the picked-apps rules that block now. iOS sometimes gives the block screen another
+// token for the same app than its own picker did (known since iOS 17.5): then it's in none of them, opening it would do
+// nothing, and you pick it yourself. Not checked when it's blocked with its category (build 1.12.0: "cat").
+const inOneOf = (m, src, ids) => ids.some((id) => {
+  const r = safe(() => m.intersection({ activitySelectionId: src }, { activitySelectionId: selOf(id) }, {}), null);
+  return (r?.applicationCount ?? 0) + (r?.webDomainCount ?? 0) > 0;
+});
+export function bestOnly(quotes, src = ONLY_SEL, sealedPicks = null) {
+  const m = RNDA();
+  if (!m) return null;
+  if (src === TAPPED_SEL && sealedPicks && safe(() => m.userDefaultsGet("system_tapped_how"), null) !== "cat" && !inOneOf(m, src, sealedPicks)) return null;
+  const c = src === ONLY_SEL ? pickCounts()[ONLY_SEL] : null;
+  const want = c ? c.apps + c.sites : 1;
+  let best = null;
+  for (const q of quotes ?? []) {
+    const n = prepareOnly(q, src)?.n ?? 0;
+    if (n > 0 && (!best || n > best.n)) best = { pick: q.chosen, n, q };
+    if (n > 0 && n >= want) break;
+  }
+  if (!best) return null;
+  prepareOnly(best.q, src);
+  return { pick: best.pick, n: best.n };
+}
+// What an unlock leaves open on this phone, for System check: { pass, only, apps, all, sealed } or null.
+export function openNow(player, now = Date.now()) {
+  const u = player?.blocking?.unlock;
+  if (!u || now < (u.from ?? 0) || now >= (u.until ?? 0)) return null;
+  const last = safe(() => RNDA()?.userDefaultsGet("lastBlockUpdate"), null) ?? {};
+  return { until: u.until, pass: !!u.pass, only: !!u.only && !u.pass, apps: Number(last.whitelistAppCount) || 0, all: !!last.blockingAllModeEnabled,
+    sealed: (Number(last.blocklistAppCount) || 0) + (Number(last.blocklistCategoryCount) || 0) };
+}
+
 // Unlock for `minutes`: checks the strength, limits, allowances and coins again inside a transaction.
+// The unlock replaces the last one whole (asReplace): a merge write kept its old keys, so after one emergency pass
+// every later unlock was a pass too and opened everything (found Dec 29), and yesterday's opens stayed counted.
 // how: pay | read | free | quests | earn (UnlockSheet). proof: { readMs } for read, { reps } for earn.
 export async function unlockFor(uid, minutes, pick = null, how = "pay", proof = {}) {
   return runTransaction(db, async (tx) => {
@@ -586,7 +625,7 @@ export async function unlockFor(uid, minutes, pick = null, how = "pay", proof = 
       ...(askRef ? { asking: null } : {}),
     };
     if (planMonitors(makePlan(blocking, p.profile, now), now).error) throw new Error("full");
-    tx.set(ref(uid), { blocking, coins: (p.coins ?? 0) - price, updatedAt: serverTimestamp() }, { merge: true });
+    tx.set(ref(uid), { blocking: asReplace(p.blocking, blocking), coins: (p.coins ?? 0) - price, updatedAt: serverTimestamp() }, { merge: true });
     if (askRef) tx.update(askRef, { used: true });
     return { price, until, how, minutes: m };
   });
@@ -602,7 +641,7 @@ export async function spendPass(uid) {
     if (!st.ok) throw new Error(st.reason === "week" ? "pass-week" : "pass-none");
     const until = now + PASS_MIN * 60000;
     const blocking = { ...(p.blocking ?? {}), unlock: { from: now, until, date: todayKey(), pass: true } };
-    tx.set(ref(uid), { blocking, passes: st.n - 1, passUsedAt: now, updatedAt: serverTimestamp() }, { merge: true });
+    tx.set(ref(uid), { blocking: asReplace(p.blocking, blocking), passes: st.n - 1, passUsedAt: now, updatedAt: serverTimestamp() }, { merge: true });
     return { until };
   });
 }
@@ -613,7 +652,7 @@ export async function lockNow(uid, player, { until, apps, strength, why = null }
   const lock = { from: now, until, apps, strength, ...(why ? { why } : {}) };
   const plan = makePlan({ ...(player.blocking ?? {}), lockNow: lock }, player.profile, now);
   if (planMonitors(plan, now).error) throw new Error("full");
-  await saveBlocking(uid, { lockNow: lock });
+  await saveBlocking(uid, { lockNow: asReplace(player.blocking?.lockNow, lock) });
   return lock;
 }
 

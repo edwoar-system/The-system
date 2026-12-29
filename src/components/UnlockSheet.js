@@ -14,9 +14,9 @@ import { pendingAskId } from "../game/friendAsk";
 import RepCamera from "./RepCamera";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
 import { cameraCounts } from "../lib/repCamera";
-import { PickerSheet, prepareOnly, savePickCounts, screenTimeAvailable, spendPass, tappedApp, unlockCtx, unlockFor } from "../lib/blocking";
+import { PickerSheet, bestOnly, pickSize, prepareOnly, savePickCounts, screenTimeAvailable, spendPass, tappedApp, unlockCtx, unlockFor } from "../lib/blocking";
 import { completeQuest } from "../lib/day";
-import { DEFAULT_LIMITS, ONLY_FACTOR, ONLY_SEL, TAPPED_SEL, UNLOCK_STEPS, blockedNow, howMax, makePlan, splitWays, unlockActive, unlockPrice, unlockQuote, waysOf } from "../game/blocking";
+import { DEFAULT_LIMITS, ONLY_FACTOR, ONLY_SEL, TAPPED_SEL, UNLOCK_STEPS, blockedNow, howMax, makePlan, onlyQuotes, splitWays, unlockActive, unlockPrice, unlockQuote, waysOf } from "../game/blocking";
 import { allowOf, earnChoices, earnTarget, ruleAllow, usageOf } from "../game/allowance";
 import { injuryParts } from "../game/injury";
 import { PASS_DAYS, PASS_MIN, passState } from "../game/pass";
@@ -66,10 +66,11 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  // Open only the apps you pick (game/blocking.js ONLY_SEL): the choice, Apple's picker, and what may open of it.
-  const [only, setOnly] = useState(false);
+  // What opens (Dec 29, Edward: "I open Insta for 15 minutes and all other blocked apps open too"): only the app you
+  // tapped or picked, wherever the phone can do that (game/blocking.js ONLY_SEL). A whole block is a choice you make.
+  const [only, setOnly] = useState(true);
   const [picking, setPicking] = useState(false);
-  const [onlyInfo, setOnlyInfo] = useState(null); // { n } after the pick was worked out
+  const [onlyInfo, setOnlyInfo] = useState(null); // null: nothing picked yet; { pick, n }: the block it's in, how many open; { n: 0 }: not sealed
   // Build 1.11.0: the app you tapped on the block screen (in the last 10 minutes) can be the only one that opens.
   const [tapped] = useState(() => tappedApp());
   const [src, setSrc] = useState(tapped ? "tapped" : "pick"); // what "only" opens: the tapped app or your own pick
@@ -82,7 +83,11 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   const plan = makePlan(b, player?.profile, now);
   const blocked = blockedNow(plan, now);
   const ctx = unlockCtx(player, user.uid);
-  const quote = blocked ? unlockQuote(plan, b, now, date, player?.profile, pick, ctx) : null;
+  // Only on the phone (Apple's picker): the options that can open single apps. The one your app is in is found for you.
+  const quotes = blocked && screenTimeAvailable() ? onlyQuotes(plan, b, now, date, player?.profile, ctx, initialPick) : [];
+  const onlyCan = quotes.length > 0;
+  const onlyMode = only && onlyCan;
+  const quote = blocked ? unlockQuote(plan, b, now, date, player?.profile, onlyMode ? onlyInfo?.pick ?? quotes[0].chosen : pick, ctx) : null;
   const ways = waysOf(quote);
   // The best ways first; the rest wait under "More ways" (KISS, Dec 25).
   const { top, more } = splitWays(ways);
@@ -109,25 +114,24 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   const camera = cameraCounts();
   const injured = injuryParts(player);
 
-  // Only on the phone (Apple's picker), when this option can open single apps.
-  const onlyCan = !!quote?.only && screenTimeAvailable();
-  const onlyOn = only && onlyCan && (onlyInfo?.n ?? 0) > 0;
-  const onlyKey = quote?.only ? `${quote.chosen}:${quote.only.mode}:${quote.only.rules.join(",")}` : "";
-  // Another option opens other rules: work the pick out again for it.
-  useEffect(() => { if (only && onlyCan) setOnlyInfo(prepareOnly(quote, srcSel)); }, [onlyKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Came from tapping "Unlock in The System" on an app's block screen: start with only that app.
+  const onlyOn = onlyMode && (onlyInfo?.n ?? 0) > 0;
+  const sealedPicks = (blocked?.rules ?? []).filter(({ rule }) => rule.apps !== "all").map(({ rule }) => rule.id);
+  const workOut = (from) => (from === "tapped" ? bestOnly(quotes, TAPPED_SEL, sealedPicks) : bestOnly(quotes, ONLY_SEL));
+  // Start with the app you tapped on its block screen; when iOS didn't say which (a whole category or all apps are
+  // blocked), with the apps you picked last time; else the first thing to do is pick one.
+  const started = useRef(false);
   useEffect(() => {
-    if (!tapped || !onlyCan) return;
-    const info = prepareOnly(quote, TAPPED_SEL);
-    if ((info?.n ?? 0) > 0) { setOnly(true); setSrc("tapped"); setOnlyInfo(info); }
+    if (!onlyCan || started.current) return;
+    started.current = true;
+    const mine = tapped ? workOut("tapped") : null;
+    if (mine) { setSrc("tapped"); setOnlyInfo(mine); return; }
+    setSrc("pick");
+    setOnlyInfo(workOut("pick"));
   }, [onlyCan]); // eslint-disable-line react-hooks/exhaustive-deps
-  // No tapped app (when a whole category or "all apps" is blocked, iOS tells the block screen only the category, not
-  // the app): start with the apps you picked last time, so one pick of Instagram is enough from then on (Dec 29).
-  useEffect(() => {
-    if (tapped || !onlyCan) return;
-    const info = prepareOnly(quote, ONLY_SEL);
-    if ((info?.n ?? 0) > 0) { setOnly(true); setSrc("pick"); setOnlyInfo(info); }
-  }, [onlyCan]); // eslint-disable-line react-hooks/exhaustive-deps
+  // What's sealed changed while this is open (a block started or ended): work it out again.
+  const quotesKey = quotes.map((q) => `${q.chosen}:${q.only.mode}:${q.only.rules.join(",")}:${(q.only.within ?? []).join(",")}`).join("|");
+  useEffect(() => { if (started.current && onlyMode && onlyInfo) setOnlyInfo(workOut(src) ?? { n: 0 }); }, [quotesKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const afterPick = () => { setPicking(false); setSrc("pick"); setOnlyInfo(workOut("pick") ?? (pickSize(ONLY_SEL) > 0 ? { n: 0 } : null)); setMsg(null); };
   const errText = (code) => t.gate.errors[code] ?? t.gate.errors.failed;
   async function usePass() {
     setBusy(true);
@@ -138,7 +142,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   const choose = (h) => {
     tapFeel();
     // "Only apps I pick" with nothing (usable) picked yet: pick first.
-    if (only && onlyCan && !onlyOn) { setMsg(onlyInfo ? t.gate.onlyNone : t.gate.onlyFirst); setPicking(true); return; }
+    if (onlyMode && !onlyOn) { setPicking(true); return; }
     if (h === "read") setStep("read");
     else if (h === "earn") setStep("earn");
     else if (h === "friend") setStep("friend");
@@ -181,7 +185,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   };
   // How long, for paying: right above the pay row, wherever it is (first = nothing above it in the card).
   const howLong = (first) => (
-    <View key="howLong" style={[{ paddingHorizontal: 14, paddingTop: first ? (quote.options.length > 1 ? 0 : 14) : 12, paddingBottom: 12, gap: 8 },
+    <View key="howLong" style={[{ paddingHorizontal: 14, paddingTop: first ? (onlyCan || quote.options.length > 1 ? 0 : 14) : 12, paddingBottom: 12, gap: 8 },
       first ? null : { borderTopWidth: 1, borderTopColor: "rgba(159,203,255,0.12)" }]}>
       <Label tone={color.hi}>{t.gate.howLong}</Label>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -248,6 +252,9 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
                     capRule ? fill(t.gate.capUse, { used: Math.round(usage.min[capRule.id] ?? 0), after: allowOf(capRule).cap.after, cool: allowOf(capRule).cap.cool }) : null].filter(Boolean).join(" · ")}
                 </Text>
               ) : <Text style={{ textAlign: "center", fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{t.gate.nothingSub}</Text>}
+              {blocked && unlockActive(plan, now) ? (
+                <Text style={{ textAlign: "center", fontFamily: font.bodyBold, fontSize: 13, lineHeight: 19, color: color.gold }}>{fill(b.unlock.only ? t.gate.onlyOpen : t.gate.partOpen, { time: hm(b.unlock.until) })}</Text>
+              ) : null}
             </View>
 
             {msg ? <Text accessibilityLiveRegion="polite" style={{ textAlign: "center", fontFamily: font.bodyBold, fontSize: 13, color: color.gold }}>{msg}</Text> : null}
@@ -263,8 +270,46 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
 
             {quote?.ok ? (
               <Brackets color={color.frame}>
-                {quote.options.length > 1 ? (
-                  <View style={{ padding: 14, gap: 8 }}>
+                {onlyCan ? (
+                  <View style={{ paddingHorizontal: 14, paddingTop: 14, paddingBottom: 12, gap: 8 }}>
+                    <Label tone={color.hi}>{t.gate.whatOpens}</Label>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                      {[...(tapped ? ["tapped"] : []), "pick", "whole"].map((v) => {
+                        const on = v === "whole" ? !only : only && src === v;
+                        const label = v === "whole" ? (quote.options.length > 1 ? t.gate.openWhole : quote.options[0].id === "rest" ? t.gate.openAllApps : fill(t.gate.openAll, { name: optName(quote.options[0]) })) : v === "pick" ? t.gate.openPick : tapped?.name ? fill(t.gate.openTapped, { name: tapped.name }) : t.gate.openTappedNone;
+                        return (
+                          <Pressable key={v} accessibilityRole="radio" accessibilityState={{ selected: on }}
+                            onPress={() => {
+                              tapFeel(); setMsg(null);
+                              if (v === "whole") { setOnly(false); return; }
+                              setOnly(true); setSrc(v);
+                              // The last pick is kept: use it straight away, else Apple's list opens.
+                              const info = workOut(v);
+                              if (info) setOnlyInfo(info);
+                              else if (v === "pick") { setOnlyInfo(null); setPicking(true); } else setOnlyInfo({ n: 0 });
+                            }}
+                            style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                            <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.muted }}>{label}</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                      <Text style={{ flex: 1, fontFamily: font.body, fontSize: 12, lineHeight: 17, color: !only ? color.gold : onlyOn ? color.text : color.gold }}>
+                        {!only ? t.gate.wholeNote
+                          : onlyOn ? fill(src === "tapped" ? t.gate.onlyTapped : onlyInfo.n === 1 ? t.gate.onlyOne : t.gate.onlyMany, { n: onlyInfo.n, pct: Math.round((1 - ONLY_FACTOR) * 100) })
+                            : src === "tapped" ? t.gate.tappedNone : onlyInfo ? t.gate.onlyNone : t.gate.onlyFirst}
+                      </Text>
+                      {only && src === "pick" ? (
+                        <Pressable accessibilityRole="button" onPress={() => { tapFeel(); setPicking(true); }} style={{ minHeight: 40, justifyContent: "center" }}>
+                          <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{onlyInfo ? t.gate.onlyChange : t.gate.onlyPickNow}</Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  </View>
+                ) : null}
+                {!onlyMode && quote.options.length > 1 ? (
+                  <View style={{ paddingHorizontal: 14, paddingTop: onlyCan ? 0 : 14, paddingBottom: 14, gap: 8 }}>
                     <Label tone={color.hi}>{t.gate.which}</Label>
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                       {quote.options.map((o) => {
@@ -279,46 +324,6 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
                         );
                       })}
                     </View>
-                  </View>
-                ) : null}
-                {onlyCan ? (
-                  <View style={{ paddingHorizontal: 14, paddingTop: quote.options.length > 1 ? 0 : 14, paddingBottom: 12, gap: 8 }}>
-                    <Label tone={color.hi}>{t.gate.whatOpens}</Label>
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                      {["all", ...(tapped ? ["tapped"] : []), "pick"].map((v) => {
-                        const on = v === "all" ? !only : only && src === v;
-                        const label = v === "all" ? t.gate.openAll : v === "pick" ? t.gate.openPick : tapped?.name ? fill(t.gate.openTapped, { name: tapped.name }) : t.gate.openTappedNone;
-                        return (
-                          <Pressable key={v} accessibilityRole="radio" accessibilityState={{ selected: on }}
-                            onPress={() => {
-                              tapFeel(); setMsg(null);
-                              if (v === "all") { setOnly(false); return; }
-                              setOnly(true); setSrc(v);
-                              // The last pick is kept: use it straight away, else Apple's list opens.
-                              const info = prepareOnly(quote, v === "tapped" ? TAPPED_SEL : ONLY_SEL);
-                              if ((info?.n ?? 0) > 0) setOnlyInfo(info);
-                              else if (v === "pick") setPicking(true);
-                              else setOnlyInfo({ n: 0 });
-                            }}
-                            style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
-                            <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.muted }}>{label}</Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                    {!only && !tapped ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.gate.onlyRemember}</Text> : null}
-                    {only ? (
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                        <Text style={{ flex: 1, fontFamily: font.body, fontSize: 12, lineHeight: 17, color: onlyOn ? color.text : color.gold }}>
-                          {onlyOn ? fill(onlyInfo.n === 1 ? t.gate.onlyOne : t.gate.onlyMany, { n: onlyInfo.n, pct: Math.round((1 - ONLY_FACTOR) * 100) }) : src === "tapped" ? t.gate.tappedNone : onlyInfo ? t.gate.onlyNone : t.gate.onlyFirst}
-                        </Text>
-                        {src === "pick" ? (
-                          <Pressable accessibilityRole="button" onPress={() => { tapFeel(); setPicking(true); }} style={{ minHeight: 40, justifyContent: "center" }}>
-                            <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.accent }}>{onlyInfo ? t.gate.onlyChange : t.gate.onlyPickNow}</Text>
-                          </Pressable>
-                        ) : null}
-                      </View>
-                    ) : null}
                   </View>
                 ) : null}
                 {rows}
@@ -342,7 +347,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
                 {payShown && quote.coins && quote.parts?.length ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.gold }}>{quote.parts.map((x) => fill(t.blocking.surcharge[x.kind], { pct: x.pct, used: x.used })).join(" · ")}</Text> : null}
                 {payShown && quote.coins && !quote.free && Number.isFinite(quote.nextFree) && quote.nextFree > now ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.gate.nextFree, { time: hm(quote.nextFree) })}</Text> : null}
                 {payShown && quote.left != null && quote.coins ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.blocking.unlocksLeft, { n: quote.left })}</Text> : null}
-                {quote.through ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{fill(t.gate.onlyThis, { name: optName({ id: quote.chosen }) })}</Text>
+                {onlyMode ? null : quote.through ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{fill(t.gate.onlyThis, { name: optName({ id: quote.chosen }) })}</Text>
                   : quote.stillBlocked ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.gate.stillBlocked}</Text> : null}
               </View>
             ) : null}
@@ -386,7 +391,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
       {picking ? (
         <PickerSheet familyActivitySelectionId={ONLY_SEL} includeEntireCategory={false}
           onSelectionChange={(e) => savePickCounts(ONLY_SEL, e.nativeEvent)}
-          onDismissRequest={() => { setPicking(false); setSrc("pick"); const info = prepareOnly(quote, ONLY_SEL); setOnlyInfo(info ?? { n: 0 }); setMsg(null); }} />
+          onDismissRequest={afterPick} />
       ) : null}
       {seal ? (
         <Unlock look={player?.sealLook} kind={seal.proof?.only ? fill(onlyInfo?.n === 1 ? t.gate.onlyKindOne : t.gate.onlyKind, { n: onlyInfo?.n ?? 0 }) : chosenRules.map((r) => r.name || t.blocking.kinds[r.kind]).join(", ") || sealedNames.join(", ")} minutes={mins(seal.minutes)} cost={seal.cost}
