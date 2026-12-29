@@ -22,6 +22,11 @@ jobs:
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
+      # What the update server hands a TestFlight build now, and whether the last updates start well on phones.
+      - name: Updates for the TestFlight builds
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: node .github/scripts/ota-check.mjs || true
       - name: Latest builds
         run: eas build:list --platform ios --limit 3 --non-interactive
       - name: Error of the latest build
