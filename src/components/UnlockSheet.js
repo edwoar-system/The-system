@@ -121,6 +121,13 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
     const info = prepareOnly(quote, TAPPED_SEL);
     if ((info?.n ?? 0) > 0) { setOnly(true); setSrc("tapped"); setOnlyInfo(info); }
   }, [onlyCan]); // eslint-disable-line react-hooks/exhaustive-deps
+  // No tapped app (when a whole category or "all apps" is blocked, iOS tells the block screen only the category, not
+  // the app): start with the apps you picked last time, so one pick of Instagram is enough from then on (Dec 29).
+  useEffect(() => {
+    if (tapped || !onlyCan) return;
+    const info = prepareOnly(quote, ONLY_SEL);
+    if ((info?.n ?? 0) > 0) { setOnly(true); setSrc("pick"); setOnlyInfo(info); }
+  }, [onlyCan]); // eslint-disable-line react-hooks/exhaustive-deps
   const errText = (code) => t.gate.errors[code] ?? t.gate.errors.failed;
   async function usePass() {
     setBusy(true);
@@ -299,6 +306,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
                         );
                       })}
                     </View>
+                    {!only && !tapped ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.gate.onlyRemember}</Text> : null}
                     {only ? (
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                         <Text style={{ flex: 1, fontFamily: font.body, fontSize: 12, lineHeight: 17, color: onlyOn ? color.text : color.gold }}>

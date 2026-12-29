@@ -1852,7 +1852,7 @@ export default {
     remove: "HOLD TO REMOVE FRIEND",
     holdHint: "Hold for a second",
   },
-  stage: { test: "TEST VERSION" },
+  stage: { test: "TEST VERSION", updateReady: "New version ready · tap to restart" },
   schedule: {
     commute: "HOW YOU GET THERE",
     commuteSub: "Biking or walking to school or work is exercise. On those days the quest board asks once, one tap.",
@@ -2984,6 +2984,7 @@ export default {
     openTappedNone: "Only the app you tapped",
     tappedNone: "The app you tapped isn't sealed by this choice. Pick another one above, or your own apps.",
     onlyFirst: "Pick the apps first: Apple's list opens.",
+    onlyRemember: "Just one app? Pick it once under \"Only apps I pick\": next time it starts with that.",
     onlyPickNow: "Pick apps",
     onlyChange: "Change",
     onlyOne: "Only the 1 app you picked opens; everything else stays blocked. {pct}% cheaper.",
