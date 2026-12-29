@@ -759,9 +759,13 @@ export async function resetBlocking(uid) {
     if ((p.coins ?? 0) < cost) throw new Error("coins");
     const blocking = afterReset(p.blocking, p.autopilot, now);
     const saved = savedAfterReset(p.autopilot);
+    // A Slowly stop plan for an app is a daily cap on a rule: without the rule it would count every day as kept.
+    const ids = new Set(blocking.rules.map((r) => r.id));
+    const tapers = (p.tapers ?? []).filter((x) => x.kind !== "app" || ids.has(x.ruleId));
     tx.set(ref(uid), {
       blocking: p.blocking ? asReplace(p.blocking, blocking) : blocking,
       ...(blocking.rules.length && saved ? { autopilot: { saved } } : {}),
+      ...(tapers.length !== (p.tapers ?? []).length ? { tapers } : {}),
       ...(cost ? { coins: p.coins - cost, coinsSpent: (p.coinsSpent ?? 0) + cost } : {}),
       updatedAt: serverTimestamp(),
     }, { merge: true });
@@ -780,6 +784,8 @@ function cleanPhone(blocking, profile) {
   safe(() => m.userDefaultsSet(PENDING_SEL, {}), null);
   for (const k of ["system_tapped_at", "system_tapped_name"]) safe(() => m.userDefaultsRemove(k), null);
   const mine = (safe(() => m.getActivities(), []) ?? []).filter((n) => n.startsWith("r_") || n.startsWith("o_"));
+  // Stopping a schedule can still run its end actions: take those away first.
+  for (const n of mine) safe(() => m.cleanUpAfterActivity(n), null);
   if (mine.length) safe(() => m.stopMonitoring(mine), null);
   safe(() => m.userDefaultsSet(MONITORS_KEY, {}), null);
   safe(() => m.clearWhitelist(), null);

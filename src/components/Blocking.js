@@ -22,6 +22,7 @@ import { dayTimes } from "../game/profile";
 import { isHard } from "../game/hard";
 import { todayKey } from "../game/quests";
 import { nudgeSettings } from "../game/nudge";
+import { activeTapers } from "../game/taper";
 import { breakStyleById } from "../game/breakStyles";
 import { resetBlocked } from "../game/blockReset";
 import { useTheme } from "../theme";
@@ -36,6 +37,7 @@ const clock = (ms) => {
 };
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const SHOW_DAYS = [2, 3, 4, 5, 6, 7, 1];
+const ALL_DAY = { from: 0, to: 23 + 59 / 60 }; // what a new rule starts with: it works right away, narrow it if you want
 const LOCK_CHIPS = [30, 60, 120, 180]; // minutes; anything else you type
 
 function daysText(days) {
@@ -105,12 +107,13 @@ export default function Blocking({ user, player, openAt = null, onClose, onQuest
   const [examples, setExamples] = useState(false); // the example rules, once you have your own
   const [lockMore, setLockMore] = useState(false);
   const [openPreset, setOpenPreset] = useState(null);
+  const [editPart, setEditPart] = useState(null); // the open line of the rule you're changing: apps | when | open | free | early
   const [openPart, setOpenPart] = useState(openAt); // one foldable part open at a time
   const scroller = useRef(null);
   const listY = useRef(0);
   const partY = useRef({});
   // Opening a part brings it to the top (under the QUESTS button), so what's in it isn't below the screen.
-  const showPart = (id, wait = 90) => setTimeout(() => scroller.current?.scrollTo({ y: Math.max(0, listY.current + (partY.current[id] ?? 0) - insets.top - 58), animated: true }), wait);
+  const showPart = (id, wait = 120) => setTimeout(() => scroller.current?.scrollTo({ y: Math.max(0, listY.current + (partY.current[id] ?? 0) - insets.top - 58), animated: true }), wait);
   useEffect(() => {
     if (!openAt) return undefined;
     const id = showPart(openAt, 450);
@@ -184,6 +187,7 @@ export default function Blocking({ user, player, openAt = null, onClose, onQuest
     setPicker(sel);
   }
   function pickerClosed(sel) {
+    if (edit && sel === selOf(edit.id)) setMsg(null); // "pick the apps first" is done
     if (commitOf(b).mode === "timer") { setPickBefore(null); syncPhone(makePlan(player?.blocking, player?.profile)); return; }
     const before = pickBefore?.sel === sel ? pickBefore.token : null;
     setPickBefore(null);
@@ -242,12 +246,16 @@ export default function Blocking({ user, player, openAt = null, onClose, onQuest
     const old = (b.rules ?? []).find((r) => r.id === rule.id);
     const why = old ? changeBlocked(plan, resolveRule(old, player.profile), resolveRule(rule, player.profile), { hard, lockWhile }) : null;
     if (why) { say(errText(why, old), "edit"); return; }
-    if (!resolveRule(rule, player.profile).valid) { say(t.blocking.invalid, "edit"); return; }
+    if (!resolveRule(rule, player.profile).valid) { say(t.blocking.invalid, "edit"); setEditPart("when"); return; }
+    // A new rule with no apps and no websites would block nothing.
+    if (isNew && native && rule.apps !== "all" && !pickSize(selOf(rule.id)) && !(rule.sites ?? []).length) { say(t.blocking.pickFirst, "edit"); setEditPart("apps"); return; }
     const rules = isNew ? [...(b.rules ?? []), rule] : (b.rules ?? []).map((r) => (r.id === rule.id ? rule : r));
     if (monitorCount(makePlan({ ...b, rules }, player.profile), now) > RULE_SLOTS) { say(t.blocking.tooMany, "edit"); return; }
-    guard({ rules }, "edit", () => setEdit(null));
+    // Your first rule turns blocking on (it used to stay off until you found the switch at the top).
+    const first = isNew && !b.on && !(b.rules ?? []).some((r) => r.on);
+    guard({ rules, ...(first ? { on: true } : {}) }, "edit", () => setEdit(null));
   }
-  const editRule = (r) => { if (r.auto) { say(t.blocking.errAutopilot, "rules"); return; } setMsg(null); setEdit({ ...r }); };
+  const editRule = (r) => { if (r.auto) { say(t.blocking.errAutopilot, "rules"); return; } setMsg(null); setEditPart(null); setEdit({ ...r }); };
   async function removeRule() {
     const old = (b.rules ?? []).find((r) => r.id === edit.id);
     const why = old ? changeBlocked(plan, resolveRule(old, player.profile), null, { hard, lockWhile }) : null;
@@ -260,6 +268,13 @@ export default function Blocking({ user, player, openAt = null, onClose, onQuest
     if (why) { say(errText(why, rule), "rules"); return; }
     guard({ rules: (b.rules ?? []).map((r) => (r.id === rule.id ? next : r)) }, "rules");
   }
+  // The editor's lines: what each choice is set to.
+  const appsValue = (r) => [r.apps === "all" ? t.blocking.appsAll : !native ? t.blocking.appsPick : pickSize(selOf(r.id)) ? fill(t.blocking.picked, { n: pickSize(selOf(r.id)) }) : t.blocking.notPickedYet,
+    (r.sites ?? []).length ? fill(t.blocking.sitesLine, { n: r.sites.length }) : null].filter(Boolean).join(" ");
+  const openValue = (r) => (r.strength !== "coins" ? t.blocking.strengths[r.strength] : [fill(t.blocking.priceLine, { n: r.price ?? limits.price }), r.rise ? fill(t.blocking.riseLine, { n: r.rise }) : null].filter(Boolean).join(" · "));
+  const editLine = (id, value, children) => (
+    <Fold title={t.blocking.editParts[id]} value={value} open={editPart === id} onToggle={() => setEditPart(editPart === id ? null : id)}>{children}</Fold>
+  );
   const hasApps = (r) => native && pickSize(selOf(r.id)) > 0;
   const presetRules = (name) => preset(name, { social: t.blocking.tierSocial, fun: t.blocking.tierFun, rest: t.blocking.tierRest, morning: t.blocking.presetMorning, socialFree: t.blocking.presetNames.socialFree.name, breaks: t.blocking.presetNames.breaks.name }, player?.profile).map((r) => ({ ...r, preset: name }));
   // A preset counts as added when its rules are there (marked, or the same settings from before the mark).
@@ -426,6 +441,12 @@ export default function Blocking({ user, player, openAt = null, onClose, onQuest
             <View style={{ gap: 10 }}>
               <Label tone={color.hi}>{t.blocking.rules}</Label>
               {!(b.rules ?? []).length && !edit ? <Small>{t.blocking.noRules}</Small> : null}
+              {!b.on && (b.rules ?? []).some((r) => r.on) ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                  <View style={{ flex: 1 }}><Small tone={color.gold}>{t.blocking.offHint}</Small></View>
+                  <Chip label={t.blocking.turnOn} disabled={busy} onPress={() => run(() => saveBlocking(user.uid, { on: true }), "rules")} />
+                </View>
+              ) : null}
               {dupes.length ? <Link label={fill(t.blocking.dupes, { n: dupes.length })} onPress={removeDupes} /> : null}
               {(b.rules ?? []).map((r) => (edit?.id === r.id ? null : (
                 <Frame key={r.id} cut={12} contentStyle={{ padding: 14, gap: 6 }}>
@@ -468,41 +489,17 @@ export default function Blocking({ user, player, openAt = null, onClose, onQuest
                   {msg && where === "edit" ? <Small tone={color.gold}>{msg}</Small> : null}
                   <TextInput value={edit.name} onChangeText={(name) => setEdit({ ...edit, name })} placeholder={t.blocking.namePh} placeholderTextColor={color.muted} accessibilityLabel={t.blocking.name}
                     style={{ minHeight: 44, borderWidth: 1, borderColor: color.line, paddingHorizontal: 10, color: "#FFFFFF", fontFamily: font.body, fontSize: 14 }} />
-                  <Small>{t.blocking.kind}</Small>
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                    {["window", "bedtime", "morning"].map((k) => <Chip key={k} on={edit.kind === k} label={t.blocking.kinds[k]} onPress={() => setEdit({ ...edit, kind: k, until: k === "morning" ? "morning" : edit.kind === "morning" ? null : edit.until, to: k === "morning" ? 10 : edit.to })} />)}
-                  </View>
-                  {edit.kind === "window" ? (
-                    <View style={{ gap: 8 }}>
-                      <TimeInput label={t.blocking.from} value={edit.from} onChange={(from) => setEdit({ ...edit, from })} min={0} max={24} />
-                      <TimeInput label={t.blocking.to} value={edit.to} onChange={(to) => setEdit({ ...edit, to })} min={0} max={24} />
-                    </View>
-                  ) : edit.kind === "bedtime" ? (
-                    <View style={{ gap: 6 }}>
-                      <Small>{t.blocking.before}</Small>
-                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                        {[0, 30, 60, 90, 120].map((n) => <Chip key={n} on={(edit.before ?? 60) === n} label={fill(t.blocking.beforeMin, { n })} onPress={() => setEdit({ ...edit, before: n })} />)}
-                      </View>
-                      <NumberField label={t.blocking.orType} value={edit.before ?? 60} unit="min" min={0} max={600} onCommit={(n) => setEdit({ ...edit, before: n })} />
-                    </View>
-                  ) : (
-                    <TimeInput label={t.blocking.morningTo} value={edit.to ?? 10} onChange={(to) => setEdit({ ...edit, to })} min={4} max={14} />
-                  )}
-                  <Small>{ruleLine(edit, player?.profile)}</Small>
-                  <Small>{t.blocking.days}</Small>
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                    {SHOW_DAYS.map((d) => <Chip key={d} on={edit.days.includes(d)} label={DAY_NAMES[d - 1]} onPress={() => setEdit({ ...edit, days: edit.days.includes(d) ? edit.days.filter((x) => x !== d) : [...edit.days, d] })} />)}
-                  </View>
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                    <Chip on={edit.days.length === 7} label={t.blocking.everyDay} onPress={() => setEdit({ ...edit, days: [...ALL_DAYS] })} />
-                    <Chip on={edit.days.length === 5 && WEEKDAYS.every((d) => edit.days.includes(d))} label={t.blocking.weekdays} onPress={() => setEdit({ ...edit, days: [...WEEKDAYS] })} />
-                  </View>
-                  <Small>{t.blocking.apps}</Small>
+                  {/* One line per choice with what it's set to; it was a wall of buttons (Dec 29). */}
+                  <FoldList>
+                    {editLine("apps", appsValue(edit), (
+                      <>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                     <Chip on={edit.apps === "pick"} label={t.blocking.appsPick} onPress={() => setEdit({ ...edit, apps: "pick" })} />
                     <Chip on={edit.apps === "all"} label={t.blocking.appsAll} onPress={() => setEdit({ ...edit, apps: "all" })} />
                   </View>
-                  {edit.apps === "pick" ? <Link label={pickLabel(selOf(edit.id))} onPress={() => openPicker(selOf(edit.id))} /> : <Small>{t.blocking.appsAllSub}</Small>}
+                  {edit.apps !== "pick" ? <Small>{t.blocking.appsAllSub}</Small>
+                    : native && !pickSize(selOf(edit.id)) ? <SysButton label={t.blocking.pickBtn} onPress={() => openPicker(selOf(edit.id))} />
+                      : <Link label={pickLabel(selOf(edit.id))} onPress={() => openPicker(selOf(edit.id))} />}
                   {edit.apps === "pick" ? <ListChips sel={selOf(edit.id)} /> : null}
                   {/* Websites typed by address (Apple's web filter): blocked in Safari and other browsers while this rule blocks. */}
                   <Small>{fill(t.blocking.sitesTitle, { n: (edit.sites ?? []).length, max: MAX_SITES })}</Small>
@@ -518,15 +515,42 @@ export default function Blocking({ user, player, openAt = null, onClose, onQuest
                     <Chip label={t.blocking.sitesAdd} disabled={!parseSites(siteText).length} onPress={() => { setEdit({ ...edit, sites: [...new Set([...(edit.sites ?? []), ...parseSites(siteText)])].slice(0, MAX_SITES) }); setSiteText(""); }} />
                   </View>
                   <Small>{t.blocking.sitesSub}</Small>
+                      </>
+                    ))}
+                    {editLine("when", ruleLine(edit, player?.profile), (
+                      <>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {["window", "bedtime", "morning"].map((k) => <Chip key={k} on={edit.kind === k} label={t.blocking.kinds[k]} onPress={() => setEdit({ ...edit, kind: k, until: k === "morning" ? "morning" : edit.kind === "morning" ? null : edit.until, to: k === "morning" ? 10 : edit.to })} />)}
+                  </View>
                   {edit.kind === "window" ? (
-                    <>
-                      <Small>{t.blocking.until}</Small>
+                    <View style={{ gap: 8 }}>
+                      <View style={{ flexDirection: "row" }}><Chip on={edit.from === 0 && edit.to >= 23.9} label={t.blocking.allDay} onPress={() => setEdit({ ...edit, ...ALL_DAY })} /></View>
+                      <TimeInput label={t.blocking.from} value={edit.from} onChange={(from) => setEdit({ ...edit, from })} min={0} max={24} />
+                      <TimeInput label={t.blocking.to} value={edit.to} onChange={(to) => setEdit({ ...edit, to })} min={0} max={24} />
+                    </View>
+                  ) : edit.kind === "bedtime" ? (
+                    <View style={{ gap: 6 }}>
+                      <Small>{t.blocking.before}</Small>
                       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                        {[null, "morning", "quests"].map((u) => <Chip key={String(u)} on={(edit.until ?? null) === u} label={u === "morning" ? t.blocking.untilMorning : u === "quests" ? t.blocking.untilQuests : t.blocking.untilNone} onPress={() => setEdit({ ...edit, until: u })} />)}
+                        {[0, 30, 60, 90, 120].map((n) => <Chip key={n} on={(edit.before ?? 60) === n} label={fill(t.blocking.beforeMin, { n })} onPress={() => setEdit({ ...edit, before: n })} />)}
                       </View>
-                    </>
-                  ) : null}
-                  <Small>{t.blocking.strength}</Small>
+                      <NumberField label={t.blocking.orType} value={edit.before ?? 60} unit="min" min={0} max={600} onCommit={(n) => setEdit({ ...edit, before: n })} />
+                    </View>
+                  ) : (
+                    <TimeInput label={t.blocking.morningTo} value={edit.to ?? 10} onChange={(to) => setEdit({ ...edit, to })} min={4} max={14} />
+                  )}
+                  <Small>{t.blocking.days}</Small>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {SHOW_DAYS.map((d) => <Chip key={d} on={edit.days.includes(d)} label={DAY_NAMES[d - 1]} onPress={() => setEdit({ ...edit, days: edit.days.includes(d) ? edit.days.filter((x) => x !== d) : [...edit.days, d] })} />)}
+                  </View>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    <Chip on={edit.days.length === 7} label={t.blocking.everyDay} onPress={() => setEdit({ ...edit, days: [...ALL_DAYS] })} />
+                    <Chip on={edit.days.length === 5 && WEEKDAYS.every((d) => edit.days.includes(d))} label={t.blocking.weekdays} onPress={() => setEdit({ ...edit, days: [...WEEKDAYS] })} />
+                  </View>
+                      </>
+                    ))}
+                    {editLine("open", openValue(edit), (
+                      <>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                     {STRENGTHS.map((s) => <Chip key={s} on={edit.strength === s} label={t.blocking.strengths[s]} onPress={() => setEdit({ ...edit, strength: s })} />)}
                   </View>
@@ -543,8 +567,10 @@ export default function Blocking({ user, player, openAt = null, onClose, onQuest
                       </View>
                     </View>
                   ) : null}
-                  {/* Free opens and limits (game/allowance.js): free opens a day, free every N minutes, sealed after N minutes. */}
-                  {edit.strength !== "none" ? (() => {
+                      </>
+                    ))}
+                    {/* Free opens and limits (game/allowance.js): free opens a day, free every N minutes, sealed after N minutes. */}
+                    {edit.strength !== "none" ? editLine("free", allowLine(edit, t.blocking.allowance, fill) || t.blocking.none0, (() => {
                     const a = allowOf(edit);
                     const row = (list, cur, label, onPick, offLabel) => (
                       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -553,8 +579,7 @@ export default function Blocking({ user, player, openAt = null, onClose, onQuest
                       </View>
                     );
                     return (
-                      <View style={{ gap: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: color.line }}>
-                        <Label tone={color.hi}>{t.blocking.allowance.title}</Label>
+                      <View style={{ gap: 8 }}>
                         <Small>{t.blocking.allowance.sub}</Small>
                         {edit.strength === "coins" ? (
                           <>
@@ -569,10 +594,15 @@ export default function Blocking({ user, player, openAt = null, onClose, onQuest
                         <Small tone={color.text}>{t.blocking.allowance.capTitle}</Small>
                         {row(CAP_AFTER, a.cap?.after ?? null, t.blocking.allowance.after, (n) => setEdit({ ...edit, cap: n ? { after: n, cool: a.cap?.cool ?? 120 } : null }), t.blocking.allowance.off)}
                         {a.cap ? row(CAP_COOL, a.cap.cool, t.blocking.allowance.coolFor, (n) => setEdit({ ...edit, cap: { after: a.cap.after, cool: n } })) : null}
-                        {allowLine(edit, t.blocking.allowance, fill) ? <Small tone={color.gold}>{allowLine(edit, t.blocking.allowance, fill)}</Small> : null}
                       </View>
                     );
-                  })() : null}
+                  })()) : null}
+                    {edit.kind === "window" ? editLine("early", edit.until === "morning" ? t.blocking.untilMorning : edit.until === "quests" ? t.blocking.untilQuests : t.blocking.untilNone, (
+                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                        {[null, "morning", "quests"].map((u) => <Chip key={String(u)} on={(edit.until ?? null) === u} label={u === "morning" ? t.blocking.untilMorning : u === "quests" ? t.blocking.untilQuests : t.blocking.untilNone} onPress={() => setEdit({ ...edit, until: u })} />)}
+                      </View>
+                    )) : null}
+                  </FoldList>
                   <View style={{ flexDirection: "row", gap: 10 }}>
                     <SysButton label={t.blocking.save} onPress={saveEdit} disabled={busy || !edit.days.length} style={{ flex: 1 }} />
                     <SysButton label={t.blocking.cancel} tone={color.line} onPress={() => { setEdit(null); setMsg(null); }} style={{ flex: 1 }} />
@@ -581,7 +611,7 @@ export default function Blocking({ user, player, openAt = null, onClose, onQuest
                 </Frame>
               ) : (
                 <>
-                  <SysButton label={t.blocking.add} onPress={() => { setMsg(null); setEdit({ ...makeRule({ name: "" }), isNew: true }); }} />
+                  <SysButton label={t.blocking.add} onPress={() => { setMsg(null); setEditPart("apps"); setEdit({ ...makeRule({ name: "", ...ALL_DAY }), isNew: true }); }} />
                   {(b.rules ?? []).length ? <Link label={examples ? t.blocking.presetsLess : t.blocking.presetsMore} onPress={() => setExamples(!examples)} /> : null}
                   {!examples && (b.rules ?? []).length ? null : (
                     <FoldList>
@@ -803,7 +833,7 @@ export default function Blocking({ user, player, openAt = null, onClose, onQuest
                 </>
               ))}
               {part("reset", t.blocking.reset.title, t.blocking.reset.line, (
-                <StartOver goes={t.blocking.reset.goes} stays={t.blocking.reset.stays} button={t.blocking.reset.button} done={t.blocking.reset.done}
+                <StartOver goes={activeTapers(player).some((x) => x.kind === "app") ? `${t.blocking.reset.goes} ${t.blocking.reset.goesTaper}` : t.blocking.reset.goes} stays={t.blocking.reset.stays} button={t.blocking.reset.button} done={t.blocking.reset.done}
                   stop={resetStop ? fill(t.blocking.reset.stop[resetStop.why], { time: resetStop.until ? clock(resetStop.until) : "", n: resetStop.hours ?? "" }) : null}
                   onReset={startOver} errText={(e) => (String(e?.message).startsWith("reset:") ? t.blocking.reset.changed : errText(e?.message))} />
               ))}

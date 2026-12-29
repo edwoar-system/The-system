@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
-import SwipeBack from "./SwipeBack";
+import SwipeBack, { HOME_W } from "./SwipeBack";
 import KeyboardFit from "./KeyboardFit";
 import GymSession from "./GymSession";
 import GymSetup, { ExercisePicker } from "./GymSetup";
@@ -311,7 +311,7 @@ export default function GymHub({ user, player, onClose, onGymQuest }) {
             <Glow height={420} at={0.18} />
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               <Back onPress={onClose} />
-              <Coins value={player.coins ?? 0} size={18} />
+              <View style={{ marginRight: HOME_W }}><Coins value={player.coins ?? 0} size={18} /></View>
             </View>
             <Text accessibilityRole="header" style={{ textAlign: "center", fontFamily: font.bold, fontSize: 28, letterSpacing: 1, color: "#FFFFFF" }}>{t.gymPlus.title}</Text>
             {msg ? <Text accessibilityLiveRegion="polite" style={{ textAlign: "center", fontFamily: font.bodyBold, fontSize: 13, lineHeight: 19, color: color.gold }}>{msg}</Text> : null}

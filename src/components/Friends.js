@@ -25,7 +25,7 @@ import { minText, weekBoard, weekCard, weekdayIndex } from "../game/friendWeek";
 import { setPrivacy } from "../lib/player";
 import { shownTitle } from "../game/titles";
 import { t } from "../i18n";
-import SwipeBack from "./SwipeBack";
+import SwipeBack, { HOME_W } from "./SwipeBack";
 
 const PARTIES_ON = false;
 
@@ -136,7 +136,7 @@ export function TrollPicker({ name, card, coins, onPick, onClose }) {
             <Pressable accessibilityRole="button" onPress={onClose} style={{ minHeight: 44, justifyContent: "center" }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{`‹ ${t.friends.back}`}</Text>
             </Pressable>
-            <Coins value={coins} size={18} />
+            <View style={{ marginRight: HOME_W }}><Coins value={coins} size={18} /></View>
           </View>
           <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 24, color: "#FFFFFF" }}>{fill(t.troll.pickTitle, { name })}</Text>
           <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{t.troll.pickSub}</Text>

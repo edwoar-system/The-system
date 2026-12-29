@@ -26,6 +26,7 @@ export function useSwipeBack(onBack, enabled = true) {
 
 // home: a full-screen page over the tab bar (a Modal) also gets a small ⌂ at the top right: straight back to the
 // quest board, however deep you are (go() closes every page of the tab on the way).
+export const HOME_W = 92; // room a page's own top row keeps free on the right for it (coins sat under it, Dec 29)
 export default function SwipeBack({ onBack, enabled = true, style, home = false, children }) {
   const pan = useSwipeBack(onBack, enabled);
   return (

@@ -21,7 +21,7 @@ import { doneFeel } from "../lib/haptics";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
 import { SkinProvider, useTheme } from "../theme";
 import { t } from "../i18n";
-import SwipeBack from "./SwipeBack";
+import SwipeBack, { HOME_W } from "./SwipeBack";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 export const leftText = (ms) => {
@@ -229,7 +229,7 @@ export default function Shop({ user, player, onClose }) {
             <Pressable accessibilityRole="button" onPress={onClose} style={{ minHeight: 44, justifyContent: "center" }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{`‹ ${t.shop.back}`}</Text>
             </Pressable>
-            <Coins value={coins} size={22} />
+            <View style={{ marginRight: HOME_W }}><Coins value={coins} size={22} /></View>
           </View>
           <Text accessibilityRole="header" style={{ textAlign: "center", fontFamily: font.bold, fontSize: 26, color: "#FFFFFF" }}>{t.shop.title}</Text>
           {msg ? <Text accessibilityLiveRegion="polite" style={{ textAlign: "center", fontFamily: font.bodyBold, fontSize: 13, color: msg.ok ? color.accent : "#F6B45A" }}>{msg.text}</Text> : null}

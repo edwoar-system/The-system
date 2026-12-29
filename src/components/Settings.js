@@ -75,6 +75,7 @@ import { skillById } from "../game/guild";
 // Which list each line is in (you, the game, the app, the rest).
 const GROUP_OF = { profile: "you", s2: "you", day: "you", s7: "you", s5: "game", block: "game", health: "game", s12: "app", phone: "app", s11: "app", s9: "app", help: "more", reset: "more", s16: "more" };
 
+const rulesOn = (player) => { const n = (player.blocking?.rules ?? []).filter((r) => r.on).length; return n === 1 ? t.blocking.summaryOne : fill(t.blocking.summaryOn, { n }); };
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
 function Input({ label, value, onChangeText, keyboardType, width, maxLength }) {
@@ -923,6 +924,8 @@ function History({ uid, honesty }) {
 }
 
 export default function Settings({ user, player, synced, onTour, openSection, onSectionDone }) {
+  const { color, font } = useTheme();
+  const insets = useSafeAreaInsets();
   // Groups fold, one open at a time, so Settings isn't one long scroll. openSection: opened from elsewhere
   // (go({ tab: "settings", settings: id }) in lib/nav.js), scrolled to once it has its place.
   const [openGroup, setOpenGroup] = useState(openSection ?? null);
@@ -939,7 +942,7 @@ export default function Settings({ user, player, synced, onTour, openSection, on
     const sec = sectionOf(id);
     return (groupY.current[GROUP_OF[sec]] ?? 0) + (sectionY.current[sec] ?? 0) + (sec !== id && partY.current[id] != null ? (bodyY.current[sec] ?? 0) + partY.current[id] : 0);
   };
-  const scrollToPlace = (id) => scrollRef.current?.scrollTo({ y: Math.max(0, yOf(id) - 8), animated: true });
+  const scrollToPlace = (id) => scrollRef.current?.scrollTo({ y: Math.max(0, yOf(id) - insets.top - 8), animated: true });
   useEffect(() => {
     if (!openSection) return undefined;
     setOpenGroup(sectionOf(openSection));
@@ -957,8 +960,6 @@ export default function Settings({ user, player, synced, onTour, openSection, on
       if (opening) setTimeout(() => scrollToPlace(id), 60);
     },
   });
-  const { color, font } = useTheme();
-  const insets = useSafeAreaInsets();
   const [name, setName] = useState(player.name ?? "");
   const [feedback, setFeedback] = useState(false);
   const [gymOpen, setGymOpen] = useState(false);
@@ -1119,7 +1120,7 @@ export default function Settings({ user, player, synced, onTour, openSection, on
           <ProofChoice user={user} player={player} />
         </Part>
       </Section>
-      <Section value={player?.blocking?.on ? fill(t.blocking.summaryOn, { n: (player.blocking.rules ?? []).filter((r) => r.on).length }) : t.blocking.off} sub={t.blocking.sectionSub} {...fold("block")}>
+      <Section value={player?.blocking?.on ? rulesOn(player) : t.blocking.off} sub={t.blocking.sectionSub} {...fold("block")}>
         <SysButton label={t.blocking.open} onPress={openBlocking} />
       </Section>
       {/* Health and connected apps: both open their own page. */}
