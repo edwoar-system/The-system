@@ -397,7 +397,7 @@ function ShellBody({ user, state, tryOn }) {
         {/* One ErrorCatcher per tab: a broken screen resets when it starts fresh. */}
         {TABS.filter((id) => id === tab || (id in alive && id !== "friends")).map((id) => (
           <View key={`${id}:${alive[id] ?? 0}`} style={id === tab ? { flex: 1 } : { display: "none" }}>
-            <Frozen active={id === tab} deps={[state.player, state.error, state.synced, focus, skillFocus, assessFocus, gymFocus, courseFocus, settingsFocus, trail.length]}>
+            <Frozen active={id === tab} deps={[state.player, state.error, state.synced, state.offline, focus, skillFocus, assessFocus, gymFocus, courseFocus, settingsFocus, trail.length]}>
               <ErrorCatcher place={id} uid={user.uid} name={state.player?.name}>
                 {screen(id)}
               </ErrorCatcher>

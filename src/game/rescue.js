@@ -33,6 +33,8 @@ export function putBack(old, now) {
     coins: num(old?.coins) + num(now?.coins),
     xp,
     level: levelFromXp(xp).level,
+    // Level-up rewards were paid up to the old level already (lib/level.js): coming back isn't levelling up.
+    levelPaid: Math.max(num(now?.levelPaid), num(old?.levelPaid), levelFromXp(num(old?.xp)).level),
     tour: old?.tour ?? "seen",
     reveal: old?.reveal ?? "all",
     playDays: old?.playDays ?? null,

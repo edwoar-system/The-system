@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
-import { arrayRemove, arrayUnion, deleteField, doc, onSnapshot, runTransaction, setDoc, updateDoc, increment, serverTimestamp } from "firebase/firestore";
+import { arrayRemove, arrayUnion, deleteField, doc, onSnapshot, runTransaction, updateDoc, increment, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { registerCustomSkills } from "../game/custom";
 import { todayKey } from "../game/quests";

@@ -65,7 +65,7 @@ export default function Rescue({ user, player, synced }) {
             {step === "done" ? (
               <>
                 <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.bold, fontSize: 20, color: "#FFFFFF" }}>{fill(w.done, { n: result?.level ?? 1 })}</Text>
-                <P>{w.doneSub}</P>
+                <P>{found?.how === "server" ? w.doneSub : w.doneSubLog}</P>
                 <SysButton label={w.close} onPress={() => { tapFeel(); setAway(true); }} />
               </>
             ) : null}
