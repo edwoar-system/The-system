@@ -12,18 +12,24 @@ export function useAuthUser() {
   return user;
 }
 
+// A new player. In a transaction, because that has to ask the server first: it can never write over someone who's
+// already there (Dec 30: a start without internet did exactly that, level 1 and 0 coins over a real account).
 export function createPlayer(uid, name) {
-  return setDoc(
-    doc(db, "players", uid),
+  const ref = doc(db, "players", uid);
+  return runTransaction(db, async (tx) => {
+    const have = await tx.get(ref);
+    if (have.exists()) {
+      if (name && !have.data().name) tx.set(ref, { name }, { merge: true });
+      return;
+    }
     // reveal "grow": a new player starts with a calm app that grows as they play (game/reveal.js).
-    { name: name || null, coins: 0, xp: 0, level: 1, tour: "new", reveal: "grow", playDays: { n: 0, last: null }, createdAt: serverTimestamp() },
-    { merge: true }
-  );
+    tx.set(ref, { name: name || null, coins: 0, xp: 0, level: 1, tour: "new", reveal: "grow", playDays: { n: 0, last: null }, createdAt: serverTimestamp() });
+  });
 }
 
 // Live player document: players/{uid}. Created on first login if missing.
 export function usePlayer(uid) {
-  const [state, setState] = useState({ player: null, error: null, synced: false });
+  const [state, setState] = useState({ player: null, error: null, synced: false, offline: false });
   const last = useRef({ sig: null, synced: false });
   useEffect(() => {
     if (!uid) return;
@@ -34,7 +40,10 @@ export function usePlayer(uid) {
       { includeMetadataChanges: true },
       async (snap) => {
         if (!snap.exists()) {
-          await createPlayer(uid, null);
+          // Without internet the first answer comes from an empty cache: that says nothing about whether you exist.
+          // Only the server's own "not there" makes a new player.
+          if (snap.metadata.fromCache) { if (!last.current.sig) setState((s) => ({ ...s, offline: true })); return; }
+          await createPlayer(uid, null).catch(() => {});
           return;
         }
         const data = snap.data();
@@ -49,7 +58,7 @@ export function usePlayer(uid) {
         }
         last.current = { sig, synced };
         registerCustomSkills(data.customSkills); // your own skills join the Guild lists before anything reads them
-        setState({ player: data, error: null, synced });
+        setState({ player: data, error: null, synced, offline: false });
       },
       (error) => setState((s) => ({ ...s, error: error.message }))
     );

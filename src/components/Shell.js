@@ -38,6 +38,7 @@ import ScreenFx from "./ScreenFx";
 import { useProgressSnap } from "../lib/progress";
 import QuestClear from "./QuestClear";
 import Welcome, { needsWelcome } from "./Welcome";
+import Rescue from "./Rescue";
 import ErrorCatcher from "./ErrorCatcher";
 import { useReminderAlerts } from "../lib/reminders";
 import { useLevelRewards } from "../lib/level";
@@ -409,6 +410,8 @@ function ShellBody({ user, state, tryOn }) {
         {tryOn && !penaltyView ? <TryPill tryOn={tryOn} onShop={() => setShopOpen(true)} /> : null}
         {trail.length > 0 && !penaltyView ? <BackPill place={trail[trail.length - 1]} onPress={goBack} /> : null}
         {/* The first-start tip, on whichever tab a new player opens. */}
+        {/* An account that was written over by an empty one gets its level back (Dec 30). */}
+        {state.player ? <Rescue user={user} player={state.player} synced={state.synced} /> : null}
         {state.player ? <Welcome user={user} player={state.player} onDone={() => { setTrail([]); setTab("quests"); }} /> : null}
         {player && !penaltyView ? <Urgent user={user} player={player} /> : null}
         <QuestClear />

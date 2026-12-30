@@ -136,7 +136,7 @@ function TunePrompt({ profile, onPress }) {
   );
 }
 
-export default function Status({ user, player, error, onOpenQuests, onOpenSettings }) {
+export default function Status({ user, player, error, offline, onOpenQuests, onOpenSettings }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const [nameDraft, setNameDraft] = useState("");
@@ -157,7 +157,7 @@ export default function Status({ user, player, error, onOpenQuests, onOpenSettin
   }
   if (!player) {
     return <View style={{ flex: 1, backgroundColor: color.bg, padding: 24, paddingTop: insets.top + 40 }}>
-      <Text style={{ fontFamily: font.body, color: color.muted }}>{t.home.loading}</Text>
+      <Text style={{ fontFamily: font.body, fontSize: 15, lineHeight: 22, color: color.muted }}>{offline ? t.home.offline : t.home.loading}</Text>
     </View>;
   }
 
