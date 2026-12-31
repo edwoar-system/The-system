@@ -1,5 +1,5 @@
-// Settings › Penalty Zone and difficulty › Progress and effects: Past you, Then and now, the screen effect, and the
-// collection's look (game/progress.js). Everything here is on by default and can be switched off.
+// Settings › Look and feel › Progress and effects: Past you, Then and now, the screen effect, the year in squares and
+// the collection's look (game/progress.js). Everything here is on by default and can be switched off.
 import { Pressable, Text, View } from "react-native";
 import { COLLECTION_THEMES, progressOpts } from "../game/progress";
 import { setProgress } from "../lib/progress";
@@ -32,6 +32,7 @@ export default function ProgressSettings({ user, player, track = (p) => p }) {
       <Switch on={o.ghost} title={s.ghost} sub={s.ghostSub} onPress={() => set({ ghost: !o.ghost })} />
       <Switch on={o.thenNow} title={s.thenNow} sub={s.thenNowSub} onPress={() => set({ thenNow: !o.thenNow })} />
       <Switch on={o.fx} title={s.fx} sub={s.fxSub} onPress={() => set({ fx: !o.fx })} />
+      <Switch on={o.pixels} title={s.pixels} sub={s.pixelsSub} onPress={() => set({ pixels: !o.pixels })} />
       <View style={{ gap: 8, paddingTop: 8 }}>
         <View style={{ gap: 2 }}>
           <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{s.collection}</Text>

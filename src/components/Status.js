@@ -16,6 +16,7 @@ import { Coins, Frame, Glow, Label, hexPoints } from "./sys";
 import StatShape from "./StatShape";
 import Collection, { CollectionCard } from "./Collection";
 import ThenNowCard from "./ThenNow";
+import { YearCard } from "./YearPixels";
 import { pastYou, progressOpts } from "../game/progress";
 import Setup from "./Setup";
 import { BodyCard } from "./Body";
@@ -268,6 +269,7 @@ export default function Status({ user, player, error, offline, onOpenQuests, onO
       {/* Your collection of habits (shadow army / your sky / trophy hall), and how far you've come. */}
       <CollectionCard player={player} onOpen={() => setCollection(true)} />
       {collection ? <Collection user={user} player={player} onClose={() => setCollection(false)} /> : null}
+      {prog.pixels ? <YearCard user={user} player={player} /> : null}
       {prog.thenNow ? <ThenNowCard player={player} date={day.date} /> : null}
 
       <QuoteCard quote={quote} onOpen={() => setQuotePage(true)} onNext={() => setQuoteShift((n) => n + 1)} onLibrary={() => setLibrary(true)} />

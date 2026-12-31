@@ -5,6 +5,7 @@
 //   2. Past you: your attribute shape from about a month ago, dashed behind today's, with the growth per attribute.
 //   3. Then and now: when you started tracking vs now (level, attributes, maxes, books, days trained a month).
 //   4. Screen effects: clearing every main quest or a level up plays over the whole app (lib/fx.js, ScreenFx.js).
+//   5. Your year in squares: one square per day from the quest log (game/pixels.js, YearPixels.js).
 // Weekly snapshots make 2 and 3 possible (`players.snaps`); the first one can be rebuilt from the quest log.
 // Pure: lib/progress.js saves, components show.
 import { STATS } from "./quests";
@@ -20,6 +21,7 @@ export const progressOpts = (player) => {
     ghost: p.ghost !== false,
     thenNow: p.thenNow !== false,
     fx: p.fx !== false,
+    pixels: p.pixels !== false,
     collection: COLLECTION_THEMES.includes(p.collection) || p.collection === "off" ? p.collection : "shadow",
   };
 };

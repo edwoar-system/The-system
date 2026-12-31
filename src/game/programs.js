@@ -74,6 +74,22 @@ const snowboardSessions = () => {
   return out;
 };
 
+// Four things a phone takes over (Dec 31, from a reel Edward saved): staying on one task, finding your way,
+// being bored and putting ideas in your own words. One of each a week, a bit longer as the weeks go.
+const attentionSessions = () => {
+  const weeks = [{ focus: 25, walk: 20, idle: 10, write: 20 }, { focus: 35, walk: 25, idle: 10, write: 25 }, { focus: 45, walk: 30, idle: 15, write: 30 }, { focus: 50, walk: 40, idle: 15, write: 30 }];
+  return weeks.flatMap((w) => [
+    { title: `Focus block: ${w.focus} min, one task`, detail: "Phone in another room. If something else pops into your head, write it on paper and carry on.", minutes: w.focus, skill: "deepwork",
+      why: "After you switch tasks, part of your attention stays on the last thing. A block with no switching lets all of it land on one job." },
+    { title: `Walk ${w.walk} min without maps`, detail: "No map or navigation: pick a place you half know and find the way yourself. The phone stays in your pocket in case you really get lost.", minutes: w.walk, skill: "walk",
+      why: "Following turn-by-turn directions, you can arrive without ever picturing the way. Choosing it yourself makes you notice streets and landmarks." },
+    { title: `Do nothing for ${w.idle} min`, detail: "Sit somewhere with no phone, music or book and let your mind go where it likes. Set a timer and put it out of reach.", minutes: w.idle, skill: "silent",
+      why: "With nothing coming in, your mind wanders. That is often when a problem sorts itself out or an idea turns up." },
+    { title: "Sum up a chapter by hand", detail: "Read it, close the book, write the main points on paper from memory. Then open it and mark what you missed.", minutes: w.write, skill: "study",
+      why: "Pulling ideas out of your own head is one of the best ways to keep them, and the gaps show you what to read again." },
+  ]);
+};
+
 export const PROGRAMS = {
   strength: { name: "Calisthenics strength", stat: "STR", perWeek: 3, weeks: 6, sub: "Push, pull, legs, core and planche and front lever basics. Harder every week.", sessions: strengthSessions(),
     why: "Muscles grow when the work gets a little harder over time (progressive overload). Three full-body sessions a week, each a step up from the last, is the simplest way to get there with no gym. Six weeks is long enough to see it in the mirror and in your numbers.",
@@ -87,6 +103,9 @@ export const PROGRAMS = {
   snowboard: { name: "Snowboard prep", stat: "AGI", perWeek: 3, weeks: 5, sub: "Legs, balance, jumps and trick drills on land, before the season.", sessions: snowboardSessions(),
     why: "The first days on the board are hard on unprepared legs: burning quads, wobbly edges and sore knees from bad landings. Five weeks of legs, balance and jump work before you go means more runs per day, more control on your edges and fewer injuries, so you spend the trip learning instead of recovering.",
     tips: ["Do the sessions in your snowboard stance (regular or goofy) where you can.", "Land every jump soft and quiet, knees over your toes.", "Finish the program in the week before you leave, not on the trip."] },
+  attention: { name: "Get your attention back", stat: "WIL", perWeek: 4, weeks: 4, sub: "A focus block, a walk without maps, doing nothing and a chapter by hand: one of each a week.", sessions: attentionSessions(),
+    why: "A phone can fill every gap, pick your route and hold your notes, so those muscles get little work. These four give them something to do. Each one is small, and most get a bit longer as the four weeks go.",
+    tips: ["Use a chapter you have to read for school anyway.", "Walk somewhere you feel safe, in daylight when you can.", "Feeling restless while doing nothing is normal. Stay until the timer goes."] },
 };
 export const PROGRAM_IDS = Object.keys(PROGRAMS);
 

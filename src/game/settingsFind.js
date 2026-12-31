@@ -14,7 +14,7 @@ export const FIND = [
   { id: "sick", go: "sick", words: ["sick", "ill", "cold", "fever", "flu", "stomach", "headache", "sick mode", "unwell"] },
   { id: "battery", go: "s5q", words: ["low battery", "battery", "tired", "exhausted", "low energy", "energy", "recovery", "can't do much", "less"] },
   { id: "simple", go: "s5v", words: ["simple mode", "simple", "less", "clutter"] },
-  { id: "progress", go: "prog", words: ["progress", "past you", "ghost", "then and now", "growth", "collection", "shadow army", "army", "shadows", "stars", "sky", "constellation", "trophy", "trophies", "effects", "screen effect", "corny"] },
+  { id: "progress", go: "prog", words: ["progress", "past you", "ghost", "then and now", "growth", "collection", "shadow army", "army", "shadows", "stars", "sky", "constellation", "trophy", "trophies", "effects", "screen effect", "corny", "year", "pixels", "squares", "heatmap"] },
   { id: "reveal", go: "s5v", words: ["what it shows", "show", "hidden", "hide", "features", "grow", "everything", "overwhelm", "too much", "new"] },
   { id: "urgent", go: "s5q", words: ["urgent quests", "urgent", "sub-scenario", "sub scenario", "pop up", "popup"] },
   { id: "blocking", go: "blocking", words: ["app blocking", "block", "blocking", "screen time", "apps", "instagram", "tiktok", "youtube", "social", "phone", "seal"] },
