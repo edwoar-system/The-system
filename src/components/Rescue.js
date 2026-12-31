@@ -8,7 +8,7 @@ import { levelFromXp } from "../game/economy";
 import { findOldSave, restoreSave } from "../lib/rescue";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { t } from "../i18n";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const big = (n) => String(Math.round(n ?? 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
@@ -43,7 +43,7 @@ export default function Rescue({ user, player, synced }) {
   const P = ({ children, tone }) => <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: tone ?? color.text }}>{children}</Text>;
   return (
     <Modal transparent animationType="fade" visible onRequestClose={() => {}}>
-      <View style={{ flex: 1, justifyContent: "center", padding: 18, backgroundColor: "rgba(1,4,10,0.84)" }}>
+      <View style={{ flex: 1, justifyContent: "center", padding: 18, backgroundColor: alpha(color.bg, 0.84) }}>
         <ScrollView style={{ flexGrow: 0, width: "100%", maxWidth: 460, alignSelf: "center" }}>
           <Frame kind="premium" cut={16} contentStyle={{ padding: 18, gap: 12 }}>
             <Label tone={color.hi}>{w.title}</Label>

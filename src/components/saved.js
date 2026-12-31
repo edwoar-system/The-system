@@ -5,7 +5,7 @@ import { Animated, Easing, Text, View } from "react-native";
 import Svg, { Path, Polygon } from "react-native-svg";
 import { savedFeel } from "../lib/haptics";
 import { hexPoints, nativeDriver } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const SavedCtx = createContext((p) => p);
@@ -39,7 +39,7 @@ export function SavedStamp({ stamp }) {
     <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 22, alignItems: "center" }}>
       <Animated.View accessibilityLiveRegion="polite" style={{
         flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 18,
-        borderWidth: 1, borderColor: tone, backgroundColor: "rgba(6,14,30,0.97)",
+        borderWidth: 1, borderColor: tone, backgroundColor: alpha(color.panelBottom, 0.97),
         opacity: a.interpolate({ inputRange: [0, 1, 2], outputRange: [0, 1, 0] }),
         transform: [
           { scale: a.interpolate({ inputRange: [0, 1, 2], outputRange: [1.35, 1, 0.96] }) },
@@ -47,7 +47,7 @@ export function SavedStamp({ stamp }) {
         ],
       }}>
         <Svg width={22} height={24}>
-          <Polygon points={hexPoints(22, 24, 1)} fill={stamp.ok ? "rgba(159,203,255,0.2)" : "rgba(246,180,90,0.15)"} stroke={tone} strokeWidth={1.4} />
+          <Polygon points={hexPoints(22, 24, 1)} fill={stamp.ok ? alpha(color.accent, 0.2) : "rgba(246,180,90,0.15)"} stroke={tone} strokeWidth={1.4} />
           {stamp.ok ? <Path d="M6.5 12.5l3.2 3.2 6-6.4" stroke="#FFFFFF" strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
             : <Path d="M11 7v6M11 16.5v.5" stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" />}
         </Svg>

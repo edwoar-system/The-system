@@ -8,7 +8,7 @@ import { todayKey } from "../game/quests";
 import { setCourseOpt, useCourse } from "../lib/courses";
 import Lesson from "./Lesson";
 import { Frame, Glow, Label, SysButton } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import QuestsToggle from "./QuestsToggle";
 import { doc, serverTimestamp, updateDoc } from "firebase/firestore";
@@ -26,7 +26,7 @@ function MorningToggle({ user, player, id }) {
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 4 }}>
       <Text style={{ flex: 1, fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{on ? t.morningCourse.onSub : t.morningCourse.offSub}</Text>
       <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={t.morningCourse.label} onPress={flip}
-        style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+        style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? alpha(color.accent, 0.14) : "transparent" }}>
         <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.text }}>{on ? t.morningCourse.on : t.morningCourse.off}</Text>
       </Pressable>
     </View>
@@ -67,7 +67,7 @@ export default function Course({ user, player = null, course, onClose }) {
             <View style={{ flexDirection: "row", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
               {[["sound", opts.sound !== false], ...(hasReading ? [["reading", opts.reading !== false]] : [])].map(([k, on]) => (
                 <Pressable key={k} accessibilityRole="switch" accessibilityState={{ checked: on }} onPress={() => setCourseOpt(user.uid, course.id, k, !on).catch(() => {})}
-                  style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: on ? "rgba(159,203,255,0.12)" : "transparent" }}>
+                  style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.24), backgroundColor: on ? alpha(color.accent, 0.12) : "transparent" }}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{fill(on ? t.course.optOn : t.course.optOff, { what: k === "sound" ? t.course.optSound : t.course.readingName[course.id] ?? t.course.readingName.other })}</Text>
                 </Pressable>
               ))}
@@ -79,13 +79,13 @@ export default function Course({ user, player = null, course, onClose }) {
               <Label tone={color.hi}>{t.course.progress}</Label>
               <Text style={{ fontFamily: font.num, fontSize: 14, color: color.text }}>{fill(t.course.learned, { n: st.learned, of: st.total })}</Text>
             </View>
-            <View style={{ height: 6, backgroundColor: "rgba(159,203,255,0.1)" }}>
+            <View style={{ height: 6, backgroundColor: alpha(color.accent, 0.1) }}>
               <View style={{ width: `${(st.learned / st.total) * 100}%`, height: "100%", backgroundColor: color.purple }} />
             </View>
             {cur ? <SysButton label={fill(t.course.continue, { n: course.sets.indexOf(cur) + 1 })} onPress={() => setLesson({ set: cur })} /> : <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.purple }}>{t.course.allDone}</Text>}
             {due.length ? (
               <Pressable accessibilityRole="button" onPress={() => setLesson({ review: due })}
-                style={({ pressed }) => ({ minHeight: 48, justifyContent: "center", alignItems: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.15)" : "rgba(159,203,255,0.06)" })}>
+                style={({ pressed }) => ({ minHeight: 48, justifyContent: "center", alignItems: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? alpha(color.accent, 0.15) : alpha(color.accent, 0.06) })}>
                 <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 1, color: "#FFFFFF" }}>{fill(t.course.reviewDue, { n: due.length })}</Text>
               </Pressable>
             ) : st.passed ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.course.noReview}</Text> : null}
@@ -100,7 +100,7 @@ export default function Course({ user, player = null, course, onClose }) {
                 const passedOn = player?.exams?.[course.id]?.[ex.id];
                 return (
                   <Pressable key={ex.id} accessibilityRole="button" onPress={() => setLesson({ exam: ex })}
-                    style={({ pressed }) => ({ minHeight: 56, padding: 12, gap: 2, borderWidth: 1, borderColor: "rgba(240,200,110,0.4)", backgroundColor: pressed ? "rgba(240,200,110,0.1)" : "transparent" })}>
+                    style={({ pressed }) => ({ minHeight: 56, padding: 12, gap: 2, borderWidth: 1, borderColor: alpha(color.gold, 0.4), backgroundColor: pressed ? alpha(color.gold, 0.1) : "transparent" })}>
                     <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{t.course.exams[ex.id]}</Text>
                     <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{fill(ex.ordered ? t.course.examSubOrdered : t.course.examSub, { n, rank: ["F", "E", "D", "C"][ex.rank] })}{passedOn ? `  ·  ${t.course.examPassedTag}` : ""}</Text>
                   </Pressable>

@@ -6,7 +6,7 @@ import { TODO_COINS, TODO_PAID_PER_DAY, paidToday, todosLater, todosToday } from
 import { addTodo, removeTodo, toggleTodo } from "../lib/todos";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Frame, HexCheck, Label } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -48,11 +48,11 @@ export default function Todos({ user, player, bare = false }) {
         </View>
       ))}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: list.length ? 1 : 0, borderTopColor: color.line }}>
-        <TextInput value={text} onChangeText={setText} onSubmitEditing={add} returnKeyType="done" placeholder={t.todos.placeholder} placeholderTextColor="#5A6A8A" maxLength={80}
+        <TextInput value={text} onChangeText={setText} onSubmitEditing={add} returnKeyType="done" placeholder={t.todos.placeholder} placeholderTextColor={alpha(color.muted, 0.7)} maxLength={80}
           accessibilityLabel={t.todos.placeholder}
-          style={{ flex: 1, minHeight: 44, paddingHorizontal: 10, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+          style={{ flex: 1, minHeight: 44, paddingHorizontal: 10, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
         <Pressable accessibilityRole="switch" accessibilityState={{ checked: tomorrow }} onPress={() => setTomorrow((v) => !v)}
-          style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: tomorrow ? color.frame : "rgba(159,203,255,0.3)" }}>
+          style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: tomorrow ? color.frame : alpha(color.accent, 0.3) }}>
           <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: tomorrow ? "#FFFFFF" : color.muted }}>{tomorrow ? t.todos.tomorrow : t.todos.today}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={t.todos.add} onPress={add} disabled={!text.trim()}

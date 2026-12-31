@@ -12,7 +12,7 @@ import SkillPage from "./SkillPage";
 import { Frame, Glow, Label } from "./sys";
 import TabHead from "./TabHead";
 import { AMBER, RankHex, StepBar, skillStatus } from "./skillParts";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import StatInfo from "./StatInfo";
 import ProgramsSection, { Browse as ProgramBrowse } from "./Programs";
@@ -57,7 +57,7 @@ function Row({ v, name, onPress }) {
       style={({ pressed }) => ({ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, opacity: pressed ? 0.7 : 1 })}>
       <RankHex v={v} />
       <View style={{ flex: 1, gap: 3 }}>
-        <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: v.trained ? color.text : "#B8C7E3" }}>{name}</Text>
+        <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: v.trained ? color.text : alpha(color.text, 0.8) }}>{name}</Text>
         <Text style={{ fontFamily: font.bodyMedium, fontSize: 11, letterSpacing: 0.5, color: tone }}>{st.text}</Text>
       </View>
       {v.trained ? <View style={{ width: 64 }}><StepBar value={v.bar} dim={v.draining || v.rusty} /></View> : null}
@@ -168,7 +168,7 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
             (a split, gym history or the gym skill); otherwise one small line, still one tap away (game/rooms.js idea). */}
         {usesGym ? <GymCard user={user} player={player} onPress={() => { tapFeel(); setGymOpen(true); }} /> : (
           <Pressable accessibilityRole="button" onPress={() => { tapFeel(); setGymOpen(true); }}
-            style={({ pressed }) => ({ minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, borderWidth: 1, borderColor: "rgba(159,203,255,0.24)", backgroundColor: pressed ? "rgba(159,203,255,0.1)" : "transparent" })}>
+            style={({ pressed }) => ({ minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, borderWidth: 1, borderColor: alpha(color.accent, 0.24), backgroundColor: pressed ? alpha(color.accent, 0.1) : "transparent" })}>
             <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.text }}>{t.skills.gymSmall}</Text>
             <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.skills.gymSmallSub}</Text>
           </Pressable>
@@ -195,7 +195,7 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
         {tapersOn ? <TaperEntry user={user} player={player} style={{ marginTop: 14 }} /> : null}
         {programsOn ? <View style={{ marginTop: 14 }}><ProgramsSection user={user} player={player} hideFocus /></View> : null}
         {challengeOn ? <Pressable accessibilityRole="button" onPress={() => setChallengesOpen(true)} style={({ pressed }) => ({ marginTop: 14, opacity: pressed ? 0.8 : 1 })}>
-          <Frame kind="quiet" tone="rgba(240,196,92,0.45)" cut={12} contentStyle={{ padding: 16, gap: 6 }}>
+          <Frame kind="quiet" tone={alpha(color.gold, 0.45)} cut={12} contentStyle={{ padding: 16, gap: 6 }}>
             <Label tone={color.gold}>{t.challenge.title.toUpperCase()}</Label>
             <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{fill(t.challenge.cardLine, { name: player.challenge.name, day: Math.min(player.challenge.days, challengeDay(player.challenge, todayKey())), of: player.challenge.days, done: daysDone(player.challenge) })}</Text>
           </Frame>
@@ -224,17 +224,17 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
             <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.skills.random}</Text>
           </Pressable>
         </View>
-        <TextInput value={query} onChangeText={setQuery} placeholder={t.skills.search} placeholderTextColor="#4A5A7A" accessibilityLabel={t.skills.search}
+        <TextInput value={query} onChangeText={setQuery} placeholder={t.skills.search} placeholderTextColor={alpha(color.muted, 0.75)} accessibilityLabel={t.skills.search}
           autoCorrect={false} clearButtonMode="while-editing" returnKeyType="search"
           onLayout={(e) => { searchY.current = e.nativeEvent.layout.y; }}
           onFocus={() => setTimeout(() => scroller.current?.scrollTo({ y: Math.max(0, searchY.current - 12), animated: true }), Platform.OS === "web" ? 0 : 250)}
-          style={{ minHeight: 46, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+          style={{ minHeight: 46, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 8 }}>
           {FILTERS.map((f) => {
             const on = filter === f;
             return (
               <Pressable key={f} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setFilter(f)}
-                style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+                style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
                 <Text style={{ fontFamily: font.bold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{t.skills.filters[f]}</Text>
               </Pressable>
             );
@@ -249,7 +249,7 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                   {similarSkills(q).map((sk) => (
                     <Pressable key={sk.id} accessibilityRole="button" onPress={() => { Keyboard.dismiss(); setOpen(sk.id); }}
-                      style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.2)" : "rgba(159,203,255,0.08)" })}>
+                      style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? alpha(color.accent, 0.2) : alpha(color.accent, 0.08) })}>
                       <Text style={{ fontFamily: font.bold, fontSize: 13, color: "#FFFFFF" }}>{sk.name}</Text>
                     </Pressable>
                   ))}
@@ -258,7 +258,7 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
             ) : null}
             {q ? (
               <Pressable accessibilityRole="button" onPress={() => { Keyboard.dismiss(); const n = query.trim(); addTimer.current = setTimeout(() => setAdding(n), Platform.OS === "web" ? 0 : 250); }}
-                style={({ pressed }) => ({ minHeight: 46, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.accent, backgroundColor: pressed ? "rgba(159,203,255,0.2)" : "transparent" })}>
+                style={({ pressed }) => ({ minHeight: 46, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.accent, backgroundColor: pressed ? alpha(color.accent, 0.2) : "transparent" })}>
                 <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 1, color: "#FFFFFF" }}>{fill(t.skills.addOwn, { q: query.trim() })}</Text>
               </Pressable>
             ) : null}

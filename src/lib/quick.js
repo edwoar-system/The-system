@@ -13,6 +13,7 @@ import { trainMuscles } from "./muscles";
 import { levelFromXp } from "../game/economy";
 import { DIFF_SETS, difficultyOf } from "../game/difficulty";
 import { WATER_GOAL } from "../game/effects";
+import { addDrink, otherDrinks, takeDrink } from "../game/drinks";
 import { showSystem } from "./popup";
 import { t } from "../i18n";
 
@@ -21,7 +22,8 @@ const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc
 const ref = (uid) => doc(db, "players", uid);
 
 // Today's counts, with yesterday's keys deleted (merge writes keep old map keys otherwise).
-function countsWrite(player, counts, reps = null) {
+// drinks: today's glasses that weren't water (game/drinks.js), when they changed.
+function countsWrite(player, counts, reps = null, drinks = null) {
   const out = { ...counts };
   const stale = player.quick?.date !== todayKey();
   if (stale) Object.keys(player.quick?.counts ?? {}).forEach((k) => { if (!(k in out)) out[k] = deleteField(); });
@@ -31,11 +33,17 @@ function countsWrite(player, counts, reps = null) {
     if (stale) Object.keys(player.quick?.reps ?? {}).forEach((k) => { if (!(k in r)) r[k] = deleteField(); });
     w.reps = r;
   } else if (stale && player.quick?.reps) w.reps = deleteField();
+  if (drinks) {
+    const d = { ...drinks };
+    Object.keys(player.quick?.drinks ?? {}).forEach((k) => { if (!(k in d)) d[k] = deleteField(); });
+    w.drinks = d;
+  } else if (stale && player.quick?.drinks) w.drinks = deleteField();
   return w;
 }
 
-// reps: for a set, how many reps it had (shown in the quest's set list).
-export async function quickLog(uid, itemId, reps = null) {
+// reps: for a set, how many reps it had (shown in the quest's set list). drink: what the glass was, when it wasn't
+// water (game/drinks.js). quiet: no System message (the drinks list shows the count itself).
+export async function quickLog(uid, itemId, reps = null, { drink = null, quiet = false } = {}) {
   const item = quickById[itemId];
   if (!item) throw new Error("unknown-item");
   const skill = skillById[item.skill];
@@ -45,6 +53,7 @@ export async function quickLog(uid, itemId, reps = null) {
     const player = (await tx.get(ref(uid))).data() ?? {};
     const today = dayNum(todayKey());
     const counts = { ...quickToday(player) };
+    const drinks = itemId === "water" ? addDrink(counts.water, otherDrinks(player), drink ?? "water") : null;
     counts[itemId] = (counts[itemId] ?? 0) + 1;
     const repsToday = { ...quickReps(player) };
     if (reps != null) repsToday[itemId] = [...(repsToday[itemId] ?? []), reps];
@@ -64,7 +73,7 @@ export async function quickLog(uid, itemId, reps = null) {
     const after = levelFromXp(totalXp).level;
 
     tx.set(ref(uid), {
-      quick: countsWrite(player, counts, reps != null ? repsToday : null),
+      quick: countsWrite(player, counts, reps != null ? repsToday : null, drinks?.other ?? null),
       skills: { ...(player.skills ?? {}), [item.skill]: { ...entry, recent } },
       ...(trained ? trained.fields : {}),
       xp: totalXp,
@@ -89,7 +98,7 @@ export async function quickLog(uid, itemId, reps = null) {
     }
   }
   // A glass of water: the System shows your hydration bar.
-  if (itemId === "water") {
+  if (itemId === "water" && !quiet) {
     const goal = WATER_GOAL;
     const n = res.count;
     showSystem({
@@ -103,12 +112,15 @@ export async function quickLog(uid, itemId, reps = null) {
 }
 
 // Takes back the last tap (a mis-tap): the count and the minutes. A quest that already finished stays finished.
-export async function quickUndo(uid, itemId) {
+// drink: which kind of glass to take back (none = water first).
+export async function quickUndo(uid, itemId, drink = null) {
   const item = quickById[itemId];
   return runTransaction(db, async (tx) => {
     const player = (await tx.get(ref(uid))).data() ?? {};
     const counts = { ...quickToday(player) };
     if (!counts[itemId]) return null;
+    const took = itemId === "water" ? takeDrink(counts.water, otherDrinks(player), drink) : null;
+    if (itemId === "water" && !took) return null;
     counts[itemId] -= 1;
     const repsToday = { ...quickReps(player) };
     if (repsToday[itemId]?.length) repsToday[itemId] = repsToday[itemId].slice(0, -1);
@@ -122,7 +134,20 @@ export async function quickUndo(uid, itemId) {
         recent: { ...(e.recent ?? {}), [today]: Math.max(0, (e.recent?.[today] ?? 0) - item.minutes) },
       } },
     } : {};
-    tx.set(ref(uid), { quick: countsWrite(player, counts, repsToday), ...fix, updatedAt: serverTimestamp() }, { merge: true });
+    tx.set(ref(uid), { quick: countsWrite(player, counts, repsToday, took?.other ?? null), ...fix, updatedAt: serverTimestamp() }, { merge: true });
     return counts[itemId];
+  });
+}
+
+// A glass was something else ("that water was a cola"): the total stays, only the kind changes (game/drinks.js).
+export async function changeDrink(uid, from, to) {
+  return runTransaction(db, async (tx) => {
+    const player = (await tx.get(ref(uid))).data() ?? {};
+    const counts = { ...quickToday(player) };
+    const took = takeDrink(counts.water, otherDrinks(player), from);
+    if (!took) return null;
+    const next = addDrink(took.total, took.other, to);
+    tx.set(ref(uid), { quick: countsWrite(player, counts, null, next.other), updatedAt: serverTimestamp() }, { merge: true });
+    return next.other;
   });
 }

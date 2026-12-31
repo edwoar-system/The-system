@@ -6,7 +6,7 @@ import { SITUATIONS } from "../game/situation";
 import { askLocation, chooseSituation, refreshSituation, setLocationOn } from "../lib/location";
 import { doc, setDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -56,7 +56,7 @@ export default function SituationLine({ user, player, situation, weather }) {
             const on = id === situation;
             return (
               <Pressable key={id ?? "auto"} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { chooseSituation(id); if (!id) refreshSituation(player).catch(() => {}); setOpen(false); }}
-                style={{ minHeight: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+                style={{ minHeight: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.muted }}>{id ? t.fit.situationNames[id] : t.fit.auto}</Text>
               </Pressable>
             );

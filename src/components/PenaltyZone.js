@@ -14,7 +14,7 @@ import { cameraCounts } from "../lib/repCamera";
 import { pickProof } from "../lib/proof";
 import { authorized, screenTimeAvailable } from "../lib/blocking";
 import { Label, SysButton, hexPoints } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const RED = "#FF2E45";
@@ -267,14 +267,14 @@ export function ShieldNotice({ player, onClose }) {
   ] : [];
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.95)", alignItems: "center", justifyContent: "center", padding: 28, gap: 14 }}>
+      <View style={{ flex: 1, backgroundColor: alpha(color.bg, 0.97), alignItems: "center", justifyContent: "center", padding: 28, gap: 14 }}>
         <Label tone={color.hi} style={{ letterSpacing: 5, fontSize: 13 }}>{check ? t.dayCheck.title : t.penalty.shieldTitle}</Label>
         {check ? (
           <>
             <Text style={{ fontFamily: font.bodyMedium, fontSize: 16, lineHeight: 23, color: "#FFFFFF", textAlign: "center" }}>{t.dayCheck.saved}</Text>
-            {lines.map((l) => <Text key={l} style={{ fontFamily: font.body, fontSize: 14, lineHeight: 21, color: "#CAD6EC", textAlign: "center" }}>{l}</Text>)}
+            {lines.map((l) => <Text key={l} style={{ fontFamily: font.body, fontSize: 14, lineHeight: 21, color: color.text, textAlign: "center" }}>{l}</Text>)}
           </>
-        ) : <Text style={{ fontFamily: font.body, fontSize: 15, lineHeight: 22, color: "#CAD6EC", textAlign: "center" }}>{fill(t.penalty.shieldText, { n: player.shields ?? 0 })}</Text>}
+        ) : <Text style={{ fontFamily: font.body, fontSize: 15, lineHeight: 22, color: color.text, textAlign: "center" }}>{fill(t.penalty.shieldText, { n: player.shields ?? 0 })}</Text>}
         <SysButton label={t.urgent.ok} onPress={onClose} style={{ alignSelf: "stretch", marginTop: 10 }} />
       </View>
     </Modal>

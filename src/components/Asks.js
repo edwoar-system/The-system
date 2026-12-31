@@ -4,7 +4,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { answerAsk, closeAsk, deleteAsk, postAsk, useAsks } from "../lib/asks";
 import { ASK_MAX, ASK_OPEN_MAX, answeredBy } from "../game/asks";
 import { Frame, Label, SysButton } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import { doneFeel } from "../lib/haptics";
 import { clearDraft, useDraft } from "../lib/draft";
@@ -35,7 +35,7 @@ function AskCard({ user, player, ask, mine }) {
       {open ? (
         <View style={{ gap: 8 }}>
           {answers.map((a, i) => (
-            <View key={`${a.uid}${i}`} style={{ gap: 2, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: "rgba(159,203,255,0.35)" }}>
+            <View key={`${a.uid}${i}`} style={{ gap: 2, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: alpha(color.accent, 0.35) }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{a.uid === user.uid ? t.asks.you : a.name}</Text>
               <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>{a.text}</Text>
             </View>

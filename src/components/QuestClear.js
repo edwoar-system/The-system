@@ -6,7 +6,7 @@ import { Animated, Easing, Pressable, Text, View } from "react-native";
 import { clearClosed, onClear } from "../lib/popup";
 import { clearFeel, lootFeel } from "../lib/haptics";
 import { CoinMark, nativeDriver } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -93,9 +93,9 @@ export default function QuestClear() {
   return (
     <Animated.View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 60, opacity: dim }}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${header}. ${msg.title ?? ""}. ${t.clear.tap}`} onPress={() => close()}
-        style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.62)", alignItems: "center", justifyContent: "center", paddingHorizontal: 20 }}>
+        style={{ flex: 1, backgroundColor: alpha(color.bg, 0.62), alignItems: "center", justifyContent: "center", paddingHorizontal: 20 }}>
         <Animated.View style={{ width: "100%", maxWidth: 400, transform: [{ scaleX: wide.interpolate({ inputRange: [0, 1], outputRange: [0.04, 1] }) }, { scaleY: tall.interpolate({ inputRange: [0, 1], outputRange: [0.03, 1] }) }],
-          borderWidth: 1, borderColor: tone, backgroundColor: "rgba(4,10,24,0.97)", paddingVertical: 18, paddingHorizontal: 18, gap: 12,
+          borderWidth: 1, borderColor: tone, backgroundColor: alpha(color.panelBottom, 0.97), paddingVertical: 18, paddingHorizontal: 18, gap: 12,
           shadowColor: tone, shadowOpacity: 0.75, shadowRadius: 26, shadowOffset: { width: 0, height: 0 } }}>
           {/* Corner marks, like the System's windows */}
           {[{ top: -1, left: -1 }, { top: -1, right: -1 }, { bottom: -1, left: -1 }, { bottom: -1, right: -1 }].map((pos, i) => (
@@ -107,7 +107,7 @@ export default function QuestClear() {
           </Animated.Text>
           {msg.title ? <Text style={{ fontFamily: font.bold, fontSize: 19, lineHeight: 24, color: "#FFFFFF", textAlign: "center" }}>{msg.title}</Text> : null}
 
-          <View style={{ height: 1, backgroundColor: "rgba(159,203,255,0.25)" }} />
+          <View style={{ height: 1, backgroundColor: alpha(color.accent, 0.25) }} />
           <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 3, color: color.muted }}>{t.clear.rewards}</Text>
           <View style={{ flexDirection: "row", justifyContent: "space-around", alignItems: "center" }}>
             {coins ? (
@@ -130,7 +130,7 @@ export default function QuestClear() {
 
           {loot && lootOn ? (
             <Animated.View style={{ transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }], opacity: pop.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }),
-              borderWidth: 1, borderColor: tone, backgroundColor: "rgba(10,16,34,0.95)", paddingVertical: 12, paddingHorizontal: 14, gap: 4, alignItems: "center",
+              borderWidth: 1, borderColor: tone, backgroundColor: alpha(color.surface, 0.95), paddingVertical: 12, paddingHorizontal: 14, gap: 4, alignItems: "center",
               shadowColor: tone, shadowOpacity: 0.9, shadowRadius: 18, shadowOffset: { width: 0, height: 0 } }}>
               <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 3, color: tone }}>{`${t.clear.dropped} · ${t.clear.rarity[loot.rarity]}`}</Text>
               <Text style={{ fontFamily: font.bold, fontSize: 18, color: "#FFFFFF" }}>{t.clear.loot[loot.kind]}</Text>

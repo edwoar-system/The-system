@@ -7,7 +7,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, Vie
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import Alarms from "./Alarms";
-import Evening from "./Evening";
+import Evening, { DayClosed } from "./Evening";
 import SwipeBack from "./SwipeBack";
 import { Frame, Glow, Label, SysButton } from "./sys";
 import { eveningDone } from "./todayRows";
@@ -26,7 +26,7 @@ import { fmtDur, fmtHM, nextAlarm, nightSummary } from "../game/alarms";
 import { saidGoodnight, clock, quietUntil } from "../game/night";
 import { journaledToday } from "../game/journal";
 import { doneFeel } from "../lib/haptics";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -84,12 +84,7 @@ export default function WindDown({ user, player, onClose }) {
             </View>
 
             {/* 1. The journal (once a day). */}
-            {journaledToday(day) ? (
-              <Frame cut={12} contentStyle={{ padding: 14, gap: 4 }}>
-                <Label tone={color.hi}>{t.evening.title}</Label>
-                <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{t.windDown.journalDone}</Text>
-              </Frame>
-            ) : <Evening user={user} done={eveningDone(player, day)} />}
+            {journaledToday(day) ? <DayClosed user={user} player={player} done={eveningDone(player, day)} /> : <Evening user={user} player={player} done={eveningDone(player, day)} />}
 
             {/* 2. Going to sleep. */}
             <Frame cut={12} contentStyle={{ padding: 16, gap: 10 }}>
@@ -122,7 +117,7 @@ export default function WindDown({ user, player, onClose }) {
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                     {[1, 2, "wake"].map((v) => (
                       <Pressable key={String(v)} accessibilityRole="button" accessibilityState={{ selected: sleepFor === v }} onPress={() => setSleepFor(v)}
-                        style={{ minHeight: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: sleepFor === v ? color.frame : color.line, backgroundColor: sleepFor === v ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                        style={{ minHeight: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: sleepFor === v ? color.frame : color.line, backgroundColor: sleepFor === v ? alpha(color.accent, 0.14) : "transparent" }}>
                         <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: sleepFor === v ? "#FFFFFF" : color.muted }}>{v === "wake" ? fill(t.blocking.sleepUntilWake, { time: fmtTime(wakeH) }) : `${v} h`}</Text>
                       </Pressable>
                     ))}
@@ -130,7 +125,7 @@ export default function WindDown({ user, player, onClose }) {
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                     {["free", "coins", "none"].map((v) => (
                       <Pressable key={v} accessibilityRole="button" accessibilityState={{ selected: sleepStrength === v }} onPress={() => setSleepStrength(v)}
-                        style={{ minHeight: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: sleepStrength === v ? color.frame : color.line, backgroundColor: sleepStrength === v ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                        style={{ minHeight: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: sleepStrength === v ? color.frame : color.line, backgroundColor: sleepStrength === v ? alpha(color.accent, 0.14) : "transparent" }}>
                         <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: sleepStrength === v ? "#FFFFFF" : color.muted }}>{t.blocking.strengths[v]}</Text>
                       </Pressable>
                     ))}
@@ -156,7 +151,7 @@ export default function WindDown({ user, player, onClose }) {
                   <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.wakeLock.commitLine}</Text>
                   {WAKE_CHOICES.map((m) => (
                     <Pressable key={m} accessibilityRole="radio" accessibilityState={{ checked: wakeMin === m }} onPress={() => setWakeMin(m)}
-                      style={{ minHeight: 38, paddingHorizontal: 11, justifyContent: "center", borderWidth: 1, borderColor: wakeMin === m ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: wakeMin === m ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                      style={{ minHeight: 38, paddingHorizontal: 11, justifyContent: "center", borderWidth: 1, borderColor: wakeMin === m ? color.frame : alpha(color.accent, 0.22), backgroundColor: wakeMin === m ? alpha(color.accent, 0.14) : "transparent" }}>
                       <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: wakeMin === m ? "#FFFFFF" : color.text }}>{m === 60 ? t.wakeLock.hour : fill(t.wakeLock.min, { n: m })}</Text>
                     </Pressable>
                   ))}
@@ -172,7 +167,7 @@ export default function WindDown({ user, player, onClose }) {
                     await saveBlocking(uid, { wakeAuto: next2 });
                   })}
                   style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingVertical: 6 }}>
-                  <View style={{ width: 44, height: 26, padding: 3, justifyContent: "center", borderWidth: 1, borderColor: wakeAuto ? color.frame : "rgba(159,203,255,0.3)", backgroundColor: wakeAuto ? "rgba(159,203,255,0.2)" : "transparent" }}>
+                  <View style={{ width: 44, height: 26, padding: 3, justifyContent: "center", borderWidth: 1, borderColor: wakeAuto ? color.frame : alpha(color.accent, 0.3), backgroundColor: wakeAuto ? alpha(color.accent, 0.2) : "transparent" }}>
                     <View style={{ width: 18, height: 18, alignSelf: wakeAuto ? "flex-end" : "flex-start", backgroundColor: wakeAuto ? "#FFFFFF" : color.muted }} />
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>

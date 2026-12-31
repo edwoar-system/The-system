@@ -3,7 +3,7 @@
 import { Platform } from "react-native";
 
 let mod;
-function S() {
+export function S() {
   if (mod !== undefined) return mod;
   try {
     // An app build without the speech part has the JS but not the native side: check for it first.

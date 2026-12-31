@@ -13,7 +13,7 @@ import { sealLookOf } from "../game/breakStyles";
 import { C, CIRC, CRACKS, HEX_PTS, INNER_PTS, R, S, lenOf, pathOf } from "./sealArt";
 import { doneFeel, lockFeel, tapFeel } from "../lib/haptics";
 import { Frame, Label, SysButton, nativeDriver } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -147,7 +147,7 @@ export default function Unlock({ kind, minutes, cost, onConfirm, onClose, questi
 
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.97)", alignItems: "center", justifyContent: "center", padding: 22 }}>
+      <View style={{ flex: 1, backgroundColor: alpha(color.bg, 0.97), alignItems: "center", justifyContent: "center", padding: 22 }}>
         {glass && !glassDone ? (
           <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: sw, height: sh, opacity: glassOn ? 1 : 0 }}>
             <GlassShatter w={sw} h={sh} cx={glass.cx} cy={glass.cy} seal={glass.seal} progress={fall} run={glassOn} ms={SHATTER_MS} frame={color.frame} purple={color.purple} seed={seed} look={look} />
@@ -184,7 +184,7 @@ export default function Unlock({ kind, minutes, cost, onConfirm, onClose, questi
               onPressIn={start} onPressOut={stop} disabled={phase !== "hold" || wait > 0}>
               <View ref={sealBox} collapsable={false} onLayout={placeGlass} style={{ width: S, height: S, opacity: wait > 0 ? 0.35 : 1 }}>
                 {/* The glow behind the seal grows as you hold. */}
-                <Animated.View pointerEvents="none" style={{ position: "absolute", left: 30, top: 30, width: 140, height: 140, borderRadius: 70, backgroundColor: "rgba(120,160,255,0.22)",
+                <Animated.View pointerEvents="none" style={{ position: "absolute", left: 30, top: 30, width: 140, height: 140, borderRadius: 70, backgroundColor: alpha(color.blue, 0.22),
                   shadowColor: "#8FB4FF", shadowOpacity: 1, shadowRadius: 30, opacity: broken ? 0 : glow }} />
                 {/* The rune ring: wakes up and turns. */}
                 <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, opacity: broken ? 0 : runeOn, transform: [{ rotate: runes }] }}>
@@ -200,21 +200,21 @@ export default function Unlock({ kind, minutes, cost, onConfirm, onClose, questi
                 {/* The seal itself (gone once it shatters: the shards take over). */}
                 <Animated.View style={{ position: "absolute", left: 0, top: 0, opacity: broken ? 0 : 1, transform: [{ translateX: shake }, { scale: squeeze }] }}>
                   <Svg width={S} height={S}>
-                    <Circle cx={C} cy={C} r={R} stroke="rgba(159,203,255,0.12)" strokeWidth={4} fill="none" />
+                    <Circle cx={C} cy={C} r={R} stroke={alpha(color.accent, 0.12)} strokeWidth={4} fill="none" />
                     <ACircle cx={C} cy={C} r={R} stroke={color.purple} strokeWidth={4} fill="none" strokeDasharray={`${CIRC} ${CIRC}`} strokeDashoffset={dash}
                       strokeLinecap="round" transform={`rotate(-90 ${C} ${C})`} />
-                    <Polygon points={HEX_PTS} fill="rgba(15,45,102,0.55)" stroke={color.frame} strokeWidth={1.6} />
+                    <Polygon points={HEX_PTS} fill={alpha(color.glow, 0.55)} stroke={color.frame} strokeWidth={1.6} />
                   </Svg>
                   {/* Its inside lights up with the charge. */}
                   <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, opacity: hexLit }}>
-                    <Svg width={S} height={S}><Polygon points={HEX_PTS} fill="rgba(120,160,255,0.45)" /></Svg>
+                    <Svg width={S} height={S}><Polygon points={HEX_PTS} fill={alpha(color.blue, 0.45)} /></Svg>
                   </Animated.View>
                   <Svg width={S} height={S} style={{ position: "absolute", left: 0, top: 0 }}>
-                    <Polygon points={INNER_PTS} fill="none" stroke="rgba(207,228,255,0.35)" strokeWidth={1} strokeDasharray="3 4" />
+                    <Polygon points={INNER_PTS} fill="none" stroke={alpha(color.frame, 0.35)} strokeWidth={1} strokeDasharray="3 4" />
                     {/* lock */}
                     <Path d="M88 98 v-8 a12 12 0 0 1 24 0 v8" stroke={color.frame} strokeWidth={2.4} fill="none" />
                     <Polygon points="84,98 116,98 116,120 84,120" fill={color.frame} />
-                    <Line x1={100} y1={106} x2={100} y2={113} stroke="#01040A" strokeWidth={2.4} strokeLinecap="round" />
+                    <Line x1={100} y1={106} x2={100} y2={113} stroke={color.bg} strokeWidth={2.4} strokeLinecap="round" />
                     {/* cracks, each running out from the centre as the charge passes its point */}
                     {CRACKS.map((k) => {
                       const L = lenOf(k.pts);
@@ -226,11 +226,11 @@ export default function Unlock({ kind, minutes, cost, onConfirm, onClose, questi
                 {broken && still ? (
                   <>
                     {/* Reduce motion: the seal's own small break instead of the whole screen. The shock ring. */}
-                    <Animated.View pointerEvents="none" style={{ position: "absolute", left: 40, top: 40, width: 120, height: 120, borderRadius: 60, borderWidth: 3, borderColor: "#CFE0FF",
+                    <Animated.View pointerEvents="none" style={{ position: "absolute", left: 40, top: 40, width: 120, height: 120, borderRadius: 60, borderWidth: 3, borderColor: color.frame,
                       opacity: burst.interpolate({ inputRange: [0, 0.1, 0.7], outputRange: [0, 0.9, 0], extrapolate: "clamp" }),
                       transform: [{ scale: burst.interpolate({ inputRange: [0, 0.7], outputRange: [0.5, 2.6], extrapolate: "clamp" }) }] }} />
                     <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, opacity: burst.interpolate({ inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: "clamp" }) }}>
-                      <Svg width={S} height={S}><Polygon points={HEX_PTS} fill="rgba(120,160,255,0.35)" stroke="#CFE0FF" strokeWidth={1.2} /></Svg>
+                      <Svg width={S} height={S}><Polygon points={HEX_PTS} fill={alpha(color.blue, 0.35)} stroke={color.frame} strokeWidth={1.2} /></Svg>
                     </Animated.View>
                     {/* Sparks. */}
                     {SPARKS.map((sp, j) => (

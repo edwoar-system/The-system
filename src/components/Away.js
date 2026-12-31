@@ -10,7 +10,7 @@ import { doneFeel, tapFeel } from "../lib/haptics";
 import { awayOn, recoveryOn } from "../game/away";
 import { addDays } from "../game/streak";
 import { todayKey } from "../game/quests";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -24,7 +24,7 @@ function Chips({ list, on, pick, label }) {
         const sel = on === k;
         return (
           <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: sel }} onPress={() => { tapFeel(); pick(k); }}
-            style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: "center", borderWidth: 1, borderColor: sel ? color.frame : "rgba(159,203,255,0.25)", backgroundColor: sel ? "rgba(159,203,255,0.16)" : "transparent" }}>
+            style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: "center", borderWidth: 1, borderColor: sel ? color.frame : alpha(color.accent, 0.25), backgroundColor: sel ? alpha(color.accent, 0.16) : "transparent" }}>
             <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: sel ? "#FFFFFF" : color.text }}>{label(k)}</Text>
           </Pressable>
         );
@@ -66,7 +66,7 @@ export function AwaySheet({ user, onClose }) {
               return (
                 <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: sel }}
                   onPress={() => { tapFeel(); setKind(k); setWhen(k === "night" ? "tonight" : "tomorrow"); }}
-                  style={{ padding: 14, gap: 4, borderWidth: 1, borderColor: sel ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: sel ? "rgba(159,203,255,0.12)" : "transparent" }}>
+                  style={{ padding: 14, gap: 4, borderWidth: 1, borderColor: sel ? color.frame : alpha(color.accent, 0.22), backgroundColor: sel ? alpha(color.accent, 0.12) : "transparent" }}>
                   <Text style={{ fontFamily: font.bold, fontSize: 16, color: "#FFFFFF" }}>{t.away.kinds[k]}</Text>
                   <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{t.away.kindSub[k]}</Text>
                 </Pressable>

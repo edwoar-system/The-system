@@ -11,7 +11,7 @@ import { todayKey } from "../game/quests";
 import { logTaper, startTaper, stopTaper } from "../lib/taper";
 import { openBlocking } from "../lib/blocking";
 import { doneFeel, tapFeel } from "../lib/haptics";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -21,7 +21,7 @@ function Btn({ label, onPress, a11y, disabled }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={a11y} disabled={disabled} onPress={onPress}
-      style={({ pressed }) => ({ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: pressed ? "rgba(159,203,255,0.16)" : "transparent", opacity: disabled ? 0.4 : 1 })}>
+      style={({ pressed }) => ({ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: pressed ? alpha(color.accent, 0.16) : "transparent", opacity: disabled ? 0.4 : 1 })}>
       <Text style={{ fontFamily: font.bold, fontSize: 18, color: color.text }}>{label}</Text>
     </Pressable>
   );
@@ -33,7 +33,7 @@ function Steps({ tp }) {
   return (
     <View style={{ flexDirection: "row", gap: 4 }}>
       {Array.from({ length: tp.steps }, (_, i) => (
-        <View key={i} style={{ flex: 1, height: 5, backgroundColor: i + 1 < tp.step ? color.purple : i + 1 === tp.step ? color.accent : "rgba(159,203,255,0.14)" }} />
+        <View key={i} style={{ flex: 1, height: 5, backgroundColor: i + 1 < tp.step ? color.purple : i + 1 === tp.step ? color.accent : alpha(color.accent, 0.14) }} />
       ))}
     </View>
   );
@@ -169,7 +169,7 @@ export function TaperSheet({ user, player, onClose }) {
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                     {PRESETS.map((pr) => (
                       <Pressable key={pr.id} accessibilityRole="button" accessibilityState={{ selected: preset === pr.id }} onPress={() => pick(pr.id)}
-                        style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: preset === pr.id ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: preset === pr.id ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                        style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: preset === pr.id ? color.frame : alpha(color.accent, 0.24), backgroundColor: preset === pr.id ? alpha(color.accent, 0.14) : "transparent" }}>
                         <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: preset === pr.id ? "#FFFFFF" : color.text }}>{t.taper.presets[pr.id]}</Text>
                       </Pressable>
                     ))}
@@ -179,8 +179,8 @@ export function TaperSheet({ user, player, onClose }) {
 
               {p ? (
                 <Frame cut={10} contentStyle={{ padding: 14, gap: 10 }}>
-                  <TextInput value={form.name} onChangeText={(v) => setForm((f) => ({ ...f, name: v.slice(0, 40) }))} placeholder={t.taper.namePh} placeholderTextColor="#4A5A7A" accessibilityLabel={t.taper.name}
-                    style={{ minHeight: 48, paddingHorizontal: 12, fontFamily: font.bodyBold, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                  <TextInput value={form.name} onChangeText={(v) => setForm((f) => ({ ...f, name: v.slice(0, 40) }))} placeholder={t.taper.namePh} placeholderTextColor={alpha(color.muted, 0.75)} accessibilityLabel={t.taper.name}
+                    style={{ minHeight: 48, paddingHorizontal: 12, fontFamily: font.bodyBold, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
                   {p.kind === "app" ? (
                     rules.length ? (
                       <View style={{ gap: 6 }}>
@@ -188,7 +188,7 @@ export function TaperSheet({ user, player, onClose }) {
                         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                           {rules.map((r) => (
                             <Pressable key={r.id} accessibilityRole="button" accessibilityState={{ selected: form.ruleId === r.id }} onPress={() => setForm((f) => ({ ...f, ruleId: r.id }))}
-                              style={{ minHeight: 38, paddingHorizontal: 11, justifyContent: "center", borderWidth: 1, borderColor: form.ruleId === r.id ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: form.ruleId === r.id ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                              style={{ minHeight: 38, paddingHorizontal: 11, justifyContent: "center", borderWidth: 1, borderColor: form.ruleId === r.id ? color.frame : alpha(color.accent, 0.24), backgroundColor: form.ruleId === r.id ? alpha(color.accent, 0.14) : "transparent" }}>
                               <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: form.ruleId === r.id ? "#FFFFFF" : color.text }}>{r.name || t.taper.aRule}</Text>
                             </Pressable>
                           ))}
@@ -213,7 +213,7 @@ export function TaperSheet({ user, player, onClose }) {
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                     {STEPS.map((n) => (
                       <Pressable key={n} accessibilityRole="button" accessibilityState={{ selected: form.steps === n }} onPress={() => setForm((f) => ({ ...f, steps: n }))}
-                        style={{ minHeight: 38, paddingHorizontal: 11, justifyContent: "center", borderWidth: 1, borderColor: form.steps === n ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: form.steps === n ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                        style={{ minHeight: 38, paddingHorizontal: 11, justifyContent: "center", borderWidth: 1, borderColor: form.steps === n ? color.frame : alpha(color.accent, 0.24), backgroundColor: form.steps === n ? alpha(color.accent, 0.14) : "transparent" }}>
                         <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: form.steps === n ? "#FFFFFF" : color.text }}>{fill(t.taper.weeks, { n })}</Text>
                       </Pressable>
                     ))}

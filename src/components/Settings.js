@@ -2,7 +2,7 @@
 import { VOICE_MAX_LINES, myLines, ownLines, pickedIds } from "../game/voice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PACES, READS, paceOf, readOf } from "../game/pace";
-import { Image, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { Image, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { VersionLine } from "./UpdatePill";
 import { sendPasswordResetEmail, signOut } from "firebase/auth";
 import { linkedProviders, socialAvailable, socialSignIn } from "../lib/socialAuth";
@@ -29,6 +29,7 @@ import { NOTIFY_KINDS, OFTEN, notifySettings } from "../game/notify";
 import { HARD_DAYS, HARD_EXIT_MIN, HARD_EXIT_PER_DAY, HARD_MAX_DAYS, hardDaysLeft, hardExitPrice, isHard } from "../game/hard";
 import { leaveHard, startHard } from "../lib/hard";
 import { openBlocking } from "../lib/blocking";
+import { YearPage } from "./YearPixels";
 import { FEATURES, REVEAL_MODES, playDay, revealMode, shows } from "../game/reveal";
 import { setReveal, setShow } from "../lib/reveal";
 import SealLook from "./SealLook";
@@ -48,12 +49,12 @@ import { useHistory } from "../lib/history";
 import { urgentPerDayOf } from "../game/urgent";
 import { DEADLINES, MIN_WAYS, REDEMPTIONS, WAY_SIZES, deadlineFor, redemptionTitle, severityFor, waySize } from "../game/penalty";
 import { todayKey } from "../game/quests";
-import { Coins, Frame, Glow, Label, SysButton } from "./sys";
+import { Coins, Frame, Glow, Label, Switch, SwitchBox, SysButton } from "./sys";
 import TabHead from "./TabHead";
 import { Button } from "./ui";
 import { DifficultyChips, SeverityChips, UrgentChips } from "./systemChoices";
 import Tune from "./Tune";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import { Glossary } from "./Explain";
 import { FeedbackSheet } from "./Feedback";
@@ -85,7 +86,7 @@ function Input({ label, value, onChangeText, keyboardType, width, maxLength }) {
       <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{label}</Text>
       <TextInput value={value} onChangeText={onChangeText} keyboardType={keyboardType} accessibilityLabel={label} maxLength={maxLength}
         placeholderTextColor={color.muted}
-        style={{ minHeight: 46, paddingHorizontal: 12, fontFamily: font.bodyMedium, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+        style={{ minHeight: 46, paddingHorizontal: 12, fontFamily: font.bodyMedium, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
     </View>
   );
 }
@@ -115,7 +116,7 @@ function Part({ id, title, sub, first = false, onPart, children }) {
   const { color, font } = useTheme();
   return (
     <View onLayout={(e) => onPart?.(id, e.nativeEvent.layout.y)}
-      style={[{ gap: 10 }, first ? null : { marginTop: 4, paddingTop: 14, borderTopWidth: 1, borderTopColor: "rgba(159,203,255,0.14)" }]}>
+      style={[{ gap: 10 }, first ? null : { marginTop: 4, paddingTop: 14, borderTopWidth: 1, borderTopColor: alpha(color.accent, 0.14) }]}>
       {title ? (
         <View style={{ gap: 3 }}>
           <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 2, color: color.accent }}>{String(title).toUpperCase()}</Text>
@@ -165,7 +166,7 @@ function HardMode({ user, player }) {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           {[["−", -1], ["+", 1]].map(([label, d]) => (
             <Pressable key={label} accessibilityRole="button" accessibilityLabel={`${t.hard.howLong} ${label}`} onPress={() => { setSure(false); setDays((n) => Math.min(HARD_MAX_DAYS, Math.max(1, n + d))); }}
-              style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" }}>
+              style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3) }}>
               <Text style={{ fontFamily: font.num, fontSize: 20, color: color.hi }}>{label}</Text>
             </Pressable>
           ))}
@@ -174,7 +175,7 @@ function HardMode({ user, player }) {
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         {HARD_DAYS.map((n) => (
           <Pressable key={n} accessibilityRole="button" accessibilityState={{ selected: days === n }} onPress={() => { setSure(false); setDays(n); }}
-            style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: days === n ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: days === n ? "rgba(159,203,255,0.16)" : "transparent" }}>
+            style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: days === n ? color.frame : alpha(color.accent, 0.22), backgroundColor: days === n ? alpha(color.accent, 0.16) : "transparent" }}>
             <Text style={{ fontFamily: font.bold, fontSize: 13, color: days === n ? "#FFFFFF" : color.muted }}>{fill(t.hard.days, { n })}</Text>
           </Pressable>
         ))}
@@ -213,8 +214,7 @@ function Agenda({ user, player }) {
     <View style={{ gap: 10 }}>
       <View style={{ minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
         <Text style={{ flex: 1, fontFamily: font.bodyMedium, fontSize: 14, color: color.text }}>{t.agenda.toggle}</Text>
-        <Switch accessibilityLabel={t.agenda.toggle} value={on} onValueChange={toggle}
-          trackColor={{ false: "#1A2440", true: color.blue }} thumbColor="#EAF4FF" ios_backgroundColor="#1A2440" />
+        <Switch accessibilityLabel={t.agenda.toggle} value={on} onValueChange={toggle} />
       </View>
       {on && cals?.length ? (
         <View style={{ gap: 6 }}>
@@ -260,8 +260,7 @@ function Places({ user, player }) {
     <View style={{ gap: 10 }}>
       <View style={{ minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
         <Text style={{ flex: 1, fontFamily: font.bodyMedium, fontSize: 14, color: color.text }}>{t.places.toggle}</Text>
-        <Switch accessibilityLabel={t.places.toggle} value={on} onValueChange={toggle}
-          trackColor={{ false: "#1A2440", true: color.blue }} thumbColor="#EAF4FF" ios_backgroundColor="#1A2440" />
+        <Switch accessibilityLabel={t.places.toggle} value={on} onValueChange={toggle} />
       </View>
       {on ? (
         <>
@@ -271,7 +270,7 @@ function Places({ user, player }) {
                 {player.places?.[w] ? fill(t.places.set, { place: t.places[w] }) : fill(t.places.notSet, { place: t.places[w] })}
               </Text>
               <Pressable accessibilityRole="button" disabled={busy} onPress={() => save(w)}
-                style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: pressed ? "rgba(159,203,255,0.15)" : "transparent" })}>
+                style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: pressed ? alpha(color.accent, 0.15) : "transparent" })}>
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.text }}>{t.places.here}</Text>
               </Pressable>
             </View>
@@ -354,8 +353,8 @@ function LinePicker({ user, player, onClose }) {
                   </Pressable>
                 ))}
                 <View style={{ flexDirection: "row", gap: 8 }}>
-                  <TextInput value={text} onChangeText={setText} onSubmitEditing={add} placeholder={t.notify.linePh} placeholderTextColor="#5A6A8A" maxLength={140} accessibilityLabel={t.notify.linePh}
-                    style={{ flex: 1, minHeight: 44, paddingHorizontal: 10, fontFamily: font.body, fontSize: 14, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                  <TextInput value={text} onChangeText={setText} onSubmitEditing={add} placeholder={t.notify.linePh} placeholderTextColor={alpha(color.muted, 0.7)} maxLength={140} accessibilityLabel={t.notify.linePh}
+                    style={{ flex: 1, minHeight: 44, paddingHorizontal: 10, fontFamily: font.body, fontSize: 14, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
                   <Pressable accessibilityRole="button" onPress={add} disabled={!text.trim()} style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: "center", borderWidth: 1, borderColor: color.frame, opacity: text.trim() ? 1 : 0.4 }}>
                     <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: "#FFFFFF" }}>{t.notify.addLine}</Text>
                   </Pressable>
@@ -372,7 +371,7 @@ function LinePicker({ user, player, onClose }) {
                   return (
                     <Pressable key={id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => toggle(id)}
                       style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: color.line }}>
-                      <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: on ? color.accent : "rgba(159,203,255,0.4)", backgroundColor: on ? color.accent : "transparent", alignItems: "center", justifyContent: "center" }}>
+                      <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: on ? color.accent : alpha(color.accent, 0.4), backgroundColor: on ? color.accent : "transparent", alignItems: "center", justifyContent: "center" }}>
                         {on ? <Text style={{ fontSize: 12, fontWeight: "700", color: color.bg }}>✓</Text> : null}
                       </View>
                       <Text style={{ flex: 1, fontFamily: on ? font.bodyMedium : font.body, fontSize: 15, lineHeight: 21, color: on ? "#FFFFFF" : color.text }}>{line}</Text>
@@ -414,7 +413,7 @@ function Notifications({ user, player }) {
           const sel = (on.often ?? "normal") === o;
           return (
             <Pressable key={o} accessibilityRole="radio" accessibilityState={{ selected: sel, disabled: hard }} disabled={hard} onPress={() => track(setNotify(user.uid, "often", o)).catch(() => {})}
-              style={{ flex: 1, minHeight: 56, padding: 8, justifyContent: "center", borderWidth: 1, borderColor: sel ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: sel ? "rgba(159,203,255,0.14)" : "transparent" }}>
+              style={{ flex: 1, minHeight: 56, padding: 8, justifyContent: "center", borderWidth: 1, borderColor: sel ? color.frame : alpha(color.accent, 0.24), backgroundColor: sel ? alpha(color.accent, 0.14) : "transparent" }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: sel ? "#FFFFFF" : color.text }}>{t.notify.oftens[o]}</Text>
               <Text style={{ fontFamily: font.body, fontSize: 11, lineHeight: 15, color: color.muted }}>{t.notify.oftenWhat[o]}</Text>
             </Pressable>
@@ -424,8 +423,7 @@ function Notifications({ user, player }) {
       {NOTIFY_KINDS.map((k) => (
         <View key={k} style={{ minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: color.line }}>
           <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, color: color.text }}>{t.notify.kinds[k]}</Text>
-          <Switch accessibilityLabel={t.notify.kinds[k]} value={on[k]} disabled={hard} onValueChange={(v) => track(setNotify(user.uid, k, v)).catch(() => {})}
-            trackColor={{ false: "#1A2440", true: color.blue }} thumbColor="#EAF4FF" ios_backgroundColor="#1A2440" />
+          <Switch accessibilityLabel={t.notify.kinds[k]} value={on[k]} disabled={hard} onValueChange={(v) => track(setNotify(user.uid, k, v)).catch(() => {})} />
         </View>
       ))}
     </View>
@@ -485,7 +483,7 @@ function Reminders({ user, player }) {
         <View style={{ flex: 1, flexDirection: "row", gap: 6 }}>
           {[[true, t.reminders.daily], [false, t.reminders.once]].map(([v, label]) => (
             <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: daily === v }} onPress={() => setDaily(v)}
-              style={{ flex: 1, minHeight: 46, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: daily === v ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: daily === v ? "rgba(159,203,255,0.16)" : "transparent" }}>
+              style={{ flex: 1, minHeight: 46, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: daily === v ? color.frame : alpha(color.accent, 0.22), backgroundColor: daily === v ? alpha(color.accent, 0.16) : "transparent" }}>
               <Text style={{ fontFamily: font.bold, fontSize: 13, color: daily === v ? "#FFFFFF" : color.muted }}>{label}</Text>
             </Pressable>
           ))}
@@ -508,7 +506,7 @@ function ProofChoice({ user, player }) {
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
       {PROOF_KINDS.map((k) => (
         <Pressable key={k} accessibilityRole="switch" accessibilityState={{ checked: on[k] }} onPress={() => track(setProof(user.uid, k, !on[k])).catch(() => {})}
-          style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: "center", borderWidth: 1, borderColor: on[k] ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on[k] ? "rgba(159,203,255,0.16)" : "transparent" }}>
+          style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: "center", borderWidth: 1, borderColor: on[k] ? color.frame : alpha(color.accent, 0.22), backgroundColor: on[k] ? alpha(color.accent, 0.16) : "transparent" }}>
           <Text style={{ fontFamily: font.bold, fontSize: 13, color: on[k] ? "#FFFFFF" : color.muted }}>{t.proof.kinds[k]}</Text>
         </Pressable>
       ))}
@@ -536,7 +534,7 @@ function Morning({ user, player }) {
   return (
     <View style={{ gap: 8 }}>
       <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{t.morning.pickSub}</Text>
-      <View style={{ padding: 12, gap: 6, borderWidth: 1, borderColor: hasFullMorning(player) ? color.purple : "rgba(168,126,255,0.35)", backgroundColor: "rgba(168,126,255,0.06)" }}>
+      <View style={{ padding: 12, gap: 6, borderWidth: 1, borderColor: hasFullMorning(player) ? color.purple : alpha(color.purple, 0.35), backgroundColor: alpha(color.purple, 0.06) }}>
         <Text style={{ fontFamily: font.bold, fontSize: 12, letterSpacing: 2, color: color.purple }}>{t.morning.fullLabel}</Text>
         <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.text }}>{fill(t.morning.fullSub, { c: FULL_MORNING_COINS, x: FULL_MORNING_XP })}</Text>
         {hasFullMorning(player) ? <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.purple }}>{t.morning.fullOn}</Text> : (
@@ -550,7 +548,7 @@ function Morning({ user, player }) {
         return (
           <Pressable key={it.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => toggleItem(it.id)}
             style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 46, paddingHorizontal: 12, borderWidth: 1,
-              borderColor: on ? color.frame : "rgba(159,203,255,0.18)", backgroundColor: pressed ? "rgba(159,203,255,0.16)" : on ? "rgba(159,203,255,0.08)" : "transparent" })}>
+              borderColor: on ? color.frame : alpha(color.accent, 0.18), backgroundColor: pressed ? alpha(color.accent, 0.16) : on ? alpha(color.accent, 0.08) : "transparent" })}>
             <Text style={{ width: 18, fontFamily: font.bold, fontSize: 15, color: on ? color.accent : color.muted }}>{on ? "✓" : "+"}</Text>
             <Text style={{ flex: 1, fontFamily: font.bodyBold, fontSize: 14, color: on ? "#FFFFFF" : color.text }}>{t.morning.items[it.id]}</Text>
             <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.morning.min, { n: it.minutes })}</Text>
@@ -566,7 +564,7 @@ function Morning({ user, player }) {
             <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.text }}>{label}</Text>
             <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{sub}</Text>
           </View>
-          <Switch accessibilityLabel={label} value={on} onValueChange={(v) => save({ [k]: v })} trackColor={{ false: "#1A2740", true: color.frame }} thumbColor="#FFFFFF" />
+          <Switch accessibilityLabel={label} value={on} onValueChange={(v) => save({ [k]: v })} />
         </View>
       ))}
     </View>
@@ -650,9 +648,9 @@ function DeleteAccount() {
     <View style={{ gap: 10, padding: 12, borderWidth: 1, borderColor: color.danger }}>
       <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 2, color: color.dangerSoft }}>{t.deleteAccount.title}</Text>
       <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.text }}>{t.deleteAccount.warning}</Text>
-      <TextInput value={password} onChangeText={(v) => { setPassword(v); setError(null); }} secureTextEntry placeholder={t.deleteAccount.password} placeholderTextColor="#4A5A7A"
+      <TextInput value={password} onChangeText={(v) => { setPassword(v); setError(null); }} secureTextEntry placeholder={t.deleteAccount.password} placeholderTextColor={alpha(color.muted, 0.75)}
         autoCapitalize="none" accessibilityLabel={t.deleteAccount.password}
-        style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+        style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
       {error ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.dangerSoft }}>{error}</Text> : null}
       <Pressable accessibilityRole="button" disabled={busy || !password} onPress={go}
         style={({ pressed }) => ({ minHeight: 46, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.danger, opacity: !password ? 0.5 : 1,
@@ -733,7 +731,7 @@ function Choice({ title, sub, options, value, onPick }) {
           const on = id === value;
           return (
             <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => (on ? null : onPick(id))}
-              style={{ flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 6, borderWidth: 1, borderColor: on ? color.accent : "rgba(159,203,255,0.3)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+              style={{ flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 6, borderWidth: 1, borderColor: on ? color.accent : alpha(color.accent, 0.3), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.muted, textAlign: "center" }}>{label}</Text>
             </Pressable>
           );
@@ -770,9 +768,7 @@ function WhatShows({ user, player, track }) {
               <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: on ? "#FFFFFF" : color.muted }}>{t.reveal.items[f.id]?.name ?? f.id}</Text>
               {sub ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{sub}</Text> : null}
             </View>
-            <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: on ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: on ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
-              <View style={{ width: 18, height: 18, backgroundColor: on ? "#FFFFFF" : color.muted, alignSelf: on ? "flex-end" : "flex-start" }} />
-            </View>
+            <SwitchBox on={!!on} />
           </Pressable>
         );
       }) : null}
@@ -806,7 +802,7 @@ function ZoneRules({ user, player, track }) {
           return (
             <Pressable key={r.id} accessibilityRole="switch" accessibilityState={{ checked: on, disabled: last }} disabled={last}
               onPress={() => track(setWayOff(user.uid, r.id, on)).catch(() => {})}
-              style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: on ? color.accent : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.12)" : "transparent", opacity: last ? 0.6 : 1 }}>
+              style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: on ? color.accent : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.12) : "transparent", opacity: last ? 0.6 : 1 }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.muted, textDecorationLine: on ? "none" : "line-through" }}>{r.mix ? t.penalty.ways.mix : redemptionTitle(r, size, t.penalty, null, (x) => (x ? x : ""))}</Text>
             </Pressable>
           );
@@ -825,7 +821,7 @@ function Feel({ user, player }) {
       {["vibration", "sound"].map((k, i) => (
         <View key={k} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, borderTopWidth: i ? 1 : 0, borderTopColor: color.line }}>
           <Text style={{ flex: 1, fontFamily: font.bodyMedium, fontSize: 14, color: color.text }}>{t.feel[k]}</Text>
-          <Switch value={on[k]} accessibilityLabel={t.feel[k]} trackColor={{ false: "#1A2740", true: color.frame }} thumbColor="#FFFFFF"
+          <Switch value={on[k]} accessibilityLabel={t.feel[k]}
             onValueChange={(v) => { setFeel({ ...on, [k]: v }); track(setFeelSetting(user.uid, k, v)).catch(() => {}); }} />
         </View>
       ))}
@@ -845,8 +841,7 @@ function Privacy({ user, player }) {
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, color: color.text }}>{t.privacy.keys[k]}</Text>
           </View>
-          <Switch value={on[k]} onValueChange={(v) => track(setPrivacy(user.uid, k, v)).catch(() => {})} accessibilityLabel={t.privacy.keys[k]}
-            trackColor={{ false: "#1A2740", true: color.frame }} thumbColor="#FFFFFF" />
+          <Switch value={on[k]} onValueChange={(v) => track(setPrivacy(user.uid, k, v)).catch(() => {})} accessibilityLabel={t.privacy.keys[k]} />
         </View>
       ))}
     </View>
@@ -860,7 +855,7 @@ function ProofView({ uid, logId, onClose }) {
   useEffect(() => { loadProof(uid, logId).then(setImg).catch(() => setImg(null)); }, [uid, logId]);
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}><KeyboardFit>
-      <Pressable accessibilityRole="button" accessibilityLabel={t.proof.close} onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.95)", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t.proof.close} onPress={onClose} style={{ flex: 1, backgroundColor: alpha(color.bg, 0.95), alignItems: "center", justifyContent: "center", padding: 16 }}>
         {img ? <Image source={{ uri: img }} resizeMode="contain" style={{ width: "100%", height: "80%" }} /> : (
           <Text style={{ fontFamily: font.body, fontSize: 14, color: color.muted }}>{img === null ? t.proof.missing : t.settings.loading}</Text>
         )}
@@ -968,14 +963,16 @@ export default function Settings({ user, player, synced, onTour, openSection, on
   const [checkOpen, setCheckOpen] = useState(false);
   const [claudeOpen, setClaudeOpen] = useState(false);
   const [linksOpen, setLinksOpen] = useState(false);
+  const [yearOpen, setYearOpen] = useState(false); // your year (Status has the card; the search finds it here)
   const [schedOpen, setSchedOpen] = useState(false);
   const [wordsOpen, setWordsOpen] = useState(false);
   const { stamp, track, Provider } = useSavedStamp();
   const [find, setFind] = useState("");
   const found = findSettings(find, t.settings.find.items);
-  const jump = (go) => {
+  const jump = ({ go, part = null }) => {
     setFind("");
-    if (go === "blocking") return openBlocking();
+    if (go === "blocking") return openBlocking(part);
+    if (go === "year") return setYearOpen(true);
     if (go === "health") return setHealthOpen(true);
     if (go === "check") return setCheckOpen(true);
     if (go === "links") return setLinksOpen(true);
@@ -1007,13 +1004,13 @@ export default function Settings({ user, player, synced, onTour, openSection, on
       <TabHead title={t.settings.title} style={{ marginBottom: 10 }} />
       {/* Search: "time limit", "penalty", "alarm"… jumps to the place (game/settingsFind.js). */}
       <TextInput value={find} onChangeText={setFind} placeholder={t.settings.find.hint} placeholderTextColor={color.muted} accessibilityLabel={t.settings.find.label}
-        autoCorrect={false} autoCapitalize="none" returnKeyType="search" onSubmitEditing={() => found[0] && jump(found[0].go)}
+        autoCorrect={false} autoCapitalize="none" returnKeyType="search" onSubmitEditing={() => found[0] && jump(found[0])}
         style={{ marginTop: 8, minHeight: 44, borderWidth: 1, borderColor: color.line, paddingHorizontal: 12, color: "#FFFFFF", fontFamily: font.body, fontSize: 15 }} />
       {find.trim().length >= 2 ? (
-        <View style={{ marginTop: 6, borderWidth: 1, borderColor: "rgba(159,203,255,0.2)" }}>
+        <View style={{ marginTop: 6, borderWidth: 1, borderColor: alpha(color.accent, 0.2) }}>
           {found.length ? found.map((f) => (
-            <Pressable key={f.id} accessibilityRole="button" onPress={() => { tapFeel(); jump(f.go); }}
-              style={({ pressed }) => ({ minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, justifyContent: "center", borderTopWidth: 1, borderTopColor: "rgba(159,203,255,0.1)", backgroundColor: pressed ? "rgba(159,203,255,0.08)" : "transparent" })}>
+            <Pressable key={f.id} accessibilityRole="button" onPress={() => { tapFeel(); jump(f); }}
+              style={({ pressed }) => ({ minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, justifyContent: "center", borderTopWidth: 1, borderTopColor: alpha(color.accent, 0.1), backgroundColor: pressed ? alpha(color.accent, 0.08) : "transparent" })}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.settings.find.items[f.id]}</Text>
               <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.settings.find.where[f.go] ?? ""}</Text>
             </Pressable>
@@ -1106,9 +1103,7 @@ export default function Settings({ user, player, synced, onTour, openSection, on
               <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.smallSetting.title}</Text>
               <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.smallSetting.sub}</Text>
             </View>
-            <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: player.profile?.small ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: player.profile?.small ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
-              <View style={{ width: 18, height: 18, backgroundColor: player.profile?.small ? "#FFFFFF" : color.muted, alignSelf: player.profile?.small ? "flex-end" : "flex-start" }} />
-            </View>
+            <SwitchBox on={!!player.profile?.small} />
           </Pressable>
           <View style={{ gap: 8 }}>
             <Label>{t.settings.urgent.toUpperCase()}</Label>
@@ -1120,9 +1115,8 @@ export default function Settings({ user, player, synced, onTour, openSection, on
           <ProofChoice user={user} player={player} />
         </Part>
       </Section>
-      <Section value={player?.blocking?.on ? rulesOn(player) : t.blocking.off} sub={t.blocking.sectionSub} {...fold("block")}>
-        <SysButton label={t.blocking.open} onPress={openBlocking} />
-      </Section>
+      {/* App blocking has its own pages: this line opens them, there's nothing to unfold here. */}
+      <Section value={player?.blocking?.on ? rulesOn(player) : t.blocking.off} {...fold("block")} open={false} onToggle={() => openBlocking()} />
       {/* Health and connected apps: both open their own page. */}
       <Section {...fold("health")}>
         <Part id="hurt" first title={t.settings.hurtPart} sub={t.settings.hurtPartSub} onPart={onPart}>
@@ -1141,6 +1135,7 @@ export default function Settings({ user, player, synced, onTour, openSection, on
       {healthOpen ? <HealthPage user={user} player={player} onClose={() => setHealthOpen(false)} /> : null}
       {hurtOpen ? <SickSheet user={user} player={player} injury={hurtOpen === "injury"} onClose={() => setHurtOpen(null)} /> : null}
       {linksOpen ? <Connections user={user} player={player} onClose={() => setLinksOpen(false)} /> : null}
+      {yearOpen ? <YearPage user={user} player={player} onClose={() => setYearOpen(false)} /> : null}
       </FoldList>
 
       <GroupLabel text={t.settings.groups.app} />
@@ -1163,9 +1158,7 @@ export default function Settings({ user, player, synced, onTour, openSection, on
               <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.settings.simple}</Text>
               <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.settings.simpleSub}</Text>
             </View>
-            <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: player.simple ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: player.simple ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
-              <View style={{ width: 18, height: 18, backgroundColor: player.simple ? "#FFFFFF" : color.muted, alignSelf: player.simple ? "flex-end" : "flex-start" }} />
-            </View>
+            <SwitchBox on={!!player.simple} />
           </Pressable>
         </Part>
         <Part id="prog" title={t.progress.settings.title} sub={t.progress.settings.sub} onPart={onPart}>
@@ -1190,9 +1183,7 @@ export default function Settings({ user, player, synced, onTour, openSection, on
               <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.adapt.shareTitle}</Text>
               <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.adapt.shareSub}</Text>
             </View>
-            <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: player.shareStats ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: player.shareStats ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
-              <View style={{ width: 18, height: 18, backgroundColor: player.shareStats ? "#FFFFFF" : color.muted, alignSelf: player.shareStats ? "flex-end" : "flex-start" }} />
-            </View>
+            <SwitchBox on={!!player.shareStats} />
           </Pressable>
         </Part>
       </Section>

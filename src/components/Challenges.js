@@ -10,7 +10,7 @@ import { CHALLENGES, UNITS, activeChallenge, amountOf, challengeDay, challengeOv
 import { beginChallenge, stopChallenge, tuneChallenge } from "../lib/challenge";
 import { todayKey } from "../game/quests";
 import { doneFeel, tapFeel } from "../lib/haptics";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import { dayOff } from "../game/holidays";
 import { dayOffName } from "./DaysOff";
@@ -68,7 +68,7 @@ export function ChallengeSheet({ user, player, onClose }) {
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                       {UNITS.map((u) => (
                         <Pressable key={u} accessibilityRole="button" accessibilityState={{ selected: it.unit === u }} onPress={() => setOwn({ ...own, items: own.items.map((x, k) => (k === i ? { ...x, unit: u } : x)) })}
-                          style={{ minHeight: 34, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: it.unit === u ? color.frame : color.line, backgroundColor: it.unit === u ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                          style={{ minHeight: 34, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: it.unit === u ? color.frame : color.line, backgroundColor: it.unit === u ? alpha(color.accent, 0.14) : "transparent" }}>
                           <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: it.unit === u ? "#FFFFFF" : color.muted }}>{t.challenge.unitNames[u]}</Text>
                         </Pressable>
                       ))}
@@ -84,7 +84,7 @@ export function ChallengeSheet({ user, player, onClose }) {
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                   {[7, 14, 21, 30].map((d) => (
                     <Pressable key={d} accessibilityRole="button" accessibilityState={{ selected: own.days === d }} onPress={() => setOwn({ ...own, days: d })}
-                      style={{ minHeight: 36, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: own.days === d ? color.frame : color.line, backgroundColor: own.days === d ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                      style={{ minHeight: 36, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: own.days === d ? color.frame : color.line, backgroundColor: own.days === d ? alpha(color.accent, 0.14) : "transparent" }}>
                       <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: own.days === d ? "#FFFFFF" : color.muted }}>{fill(t.challenge.days, { n: d })}</Text>
                     </Pressable>
                   ))}
@@ -122,7 +122,7 @@ export function ChallengeCard({ user, player }) {
   }
   const pct = Math.round((c.level ?? 1) * 100);
   const chip = (label, onPress) => (
-    <Pressable accessibilityRole="button" disabled={busy} onPress={onPress} style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" }}>
+    <Pressable accessibilityRole="button" disabled={busy} onPress={onPress} style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3) }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.text }}>{label}</Text>
     </Pressable>
   );
@@ -131,7 +131,7 @@ export function ChallengeCard({ user, player }) {
       <Label tone={color.gold}>{t.challenge.cardTitle}</Label>
       <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 20, color: "#FFFFFF" }}>{fill(t.challenge.cardLine, { name: c.name, day: challengeDay(c, today), of: c.days, done: daysDone(c) })}</Text>
       <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{c.items.map((it) => itemLine(it, c.level ?? 1)).join(" · ")}</Text>
-      <View style={{ height: 4, backgroundColor: "rgba(168,126,255,0.14)" }}>
+      <View style={{ height: 4, backgroundColor: alpha(color.purple, 0.14) }}>
         <View style={{ width: `${Math.min(100, (daysDone(c) / c.days) * 100)}%`, height: "100%", backgroundColor: color.purple }} />
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>

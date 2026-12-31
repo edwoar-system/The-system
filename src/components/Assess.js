@@ -11,7 +11,7 @@ import { RANKS } from "../game/ladders";
 import { interestSkills } from "../game/profile";
 import { dayNum, skillView } from "../game/skills";
 import { Frame, Label } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import SwipeBack from "./SwipeBack";
 
@@ -35,8 +35,8 @@ function Row({ id, player, value, onChange, onTrial }) {
           <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.assess.units[a.unit]}</Text>
         </View>
         <TextInput value={draft} onChangeText={setDraft} onEndEditing={() => onChange(num == null || Number.isNaN(num) ? null : num)} onBlur={() => onChange(num == null || Number.isNaN(num) ? null : num)}
-          keyboardType="decimal-pad" returnKeyType="done" placeholder="–" placeholderTextColor="#4A5A7A" accessibilityLabel={`${skillById[id]?.name}: ${t.assess.units[a.unit]}`}
-          style={{ width: 84, minHeight: 44, textAlign: "center", fontFamily: font.num, fontSize: 18, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.35)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+          keyboardType="decimal-pad" returnKeyType="done" placeholder="–" placeholderTextColor={alpha(color.muted, 0.75)} accessibilityLabel={`${skillById[id]?.name}: ${t.assess.units[a.unit]}`}
+          style={{ width: 84, minHeight: 44, textAlign: "center", fontFamily: font.num, fontSize: 18, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.35), backgroundColor: alpha(color.panelBottom, 0.7) }} />
       </View>
       {adv ? (
         <View style={{ gap: 6 }}>
@@ -46,7 +46,7 @@ function Row({ id, player, value, onChange, onTrial }) {
           </Text>
           {adv.kind === "trial" ? (
             <Pressable accessibilityRole="button" onPress={() => onTrial(id, adv.rank)}
-              style={({ pressed }) => ({ minHeight: 42, paddingHorizontal: 12, alignSelf: "flex-start", justifyContent: "center", borderWidth: 1, borderColor: color.purple, backgroundColor: pressed ? "rgba(168,126,255,0.25)" : "rgba(168,126,255,0.1)" })}>
+              style={({ pressed }) => ({ minHeight: 42, paddingHorizontal: 12, alignSelf: "flex-start", justifyContent: "center", borderWidth: 1, borderColor: color.purple, backgroundColor: pressed ? alpha(color.purple, 0.25) : alpha(color.purple, 0.1) })}>
               <Text style={{ fontFamily: font.bold, fontSize: 12, letterSpacing: 1, color: "#FFFFFF" }}>{fill(t.assess.takeTrial, { r: RANKS[adv.rank] })}</Text>
             </Pressable>
           ) : (

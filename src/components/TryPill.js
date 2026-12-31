@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { SKINS } from "../game/shop";
 import { stopTry } from "../lib/skinTry";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -16,7 +16,7 @@ export default function TryPill({ tryOn, onShop }) {
   const left = Math.max(0, Math.ceil((tryOn.until - now) / 1000));
   return (
     <View pointerEvents="box-none" style={{ position: "absolute", left: 14, bottom: 12 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(2,6,14,0.92)" }}>
+      <View style={{ flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: alpha(color.bg, 0.92) }}>
         <Pressable accessibilityRole="button" onPress={onShop} style={{ minHeight: 40, paddingHorizontal: 14, justifyContent: "center" }}>
           <Text style={{ fontFamily: font.bold, fontSize: 12, letterSpacing: 1.5, color: color.hi }}>{fill(t.shop.trying, { name: (SKINS[tryOn.id]?.name ?? "").toUpperCase(), s: left })}</Text>
         </Pressable>

@@ -39,7 +39,7 @@ async function run(uid, { action, params }, goTo) {
     const id = String(params.id ?? "");
     goTo(id ? { tab: "quests", focus: { id, slot: String(params.slot ?? "main") } } : { tab: "quests" });
   } else if (action === "lock") {
-    require("./blocking").openBlocking();
+    require("./blocking").openBlocking("lock");
   } else if (action === "gym") {
     goTo({ tab: "skills", gym: true });
   } else if (action === "autopilot") {

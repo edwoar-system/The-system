@@ -16,7 +16,9 @@ export function currentBook(player) {
   const bookId = bookById[r.bookId] ? r.bookId : null;
   // A book read in the app: how far, from where the reader left it (players.books[id].pct).
   const pct = bookId && (player?.books?.[bookId]?.pct != null || r.pct != null) ? Number(player?.books?.[bookId]?.pct ?? r.pct) || 0 : null;
-  return { title: r.title, author: r.author ?? bookById[r.bookId]?.author ?? null, bookId, page, pages, pct, at: r.at ?? null };
+  // In a holy book you jump around: there it's the chapter you were in ("Psalm 23").
+  const name = bookId ? player?.books?.[bookId]?.name ?? null : null;
+  return { title: r.title, author: r.author ?? bookById[r.bookId]?.author ?? null, bookId, page, pages, pct, name, at: r.at ?? null };
 }
 
 // How long a book takes at one 20-minute session a day: days up to two weeks, then weeks.
@@ -48,18 +50,18 @@ const FOR_SCHOOL = {
   warrior: ["alps", "callwild", "montecristo", "bookoftea", "bushido"],
 };
 
-// The library in its groups, in order (start → next → big), each group shortest first.
-export const GROUPS = ["start", "next", "big"];
+// The library in its groups, in order (start → next → big, then the holy books), each group shortest first.
+export const GROUPS = ["start", "next", "big", "holy"];
 export const booksIn = (group) => BOOKS.filter((b) => (b.group ?? "next") === group).sort((a, b) => a.pages - b.pages);
 
 // Three picks for you: short first-classics first, a step up once you've finished one, the big ones after two;
-// books that fit the schools you like count extra. Each comes with why: { book, why: "school" | group, school }.
+// books that fit the schools you like count extra. The holy books are never a pick: you choose those yourself. Each comes with why: { book, why: "school" | group, school }.
 export function readPicks(player, n = 3) {
   const done = new Set(player?.booksDone ?? []);
   const cur = player?.reading?.bookId ?? null;
   const schools = player?.profile?.schools ?? [];
   const finished = done.size;
-  const scored = BOOKS.filter((b) => !done.has(b.id) && b.id !== cur).map((b, i) => {
+  const scored = BOOKS.filter((b) => b.group !== "holy" && !done.has(b.id) && b.id !== cur).map((b, i) => {
     const g = b.group ?? "next";
     let score = g === "start" ? 3 : g === "next" ? (finished >= 1 ? 3.2 : 1.2) : finished >= 2 ? 3 : 0;
     const school = schools.find((sc) => (FOR_SCHOOL[sc] ?? []).includes(b.id)) ?? null;

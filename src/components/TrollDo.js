@@ -11,7 +11,7 @@ import { checkPlace } from "../lib/location";
 import { pickProof } from "../lib/proof";
 import { doneFeel } from "../lib/haptics";
 import { Frame, Label, SysButton } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import KeyboardFit from "./KeyboardFit";
 
@@ -80,7 +80,7 @@ export default function TrollDo({ user, player, troll, onClose, onDone }) {
 
   return (
     <Modal transparent animationType="slide" visible onRequestClose={onClose}><KeyboardFit>
-      <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.7)", justifyContent: "flex-end" }}>
+      <View style={{ flex: 1, backgroundColor: alpha(color.bg, 0.7), justifyContent: "flex-end" }}>
         <View style={{ maxHeight: "90%", backgroundColor: color.bg, borderTopWidth: 1, borderTopColor: "#F6B45A" }}>
           <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 18, gap: 14, maxWidth: 520, width: "100%", alignSelf: "center" }}>
             <Label tone="#F6B45A">{fill(t.troll.fromKicker, { name: troll.fromName, level: t.troll.levels[x.level].toUpperCase() })}</Label>

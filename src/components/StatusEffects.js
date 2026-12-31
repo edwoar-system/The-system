@@ -1,11 +1,13 @@
 // Status: your buffs and debuffs today, with the hydration and sleep bars. Tap an effect to see why.
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import { EFFECT_CAP, statusEffects } from "../game/effects";
 import { quickLog } from "../lib/quick";
 import { tapFeel } from "../lib/haptics";
+import DrinkSheet from "./Drinks";
 import { Frame, Label } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), s);
@@ -21,7 +23,7 @@ function Bar({ label, value, max, text, tone, action }) {
         {action}
       </View>
       <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max, now: Math.min(value, max) }}
-        style={{ height: 6, backgroundColor: "rgba(159,203,255,0.1)" }}>
+        style={{ height: 6, backgroundColor: alpha(color.accent, 0.1) }}>
         <View style={{ width: `${pct * 100}%`, height: "100%", backgroundColor: tone }} />
       </View>
     </View>
@@ -33,6 +35,7 @@ export default function StatusEffects({ user, player, onOpenHabits, bare = false
   const { color, font } = useTheme();
   const [open, setOpen] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [drinks, setDrinks] = useState(false);
   const { effects, bars } = statusEffects(player);
   const sum = Math.max(-EFFECT_CAP, Math.min(EFFECT_CAP, effects.reduce((a, e) => a + e.pct, 0)));
 
@@ -54,10 +57,16 @@ export default function StatusEffects({ user, player, onOpenHabits, bare = false
       <Bar label={t.effects.hydration} value={bars.hydration.value} max={bars.hydration.max} text={`${bars.hydration.value} / ${bars.hydration.max}`}
         tone={color.purple}
         action={(
-          <Pressable accessibilityRole="button" accessibilityLabel={t.effects.addGlass} disabled={busy} onPress={glass}
-            style={({ pressed }) => ({ minHeight: 32, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: pressed ? "rgba(159,203,255,0.18)" : "transparent" })}>
-            <Text style={{ fontFamily: font.bodyBold, fontSize: 11, color: color.text }}>{t.effects.addGlass}</Text>
-          </Pressable>
+          <View style={{ flexDirection: "row" }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t.effects.addGlass} disabled={busy} onPress={glass} onLongPress={() => setDrinks(true)}
+              style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: pressed ? alpha(color.accent, 0.18) : "transparent" })}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 11, color: color.text }}>{t.effects.addGlass}</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={t.bodyIcons.drinks} onPress={() => setDrinks(true)} hitSlop={4}
+              style={({ pressed }) => ({ minHeight: 36, width: 36, alignItems: "center", justifyContent: "center", borderWidth: 1, borderLeftWidth: 0, borderColor: alpha(color.accent, 0.3), backgroundColor: pressed ? alpha(color.accent, 0.18) : "transparent" })}>
+              <Svg width={13} height={13} viewBox="0 0 24 24"><Path d="M5 9l7 7 7-7" fill="none" stroke={color.text} strokeWidth={2.4} /></Svg>
+            </Pressable>
+          </View>
         )} />
 
       {bars.sleep ? (
@@ -76,7 +85,7 @@ export default function StatusEffects({ user, player, onOpenHabits, bare = false
             const tone = e.kind === "buff" ? color.accent : e.kind === "debuff" ? "#F6B45A" : color.muted;
             return (
               <Pressable key={e.id} accessibilityRole="button" accessibilityState={{ expanded: open === e.id }} onPress={() => setOpen(open === e.id ? null : e.id)}
-                style={{ minHeight: 34, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: tone, backgroundColor: e.kind === "buff" ? "rgba(159,203,255,0.08)" : "transparent" }}>
+                style={{ minHeight: 34, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: tone, backgroundColor: e.kind === "buff" ? alpha(color.accent, 0.08) : "transparent" }}>
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: tone }}>
                   {`${e.kind === "buff" ? "▲" : e.kind === "debuff" ? "▼" : "•"} ${t.effects.names[e.id]}${e.pct ? ` ${e.pct > 0 ? "+" : "−"}${Math.abs(e.pct)}%` : ""}`}
                 </Text>
@@ -88,6 +97,7 @@ export default function StatusEffects({ user, player, onOpenHabits, bare = false
         <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.effects.none}</Text>
       )}
       {open ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.text }}>{fill(t.effects.why[open], effects.find((e) => e.id === open)?.vars)}</Text> : null}
+      {drinks ? <DrinkSheet user={user} player={player} onClose={() => setDrinks(false)} /> : null}
     </Wrap>
   );
 }

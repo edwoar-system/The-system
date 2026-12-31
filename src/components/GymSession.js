@@ -14,7 +14,7 @@ import { getQuest } from "../lib/day";
 import { finishGym, setRest, startDeload } from "../lib/gym";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Frame, Glow, Label, SysButton, hexPoints } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import SwipeBack from "./SwipeBack";
 import KeyboardFit from "./KeyboardFit";
@@ -46,7 +46,7 @@ function Check({ done, onPress, label }) {
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={label} hitSlop={6} onPress={onPress}
       style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
       <Svg width={32} height={35}>
-        <Polygon points={hexPoints(32, 35, 1)} fill={done ? color.purple : "rgba(159,203,255,0.06)"} stroke={done ? color.purple : "rgba(159,203,255,0.45)"} strokeWidth={1.4} />
+        <Polygon points={hexPoints(32, 35, 1)} fill={done ? color.purple : alpha(color.accent, 0.06)} stroke={done ? color.purple : alpha(color.accent, 0.45)} strokeWidth={1.4} />
         {done ? <Path d="M10 18l4.5 4.5 8-9" stroke="#FFFFFF" strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" /> : null}
       </Svg>
     </Pressable>
@@ -54,10 +54,10 @@ function Check({ done, onPress, label }) {
 }
 
 function Field({ value, onChange, label, width = 64, placeholder }) {
-  const { font } = useTheme();
+  const { color, font } = useTheme();
   return (
-    <TextInput value={String(value ?? "")} onChangeText={onChange} keyboardType="decimal-pad" accessibilityLabel={label} placeholder={placeholder} placeholderTextColor="#4A5A7A" selectTextOnFocus
-      style={{ width, minHeight: 44, textAlign: "center", fontFamily: font.num, fontSize: 18, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.28)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+    <TextInput value={String(value ?? "")} onChangeText={onChange} keyboardType="decimal-pad" accessibilityLabel={label} placeholder={placeholder} placeholderTextColor={alpha(color.muted, 0.75)} selectTextOnFocus
+      style={{ width, minHeight: 44, textAlign: "center", fontFamily: font.num, fontSize: 18, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.28), backgroundColor: alpha(color.panelBottom, 0.7) }} />
   );
 }
 
@@ -124,7 +124,7 @@ export default function GymSession({ user, player, questId, slot, workout = null
   if (prs) {
     return (
       <Modal transparent animationType="fade" visible onRequestClose={() => leave(prs.result)}><KeyboardFit>
-        <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.95)", justifyContent: "center", padding: 20 }}>
+        <View style={{ flex: 1, backgroundColor: alpha(color.bg, 0.95), justifyContent: "center", padding: 20 }}>
           <Frame kind="premium" cut={16} style={{ width: "100%", maxWidth: 420, alignSelf: "center" }} contentStyle={{ padding: 18, gap: 12 }}>
             <Label tone={color.hi}>{t.gym.prTitle}</Label>
             {prs.list.map((p) => (
@@ -159,7 +159,7 @@ export default function GymSession({ user, player, questId, slot, workout = null
           </View>
           {draft.light ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.purple }}>{t.gymPlus.deloadOn}</Text>
             : deloadDue(player, todayKey()) ? (
-              <View style={{ gap: 6, padding: 12, borderWidth: 1, borderColor: "rgba(168,126,255,0.4)" }}>
+              <View style={{ gap: 6, padding: 12, borderWidth: 1, borderColor: alpha(color.purple, 0.4) }}>
                 <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, lineHeight: 19, color: color.text }}>{t.gymPlus.deloadDue}</Text>
                 <Pressable accessibilityRole="button" onPress={() => { startDeload(user.uid).catch(() => {}); setDraft({ started: draft.started, light: true, exercises: day.ex.map((x) => exDraft(x, player, true)) }); }}
                   style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
@@ -247,7 +247,7 @@ export default function GymSession({ user, player, questId, slot, workout = null
           {adding ? (
             <Frame kind="plain" cut={12} contentStyle={{ padding: 14, gap: 8 }}>
               <TextInput value={addQ} onChangeText={setAddQ} autoFocus placeholder={t.gymPlus.addPh} placeholderTextColor={color.muted} accessibilityLabel={t.gymPlus.addPh}
-                style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
               {searchBank({ q: addQ }).filter((x) => !draft.exercises.some((e) => e.id === x.id)).slice(0, addQ.trim() ? 8 : 0).map((x) => (
                 <Pressable key={x.id} accessibilityRole="button" onPress={() => { tapFeel(); addEx(x); }} style={{ minHeight: 44, justifyContent: "center", borderTopWidth: 1, borderTopColor: color.line }}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{x.name}</Text>
@@ -258,7 +258,7 @@ export default function GymSession({ user, player, questId, slot, workout = null
               </Pressable>
             </Frame>
           ) : (
-            <Pressable accessibilityRole="button" onPress={() => setAdding(true)} style={{ minHeight: 48, justifyContent: "center", alignItems: "center", borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(159,203,255,0.35)" }}>
+            <Pressable accessibilityRole="button" onPress={() => setAdding(true)} style={{ minHeight: 48, justifyContent: "center", alignItems: "center", borderWidth: 1, borderStyle: "dashed", borderColor: alpha(color.accent, 0.35) }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{t.gymPlus.addEx}</Text>
             </Pressable>
           )}

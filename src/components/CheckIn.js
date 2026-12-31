@@ -5,7 +5,7 @@ import { Image, Modal, Pressable, Text, View } from "react-native";
 import { CHEAT, HOW, checkIn } from "../lib/honesty";
 import { pickProof, saveProof } from "../lib/proof";
 import { Frame, Label, SysButton } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 function Chips({ options, labels, value, onChange, warn }) {
@@ -18,7 +18,7 @@ function Chips({ options, labels, value, onChange, warn }) {
         return (
           <Pressable key={o} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => onChange(o)}
             style={{ flex: 1, minHeight: 46, alignItems: "center", justifyContent: "center", borderWidth: 1,
-              borderColor: on ? (red ? "#F6B45A" : color.frame) : "rgba(159,203,255,0.22)", backgroundColor: on ? (red ? "rgba(246,180,90,0.12)" : "rgba(159,203,255,0.16)") : "transparent" }}>
+              borderColor: on ? (red ? "#F6B45A" : color.frame) : alpha(color.accent, 0.22), backgroundColor: on ? (red ? "rgba(246,180,90,0.12)" : alpha(color.accent, 0.16)) : "transparent" }}>
             <Text style={{ fontFamily: font.bold, fontSize: 14, color: on ? "#FFFFFF" : color.muted }}>{labels[o]}</Text>
           </Pressable>
         );
@@ -32,7 +32,7 @@ function ProofPick({ value, onPick, error }) {
   const { color, font } = useTheme();
   const btn = (source, label) => (
     <Pressable key={source} accessibilityRole="button" onPress={() => onPick(source)}
-      style={{ flex: 1, minHeight: 46, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" }}>
+      style={{ flex: 1, minHeight: 46, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3) }}>
       <Text style={{ fontFamily: font.bold, fontSize: 13, color: color.text }}>{label}</Text>
     </Pressable>
   );
@@ -94,7 +94,7 @@ export default function CheckIn({ uid, data, onClose }) {
   }
   return (
     <Modal transparent animationType="fade" visible onRequestClose={skip}>
-      <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.9)", justifyContent: "center", padding: 18 }}>
+      <View style={{ flex: 1, backgroundColor: alpha(color.bg, 0.9), justifyContent: "center", padding: 18 }}>
         <Frame kind="premium" cut={16} style={{ width: "100%", maxWidth: 420, alignSelf: "center" }} contentStyle={{ padding: 18, gap: 14 }}>
           <View style={{ gap: 4 }}>
             <Label tone={color.hi}>{data.proof && !ask ? t.checkIn.proofTitle : t.checkIn.title}</Label>

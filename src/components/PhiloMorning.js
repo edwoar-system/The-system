@@ -62,6 +62,7 @@ export default function PhiloMorning({ user, player }) {
       <Frame cut={10} contentStyle={{ padding: 12, gap: 6 }}>
         <Label tone={color.hi}>{t.philo.morningCard}</Label>
         <Text style={{ fontFamily: font.bold, fontSize: 16, color: "#FFFFFF" }}>{`${x.name} · ${x.schoolName}`}</Text>
+        <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{t.philo.means[x.school]}</Text>
         <Text style={{ fontFamily: font.body, fontSize: 12, color: color.accent }}>{x.when}</Text>
         <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 21, color: color.text }}>{x.how}</Text>
         {x.question ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 21, color: "#FFFFFF" }}>{x.question}</Text> : null}

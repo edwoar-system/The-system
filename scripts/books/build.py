@@ -10,6 +10,10 @@ Sources
   (the translator lets anyone re-use them under the Project Gutenberg License; the notice goes with the text) and
   the German original of Die Verwandlung (public domain).
 - Our own: the plain English version of the Tao Te Ching (plain/taoteching.txt says how it's made).
+- The Bible: the World English Bible (modern English, dedicated to the public domain), from TehShrike/world-english-bible
+  on GitHub, word for word (a changed text may not carry that name). The 66 books, 1,189 chapters.
+- The Quran: Marmaduke Pickthall's translation (1930; he died in 1936), from Project Gutenberg's "Three Translations of
+  The Koran", which was proofread against the printed book. Word for word; only the quotation marks are typographic.
 Only books whose author and translator died 70+ years ago, so they're free in the EU too, not just in the US.
 
 Run: python3 scripts/books/build.py [id …]   (clones what's missing into $BOOKS_CACHE, default /tmp/se)
@@ -17,6 +21,9 @@ Format (version 1): { v, id, title, author, by, lang, src, url, cover, notice?, 
   ch: [{ t (title), s? (subtitle), c? ([part, book] it sits in), w (words), b: [blocks] }] }
 A block is a paragraph string (only <i>…</i> and a speaker's <b>…</b> inside), or { h } a heading, { v: [lines] } verse, { q } a quote,
 { br: 1 } a break between sections, { n } a small note. { v, f: 1 } = verse against the left edge (the plain Tao Te Ching).
+Holy books: <v>12</v> a verse number inside a text, { a, n } a verse of its own with its number beside it (the Quran),
+{ m } a centred line ({ m, s: 1 } a small one: a psalm's heading), and books: [{ t, at, n, o }] in the index = the books of
+the Bible (title, first chapter, how many, 1 = Old Testament, 2 = New) for the contents.
 """
 import hashlib
 import json
@@ -103,6 +110,10 @@ BOOKS = [
     dict(id="poe", repo=SE + "edgar-allan-poe_short-fiction", title="The Telltale Heart and Other Stories", author="Edgar Allan Poe",
          files=["the-telltale-heart", "the-cask-of-amontillado", "the-masque-of-the-red-death", "the-black-cat", "the-fall-of-the-house-of-usher", "the-pit-and-the-pendulum"], order=True),
     dict(id="ethanfrome", repo=SE + "edith-wharton_ethan-frome", title="Ethan Frome", author="Edith Wharton", skip_files=r"^introduction", file_titles=True),
+    # Dec 31 (Edward: "I also want to add for the books the Quran and the Bible").
+    dict(id="bible", repo="TehShrike/world-english-bible", make="bible", title="The Bible", author="The holy book of Christianity", by="World English Bible"),
+    dict(id="quran", repo=GT + "Three-Translations-of-The-Koran--Al-Qur-an--side-by-side_16955", txt="16955.txt", make="quran", title="The Quran", author="The holy book of Islam",
+         by="Marmaduke Pickthall", pg=16955),
 ]
 
 # ---------- small helpers ----------
@@ -120,7 +131,7 @@ def classes(el):
 
 
 def words(text):
-    return len(re.findall(r"[\w’'-]+", re.sub(r"<[^>]+>", " ", text)))
+    return len(re.findall(r"[\w’'-]+", re.sub(r"<[^>]+>", " ", re.sub(r"<v>.*?</v>", "", text))))
 
 
 def block_words(b):
@@ -128,7 +139,9 @@ def block_words(b):
         return words(b)
     if "v" in b:
         return sum(words(x) for x in b["v"])
-    return words(b.get("h") or b.get("q") or b.get("n") or "")
+    if "a" in b:
+        return words(b["a"])  # b["n"] is the verse's number here
+    return words(b.get("h") or b.get("q") or b.get("m") or b.get("n") or "")
 
 
 def tidy(s):
@@ -548,6 +561,165 @@ def own_book(b):
         chapters.append({"t": t, "s": None, "c": [], "b": blocks})
     return chapters, {"src": "The System", "url": None, "cover": None}, None
 
+# ---------- the Bible (World English Bible) ----------
+
+OLD = """Genesis Exodus Leviticus Numbers Deuteronomy Joshua Judges Ruth 1_Samuel 2_Samuel 1_Kings 2_Kings 1_Chronicles 2_Chronicles
+Ezra Nehemiah Esther Job Psalms Proverbs Ecclesiastes Song_of_Solomon Isaiah Jeremiah Lamentations Ezekiel Daniel Hosea Joel Amos
+Obadiah Jonah Micah Nahum Habakkuk Zephaniah Haggai Zechariah Malachi""".split()
+NEW = """Matthew Mark Luke John Acts Romans 1_Corinthians 2_Corinthians Galatians Ephesians Philippians Colossians 1_Thessalonians
+2_Thessalonians 1_Timothy 2_Timothy Titus Philemon Hebrews James 1_Peter 2_Peter 1_John 2_John 3_John Jude Revelation""".split()
+
+
+def bible_chapters(items):
+    """One book's flat list (paragraphs, lines of verse, headings) → { chapter: blocks } with the verse numbers in the text."""
+    out, order = {}, []
+    ch = None
+    buf, kind = [], None  # the paragraph ("p", one string) or the stanza ("v", its lines) being filled
+    seen, heads = set(), []
+
+    def put(b):
+        out[ch].append(b)
+
+    def flush():
+        nonlocal buf
+        if kind == "p":
+            t = re.sub(r"\s+", " ", "".join(buf)).strip()
+            if t:
+                put(t)
+        elif kind == "v":
+            ls = [re.sub(r"\s+", " ", x).strip() for x in buf]
+            ls = [x for x in ls if x]
+            if ls:
+                put({"v": ls})
+        buf = []
+
+    for x in items:
+        ty = x["type"]
+        if ty in ("paragraph start", "stanza start"):
+            flush()
+            kind = "p" if ty == "paragraph start" else "v"
+            buf = [] if kind == "p" else [""]
+        elif ty in ("paragraph end", "stanza end"):
+            flush()
+            kind = None
+        elif ty == "line break":
+            if kind == "v":
+                buf.append("")
+        elif ty == "header":
+            flush()
+            heads.append(x["value"].strip())
+        elif ty == "break":
+            flush()
+            put({"br": 1})
+        elif ty in ("paragraph text", "line text"):
+            c, v, t = x["chapterNumber"], x["verseNumber"], x["value"]
+            if not t.strip():
+                continue  # five verses this translation leaves out of the text (Acts 8:37…): their number goes too
+            if c != ch:
+                if ch is not None:
+                    flush()  # a paragraph that runs into the next chapter is cut at the number, like in print
+                ch = c
+                if c not in out:
+                    out[c] = []
+                    order.append(c)
+                if kind == "v" and not buf:
+                    buf = [""]
+            for h in heads:
+                put({"m": h, "s": 1})
+            heads = []
+            if (c, v) not in seen:
+                seen.add((c, v))
+                t = f"<v>{v}</v>{t}"
+            if kind == "v":
+                buf[-1] += t
+            else:
+                buf.append(t)
+    flush()
+    assert not heads
+    return [(c, out[c]) for c in order], seen
+
+
+def bible_book(b):
+    d = os.path.join(CACHE, b["repo"].split("/")[1], "json")
+    chapters, books = [], []
+    for o, names in ((1, OLD), (2, NEW)):
+        for name in names:
+            title = name.replace("_", " ")
+            chs, _ = bible_chapters(json.load(open(os.path.join(d, title.lower().replace(" ", "") + ".json"), encoding="utf-8")))
+            books.append({"t": title, "at": len(chapters), "n": len(chs), "o": o})
+            for c, blocks in chs:
+                chapters.append({"t": title if len(chs) == 1 else f"{'Psalm' if title == 'Psalms' else title} {c}", "s": None, "c": [title], "b": blocks})
+    return chapters, {"src": "worldenglish.bible", "url": "https://worldenglish.bible", "cover": None, "books": books}, None
+
+# ---------- the Quran (Pickthall) ----------
+
+# The surahs' usual names in English letters, and what they mean.
+SURAHS = """Al-Fatihah|The Opening;Al-Baqarah|The Cow;Al Imran|The Family of Imran;An-Nisa|Women;Al-Maidah|The Table Spread;Al-Anam|Cattle;Al-Araf|The Heights;Al-Anfal|The Spoils of War;
+At-Tawbah|Repentance;Yunus|Jonah;Hud|Hud;Yusuf|Joseph;Ar-Rad|The Thunder;Ibrahim|Abraham;Al-Hijr|The Rocky Tract;An-Nahl|The Bee;Al-Isra|The Night Journey;Al-Kahf|The Cave;Maryam|Mary;Ta-Ha|Ta-Ha;
+Al-Anbiya|The Prophets;Al-Hajj|The Pilgrimage;Al-Muminun|The Believers;An-Nur|The Light;Al-Furqan|The Criterion;Ash-Shuara|The Poets;An-Naml|The Ant;Al-Qasas|The Story;Al-Ankabut|The Spider;Ar-Rum|The Romans;
+Luqman|Luqman;As-Sajdah|The Prostration;Al-Ahzab|The Clans;Saba|Sheba;Fatir|The Originator;Ya-Sin|Ya-Sin;As-Saffat|Those Who Set the Ranks;Sad|Sad;Az-Zumar|The Throngs;Ghafir|The Forgiver;
+Fussilat|Explained in Detail;Ash-Shura|Consultation;Az-Zukhruf|Ornaments of Gold;Ad-Dukhan|Smoke;Al-Jathiyah|Crouching;Al-Ahqaf|The Sandhills;Muhammad|Muhammad;Al-Fath|Victory;Al-Hujurat|The Private Apartments;Qaf|Qaf;
+Adh-Dhariyat|The Winnowing Winds;At-Tur|The Mount;An-Najm|The Star;Al-Qamar|The Moon;Ar-Rahman|The Beneficent;Al-Waqiah|The Event;Al-Hadid|Iron;Al-Mujadilah|She Who Disputes;Al-Hashr|The Exile;Al-Mumtahanah|She Who Is Examined;
+As-Saff|The Ranks;Al-Jumuah|Friday;Al-Munafiqun|The Hypocrites;At-Taghabun|Mutual Disillusion;At-Talaq|Divorce;At-Tahrim|Banning;Al-Mulk|The Sovereignty;Al-Qalam|The Pen;Al-Haqqah|The Reality;Al-Maarij|The Ascending Stairways;
+Nuh|Noah;Al-Jinn|The Jinn;Al-Muzzammil|The Enshrouded One;Al-Muddaththir|The Cloaked One;Al-Qiyamah|The Rising of the Dead;Al-Insan|Man;Al-Mursalat|The Emissaries;An-Naba|The Tidings;An-Naziat|Those Who Drag Forth;Abasa|He Frowned;
+At-Takwir|The Overthrowing;Al-Infitar|The Cleaving;Al-Mutaffifin|Defrauding;Al-Inshiqaq|The Sundering;Al-Buruj|The Constellations;At-Tariq|The Morning Star;Al-Ala|The Most High;Al-Ghashiyah|The Overwhelming;Al-Fajr|The Dawn;Al-Balad|The City;
+Ash-Shams|The Sun;Al-Layl|The Night;Ad-Duha|The Morning Hours;Ash-Sharh|Relief;At-Tin|The Fig;Al-Alaq|The Clot;Al-Qadr|Power;Al-Bayyinah|The Clear Proof;Az-Zalzalah|The Earthquake;Al-Adiyat|The Coursers;
+Al-Qariah|The Calamity;At-Takathur|Rivalry in Worldly Increase;Al-Asr|The Declining Day;Al-Humazah|The Traducer;Al-Fil|The Elephant;Quraysh|Quraysh;Al-Maun|Small Kindnesses;Al-Kawthar|Abundance;Al-Kafirun|The Disbelievers;An-Nasr|Divine Support;
+Al-Masad|Palm Fibre;Al-Ikhlas|Sincerity;Al-Falaq|The Daybreak;An-Nas|Mankind"""
+BASMALA = "In the name of Allah, the Beneficent, the Merciful."
+# One slip in the file, checked against a second copy of the same translation.
+SLIPS = {(6, 32): ("a pastime and a spot", "a pastime and a sport")}
+
+
+def quran_verses(raw, who="P"):
+    """{ (surah, verse): text } of one translator (Y, P or S) from Project Gutenberg's three side by side."""
+    body = raw.split("*** START OF", 1)[1].split("*** END OF", 1)[0].replace("\r\n", "\n")
+    out, at, take = {}, None, None
+    for ln in body.split("\n"):
+        m = re.match(r"^(\d+)\.(\d+)\s*$", ln)
+        if m:
+            # Four numbers are damaged in the file ("0.033" between 17:32 and 17:34): the verse after the one before.
+            whole = len(m.group(1)) == len(m.group(2)) == 3
+            at, take = (int(m.group(1)), int(m.group(2))) if whole else (at[0], at[1] + 1), None
+            continue
+        m = re.match(r"^([YPS]):\s?(.*)$", ln)
+        if m and at:
+            take = m.group(1) == who
+            if take:
+                out[at] = m.group(2).strip()
+            continue
+        if not ln.strip():
+            take = None if take and out.get(at) else take
+            continue
+        if take:
+            out[at] += " " + ln.strip()
+    return {k: re.sub(r"\s+", " ", v).strip() for k, v in out.items()}
+
+
+def quran_book(b):
+    raw = open(os.path.join(CACHE, b["repo"].split("/")[1], b["txt"]), encoding="utf-8").read()
+    verses = quran_verses(raw)
+    names = [x.strip().split("|") for x in SURAHS.replace("\n", "").split(";")]
+    where = {int(m.group(1)): (int(m.group(2)), m.group(3).strip()) for m in re.finditer(r"Chapter (\d+):\s*\n\s*\n.+?\n\s*Total Verses: (\d+)\s+Revealed At: (\w+)", raw)}
+    assert len(names) == len(where) == 114 and len(verses) == 6236, (len(names), len(where), len(verses))
+    chapters = []
+    for n in range(1, 115):
+        count, place = where[n]
+        blocks = [{"m": f"{'Makkah' if place == 'MAKKA' else 'Madinah'}, {count} verses", "s": 1}]
+        if n not in (1, 9):  # in surah 1 it's the first verse; surah 9 has none
+            blocks.append({"m": BASMALA})
+        for v in range(1, count + 1):
+            t = verses[(n, v)]
+            if (n, v) in SLIPS:
+                assert SLIPS[(n, v)][0] in t
+                t = t.replace(*SLIPS[(n, v)])
+            t = re.sub(r"\s*-$", "—", re.sub(r"\s*--\s*", "—", t))  # a verse that runs on into the next one
+            t = smart_quotes(t.replace(" - ", " – "))
+            blocks.append({"a": t, "n": v})
+        name, meaning = names[n - 1]
+        chapters.append({"t": f"Surah {n}", "s": name if name == meaning else f"{name}, {meaning}", "c": [], "b": blocks})
+    return chapters, {"src": "Project Gutenberg", "url": f"https://www.gutenberg.org/ebooks/{b['pg']}", "cover": None}, None
+
 # ---------- shaping ----------
 
 def shape(chs):
@@ -583,7 +755,14 @@ def shape(chs):
                 g["t"] = f"{g['t']}–{g['last']}"
             g.pop("last")
         out = grouped
-    # Very long chapters are split at paragraphs into parts of ~5,000 words (one chapter is rendered at a time).
+    res = split_long(out)
+    for c in res:
+        c["w"] = sum(block_words(x) for x in c["b"])
+    return res
+
+
+def split_long(out):
+    """Very long chapters are split at paragraphs into parts of ~5,000 words (one chapter is rendered at a time)."""
     res = []
     for c in out:
         ws = [block_words(x) for x in c["b"]]
@@ -598,20 +777,24 @@ def shape(chs):
         for x, w in zip(c["b"], ws):
             part.append(x)
             pw += w
-            if pw >= size * k and len(pieces) < n - 1 and isinstance(x, str):
+            if pw >= size * k and len(pieces) < n - 1 and (isinstance(x, str) or "a" in x):
                 pieces.append(part)
                 part, k = [], k + 1
         pieces.append(part)
         for j, p in enumerate(pieces):
             res.append({**c, "b": p, "n": f"{j + 1}/{len(pieces)}"})
-    for c in res:
-        c["w"] = sum(block_words(x) for x in c["b"])
     return res
 
 
 def build(b):
-    chs, meta, img = (own_book if b.get("own") else pg_book if b["repo"].startswith(GT) else se_book)(b)
-    chs = shape(chs)
+    holy = {"bible": bible_book, "quran": quran_book}.get(b.get("make"))
+    chs, meta, img = (holy or (own_book if b.get("own") else pg_book if b["repo"].startswith(GT) else se_book))(b)
+    if holy:  # its own chapters, exactly as they are (only the longest surah comes in parts)
+        chs = split_long(chs)
+        for c in chs:
+            c["w"] = sum(block_words(x) for x in c["b"])
+    else:
+        chs = shape(chs)
     if b.get("notice") and chs:
         # The licence goes with the text, where you start reading (the Project Gutenberg License asks for that).
         chs[0]["b"].insert(0, {"q": b["notice"]})

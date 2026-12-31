@@ -1,7 +1,7 @@
 // Shared pieces for the Skills screens: the I–IV step bar, the rank hexagon and the status line.
 import { View } from "react-native";
 import { HexBadge } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 export const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -15,8 +15,8 @@ export function StepBar({ value, height = 6, dim = false }) {
       {[0, 1, 2, 3].map((i) => {
         const f = Math.max(0, Math.min(1, value * 4 - i));
         return (
-          <View key={i} style={{ flex: 1, height, backgroundColor: "rgba(96,160,255,0.14)", overflow: "hidden", transform: [{ skewX: "-30deg" }] }}>
-            <View style={{ width: `${f * 100}%`, height, backgroundColor: dim ? "#5B6F94" : color.blue }} />
+          <View key={i} style={{ flex: 1, height, backgroundColor: alpha(color.blue, 0.14), overflow: "hidden", transform: [{ skewX: "-30deg" }] }}>
+            <View style={{ width: `${f * 100}%`, height, backgroundColor: dim ? alpha(color.muted, 0.7) : color.blue }} />
           </View>
         );
       })}
@@ -40,6 +40,6 @@ export function RankHex({ v, size = 34 }) {
   const on = v.trained && !v.rusty;
   return (
     <HexBadge w={size} h={Math.round(size * 1.12)} label={v.letter} labelSize={Math.round(size * 0.42)}
-      tone={on ? color.purple : "#5B6F94"} fill={on ? "rgba(168,126,255,0.14)" : "rgba(159,203,255,0.05)"} ink={on ? "#FFFFFF" : color.muted} lit={on} />
+      tone={on ? color.purple : alpha(color.muted, 0.7)} fill={on ? alpha(color.purple, 0.14) : alpha(color.accent, 0.05)} ink={on ? "#FFFFFF" : color.muted} lit={on} />
   );
 }

@@ -2,10 +2,10 @@
 // Island), the app icon in your skin, the red number on the icon, widgets and controls, and the wallpaper maker.
 // Parts that need the next build say so instead of showing switches that do nothing.
 import { useEffect, useState } from "react";
-import { Platform, Pressable, Switch, Text, View } from "react-native";
-import { useTheme } from "../theme";
+import { Platform, Pressable, Text, View } from "react-native";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
-import { SysButton } from "./sys";
+import { Switch, SysButton } from "./sys";
 import { useTrack } from "./saved";
 import { LIVE_KINDS, iconChoices, liveOn } from "../game/phone";
 import { SKINS } from "../game/shop";
@@ -35,8 +35,7 @@ function Toggle({ label, sub, value, onChange }) {
         <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, color: color.text }}>{label}</Text>
         {sub ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 16, color: color.muted }}>{sub}</Text> : null}
       </View>
-      <Switch accessibilityLabel={label} value={!!value} onValueChange={onChange}
-        trackColor={{ false: "#1A2440", true: color.blue }} thumbColor="#EAF4FF" ios_backgroundColor="#1A2440" />
+      <Switch accessibilityLabel={label} value={!!value} onValueChange={onChange} />
     </View>
   );
 }
@@ -80,7 +79,7 @@ export default function OnPhone({ user, player }) {
               const on = pick === id;
               return (
                 <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => (on ? null : save(setIconPick(user.uid, id)))}
-                  style={{ minHeight: 42, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+                  style={{ minHeight: 42, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.24), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.text }}>{label}</Text>
                 </Pressable>
               );

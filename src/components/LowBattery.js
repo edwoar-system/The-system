@@ -24,7 +24,7 @@ function Chips({ list, on, pick, label }) {
         const sel = on === k;
         return (
           <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: sel }} onPress={() => { tapFeel(); pick(k); }}
-            style={{ minHeight: 44, minWidth: 52, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: sel ? color.frame : "rgba(159,203,255,0.25)", backgroundColor: sel ? "rgba(159,203,255,0.16)" : "transparent" }}>
+            style={{ minHeight: 44, minWidth: 52, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: sel ? color.frame : alpha(color.accent, 0.25), backgroundColor: sel ? alpha(color.accent, 0.16) : "transparent" }}>
             <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: sel ? "#FFFFFF" : color.text }}>{label(k)}</Text>
           </Pressable>
         );

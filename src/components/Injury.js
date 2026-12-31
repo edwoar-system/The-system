@@ -9,7 +9,7 @@ import { BONE_KINDS, INJURY_KINDS, INJURY_LEVELS, INJURY_MODES, INJURY_PARTS, MA
 import { answerInjury, deleteInjury, editInjury, saveInjury, setInjuryMode } from "../lib/injury";
 import { todayKey } from "../game/quests";
 import { doneFeel, tapFeel } from "../lib/haptics";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import { BatteryMark, BatterySheet } from "./LowBattery";
 import { batteryOn } from "../game/battery";
@@ -22,7 +22,7 @@ function Choice({ on, label, onPress }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
-      style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+      style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.14) : "transparent" }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{label}</Text>
     </Pressable>
   );
@@ -199,7 +199,7 @@ export function InjuryCard({ user, player }) {
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
             {["better", "same", "worse", "healed"].map((a) => (
               <Pressable key={a} accessibilityRole="button" disabled={busy} onPress={async () => { setBusy(true); try { await answerInjury(user.uid, due.id, a); doneFeel(); } finally { setBusy(false); } }}
-                style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" }}>
+                style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3) }}>
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.text }}>{t.injury.answers[a]}</Text>
               </Pressable>
             ))}

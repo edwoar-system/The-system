@@ -21,15 +21,16 @@ import PoemWriter from "./PoemWriter";
 import { didId } from "../game/didit";
 import { completeQuest } from "../lib/day";
 import { removeMyPoem } from "../lib/player";
-import { EDITIONS, hasText, kindOf, minutesFor, startWpm, textOf, timeText } from "../game/books";
+import { AUDIO, EDITIONS, hasText, kindOf, minutesFor, startWpm, textOf, timeText } from "../game/books";
 import { coverUrl, isSaved, restartBook, saveForOffline } from "../lib/books";
 import Reader from "./Reader";
 import { useFonts } from "expo-font";
 import { Literata_400Regular } from "@expo-google-fonts/literata/400Regular";
 import { Literata_400Regular_Italic } from "@expo-google-fonts/literata/400Regular_Italic";
 import Listen from "./Listen";
+import { unlock } from "../lib/aloud";
 import { doneFeel, tapFeel } from "../lib/haptics";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import { fill } from "./skillParts";
 
@@ -39,7 +40,7 @@ function Tabs({ tab, setTab, keys }) {
     <View style={{ flexDirection: "row", gap: 6 }}>
       {keys.map((k) => (
         <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => setTab(k)}
-          style={{ flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: tab === k ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: tab === k ? "rgba(159,203,255,0.14)" : "transparent" }}>
+          style={{ flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: tab === k ? color.frame : alpha(color.accent, 0.24), backgroundColor: tab === k ? alpha(color.accent, 0.14) : "transparent" }}>
           <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: tab === k ? "#FFFFFF" : color.text }}>{t.library.tabs[k]}</Text>
         </Pressable>
       ))}
@@ -57,13 +58,13 @@ export function Cover({ id, title, author, w = 54 }) {
   const { color, font } = useTheme();
   const h = Math.round(w * 1.5);
   const uri = coverUrl(id);
-  if (uri) return <Image source={{ uri }} accessible={false} style={{ width: w, height: h, backgroundColor: "rgba(159,203,255,0.08)" }} resizeMode="cover" />;
+  if (uri) return <Image source={{ uri }} accessible={false} style={{ width: w, height: h, backgroundColor: alpha(color.accent, 0.08) }} resizeMode="cover" />;
   // Small enough that the longest word fits on one line (no "Metamor-phosis").
   const pad = Math.round(w / 9);
   const longest = Math.max(...String(title).split(/\s+/).map((x) => x.length), 4);
   const size = Math.max(7, Math.min(Math.round(w / 6.5), Math.floor((w - pad * 2) / (longest * 0.62))));
   return (
-    <View accessible={false} style={{ width: w, height: h, padding: pad, justifyContent: "space-between", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "#0B1220" }}>
+    <View accessible={false} style={{ width: w, height: h, padding: pad, justifyContent: "space-between", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: "#0B1220" }}>
       <Text numberOfLines={5} style={{ fontFamily: font.bodyBold, fontSize: size, lineHeight: Math.round(size * 1.25), color: "#FFFFFF" }}>{title}</Text>
       <Text numberOfLines={2} style={{ fontFamily: font.body, fontSize: Math.max(7, Math.round(w / 9)), color: color.muted }}>{author}</Text>
     </View>
@@ -72,6 +73,7 @@ export function Cover({ id, title, author, w = 54 }) {
 
 // Your progress in a book read here: 0–1, or null.
 const progressOf = (player, id) => (player?.books?.[id]?.pct != null ? Number(player.books[id].pct) || 0 : null);
+const placeOf = (player, id) => player?.books?.[id]?.name ?? null; // a holy book: the chapter you were in, no percentage
 // A library catalogue search for a book we can't give you (WorldCat lists the libraries near you that have it).
 const borrowUrl = (b) => `https://search.worldcat.org/search?q=${encodeURIComponent(`${b.title} ${b.author}`)}`;
 
@@ -82,7 +84,9 @@ function BookPage({ book, user, player, onBook, onRead }) {
   const [listen, setListen] = useState(false);
   const [saved, setSaved] = useState(null); // on this phone: null (unknown) | true | false | "busy"
   const text = textOf(book.id);
+  const say = book.kind === "scripture" ? { ...t.library, ...t.library.holy } : t.library; // the holy books have headings of their own
   const pct = progressOf(player, book.id);
+  const place = placeOf(player, book.id);
   const done = (player?.booksDone ?? []).includes(book.id);
   const wpm = player?.readWpm?.[kindOf(book.id)] ?? startWpm(book.id);
   useEffect(() => { if (text && Platform.OS !== "web") isSaved(book.id).then(setSaved).catch(() => setSaved(false)); }, [book.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -102,27 +106,32 @@ function BookPage({ book, user, player, onBook, onRead }) {
         <View style={{ flex: 1, gap: 4 }}>
           <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 22, lineHeight: 28, color: "#FFFFFF" }}>{book.title}</Text>
           <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, lineHeight: 18, color: color.muted }}>{fill(t.library.meta, { author: book.author, year: book.year, pages: book.pages, min: book.mins })}</Text>
-          {text ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.gold }}>{done ? t.library.finishedMark : pct != null ? fill(t.library.pctRead, { pct: Math.round(pct * 100) }) : fill(t.library.timeAt, { time: timeText(minutesFor(text.words, wpm), t.reader.time) })}</Text> : null}
+          {text ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.gold }}>{done ? t.library.finishedMark : place ? fill(t.library.holy.lastAt, { name: place }) : pct != null ? fill(t.library.pctRead, { pct: Math.round(pct * 100) }) : fill(t.library.timeAt, { time: timeText(minutesFor(text.words, wpm), t.reader.time) })}</Text> : null}
         </View>
       </View>
       <Text style={{ fontFamily: font.bodyMedium, fontSize: 16, lineHeight: 23, color: color.gold }}>{book.line}</Text>
       {/* The whole book, here: read it (or go on where you were), the German original or a plain version, listen to it. */}
       {text ? (
         <View style={{ gap: 10 }}>
-          <SysButton label={pct != null && pct < 0.995 ? fill(t.library.continueAt, { pct: Math.round(pct * 100) }) : pct != null ? t.library.readAgain : t.library.readHere} onPress={() => onRead(book.id)} />
+          <SysButton label={place && !done ? fill(t.library.holy.continueAt, { name: place.toUpperCase() }) : pct != null && pct < 0.995 ? fill(t.library.continueAt, { pct: Math.round(pct * 100) }) : pct != null ? t.library.readAgain : t.library.readHere} onPress={() => onRead(book.id)} />
           {editions.map((e) => (
             <Pressable key={e.id} accessibilityRole="button" onPress={() => onRead(e.id)} style={{ minHeight: 40, justifyContent: "center" }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{e.plain ? t.library.plain : t.library.german}</Text>
               {e.plain ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.library.plainSub}</Text> : null}
             </Pressable>
           ))}
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: listen }} onPress={() => setListen((v) => !v)} style={{ minHeight: 44, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", paddingHorizontal: 14 }}>
-            <Text style={{ fontFamily: font.bodyBold, fontSize: 13, letterSpacing: 1.5, color: "#FFFFFF" }}>{`${t.library.listen} ${listen ? "▴" : "▾"}`}</Text>
-            <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.library.listenSub}</Text>
+          {/* A volunteers' recording opens here; without one, the phone's voice reads it in the reader. */}
+          <Pressable accessibilityRole="button" accessibilityState={AUDIO[book.id] ? { expanded: listen } : undefined} onPress={() => { if (AUDIO[book.id]) setListen((v) => !v); else { unlock(); onRead(book.id, { aloud: true }); } }}
+            style={{ minHeight: 52, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3), paddingHorizontal: 14, paddingVertical: 6 }}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 13, letterSpacing: 1.5, color: "#FFFFFF" }}>{`${t.library.listen} ${AUDIO[book.id] ? (listen ? "▴" : "▾") : "›"}`}</Text>
+            <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{AUDIO[book.id] ? t.library.listenSub : t.library.listenVoice}</Text>
           </Pressable>
           {listen ? (
-            <View style={{ padding: 14, backgroundColor: "#0E1118", borderWidth: 1, borderColor: "rgba(159,203,255,0.18)" }}>
-              <Listen bookId={book.id} user={user} pal={{ text: "#E8ECF4", muted: "#93A0B4", accent: "#9FCBFF", line: "rgba(159,203,255,0.22)", bg: "#0B0F16" }} />
+            <View style={{ padding: 14, gap: 10, backgroundColor: "#0E1118", borderWidth: 1, borderColor: alpha(color.accent, 0.18) }}>
+              <Pressable accessibilityRole="button" onPress={() => { setListen(false); unlock(); onRead(book.id, { aloud: true }); }} style={{ minHeight: 44, justifyContent: "center" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 14, lineHeight: 20, color: color.accent }}>{t.library.listenOr}</Text>
+              </Pressable>
+              <Listen bookId={book.id} user={user} pal={{ text: "#E8ECF4", muted: "#93A0B4", accent: color.accent, line: alpha(color.accent, 0.22), bg: "#0B0F16" }} />
             </View>
           ) : null}
         </View>
@@ -142,7 +151,7 @@ function BookPage({ book, user, player, onBook, onRead }) {
           <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.library.wholeSub}</Text>
         </Pressable>
       )}
-      <Label tone={color.hi}>{t.library.why}</Label>
+      <Label tone={color.hi}>{say.why}</Label>
       <Para>{book.why}</Para>
       {/* How long and how to read it, then make it your book (game/reading.js). */}
       <Label tone={color.hi}>{t.library.howLong}</Label>
@@ -156,16 +165,21 @@ function BookPage({ book, user, player, onBook, onRead }) {
       {user && player ? (currentBook(player)?.bookId === book.id
         ? <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.gold }}>{t.library.yourBookNow}</Text>
         : <SysButton label={t.library.readingThis} onPress={() => beginBook(user.uid, { bookId: book.id }).then(() => doneFeel()).catch(() => {})} />) : null}
-      <Label tone={color.hi}>{t.library.story}</Label>
+      <Label tone={color.hi}>{say.story}</Label>
       {book.story.map((x, i) => <Para key={i}>{x}</Para>)}
-      {book.parts?.length ? <Label tone={color.hi}>{t.library.parts}</Label> : null}
+      {book.parts?.length ? <Label tone={color.hi}>{say.parts}</Label> : null}
       {(book.parts ?? []).map((p, i) => (
         <Frame key={i} cut={10} contentStyle={{ padding: 14, gap: 6 }}>
           <Text style={{ fontFamily: font.bold, fontSize: 16, color: "#FFFFFF" }}>{p.t}</Text>
           <Para>{p.x}</Para>
+          {p.at && text ? (
+            <Pressable accessibilityRole="button" onPress={() => onRead(book.id, { ref: p.at })} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{fill(t.library.holy.readAt, { at: p.at })}</Text>
+            </Pressable>
+          ) : null}
         </Frame>
       ))}
-      <Label tone={color.hi}>{t.library.ideas}</Label>
+      <Label tone={color.hi}>{say.ideas}</Label>
       {book.ideas.map((x, i) => (
         <View key={i} style={{ flexDirection: "row", gap: 10 }}>
           <Text style={{ fontFamily: font.bold, fontSize: 15, color: color.accent }}>◆</Text>
@@ -181,7 +195,7 @@ function BookPage({ book, user, player, onBook, onRead }) {
       {text ? (
         <View style={{ gap: 6, marginTop: 4 }}>
           <Label tone={color.hi}>{t.library.edition}</Label>
-          <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 18, color: color.muted }}>{text.notice ? t.library.pgLine : fill(t.library.editionLine, { by: text.by ? fill(t.library.translatedBy, { by: text.by }) : "", src: text.src })}</Text>
+          <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 18, color: color.muted }}>{t.library.holy.edition[book.id] ?? (text.notice ? t.library.pgLine : fill(t.library.editionLine, { by: text.by ? fill(t.library.translatedBy, { by: text.by }) : "", src: text.src }))}</Text>
           {editions.some((e) => e.plain) ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 18, color: color.muted }}>{t.library.plainLine}</Text> : null}
           {text.credit ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 18, color: color.muted }}>{text.credit}</Text> : null}
           {Platform.OS !== "web" ? (
@@ -198,7 +212,7 @@ function BookPage({ book, user, player, onBook, onRead }) {
       ) : null}
       {book.next?.length ? (
         <>
-          <Label tone={color.hi}>{t.library.next}</Label>
+          <Label tone={color.hi}>{say.next}</Label>
           {book.next.map((id) => bookById[id]).filter(Boolean).map((b) => (
             <Pressable key={b.id} accessibilityRole="button" onPress={() => onBook(b.id)} style={{ minHeight: 48, justifyContent: "center", borderTopWidth: 1, borderTopColor: color.line }}>
               <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{b.title}</Text>
@@ -218,7 +232,7 @@ function Chip({ label, count = null, on, onPress, dim = false, role = "button" }
     <Pressable accessibilityRole={role} accessibilityState={role === "radio" ? { selected: on } : { checked: on }} accessibilityLabel={count != null ? `${label}, ${count}` : label}
       onPress={() => { tapFeel(); onPress(); }}
       style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, opacity: dim && !on ? 0.45 : 1,
-        borderColor: on ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+        borderColor: on ? color.frame : alpha(color.accent, 0.24), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.text }}>
         {label}{count != null ? <Text style={{ fontFamily: font.bodyMedium, color: color.muted }}>{`  ${count}`}</Text> : null}
       </Text>
@@ -232,7 +246,7 @@ function Scan({ x }) {
   return (
     <Text style={{ fontFamily: font.body, fontSize: 15, lineHeight: 24 }}>
       {scanParts(x).map((p, i) => (
-        <Text key={i} style={p.bar ? { color: "rgba(159,203,255,0.4)" } : p.on ? { fontFamily: font.bold, color: "#FFFFFF" } : { color: color.muted }}>{`${i ? " " : ""}${p.x}`}</Text>
+        <Text key={i} style={p.bar ? { color: alpha(color.accent, 0.4) } : p.on ? { fontFamily: font.bold, color: "#FFFFFF" } : { color: color.muted }}>{`${i ? " " : ""}${p.x}`}</Text>
       ))}
     </Text>
   );
@@ -244,7 +258,7 @@ function LineNotes({ poem, n, onClose, showTr = true }) {
   const x = lineNotes(poem, n);
   if (!x) return null;
   return (
-    <View style={{ marginTop: 6, marginBottom: 10, padding: 12, gap: 8, backgroundColor: "rgba(159,203,255,0.07)", borderLeftWidth: 2, borderLeftColor: color.gold }}>
+    <View style={{ marginTop: 6, marginBottom: 10, padding: 12, gap: 8, backgroundColor: alpha(color.accent, 0.07), borderLeftWidth: 2, borderLeftColor: color.gold }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 11, letterSpacing: 1.5, color: color.gold }}>{fill(t.library.poem.line, { n })}</Text>
       {showTr && x.tr && poemLang(poem) !== "English" ? <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, fontStyle: "italic", color: color.text }}>{x.tr}</Text> : null}
       {x.look.map((l, i) => (
@@ -314,7 +328,7 @@ function PoemPage({ poem, user, onWrite }) {
             <View key={i}>
               <Pressable accessibilityRole="button" accessibilityState={{ expanded: on }} accessibilityHint={t.library.poem.tapLine}
                 onPress={() => setSel(on ? null : line.n)}
-                style={{ flexDirection: "row", alignItems: "flex-start", paddingVertical: 2, paddingHorizontal: 4, backgroundColor: on ? "rgba(159,203,255,0.10)" : "transparent" }}>
+                style={{ flexDirection: "row", alignItems: "flex-start", paddingVertical: 2, paddingHorizontal: 4, backgroundColor: on ? alpha(color.accent, 0.10) : "transparent" }}>
                 {marks ? <Text style={{ width: 26, fontFamily: font.bodyMedium, fontSize: 11, lineHeight: 26, color: color.muted }}>{line.n}</Text> : null}
                 <View style={{ flex: 1, paddingLeft: indent }}>
                   <Text style={{ fontFamily: face, fontSize: 16, lineHeight: 26, color: "#FFFFFF" }}>{String(l).trim()}</Text>
@@ -336,7 +350,7 @@ function PoemPage({ poem, user, onWrite }) {
         <>
           <Head>{t.library.poem.moves}</Head>
           {poem.moves.map((m, i) => (
-            <Pressable key={i} accessibilityRole="button" onPress={() => setSel(Array.isArray(m.at) ? m.at[0] : m.at)} style={{ gap: 3, paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: "rgba(159,203,255,0.3)" }}>
+            <Pressable key={i} accessibilityRole="button" onPress={() => setSel(Array.isArray(m.at) ? m.at[0] : m.at)} style={{ gap: 3, paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: alpha(color.accent, 0.3) }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 12, letterSpacing: 1, color: color.accent }}>{fill(Array.isArray(m.at) && m.at[0] !== m.at[1] ? t.library.poem.atMany : t.library.poem.at, { n: atText(m.at) })}</Text>
               <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{m.t}</Text>
               <Para>{m.x}</Para>
@@ -445,7 +459,7 @@ function Write({ user, player, mine, writer, setWriter }) {
         <Text style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 24, color: "#FFFFFF" }}>{prompt}</Text>
         <View style={{ flexDirection: "row", gap: 8 }}>
           <SysButton label={t.poemGuide.withSteps} onPress={() => setWriter({ way: prompt.startsWith("A twist") && prompt.includes("person") ? "twist" : prompt.includes("Christmas tree") ? "lights" : "free", prompt })} style={{ flex: 1 }} />
-          <Pressable accessibilityRole="button" onPress={() => setSeed((x) => x + 7)} style={{ minHeight: 48, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" }}>
+          <Pressable accessibilityRole="button" onPress={() => setSeed((x) => x + 7)} style={{ minHeight: 48, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3) }}>
             <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.poemGuide.anotherPrompt}</Text>
           </Pressable>
         </View>
@@ -515,7 +529,8 @@ function Write({ user, player, mine, writer, setWriter }) {
 // One book in a list: cover, title, writer, time at your speed, level, the hook, and your progress.
 function BookRow({ b, player, onOpen }) {
   const { color, font } = useTheme();
-  const pc = progressOf(player, b.id);
+  const place = placeOf(player, b.id);
+  const pc = place ? null : progressOf(player, b.id);
   const here = hasText(b.id);
   const time = timeText(bookMinutes(b, player), t.reader.time);
   return (
@@ -527,8 +542,8 @@ function BookRow({ b, player, onOpen }) {
         <Text numberOfLines={2} style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.text }}>{b.line}</Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 2 }}>
           <Text style={{ fontFamily: font.bodyBold, fontSize: 11, letterSpacing: 1, color: here ? color.accent : color.muted }}>{(here ? t.library.inApp : t.library.overviewOnly).toUpperCase()}</Text>
-          {here && pc != null ? <View style={{ flex: 1, maxWidth: 120, height: 3, backgroundColor: "rgba(159,203,255,0.18)" }}><View style={{ height: 3, width: `${Math.round(pc * 100)}%`, backgroundColor: color.gold }} /></View> : null}
-          {here && pc != null ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 11, color: color.gold }}>{`${Math.round(pc * 100)}%`}</Text> : null}
+          {here && pc != null ? <View style={{ flex: 1, maxWidth: 120, height: 3, backgroundColor: alpha(color.accent, 0.18) }}><View style={{ height: 3, width: `${Math.round(pc * 100)}%`, backgroundColor: color.gold }} /></View> : null}
+          {here && (pc != null || place) ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 11, color: color.gold }}>{place ?? `${Math.round(pc * 100)}%`}</Text> : null}
         </View>
       </View>
     </Pressable>
@@ -553,7 +568,7 @@ function BookList({ player, onOpen, top = null }) {
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <TextInput value={q} onChangeText={setQ} returnKeyType="search" autoCorrect={false} placeholder={f.search} placeholderTextColor={color.muted} accessibilityLabel={f.search}
-          style={{ flex: 1, minHeight: 48, paddingHorizontal: 14, borderWidth: 1, borderColor: "rgba(159,203,255,0.35)", backgroundColor: "rgba(5,10,24,0.8)", color: "#FFFFFF", fontFamily: font.body, fontSize: 15 }} />
+          style={{ flex: 1, minHeight: 48, paddingHorizontal: 14, borderWidth: 1, borderColor: alpha(color.accent, 0.35), backgroundColor: alpha(color.panelBottom, 0.8), color: "#FFFFFF", fontFamily: font.body, fontSize: 15 }} />
         {q ? (
           <Pressable accessibilityRole="button" accessibilityLabel={f.clearSearch} onPress={() => setQ("")} style={{ minHeight: 48, minWidth: 44, alignItems: "center", justifyContent: "center" }}>
             <Text style={{ fontFamily: font.bold, fontSize: 16, color: color.muted }}>✕</Text>
@@ -565,12 +580,12 @@ function BookList({ player, onOpen, top = null }) {
       </ScrollView>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: panel }} onPress={() => setPanel((v) => !v)}
-          style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: filters.length ? color.frame : "rgba(159,203,255,0.24)" }}>
+          style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: filters.length ? color.frame : alpha(color.accent, 0.24) }}>
           <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: filters.length ? "#FFFFFF" : color.accent }}>{`${filters.length ? fill(f.filtersOn, { n: filters.length }) : f.filters} ${panel ? "▴" : "▾"}`}</Text>
         </Pressable>
         {!panel ? filters.map((x) => (
           <Pressable key={x} accessibilityRole="button" accessibilityLabel={fill(f.remove, { name: nameOf(x) })} onPress={() => toggle(x)}
-            style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: "center", backgroundColor: "rgba(159,203,255,0.16)" }}>
+            style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: "center", backgroundColor: alpha(color.accent, 0.16) }}>
             <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: "#FFFFFF" }}>{`${nameOf(x)}  ✕`}</Text>
           </Pressable>
         )) : null}
@@ -615,7 +630,8 @@ export default function Library({ user, player, onClose, mode = "books", startBo
   const [tab, setTab] = useState(startTab ?? (poems ? "poems" : "books"));
   const [writer, setWriter] = useState(startWriter ?? null); // the poem writer: { way?, prompt?, edit? }
   const [open, setOpen] = useState(firstBook ? { book: firstBook } : startPoem ? { poem: startPoem } : null); // { book } | { poem }
-  const [reading, setReading] = useState(null); // a book id open in the reader
+  const [reading, setReading] = useState(null); // open in the reader: { id, start?, aloud? } (start: a place by name, { ref: "Psalm 23" })
+  const read = (id, { ref = null, aloud = false } = {}) => setReading({ id, start: ref ? { ref } : null, aloud });
   const [readMsg, setReadMsg] = useState(null);
   // Opened straight at a book (from a reading quest): back closes, it doesn't go to the list.
   const first = !listBack && ((firstBook && open?.book === firstBook) || (startPoem && open?.poem === startPoem));
@@ -633,7 +649,7 @@ export default function Library({ user, player, onClose, mode = "books", startBo
               <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{`‹ ${open && !first ? title : t.learn.title}`}</Text>
             </Pressable>
             {readMsg ? <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.gold }}>{readMsg}</Text> : null}
-            {book ? <BookPage book={book} user={user} player={player} onBook={(id) => setOpen({ book: id })} onRead={setReading} /> : null}
+            {book ? <BookPage book={book} user={user} player={player} onBook={(id) => setOpen({ book: id })} onRead={read} /> : null}
             {poem ? <PoemPage poem={poem} user={user} onWrite={(prompt) => setWriter({ prompt })} /> : null}
             {!open ? (
               <>
@@ -642,7 +658,7 @@ export default function Library({ user, player, onClose, mode = "books", startBo
                 {poems ? <Tabs tab={tab} setTab={setTab} keys={["poems", "write"]} /> : null}
                 {/* Search, sort and filters first; with none of them on, your book (or three picks) and the three steps. */}
                 {!poems ? <BookList player={player} onOpen={(id) => setOpen({ book: id })}
-                  top={user && player ? <ReadingBox user={user} player={player} onOpenBook={(id) => setOpen({ book: id })} onRead={setReading} /> : null} /> : null}
+                  top={user && player ? <ReadingBox user={user} player={player} onOpenBook={(id) => setOpen({ book: id })} onRead={read} /> : null} /> : null}
                 {poems && tab === "poems" ? <PoemList onOpen={(id) => setOpen({ poem: id })} /> : null}
                 {poems && tab === "write" ? <Write user={user} player={player} mine={player?.myPoems ?? []} writer={writer} setWriter={setWriter} /> : null}
               </>
@@ -653,7 +669,7 @@ export default function Library({ user, player, onClose, mode = "books", startBo
       {/* The writer opened from a poem ("write one like it"); the Write tab draws its own. */}
       {writer && (open || tab !== "write") ? <PoemWriter user={user} player={player} way={writer.way ?? null} prompt={writer.prompt ?? null} edit={writer.edit ?? null} onClose={() => setWriter(null)} onSeePoems={() => { setWriter(null); setOpen(null); setTab("write"); }} /> : null}
       {reading ? (
-        <Reader user={user} player={player} bookId={reading} onClose={(r) => { setReading(null); setReadMsg(r?.minutes ? fill(t.library.readLogged, { min: r.minutes }) : null); }} />
+        <Reader user={user} player={player} bookId={reading.id} start={reading.start} aloud={reading.aloud} onClose={(r) => { setReading(null); setReadMsg(r?.minutes ? fill(t.library.readLogged, { min: r.minutes }) : null); }} />
       ) : null}
     </Modal>
   );

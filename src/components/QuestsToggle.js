@@ -7,7 +7,7 @@ import { db } from "../lib/firebase";
 import { interestSkills, pickedGroups } from "../game/profile";
 import { skillById } from "../game/guild";
 import { tapFeel } from "../lib/haptics";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -30,7 +30,7 @@ export default function QuestsToggle({ user, player, skill }) {
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 4 }}>
       <Text style={{ flex: 1, fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{fill(on ? t.questsToggle.onSub : t.questsToggle.offSub, { skill: skillById[skill].name })}</Text>
       <Pressable accessibilityRole="switch" accessibilityState={{ checked: on, disabled: busy }} accessibilityLabel={t.questsToggle.label} disabled={busy} onPress={flip}
-        style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+        style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? alpha(color.accent, 0.14) : "transparent" }}>
         <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.text }}>{on ? t.questsToggle.on : t.questsToggle.off}</Text>
       </Pressable>
     </View>

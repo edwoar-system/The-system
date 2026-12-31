@@ -3,11 +3,11 @@ import { useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
-import BodyMap, { REST_COLORS, restColor, stepColor } from "./BodyMap";
+import BodyMap, { restColor, stepColor, useBodyTones } from "./BodyMap";
 import { MUSCLES, REGIONS, coverage, fatigueNow, hoursToFresh, level, muscleById, recoveryState, weekLoad } from "../game/muscles";
 import { dayNum, weekNum } from "../game/skills";
 import { Frame, Glow, Label, SysButton } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import StatusEffects from "./StatusEffects";
 import BodyIcons, { waterLevel } from "./BodyIcons";
@@ -18,10 +18,11 @@ const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc
 
 function Legend() {
   const { color, font } = useTheme();
+  const tones = useBodyTones();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, justifyContent: "center" }}>
       <Text style={{ fontFamily: font.body, fontSize: 11, color: color.muted }}>{t.body.legendNone}</Text>
-      {[0, 0.2, 0.5, 0.8, 1].map((v) => <View key={v} style={{ width: 18, height: 6, backgroundColor: stepColor(v), transform: [{ skewX: "-30deg" }] }} />)}
+      {[0, 0.2, 0.5, 0.8, 1].map((v) => <View key={v} style={{ width: 18, height: 6, backgroundColor: stepColor(v, tones), transform: [{ skewX: "-30deg" }] }} />)}
       <Text style={{ fontFamily: font.body, fontSize: 11, color: color.muted }}>{t.body.legendFull}</Text>
     </View>
   );
@@ -29,11 +30,12 @@ function Legend() {
 
 function RestLegend() {
   const { color, font } = useTheme();
+  const tones = useBodyTones();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 14, justifyContent: "center" }}>
       {["fresh", "recovering", "tired"].map((k) => (
         <View key={k} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <View style={{ width: 14, height: 6, backgroundColor: REST_COLORS[k], transform: [{ skewX: "-30deg" }] }} />
+          <View style={{ width: 14, height: 6, backgroundColor: tones.rest[k], transform: [{ skewX: "-30deg" }] }} />
           <Text style={{ fontFamily: font.body, fontSize: 11, color: color.muted }}>{t.body.rest[k]}</Text>
         </View>
       ))}
@@ -53,6 +55,7 @@ function Percent({ value, size = 44 }) {
 // Card on the Status screen.
 export function BodyCard({ user, player }) {
   const { color, font } = useTheme();
+  const tones = useBodyTones();
   const [open, setOpen] = useState(false);
   const [sleepOpen, setSleepOpen] = useState(false);
   const { load, lastWeek } = weekLoad(player.muscleLoad, weekNum(dayNum()));
@@ -69,14 +72,14 @@ export function BodyCard({ user, player }) {
               <Percent value={pct} />
               <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.body.vsLast, { n: coverage(lastWeek) })}</Text>
             </View>
-            <View style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" }}>
+            <View style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3) }}>
               <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" fill="none" stroke={color.muted} strokeWidth={1.8} /></Svg>
             </View>
           </View>
           <View style={{ alignItems: "center" }}><BodyMap load={load} width={300} water={waterLevel(player)} /></View>
           <Legend />
           {tired.length ? (
-            <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: REST_COLORS.tired }}>{fill(t.body.tiredLine, { list: tired.slice(0, 4).join(", ") })}</Text>
+            <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: tones.rest.tired }}>{fill(t.body.tiredLine, { list: tired.slice(0, 4).join(", ") })}</Text>
           ) : null}
         </Pressable>
         {/* Water and sleep as two small icons; the water you log fills the body above. */}
@@ -91,6 +94,7 @@ export function BodyCard({ user, player }) {
 // Full screen: the map (this week, or recovery), tap a muscle for its details, and every muscle by region.
 export function BodyScreen({ user, player, onClose }) {
   const { color, font } = useTheme();
+  const tones = useBodyTones();
   const insets = useSafeAreaInsets();
   const [mode, setMode] = useState("week"); // "week" | "rest"
   const [sleepOpen, setSleepOpen] = useState(false);
@@ -127,7 +131,7 @@ export function BodyScreen({ user, player, onClose }) {
           <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: 6, marginTop: 14 }}>
             {["week", "rest"].map((k) => (
               <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: mode === k }} onPress={() => setMode(k)}
-                style={{ flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: mode === k ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: mode === k ? "rgba(159,203,255,0.16)" : "transparent" }}>
+                style={{ flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: mode === k ? color.frame : alpha(color.accent, 0.22), backgroundColor: mode === k ? alpha(color.accent, 0.16) : "transparent" }}>
                 <Text style={{ fontFamily: font.bold, fontSize: 13, color: mode === k ? "#FFFFFF" : color.muted }}>{t.body.modes[k]}</Text>
               </Pressable>
             ))}
@@ -155,10 +159,10 @@ export function BodyScreen({ user, player, onClose }) {
                 const f = fat[m.id] ?? 0;
                 return (
                   <Pressable key={m.id} onPress={() => pick(m.id)} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, borderTopWidth: 1, borderTopColor: color.line, marginTop: 6 }}>
-                    <View style={{ width: 8, height: 8, transform: [{ rotate: "45deg" }], backgroundColor: restColor(f) }} />
+                    <View style={{ width: 8, height: 8, transform: [{ rotate: "45deg" }], backgroundColor: restColor(f, tones) }} />
                     <Text style={{ width: 150, fontFamily: sel === m.id ? font.bodyBold : font.bodyMedium, fontSize: 14, color: v || sel === m.id ? color.text : color.muted }}>{m.name}</Text>
-                    <View style={{ flex: 1, height: 6, backgroundColor: "rgba(96,160,255,0.14)", transform: [{ skewX: "-30deg" }], overflow: "hidden" }}>
-                      <View style={{ width: `${v * 100}%`, height: 6, backgroundColor: stepColor(v) }} />
+                    <View style={{ flex: 1, height: 6, backgroundColor: alpha(color.blue, 0.14), transform: [{ skewX: "-30deg" }], overflow: "hidden" }}>
+                      <View style={{ width: `${v * 100}%`, height: 6, backgroundColor: stepColor(v, tones) }} />
                     </View>
                     <Text style={{ width: 40, textAlign: "right", fontFamily: font.num, fontSize: 15, color: v >= 1 ? "#FFFFFF" : color.muted }}>{Math.round(v * 100)}%</Text>
                   </Pressable>
@@ -181,14 +185,14 @@ export function BodyReport({ data, onClose, onOpenSkill }) {
   const names = Object.keys(data.hit).sort((a, b) => data.hit[b] - data.hit[a]).map((m) => muscleById[m]?.name).filter(Boolean);
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.96)", alignItems: "center", justifyContent: "center", padding: 20 }}>
+      <View style={{ flex: 1, backgroundColor: alpha(color.bg, 0.96), alignItems: "center", justifyContent: "center", padding: 20 }}>
         <View style={{ width: "100%", maxWidth: 420, alignItems: "center", gap: 10 }}>
           <Label tone={color.hi}>{t.body.updated}</Label>
           <BodyMap load={data.load} hit={data.hit} width={330} />
           <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.body.trained}</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 6 }}>
             {names.map((n) => (
-              <View key={n} style={{ paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: "rgba(207,228,255,0.5)", backgroundColor: "rgba(159,203,255,0.1)" }}>
+              <View key={n} style={{ paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: alpha(color.frame, 0.5), backgroundColor: alpha(color.accent, 0.1) }}>
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: "#FFFFFF" }}>{n}</Text>
               </View>
             ))}

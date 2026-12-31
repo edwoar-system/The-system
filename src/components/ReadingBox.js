@@ -8,7 +8,7 @@ import { finishBook, setPage, startBook } from "../lib/reading";
 import { hasText, kindOf, minutesFor, startWpm, textOf, timeText } from "../game/books";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Label, SysButton } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -28,7 +28,7 @@ export default function ReadingBox({ user, player, onOpenBook, onRead = null, pi
   };
   const small = { fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted };
   const link = { fontFamily: font.bodyBold, fontSize: 13, color: color.accent };
-  const input = { minHeight: 44, paddingHorizontal: 10, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" };
+  const input = { minHeight: 44, paddingHorizontal: 10, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) };
 
   if (book) {
     const pr = bookProgress(book);
@@ -38,19 +38,23 @@ export default function ReadingBox({ user, player, onOpenBook, onRead = null, pi
     const pct = book.pct ?? 0;
     const wpm = player?.readWpm?.[kindOf(book.bookId)] ?? startWpm(book.bookId);
     return (
-      <View style={{ gap: 8, padding: 12, borderLeftWidth: 2, borderLeftColor: color.gold, backgroundColor: "rgba(255,224,138,0.05)" }}>
+      <View style={{ gap: 8, padding: 12, borderLeftWidth: 2, borderLeftColor: color.gold, backgroundColor: alpha(color.gold, 0.05) }}>
         <Label tone={color.gold}>{t.reading.yourBook}</Label>
         <Text style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 23, color: "#FFFFFF" }}>{book.title}</Text>
         {book.author ? <Text style={small}>{book.author}</Text> : null}
         {text ? (
           <View style={{ gap: 8 }}>
-            <View style={{ height: 3, backgroundColor: "rgba(255,224,138,0.15)" }}><View style={{ height: 3, width: `${Math.round(pct * 100)}%`, backgroundColor: color.gold }} /></View>
-            <Text style={small}>{`${fill(t.library.pctRead, { pct: Math.round(pct * 100) })}  ·  ${fill(t.reading.left, { len: timeText(minutesFor(text.words * (1 - pct), wpm), t.reader.time) })}`}</Text>
-            {read ? <SysButton label={pct > 0 ? fill(t.library.continueAt, { pct: Math.round(pct * 100) }) : t.library.readHere} onPress={read} /> : null}
+            {book.name ? <Text style={small}>{fill(t.library.holy.lastAt, { name: book.name })}</Text> : (
+              <>
+                <View style={{ height: 3, backgroundColor: alpha(color.gold, 0.15) }}><View style={{ height: 3, width: `${Math.round(pct * 100)}%`, backgroundColor: color.gold }} /></View>
+                <Text style={small}>{`${fill(t.library.pctRead, { pct: Math.round(pct * 100) })}  ·  ${fill(t.reading.left, { len: timeText(minutesFor(text.words * (1 - pct), wpm), t.reader.time) })}`}</Text>
+              </>
+            )}
+            {read ? <SysButton label={book.name ? fill(t.library.holy.continueAt, { name: book.name.toUpperCase() }) : pct > 0 ? fill(t.library.continueAt, { pct: Math.round(pct * 100) }) : t.library.readHere} onPress={read} /> : null}
           </View>
         ) : pr ? (
           <View style={{ gap: 5 }}>
-            <View style={{ height: 3, backgroundColor: "rgba(255,224,138,0.15)" }}><View style={{ height: 3, width: `${pr.ratio * 100}%`, backgroundColor: color.gold }} /></View>
+            <View style={{ height: 3, backgroundColor: alpha(color.gold, 0.15) }}><View style={{ height: 3, width: `${pr.ratio * 100}%`, backgroundColor: color.gold }} /></View>
             <Text style={small}>{`${fill(t.reading.pageOf, { page: book.page, pages: book.pages })}  ·  ${fill(t.reading.left, { len: lengthText(pr) })}`}</Text>
           </View>
         ) : book.page ? <Text style={small}>{fill(t.reading.pageOnly, { page: book.page })}</Text> : null}
@@ -87,7 +91,7 @@ export default function ReadingBox({ user, player, onOpenBook, onRead = null, pi
 
   const list = readPicks(player, picks);
   return (
-    <View style={{ gap: 10, padding: 12, borderLeftWidth: 2, borderLeftColor: color.accent, backgroundColor: "rgba(159,203,255,0.04)" }}>
+    <View style={{ gap: 10, padding: 12, borderLeftWidth: 2, borderLeftColor: color.accent, backgroundColor: alpha(color.accent, 0.04) }}>
       <Label tone={color.hi}>{t.reading.whatToRead}</Label>
       <Text style={small}>{t.reading.pickSub}</Text>
       {list.map(({ book: b, why, school }) => (

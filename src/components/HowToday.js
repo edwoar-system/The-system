@@ -12,7 +12,7 @@ import { activeInjuries } from "../game/injury";
 import { awayOn } from "../game/away";
 import { shows } from "../game/reveal";
 import { tapFeel } from "../lib/haptics";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 export default function HowToday({ user, player, date }) {
@@ -38,7 +38,7 @@ export default function HowToday({ user, player, date }) {
             <Pressable key={x.id} accessibilityRole="button" accessibilityState={{ selected: x.on }} accessibilityLabel={x.on ? `${x.label}, ${w.on}` : x.label}
               onPress={() => { tapFeel(); setOpen(x.id); }}
               style={({ pressed }) => ({ flexGrow: 1, flexBasis: "46%", minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12,
-                borderWidth: 1, borderColor: x.on ? color.gold : color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.12)" : "rgba(12,24,50,0.6)" })}>
+                borderWidth: 1, borderColor: x.on ? color.gold : color.frame, backgroundColor: pressed ? alpha(color.accent, 0.12) : alpha(color.panelTop, 0.75) })}>
               {x.id === "battery" ? <BatteryMark bars={1} tone={color.gold} /> : <View style={{ width: 8, height: 8, backgroundColor: x.mark, transform: [{ rotate: "45deg" }] }} />}
               <Text style={{ flex: 1, fontFamily: font.bold, fontSize: 14, color: "#FFFFFF" }}>{x.label}</Text>
               {x.on ? <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 1.5, color: color.gold }}>{w.on}</Text> : null}

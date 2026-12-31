@@ -14,7 +14,7 @@ import { doneFeel, tapFeel } from "../lib/haptics";
 import { showSystem } from "../lib/popup";
 import { Frame, HexCheck, Label, SysButton } from "./sys";
 import SwipeBack from "./SwipeBack";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import KeyboardFit from "./KeyboardFit";
 
@@ -25,7 +25,7 @@ function Chip({ label, on, onPress }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
-      style={{ minHeight: 40, minWidth: 44, paddingHorizontal: 10, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.25)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+      style={{ minHeight: 40, minWidth: 44, paddingHorizontal: 10, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.25), backgroundColor: on ? alpha(color.accent, 0.14) : "transparent" }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{label}</Text>
     </Pressable>
   );
@@ -62,14 +62,14 @@ function AddWeek({ user, onClose }) {
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 16, color: "#FFFFFF" }}>{skill.name}<Text style={{ color: color.muted, fontSize: 12 }}>{`   ${t.week.change}`}</Text></Text>
               </Pressable>
             ) : (
-              <TextInput value={q} onChangeText={setQ} autoFocus placeholder={t.week.placeholder} placeholderTextColor="#5A6A8A" maxLength={60} accessibilityLabel={t.week.placeholder}
-                style={{ minHeight: 48, paddingHorizontal: 12, fontFamily: font.body, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.35)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+              <TextInput value={q} onChangeText={setQ} autoFocus placeholder={t.week.placeholder} placeholderTextColor={alpha(color.muted, 0.7)} maxLength={60} accessibilityLabel={t.week.placeholder}
+                style={{ minHeight: 48, paddingHorizontal: 12, fontFamily: font.body, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.35), backgroundColor: alpha(color.panelBottom, 0.7) }} />
             )}
             {matches.length ? (
               <View style={{ gap: 6 }}>
                 <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.week.asSkill}</Text>
                 {matches.map((s) => (
-                  <Pressable key={s.id} accessibilityRole="button" onPress={() => setSkill(s)} style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.25)" }}>
+                  <Pressable key={s.id} accessibilityRole="button" onPress={() => setSkill(s)} style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.25) }}>
                     <Text style={{ fontFamily: font.bodyMedium, fontSize: 15, color: color.text }}>{s.name}</Text>
                   </Pressable>
                 ))}
@@ -109,14 +109,14 @@ export function SidePicker({ user, player, onClose }) {
   const mine = [...interestSkills(player.profile)].filter((id) => skillById[id]).slice(0, 8);
   const pick = (id) => { tapFeel(); setSide(user.uid, id).catch(() => {}); onClose(); };
   const row = (key, label, sub, id) => (
-    <Pressable key={key} accessibilityRole="button" onPress={() => pick(id)} style={({ pressed }) => ({ minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.22)", backgroundColor: pressed ? "rgba(159,203,255,0.1)" : "transparent" })}>
+    <Pressable key={key} accessibilityRole="button" onPress={() => pick(id)} style={({ pressed }) => ({ minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.22), backgroundColor: pressed ? alpha(color.accent, 0.1) : "transparent" })}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{label}</Text>
       {sub ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{sub}</Text> : null}
     </Pressable>
   );
   return (
     <Modal transparent animationType="slide" visible onRequestClose={onClose}><KeyboardFit>
-      <Pressable accessibilityLabel={t.week.close} onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.6)" }} />
+      <Pressable accessibilityLabel={t.week.close} onPress={onClose} style={{ flex: 1, backgroundColor: alpha(color.bg, 0.6) }} />
       <View style={{ maxHeight: "75%", backgroundColor: color.bg, borderTopWidth: 1, borderColor: color.frame }}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 8, maxWidth: 520, width: "100%", alignSelf: "center" }}>
           <Label tone={color.hi}>{t.week.pickSide}</Label>
@@ -139,7 +139,7 @@ function Dots({ n, of }) {
   return (
     <View style={{ flexDirection: "row", gap: 4 }} accessibilityLabel={fill(t.week.progress, { n, of })}>
       {Array.from({ length: of }, (_, i) => (
-        <View key={i} style={{ width: 8, height: 8, borderRadius: 4, borderWidth: 1, borderColor: i < n ? color.purple : "rgba(159,203,255,0.4)", backgroundColor: i < n ? color.purple : "transparent" }} />
+        <View key={i} style={{ width: 8, height: 8, borderRadius: 4, borderWidth: 1, borderColor: i < n ? color.purple : alpha(color.accent, 0.4), backgroundColor: i < n ? color.purple : "transparent" }} />
       ))}
     </View>
   );

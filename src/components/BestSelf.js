@@ -7,7 +7,7 @@ import { tapFeel } from "../lib/haptics";
 import { Frame, Label, SysButton } from "./sys";
 import { PrioSheet } from "./Priorities";
 import { prioList } from "../game/priorities";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 export default function BestSelf({ user, player, onLog, style }) {
@@ -38,7 +38,7 @@ export default function BestSelf({ user, player, onLog, style }) {
         <>
           <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{t.bestSelf.writeSub}</Text>
           <TextInput value={text} onChangeText={setText} multiline maxLength={400} placeholder={t.bestSelf.placeholder} placeholderTextColor={color.muted} accessibilityLabel={t.bestSelf.title}
-            style={{ minHeight: 90, padding: 12, fontFamily: font.body, fontSize: 15, lineHeight: 21, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)", textAlignVertical: "top" }} />
+            style={{ minHeight: 90, padding: 12, fontFamily: font.body, fontSize: 15, lineHeight: 21, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7), textAlignVertical: "top" }} />
           <SysButton label={state === "saving" ? t.bestSelf.saving : t.bestSelf.save} onPress={save} disabled={!text.trim() || state === "saving"} />
           {state === "error" ? <Text style={{ fontFamily: font.body, fontSize: 13, color: color.dangerSoft }}>{t.bestSelf.failed}</Text> : null}
         </>

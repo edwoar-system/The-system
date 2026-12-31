@@ -9,7 +9,7 @@ import { saveSplit } from "../lib/gym";
 import { emptySplit, equipOf } from "../game/gymPlus";
 import { SavedStamp, useSavedStamp } from "./saved";
 import { Frame, Glow, Label, SysButton } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import SwipeBack from "./SwipeBack";
 
@@ -24,7 +24,7 @@ function Chip({ label, on, onPress, flex, small }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
-      style={{ flex: flex ? 1 : undefined, minHeight: small ? 40 : 44, paddingHorizontal: small ? 10 : 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+      style={{ flex: flex ? 1 : undefined, minHeight: small ? 40 : 44, paddingHorizontal: small ? 10 : 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
       <Text style={{ fontFamily: font.bold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{label}</Text>
     </Pressable>
   );
@@ -34,7 +34,7 @@ function Step({ value, onChange, min, max, label }) {
   const { color, font } = useTheme();
   const b = (d, s) => (
     <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${s}`} hitSlop={4} onPress={() => onChange(Math.min(max, Math.max(min, value + d)))}
-      style={{ width: 34, height: 34, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.25)" }}>
+      style={{ width: 34, height: 34, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.25) }}>
       <Text style={{ fontFamily: font.bold, fontSize: 16, color: color.text }}>{s}</Text>
     </Pressable>
   );
@@ -63,8 +63,8 @@ export function ExercisePicker({ onPick, onClose, have }) {
             <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{`‹ ${t.gym.back}`}</Text>
           </Pressable>
           <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 24, color: "#FFFFFF" }}>{t.gym.addTitle}</Text>
-          <TextInput value={q} onChangeText={setQ} placeholder={t.gym.search} placeholderTextColor="#4A5A7A" accessibilityLabel={t.gym.search}
-            style={{ minHeight: 46, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+          <TextInput value={q} onChangeText={setQ} placeholder={t.gym.search} placeholderTextColor={alpha(color.muted, 0.75)} accessibilityLabel={t.gym.search}
+            style={{ minHeight: 46, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
             <Chip small label={t.gymPlus.all} on={!equip} onPress={() => setEquip(null)} />
             {["free", "machine", "cable", "body", "band"].map((k) => <Chip key={k} small label={t.gymPlus.equip[k]} on={equip === k} onPress={() => setEquip(equip === k ? null : k)} />)}
@@ -203,8 +203,8 @@ export default function GymSetup({ user, player, onClose }) {
                         style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 }}>
                         <View style={{ flex: 1, gap: 2 }}>
                           {open ? (
-                            <TextInput value={d.name} onChangeText={(v) => editDay(i, (dd) => ({ ...dd, name: v.slice(0, 30) }))} accessibilityLabel={t.gymPlus.dayName} placeholder={t.gymPlus.dayName} placeholderTextColor="#4A5A7A"
-                              style={{ minHeight: 40, paddingHorizontal: 8, fontFamily: font.bold, fontSize: 17, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.25)" }} />
+                            <TextInput value={d.name} onChangeText={(v) => editDay(i, (dd) => ({ ...dd, name: v.slice(0, 30) }))} accessibilityLabel={t.gymPlus.dayName} placeholder={t.gymPlus.dayName} placeholderTextColor={alpha(color.muted, 0.75)}
+                              style={{ minHeight: 40, paddingHorizontal: 8, fontFamily: font.bold, fontSize: 17, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.25) }} />
                           ) : <Text style={{ fontFamily: font.bold, fontSize: 17, color: "#FFFFFF" }}>{d.name}</Text>}
                           <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{d.ex.length ? fill(d.ex.length === 1 ? t.gym.dayLineOne : t.gym.dayLine, { n: d.ex.length, min: dayMinutes(d) }) : t.gym.dayEmpty}{(gym.next ?? 0) % gym.days.length === i ? `  ·  ${t.gym.nextUp}` : ""}</Text>
                         </View>

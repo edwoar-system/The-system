@@ -9,8 +9,9 @@ import { Glow, Label } from "./sys";
 import { useTheme } from "../theme";
 import { t } from "../i18n";
 
-// A five-point star, filled light blue when on (gold stays for coins and titles).
+// A five-point star, filled in the accent colour when on (gold stays for coins and titles).
 function Star({ on, size = 22 }) {
+  const { color } = useTheme();
   const pts = Array.from({ length: 10 }, (_, i) => {
     const r = i % 2 ? size * 0.21 : size * 0.48;
     const a = -Math.PI / 2 + (i * Math.PI) / 5;
@@ -18,7 +19,7 @@ function Star({ on, size = 22 }) {
   }).join(" ");
   return (
     <Svg width={size} height={size}>
-      <Polygon points={pts} fill={on ? "#9FCBFF" : "none"} stroke={on ? "#9FCBFF" : "#8EA4C8"} strokeWidth={1.5} strokeLinejoin="round" />
+      <Polygon points={pts} fill={on ? color.accent : "none"} stroke={on ? color.accent : color.muted} strokeWidth={1.5} strokeLinejoin="round" />
     </Svg>
   );
 }
@@ -57,8 +58,13 @@ export default function QuotePage({ quote, starred, onStar, onClose }) {
           <View style={{ gap: 10, paddingLeft: 14, borderLeftWidth: 2, borderLeftColor: color.frame }}>
             <Text style={{ fontFamily: font.bodyMedium, fontSize: 22, lineHeight: 31, color: "#FFFFFF" }}>{quote.text}</Text>
             <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>
-              {[quote.who === quote.work ? quote.who : `${quote.who}, ${quote.work}`, SCHOOL_NAMES[quote.school]].join("  ·  ")}
+              {quote.who === quote.work ? quote.who : `${quote.who}, ${quote.work}`}
             </Text>
+            {SCHOOL_NAMES[quote.school] ? (
+              <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>
+                <Text style={{ fontFamily: font.bodyBold, color: color.text }}>{`${SCHOOL_NAMES[quote.school]}. `}</Text>{t.philo.means[quote.school]}
+              </Text>
+            ) : null}
           </View>
           {part(t.quote.meaning, info.meaning)}
           {part(t.quote.story, info.story)}

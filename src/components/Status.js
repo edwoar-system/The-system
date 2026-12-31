@@ -32,7 +32,7 @@ import { TitlesSheet } from "./Titles";
 import { FeedbackButton } from "./Feedback";
 import { quoteOfDay } from "../game/quotes";
 import { PARTS, partsDone } from "../game/profile";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -55,7 +55,7 @@ function LevelBadge({ level }) {
       <Svg width={58} height={64} style={{ position: "absolute" }}>
         <Defs>
           <LinearGradient id="lvEdge" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor="#EAF4FF" />
+            <Stop offset="0" stopColor={color.hi} />
             <Stop offset="0.4" stopColor={color.purple} />
             <Stop offset="1" stopColor={color.blue} />
           </LinearGradient>
@@ -72,7 +72,7 @@ function LevelBadge({ level }) {
 function ExpBar({ ratio }) {
   const { color } = useTheme();
   return (
-    <View style={{ height: 12, backgroundColor: color.surface, borderWidth: 1, borderColor: "rgba(150,200,255,0.3)", overflow: "hidden" }}>
+    <View style={{ height: 12, backgroundColor: color.surface, borderWidth: 1, borderColor: alpha(color.accent, 0.3), overflow: "hidden" }}>
       <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${Math.max(ratio * 100, 1.5)}%`, flexDirection: "row" }}>
         <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 10" style={{ position: "absolute" }}>
           <Defs>
@@ -184,7 +184,7 @@ export default function Status({ user, player, error, offline, onOpenQuests, onO
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <FeedbackButton user={user} player={player} />
           <Pressable accessibilityRole="button" accessibilityLabel={`${t.shop.open}, ${player.coins ?? 0}`} onPress={() => setShop(true)} hitSlop={6}
-            style={({ pressed }) => ({ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 10, paddingRight: 4, borderWidth: 1, borderColor: "rgba(242,201,76,0.35)", opacity: pressed ? 0.7 : 1 })}>
+            style={({ pressed }) => ({ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 10, paddingRight: 4, borderWidth: 1, borderColor: alpha(color.gold, 0.35), opacity: pressed ? 0.7 : 1 })}>
             <Coins value={n(player.coins ?? 0)} size={18} />
             <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 1, color: color.muted }}>{t.shop.open.toUpperCase()} ›</Text>
           </Pressable>
@@ -266,10 +266,12 @@ export default function Status({ user, player, error, offline, onOpenQuests, onO
       {/* How you are today: sick, injured, low battery, something's different (components/HowToday.js). */}
       <HowToday user={user} player={player} date={day.date} />
 
+      {/* Your year: every day in a square, with the journal and your notes behind it. */}
+      {prog.pixels ? <YearCard user={user} player={player} /> : null}
+
       {/* Your collection of habits (shadow army / your sky / trophy hall), and how far you've come. */}
       <CollectionCard player={player} onOpen={() => setCollection(true)} />
       {collection ? <Collection user={user} player={player} onClose={() => setCollection(false)} /> : null}
-      {prog.pixels ? <YearCard user={user} player={player} /> : null}
       {prog.thenNow ? <ThenNowCard player={player} date={day.date} /> : null}
 
       <QuoteCard quote={quote} onOpen={() => setQuotePage(true)} onNext={() => setQuoteShift((n) => n + 1)} onLibrary={() => setLibrary(true)} />

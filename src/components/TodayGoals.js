@@ -6,7 +6,7 @@ import Svg, { Path } from "react-native-svg";
 import { addGoal, removeGoal, toggleGoal, GOALS_MAX } from "../lib/dayGoals";
 import { showSystem } from "../lib/popup";
 import { doneFeel } from "../lib/haptics";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 export default function TodayGoals({ user, day, bare = false }) {
@@ -36,7 +36,7 @@ export default function TodayGoals({ user, day, bare = false }) {
 
   if (bare && !goals.length) return null;
   return (
-    <View style={bare ? { paddingHorizontal: 14, paddingVertical: 8, gap: 8 } : { marginTop: 12, marginHorizontal: 14, backgroundColor: "rgba(9,16,32,0.62)", borderLeftWidth: 2, borderLeftColor: "rgba(240,196,92,0.45)", padding: 12, gap: 8 }}>
+    <View style={bare ? { paddingHorizontal: 14, paddingVertical: 8, gap: 8 } : { marginTop: 12, marginHorizontal: 14, backgroundColor: alpha(color.surface, 0.62), borderLeftWidth: 2, borderLeftColor: alpha(color.gold, 0.45), padding: 12, gap: 8 }}>
       {bare ? null : <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
         <Text style={{ flex: 1, fontFamily: font.bold, fontSize: 11, letterSpacing: 3, color: color.hi }}>{t.dayGoals.title}</Text>
         {goals.length ? <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: reached ? color.gold : color.muted }}>{`${reached}/${goals.length}`}</Text> : null}
@@ -46,7 +46,7 @@ export default function TodayGoals({ user, day, bare = false }) {
         <View key={g.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: !!g.done }} accessibilityLabel={g.text} onPress={() => tick(g)} hitSlop={6}
             style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 32 }}>
-          <View style={{ width: 26, height: 26, borderWidth: 1.5, borderColor: g.done ? color.gold : color.frame, alignItems: "center", justifyContent: "center", backgroundColor: g.done ? "rgba(240,196,92,0.15)" : "transparent" }}>
+          <View style={{ width: 26, height: 26, borderWidth: 1.5, borderColor: g.done ? color.gold : color.frame, alignItems: "center", justifyContent: "center", backgroundColor: g.done ? alpha(color.gold, 0.15) : "transparent" }}>
             {g.done ? <Svg width={16} height={16} viewBox="0 0 24 24"><Path d="M5 12l5 5 9-10" stroke={color.gold} strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg> : null}
           </View>
           <Text style={{ flex: 1, fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 19, color: g.done ? color.gold : "#FFFFFF" }}>{g.text}</Text>
@@ -57,7 +57,7 @@ export default function TodayGoals({ user, day, bare = false }) {
         </View>
       ))}
       {bare ? null : adding ? (
-        <TextInput autoFocus value={text} onChangeText={setText} onSubmitEditing={add} onBlur={add} placeholder={t.dayGoals.placeholder} placeholderTextColor="#4A5A7A" maxLength={80} returnKeyType="done"
+        <TextInput autoFocus value={text} onChangeText={setText} onSubmitEditing={add} onBlur={add} placeholder={t.dayGoals.placeholder} placeholderTextColor={alpha(color.muted, 0.75)} maxLength={80} returnKeyType="done"
           style={{ minHeight: 42, paddingHorizontal: 10, fontFamily: font.body, fontSize: 14, color: "#FFFFFF", borderWidth: 1, borderColor: color.line }} />
       ) : goals.length < GOALS_MAX ? (
         <Pressable accessibilityRole="button" onPress={() => setAdding(true)} hitSlop={6} style={{ minHeight: 32, justifyContent: "center", alignSelf: "flex-start" }}>

@@ -12,7 +12,7 @@ import { skillById } from "../game/guild";
 import { completeQuest, planInstead } from "../lib/day";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { isHard } from "../game/hard";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -22,7 +22,7 @@ function Chip({ label, on, onPress }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on }} onPress={onPress}
-      style={{ minHeight: 38, paddingHorizontal: 11, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+      style={{ minHeight: 38, paddingHorizontal: 11, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.14) : "transparent" }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.text }}>{label}</Text>
     </Pressable>
   );
@@ -81,7 +81,7 @@ export default function PlanInstead({ user, player, day, questId, onClose, onRes
           <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{t.planned.harderSub}</Text>
           {stands.map((d) => (
             <Pressable key={d.i} accessibilityRole="button" disabled={busy} onPress={() => { tapFeel(); standIn(d.i); }}
-              style={({ pressed }) => ({ minHeight: 48, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "rgba(168,126,255,0.5)", backgroundColor: pressed ? "rgba(168,126,255,0.16)" : "transparent" })}>
+              style={({ pressed }) => ({ minHeight: 48, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.purple, 0.5), backgroundColor: pressed ? alpha(color.purple, 0.16) : "transparent" })}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{fill(t.planned.countIt, { what: didLabel(d) })}</Text>
             </Pressable>
           ))}
@@ -96,9 +96,9 @@ export default function PlanInstead({ user, player, day, questId, onClose, onRes
         <Frame cut={10} contentStyle={{ padding: 14, gap: 10 }}>
           <Label tone={color.hi}>{t.planned.title}</Label>
           <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{t.planned.sub}</Text>
-          <TextInput value={text} onChangeText={(v) => { setText(v.slice(0, PLAN_TEXT_MAX)); setPick(null); }} placeholder={t.planned.placeholder} placeholderTextColor="#4A5A7A"
+          <TextInput value={text} onChangeText={(v) => { setText(v.slice(0, PLAN_TEXT_MAX)); setPick(null); }} placeholder={t.planned.placeholder} placeholderTextColor={alpha(color.muted, 0.75)}
             accessibilityLabel={t.planned.what} autoFocus returnKeyType="done"
-            style={{ minHeight: 48, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+            style={{ minHeight: 48, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
           {pick ? (
             <Pressable accessibilityRole="button" onPress={() => setPick(null)} style={{ minHeight: 36, justifyContent: "center" }}>
               <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.accent }}>{fill(t.planned.counts, { skill: skillById[pick.skill]?.name ?? pick.label })}<Text style={{ color: color.muted }}>{`   ${t.planned.unlink}`}</Text></Text>

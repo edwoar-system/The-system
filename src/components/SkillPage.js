@@ -1,13 +1,14 @@
 // One skill: rank, progress inside the rank, the next rank trial (or a retest), rust, the last 14 days and the ladder.
 import { useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Svg, { Defs, LinearGradient, Path, Polygon, Stop } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DISTANCE, skillById } from "../game/guild";
 import { TIERS, TIER_RANKS } from "../game/tiers";
 import { HABIT_LADDER, RANKS } from "../game/ladders";
-import { dayNum, isHabit, skillView, trialParts, trialQuestId, trialState } from "../game/skills";
-import { startTrial, stopTrial } from "../lib/skills";
+import { dayNum, isHabit, skillView } from "../game/skills";
+import { rankLine } from "../game/trials";
+import RankTrial, { trialTarget } from "./RankTrial";
 import QuestSheet from "./QuestSheet";
 import { BodyReport } from "./Body";
 import { needsProof } from "../game/proof";
@@ -18,7 +19,7 @@ import RankUp from "./RankUp";
 import LevelUp from "./LevelUp";
 import { AMBER, StepBar, fill, skillStatus } from "./skillParts";
 import { Frame, Glow, Label, SysButton, hexPoints } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import { HelpDot } from "./Explain";
 import { courseForSkill } from "../game/courses";
@@ -50,27 +51,6 @@ function Chevron({ c }) {
 }
 
 // A trial line you tick yourself (or that ticks itself, for counted things).
-function TrialRow({ kind, text, done, onPress, auto, extra }) {
-  // auto = counted by itself or not tappable yet
-  const { color, font } = useTheme();
-  const w = 26, h = 29;
-  return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: !!done, disabled: !!auto }} accessibilityLabel={text}
-      onPress={auto ? undefined : onPress} disabled={auto}
-      style={({ pressed }) => ({ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.7 : 1 })}>
-      <Svg width={w} height={h}>
-        <Polygon points={hexPoints(w, h, 1)} fill={done ? color.frame : "rgba(159,203,255,0.08)"} stroke={color.frame} strokeOpacity={done ? 1 : 0.6} strokeWidth={1.3} />
-        {done ? <Path d={`M${w * 0.3} ${h * 0.52} L${w * 0.45} ${h * 0.65} L${w * 0.71} ${h * 0.38}`} fill="none" stroke={color.panelBottom} strokeWidth={2.2} /> : null}
-      </Svg>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ fontFamily: font.bold, fontSize: 10, letterSpacing: 2, color: color.muted }}>{kind}</Text>
-        <Text style={{ fontFamily: font.bodyMedium, fontSize: 15, lineHeight: 20, color: done ? "#FFFFFF" : color.text }}>{text}</Text>
-      </View>
-      {extra ? <Text style={{ fontFamily: font.num, fontSize: 17, color: done ? "#FFFFFF" : color.accent }}>{extra}</Text> : null}
-    </Pressable>
-  );
-}
-
 function Tile({ k, v, u, tone }) {
   const { color, font } = useTheme();
   return (
@@ -83,11 +63,11 @@ function Tile({ k, v, u, tone }) {
 }
 
 function Info({ title, text }) {
-  const { font } = useTheme();
+  const { color, font } = useTheme();
   return (
     <View style={{ gap: 4 }}>
       <Label>{title.toUpperCase()}</Label>
-      <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: "#CAD6EC" }}>{text}</Text>
+      <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>{text}</Text>
     </View>
   );
 }
@@ -101,7 +81,7 @@ function AboutSkill({ id }) {
   const list = (label, items, tone) => (items.length ? (
     <View style={{ gap: 4 }}>
       <Label>{label}</Label>
-      {items.map((x, i) => <Text key={i} style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: tone ?? "#CAD6EC" }}>{`• ${x}`}</Text>)}
+      {items.map((x, i) => <Text key={i} style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: tone ?? alpha(color.text, 0.86) }}>{`• ${x}`}</Text>)}
     </View>
   ) : null);
   return (
@@ -140,7 +120,7 @@ function MyWay({ user, player, id }) {
   const [state, setState] = useState(null);
   const methods = methodsFor(id);
   const dist = DISTANCE[id];
-  const input = { minHeight: 46, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" };
+  const input = { minHeight: 46, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) };
   const step = (label, value, onChange, unit, min, max, d) => (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
       <Text style={{ flex: 1, fontFamily: font.bodyMedium, fontSize: 14, color: color.text }}>{label}</Text>
@@ -161,8 +141,8 @@ function MyWay({ user, player, id }) {
       <Label tone={color.hi}>{t.skills.myWay}</Label>
       <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.skills.myWaySub}</Text>
       {hasGear(player?.profile, id) !== undefined ? <GearAsk user={user} player={player} skill={id} /> : null}
-      <TextInput value={focus} onChangeText={(v) => { setFocus(v); setState(null); }} placeholder={t.skills.focusPh} placeholderTextColor="#5A6A8A" maxLength={80} accessibilityLabel={t.skills.focusPh} style={input} />
-      <TextInput value={limit} onChangeText={(v) => { setLimit(v); setState(null); }} placeholder={t.skills.limitPh} placeholderTextColor="#5A6A8A" maxLength={80} accessibilityLabel={t.skills.limitPh} style={input} />
+      <TextInput value={focus} onChangeText={(v) => { setFocus(v); setState(null); }} placeholder={t.skills.focusPh} placeholderTextColor={alpha(color.muted, 0.7)} maxLength={80} accessibilityLabel={t.skills.focusPh} style={input} />
+      <TextInput value={limit} onChangeText={(v) => { setLimit(v); setState(null); }} placeholder={t.skills.limitPh} placeholderTextColor={alpha(color.muted, 0.7)} maxLength={80} accessibilityLabel={t.skills.limitPh} style={input} />
       {step(t.skills.maxMin, maxMin, (v) => { setMaxMin(v); setState(null); }, t.skills.minUnit, 0, 180, 5)}
       {dist ? (
         <>
@@ -177,14 +157,14 @@ function MyWay({ user, player, id }) {
           const on = method === m;
           return (
             <Pressable key={m} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { setMethod(on ? null : m); setState(null); }}
-              style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: on ? color.accent : "rgba(159,203,255,0.3)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+              style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: on ? color.accent : alpha(color.accent, 0.3), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.muted }}>{t.methods.names[m]}</Text>
             </Pressable>
           );
         })}
       </View>
       {method && method !== "own" ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.methods.how[method]}</Text> : null}
-      {method === "own" ? <TextInput value={ownMethod} onChangeText={(v) => { setOwnMethod(v); setState(null); }} placeholder={t.methods.ownPh} placeholderTextColor="#5A6A8A" maxLength={160} multiline accessibilityLabel={t.methods.ownPh} style={[input, { paddingTop: 10 }]} /> : null}
+      {method === "own" ? <TextInput value={ownMethod} onChangeText={(v) => { setOwnMethod(v); setState(null); }} placeholder={t.methods.ownPh} placeholderTextColor={alpha(color.muted, 0.7)} maxLength={160} multiline accessibilityLabel={t.methods.ownPh} style={[input, { paddingTop: 10 }]} /> : null}
       <SysButton label={state === "saved" ? t.skills.myWaySaved : t.skills.myWaySave} disabled={state === "saving"} onPress={save} />
       {state === "error" ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.skills.myWayError}</Text> : null}
     </Frame>
@@ -201,7 +181,7 @@ function WeekPlan({ user, player, id }) {
   const chip = (on, label, onPress, key) => (
     <Pressable key={key} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={onPress}
       style={({ pressed }) => ({ minWidth: 44, minHeight: 40, paddingHorizontal: 8, alignItems: "center", justifyContent: "center", borderWidth: 1,
-        borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: pressed ? "rgba(159,203,255,0.2)" : on ? "rgba(159,203,255,0.16)" : "transparent" })}>
+        borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: pressed ? alpha(color.accent, 0.2) : on ? alpha(color.accent, 0.16) : "transparent" })}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.text }}>{label}</Text>
     </Pressable>
   );
@@ -251,55 +231,26 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
   const [placement, setPlacement] = useState(initialPlacement); // a higher target rank (set when you came from the assessment)
   const [more, setMore] = useState(false);
   const [gymOpen, setGymOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
   const [rankUp, setRankUp] = useState(null);
   const [levelUp, setLevelUp] = useState(null);
   const [sheet, setSheet] = useState(null); // a trial part opened as a quest
   const [body, setBody] = useState(null);
   const [check, setCheck] = useState(null);
 
-  // The trial: a running one, a retest when rusty, otherwise the next rank (or a higher one: placement).
-  const active = trialState(player.trials?.[id], L, v.ticks);
-  const retest = !active && v.rusty;
-  const target = active ? active.rank : retest ? v.earned : placement ?? v.rank + 1;
-  const atTop = !active && !retest && v.rank >= v.max;
+  // The rank you aim for (components/RankTrial.js): the next one, a higher one you picked, or your own when it's rusty.
+  const target = trialTarget(v, player.trials?.[id], placement);
+  const atTop = !v.rusty && v.rank >= v.max;
 
-  const items = [];
-  if (!atTop) {
-    if (habit) {
-      items.push({ key: "days", kind: t.skills.habitDays, text: HABIT_LADDER[L.freq][target], auto: true,
-        done: v.next.count >= v.next.need, extra: `${v.next.count} / ${v.next.need}` });
-    }
-    const parts = active ? active.parts : trialParts(L, target, v.ticks).filter((p) => !retest || p.main);
-    parts.forEach((p) => items.push({
-      key: p.key, kind: p.main ? t.skills.mainTest : `${t.skills.achievement} · ${RANKS[p.rank]}`, text: p.text,
-      done: !!p.done, extra: p.value != null ? String(p.value) : null, questId: trialQuestId(id, target, p.key),
-    }));
-  }
-  const met = items.filter((it) => it.done).length;
-  const needsQuests = items.some((it) => it.questId);
-
-  const [sure, setSure] = useState(false);
-  async function start() {
-    setBusy(true);
-    setError(null);
-    try { await startTrial(user.uid, id, target); setPlacement(null); setSure(false); } catch { setError(t.skills.failed); } finally { setBusy(false); }
-  }
-  async function stop() {
-    setBusy(true);
-    try { await stopTrial(user.uid, id); } catch { setError(t.skills.failed); } finally { setBusy(false); }
-  }
   function onResult(r) {
     if (r.logId && sheet?.id) setCheck({ logId: r.logId, title: getQuest(sheet.id)?.title ?? "", proof: needsProof(player, "trial"), ask: true });
     if (r.muscles) setBody(r.muscles);
     if (r.levelUp) setLevelUp({ level: r.levelUp, xp: (player.xp ?? 0) + r.xp });
     if (r.skillUp) setRankUp({ letter: RANKS[r.skillUp.rank], name: skill.name, xp: r.skillUp.xp });
     else if (r.trialDone) setRankUp({ letter: RANKS[target], name: skill.name, xp: 0, restored: true });
+    if (r.skillUp || r.trialDone) setPlacement(null);
   }
 
-  const unlock = !retest && !atTop ? (L.trials?.[RANKS[target]] ?? "").match(/Unlocks ([^.]+)/)?.[1] : null;
-  const ladderRows = RANKS.slice(0, v.max + 1).map((r, i) => ({ r, i, text: habit ? HABIT_LADDER[L.freq][i] : L.ranks[i] }));
+  const ladderRows = RANKS.slice(0, v.max + 1).map((r, i) => ({ r, i, text: habit ? HABIT_LADDER[L.freq][i] : rankLine(L, i, Number(player.profile?.weight) || 0) }));
   const barMax = Math.max(1, ...v.last14);
   const stTone = st.tone === "amber" ? AMBER : st.tone === "hi" ? color.frame : color.muted;
   const unit = L.freq === "weekly" ? t.skills.weeksUnit : t.skills.daysUnit;
@@ -321,7 +272,7 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
           </Pressable>
           {/* Room on the right for the coin pill that sits on top of every tab. */}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginRight: 84, flexShrink: 1 }}>
-          <View style={{ paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1, borderColor: st.tone === "amber" ? "rgba(246,180,90,0.5)" : "rgba(159,203,255,0.35)", backgroundColor: st.tone === "amber" ? "rgba(246,180,90,0.08)" : "rgba(159,203,255,0.08)" }}>
+          <View style={{ paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1, borderColor: st.tone === "amber" ? "rgba(246,180,90,0.5)" : alpha(color.accent, 0.35), backgroundColor: st.tone === "amber" ? "rgba(246,180,90,0.08)" : alpha(color.accent, 0.08) }}>
             <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 1, color: stTone }}>{st.text}</Text>
           </View>
           {st.tone === "amber" ? <HelpDot term="rust" size={20} /> : null}
@@ -334,19 +285,19 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
             <Svg width={150} height={168} style={{ position: "absolute" }}>
               <Defs>
                 <LinearGradient id="spE" x1="0" y1="0" x2="1" y2="1">
-                  <Stop offset="0" stopColor="#EAF4FF" />
-                  <Stop offset="0.45" stopColor={v.rusty ? "#5B6F94" : color.purple} />
+                  <Stop offset="0" stopColor={color.hi} />
+                  <Stop offset="0.45" stopColor={v.rusty ? alpha(color.muted, 0.7) : color.purple} />
                   <Stop offset="1" stopColor={color.blue} />
                 </LinearGradient>
                 <LinearGradient id="spF" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0" stopColor="#132A55" />
-                  <Stop offset="1" stopColor="#0A0818" />
+                  <Stop offset="0" stopColor={color.btnTop} />
+                  <Stop offset="1" stopColor={color.btnBottom} />
                 </LinearGradient>
               </Defs>
               <Polygon points={hexPoints(150, 160, 2)} fill="url(#spF)" stroke="url(#spE)" strokeWidth={2.5} />
               <Polygon points={hexPoints(150, 160, 14)} fill="none" stroke={color.accent} strokeOpacity={0.3} strokeWidth={1} />
             </Svg>
-            <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 4, color: "#B5C8EA", marginTop: -8 }}>{t.skills.rank}</Text>
+            <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 4, color: alpha(color.text, 0.82), marginTop: -8 }}>{t.skills.rank}</Text>
             <Text style={{ fontFamily: font.num, fontSize: 72, lineHeight: 74, color: "#FFFFFF" }}>{v.letter}</Text>
           </View>
           <Text accessibilityRole="header" style={{ marginTop: 4, fontFamily: font.displayHeavy, fontSize: 28, letterSpacing: 1, color: "#FFFFFF", textAlign: "center" }}>{skill.name}</Text>
@@ -385,7 +336,7 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
             <Label tone={color.hi}>{t.moves.yours}</Label>
             {Object.entries(player.moves[id]).sort((a, b) => ((b[1].last ?? "") > (a[1].last ?? "") ? 1 : -1)).slice(0, 12).map(([mid, m]) => (
               <Pressable key={mid} accessibilityRole="button" onPress={() => setLogOpen({ [mid]: { min: 5 } })}
-                style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 40, paddingHorizontal: 10, borderWidth: 1, borderColor: "rgba(159,203,255,0.2)" }}>
+                style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 40, paddingHorizontal: 10, borderWidth: 1, borderColor: alpha(color.accent, 0.2) }}>
                 <Text style={{ flex: 1, fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{moveName(id, mid, player)}</Text>
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: m.stage === "learning" ? color.muted : color.accent }}>{t.moves.stages[m.stage ?? "learning"]}</Text>
                 <Text style={{ fontFamily: font.num, fontSize: 12, color: color.muted }}>{fill(t.moves.min, { n: Math.round(m.min ?? 0) })}</Text>
@@ -400,7 +351,7 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
             <Label tone={color.hi}>{t.routine.title}</Label>
             {routinesFor(id).map((r) => (
               <Pressable key={r.id} accessibilityRole="button" onPress={() => setRoutine(r)}
-                style={({ pressed }) => ({ minHeight: 54, paddingHorizontal: 12, paddingVertical: 8, gap: 2, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.24)", opacity: pressed ? 0.7 : 1 })}>
+                style={({ pressed }) => ({ minHeight: 54, paddingHorizontal: 12, paddingVertical: 8, gap: 2, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.24), opacity: pressed ? 0.7 : 1 })}>
                 <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{r.name}</Text>
                 <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(r.rounds > 1 ? t.routine.metaRounds : t.routine.meta, { level: r.level, min: routineMinutes(r), rounds: r.rounds })}</Text>
               </Pressable>
@@ -408,7 +359,8 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
           </View>
         ) : null}
         {guideFor(id) ? <View style={{ marginTop: 14 }}><SysButton label={t.guide.open} onPress={() => setGuideOpen(true)} /></View> : null}
-        {logOpen ? <DidIt user={user} player={player} initialSkill={id} initialMoves={logOpen === true ? {} : logOpen} onClose={() => setLogOpen(false)} onDone={() => setLogOpen(false)} /> : null}
+        {logOpen ? <DidIt user={user} player={player} initialSkill={id} initialMoves={logOpen === true ? {} : logOpen} onClose={() => setLogOpen(false)}
+          onDone={(r) => { setLogOpen(false); if (r?.skillUp || r?.levelUp) setTimeout(() => onResult({ skillUp: r.skillUp, levelUp: r.levelUp, xp: r.xp ?? 0 }), Platform.OS === "web" ? 0 : 380); }} /> : null}
         {routine ? <Routine user={user} player={player} routine={routine} onClose={() => setRoutine(null)} /> : null}
         {buildsOn(id).length || helpsWith(id).length ? (
           <View style={{ marginTop: 14, gap: 8 }}>
@@ -418,7 +370,7 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                   {list.map((s) => (
                     <Pressable key={s} accessibilityRole="button" onPress={onOpenSkill ? () => onOpenSkill(s) : undefined} disabled={!onOpenSkill}
-                      style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.28)" }}>
+                      style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.28) }}>
                       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.text }}>{skillById[s]?.name ?? s}</Text>
                     </Pressable>
                   ))}
@@ -433,7 +385,6 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
         <View style={{ marginTop: 20, paddingHorizontal: 4 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
             <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{fill(t.skills.progressIn, { rank: v.letter })}</Text>
-            <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{fill(t.skills.step, { n: v.step })}</Text>
           </View>
           <View style={{ marginTop: 8 }}><StepBar value={v.bar} height={8} dim={v.draining || v.rusty} /></View>
           <Text style={{ marginTop: 6, fontFamily: font.body, fontSize: 12, color: v.bar >= 1 && !atTop ? color.frame : color.muted }}>{progressLine}</Text>
@@ -442,65 +393,16 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
               const cur = i === v.rank;
               const off = i > v.max;
               return (
-                <View key={r} style={{ flex: 1, alignItems: "center", paddingVertical: 6, borderBottomWidth: 2, borderBottomColor: cur ? color.purple : i < v.rank ? "rgba(96,160,255,0.45)" : "rgba(96,160,255,0.12)" }}>
-                  <Text style={{ fontFamily: font.num, fontSize: cur ? 22 : 16, color: off ? "#2A3650" : cur ? "#FFFFFF" : i < v.rank ? "#8EA4C8" : "#44587A" }}>{r}</Text>
+                <View key={r} style={{ flex: 1, alignItems: "center", paddingVertical: 6, borderBottomWidth: 2, borderBottomColor: cur ? color.purple : i < v.rank ? alpha(color.blue, 0.45) : alpha(color.blue, 0.12) }}>
+                  <Text style={{ fontFamily: font.num, fontSize: cur ? 22 : 16, color: off ? alpha(color.muted, 0.35) : cur ? "#FFFFFF" : i < v.rank ? color.muted : alpha(color.muted, 0.75) }}>{r}</Text>
                 </View>
               );
             })}
           </View>
         </View>
 
-        {/* Rank trial */}
-        {!atTop ? (
-          <Frame kind="premium" cut={16} style={{ marginTop: 22 }} contentStyle={{ padding: 16, gap: 6 }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Label tone={retest || v.rusty ? AMBER : "#EEF0FF"}>{fill(v.rusty && target === v.earned ? t.skills.retest : t.skills.trial, { rank: RANKS[target] })}</Label>
-                <HelpDot term={v.rusty ? "rust" : "trials"} size={18} />
-              </View>
-              <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>
-                {active ? (active.daysLeft != null ? fill(t.skills.trialActive, { n: active.daysLeft }) : t.skills.trialWaiting) : fill(t.skills.met, { a: met, b: items.length })}
-              </Text>
-            </View>
-            <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>
-              {active ? t.skills.trialPartHint : needsQuests ? t.skills.trialIntro : t.skills.habitAuto}
-            </Text>
-            {active?.expired ? <Text style={{ fontFamily: font.body, fontSize: 13, color: AMBER }}>{t.skills.trialExpired}</Text> : null}
-            {items.map((it) => (
-              <TrialRow key={it.key} kind={it.kind} text={it.text} done={it.done} extra={it.extra}
-                auto={it.auto || !active || it.done} onPress={() => setSheet({ id: it.questId, done: it.done })} />
-            ))}
-            {unlock ? <Text style={{ fontFamily: font.body, fontSize: 13, color: "#CAD6EC" }}>{fill(t.skills.unlocks, { name: unlock })}</Text> : null}
-            <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{fill(t.skills.proof, { type: t.skills.proofTypes[L.proof] })}</Text>
-            {error ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.dangerSoft }}>{error}</Text> : null}
-            {/* Two taps to start, so a mis-tap doesn't start a trial. */}
-            {!active && needsQuests ? <SysButton label={sure ? t.skills.trialSure : t.skills.trialStart} onPress={() => (sure ? start() : setSure(true))} disabled={busy} style={{ marginTop: 6 }} /> : null}
-            {!active && needsQuests && sure ? (
-              <Pressable accessibilityRole="button" onPress={() => setSure(false)} style={{ minHeight: 40, alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.muted }}>{t.skills.trialCancel}</Text>
-              </Pressable>
-            ) : null}
-            {active ? (
-              <Pressable accessibilityRole="button" onPress={stop} disabled={busy} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.muted }}>{t.skills.trialStop}</Text>
-              </Pressable>
-            ) : null}
-            {!active && !retest && !habit && v.rank + 2 <= v.max ? (
-              <View style={{ marginTop: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: color.line, gap: 8 }}>
-                <Label>{t.skills.placementTitle}</Label>
-                <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.skills.placementSub}</Text>
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                  {RANKS.map((r, i) => i > v.rank && i <= v.max ? (
-                    <Pressable key={r} accessibilityRole="button" accessibilityState={{ selected: target === i }} onPress={() => setPlacement(i === v.rank + 1 ? null : i)}
-                      style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", backgroundColor: target === i ? "rgba(168,126,255,0.18)" : "rgba(5,10,24,0.7)", borderWidth: 1, borderColor: target === i ? color.purple : "rgba(159,203,255,0.22)" }}>
-                      <Text style={{ fontFamily: font.num, fontSize: 18, color: target === i ? "#FFFFFF" : "#B8C7E3" }}>{r}</Text>
-                    </Pressable>
-                  ) : null)}
-                </View>
-              </View>
-            ) : null}
-          </Frame>
-        ) : null}
+        {/* The next rank and what it takes (components/RankTrial.js) */}
+        {!atTop ? <RankTrial key={`trial-${id}`} user={user} player={player} id={id} v={v} placement={placement} setPlacement={setPlacement} onOpen={(q) => setSheet({ id: q, done: false })} /> : null}
 
         {/* Tiles */}
         <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
@@ -517,11 +419,11 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
           </View>
           <View style={{ marginTop: 14, height: 80, flexDirection: "row", alignItems: "flex-end", gap: 4 }}>
             {v.last14.map((m, i) => (
-              <View key={i} style={{ flex: 1, height: m ? Math.max(6, Math.round((m / barMax) * 80)) : 3, backgroundColor: m ? (i === 13 ? color.frame : color.blue) : "rgba(96,160,255,0.14)", opacity: m && i !== 13 ? 0.75 : 1 }} />
+              <View key={i} style={{ flex: 1, height: m ? Math.max(6, Math.round((m / barMax) * 80)) : 3, backgroundColor: m ? (i === 13 ? color.frame : color.blue) : alpha(color.blue, 0.14), opacity: m && i !== 13 ? 0.75 : 1 }} />
             ))}
           </View>
           <View style={{ marginTop: 6, flexDirection: "row", justifyContent: "flex-end" }}>
-            <Text style={{ fontFamily: font.body, fontSize: 11, color: "#7B8DB0" }}>{t.skills.today}</Text>
+            <Text style={{ fontFamily: font.body, fontSize: 11, color: alpha(color.muted, 0.85) }}>{t.skills.today}</Text>
           </View>
         </Frame>
 
@@ -530,7 +432,7 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
           <Label tone={color.hi}>{t.skills.ways}</Label>
           <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted, marginBottom: 4 }}>{t.skills.waysSub}</Text>
           {ways.map((w, i) => (
-            <View key={i} style={{ flexDirection: "row", gap: 10, paddingVertical: 9, borderTopWidth: 1, borderTopColor: color.line, opacity: w.locked ? 0.5 : 1 }}>
+            <View key={i} style={{ flexDirection: "row", gap: 10, paddingVertical: 9, borderTopWidth: 1, borderTopColor: color.line, opacity: w.locked ? 0.68 : 1 }}>
               <Text style={{ width: 20, fontFamily: font.num, fontSize: 14, color: w.locked ? color.muted : color.accent }}>{w.tier ?? "·"}</Text>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 20, color: color.text }}>{w.text}</Text>
@@ -572,8 +474,8 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
               const cur = i === v.rank;
               return (
                 <View key={r} style={{ flexDirection: "row", gap: 12, paddingVertical: 9, borderTopWidth: 1, borderTopColor: color.line, alignItems: "flex-start" }}>
-                  <Text style={{ width: 28, fontFamily: font.num, fontSize: 18, color: cur ? "#FFFFFF" : i < v.rank ? "#8EA4C8" : "#5B6F94" }}>{r}</Text>
-                  <Text style={{ flex: 1, fontFamily: cur ? font.bodyBold : font.body, fontSize: 14, lineHeight: 20, color: cur ? "#FFFFFF" : i < v.rank ? "#B8C7E3" : color.muted }}>{text}</Text>
+                  <Text style={{ width: 28, fontFamily: font.num, fontSize: 18, color: cur ? "#FFFFFF" : i < v.rank ? color.muted : alpha(color.muted, 0.7) }}>{r}</Text>
+                  <Text style={{ flex: 1, fontFamily: cur ? font.bodyBold : font.body, fontSize: 14, lineHeight: 20, color: cur ? "#FFFFFF" : i < v.rank ? alpha(color.text, 0.8) : color.muted }}>{text}</Text>
                 </View>
               );
             })}

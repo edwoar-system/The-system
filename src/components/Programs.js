@@ -9,7 +9,7 @@ import { currentStreak } from "../lib/day";
 import { addSessionToday, createProgram, startProgram, stopProgram } from "../lib/programs";
 import { doneFeel } from "../lib/haptics";
 import { Frame, Label, SysButton } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import SwipeBack from "./SwipeBack";
 import { skillById } from "../game/guild";
@@ -21,7 +21,7 @@ function Chip({ label, on, onPress, flex }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
-      style={{ flex: flex ? 1 : undefined, minHeight: 42, paddingHorizontal: 10, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+      style={{ flex: flex ? 1 : undefined, minHeight: 42, paddingHorizontal: 10, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
       <Text style={{ fontFamily: font.bold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{label}</Text>
     </Pressable>
   );
@@ -31,7 +31,7 @@ function NumRow({ label, value, onChange, step, min, max }) {
   const { color, font } = useTheme();
   const b = (d, s) => (
     <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${s}`} onPress={() => onChange(Math.min(max, Math.max(min, Math.round((value + d) * 10) / 10)))}
-      style={{ width: 42, height: 42, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" }}>
+      style={{ width: 42, height: 42, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3) }}>
       <Text style={{ fontFamily: font.bold, fontSize: 18, color: color.text }}>{s}</Text>
     </Pressable>
   );
@@ -65,16 +65,16 @@ function MakeProgram({ uid, onDone }) {
   }
   return (
     <View style={{ gap: 10 }}>
-      <TextInput value={name} onChangeText={(v) => setName(v.slice(0, 30))} placeholder={t.programs.namePh} placeholderTextColor="#4A5A7A" accessibilityLabel={t.programs.namePh}
-        style={{ minHeight: 46, paddingHorizontal: 12, fontFamily: font.bold, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+      <TextInput value={name} onChangeText={(v) => setName(v.slice(0, 30))} placeholder={t.programs.namePh} placeholderTextColor={alpha(color.muted, 0.75)} accessibilityLabel={t.programs.namePh}
+        style={{ minHeight: 46, paddingHorizontal: 12, fontFamily: font.bold, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
       <View style={{ flexDirection: "row", gap: 4 }}>{STATS.map((s) => <Chip key={s} flex label={s} on={stat === s} onPress={() => setStat(s)} />)}</View>
       <View style={{ flexDirection: "row", gap: 4 }}>{Object.keys(UNITS).map((u) => <Chip key={u} flex label={t.programs.units[u]} on={unit === u} onPress={() => setUnit(u)} />)}</View>
       <NumRow label={t.programs.startAt} value={start} onChange={(v) => { setStart(v); if (goal < v) setGoal(v); }} step={step} min={UNITS[unit].step} max={1000} />
       <NumRow label={t.programs.goalAt} value={goal} onChange={(v) => setGoal(Math.max(v, start))} step={step} min={start} max={2000} />
       <NumRow label={t.programs.perWeek} value={perWeek} onChange={setPerWeek} step={1} min={1} max={7} />
       <NumRow label={t.programs.weeks} value={weeks} onChange={setWeeks} step={1} min={1} max={12} />
-      <TextInput value={how} onChangeText={(v) => setHow(v.slice(0, 160))} placeholder={t.programs.howPh} placeholderTextColor="#4A5A7A" accessibilityLabel={t.programs.howPh} multiline
-        style={{ minHeight: 60, padding: 10, fontFamily: font.body, fontSize: 14, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+      <TextInput value={how} onChangeText={(v) => setHow(v.slice(0, 160))} placeholder={t.programs.howPh} placeholderTextColor={alpha(color.muted, 0.75)} accessibilityLabel={t.programs.howPh} multiline
+        style={{ minHeight: 60, padding: 10, fontFamily: font.body, fontSize: 14, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
       <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>
         {fill(t.programs.preview, { n: sessions.length, a: sessions[0].title, b: sessions[Math.floor(sessions.length / 2)].title, c: sessions[sessions.length - 1].title })}
       </Text>
@@ -228,21 +228,21 @@ export default function ProgramsSection({ user, player, hideFocus = false }) {
                 <Text style={{ flex: 1, fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{p.name}</Text>
                 <Text style={{ fontFamily: font.num, fontSize: 15, color: color.frame }}>{`${Math.min(st.done, total)} / ${total}`}</Text>
               </View>
-              <View style={{ height: 4, backgroundColor: "rgba(159,203,255,0.12)" }}>
+              <View style={{ height: 4, backgroundColor: alpha(color.accent, 0.12) }}>
                 <View style={{ height: 4, width: `${Math.min(100, (st.done / total) * 100)}%`, backgroundColor: color.purple }} />
               </View>
               <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>
                 {finished ? t.programs.finished : fill(t.programs.next, { title: p.sessions[st.done].title, a: thisWeek, b: p.perWeek })}
               </Text>
               {!finished ? (
-                <View style={{ gap: 3, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: "rgba(159,203,255,0.3)" }}>
+                <View style={{ gap: 3, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: alpha(color.accent, 0.3) }}>
                   <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, lineHeight: 17, color: color.text }}>{p.sessions[st.done].detail}</Text>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 11, color: onBoard(id) ? color.accent : color.muted }}>
                     {onBoard(id) ? t.programs.onBoard : thisWeek >= p.perWeek ? t.programs.weekDone : st.lastDone === today ? t.programs.doneToday : due.includes(`p:${id}:${st.done}`) && player.day?.date === today ? t.programs.dueToday : t.programs.nextDay}
                   </Text>
                   {!onBoard(id) && due.includes(`p:${id}:${st.done}`) && player.day?.date === today ? (
                     <Pressable accessibilityRole="button" onPress={() => addSessionToday(user.uid, id).then(() => doneFeel()).catch(() => {})}
-                      style={({ pressed }) => ({ minHeight: 40, marginTop: 4, paddingHorizontal: 12, alignSelf: "flex-start", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.2)" : "transparent" })}>
+                      style={({ pressed }) => ({ minHeight: 40, marginTop: 4, paddingHorizontal: 12, alignSelf: "flex-start", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? alpha(color.accent, 0.2) : "transparent" })}>
                       <Text style={{ fontFamily: font.bold, fontSize: 12, letterSpacing: 1, color: "#FFFFFF" }}>{t.programs.addToday}</Text>
                     </Pressable>
                   ) : null}

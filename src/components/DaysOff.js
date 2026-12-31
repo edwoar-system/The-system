@@ -1,13 +1,13 @@
 // Settings › Your day › Days off (game/holidays.js): school holidays for your region (official Dutch dates),
 // public holidays, and your own days off. On those days your School (and Work) blocks drop out.
 import { useState } from "react";
-import { Pressable, Switch, Text, TextInput, View } from "react-native";
+import { Pressable, Text, TextInput, View } from "react-native";
 import { REGIONS, dayOff, holidaysOf, nextSchoolHoliday, shiftDay } from "../game/holidays";
 import { todayKey } from "../game/quests";
 import { addDaysOff, removeDaysOff, setHolidayRegion, setPublicDays } from "../lib/holidays";
 import { tapFeel } from "../lib/haptics";
-import { SysButton } from "./sys";
-import { useTheme } from "../theme";
+import { Switch, SysButton } from "./sys";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -25,7 +25,7 @@ function Chip({ on, label, onPress }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={onPress}
-      style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.accent : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.12)" : "transparent" }}>
+      style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.accent : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.12) : "transparent" }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{label}</Text>
     </Pressable>
   );
@@ -36,7 +36,7 @@ function DateStep({ value, min, onChange, label }) {
   const { color, font } = useTheme();
   const btn = (txt, d, dis) => (
     <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${d < 0 ? "−1" : "+1"}`} disabled={dis} onPress={() => { tapFeel(); onChange(shiftDay(value, d)); }}
-      style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", opacity: dis ? 0.35 : 1 }}>
+      style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3), opacity: dis ? 0.35 : 1 }}>
       <Text style={{ fontFamily: font.bold, fontSize: 18, color: color.accent }}>{txt}</Text>
     </Pressable>
   );
@@ -76,7 +76,7 @@ export default function DaysOff({ user, player, track = (p) => p }) {
           <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.holidays.publicTitle}</Text>
           <Text style={small}>{t.holidays.publicSub}</Text>
         </View>
-        <Switch value={!!h.publicDays} accessibilityLabel={t.holidays.publicTitle} trackColor={{ false: "#1A2740", true: color.frame }} thumbColor="#FFFFFF" onValueChange={(v) => track(setPublicDays(user.uid, v)).catch(() => {})} />
+        <Switch value={!!h.publicDays} accessibilityLabel={t.holidays.publicTitle} onValueChange={(v) => track(setPublicDays(user.uid, v)).catch(() => {})} />
       </View>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.holidays.ownTitle}</Text>
       <Text style={small}>{t.holidays.ownSub}</Text>

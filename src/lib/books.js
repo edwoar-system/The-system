@@ -1,7 +1,8 @@
 // Books in the app (game/books.js): the files come from the website and are kept on the phone after the first read
 // (AsyncStorage, keyed by the file's rev, so a rebuilt book is fetched again; the website relies on the browser's
 // cache). Where you are in each book: on the phone at every page, in the player doc when you close the book
-// (players.books[id] = { ch, p, f, pct, at }: chapter, block, how far into it); your reading speed (players.readWpm = { fiction, nonfiction }); and the
+// (players.books[id] = { ch, p, f, pct, at, name? }: chapter, block, how far into it; name = "Psalm 23", only for the holy
+// books, where you jump around and a percentage says nothing); your reading speed (players.readWpm = { fiction, nonfiction }); and the
 // time you read, logged as a reading session (did:reading:train:<min>) that also counts for a reading quest.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
@@ -131,7 +132,7 @@ export async function lastPlace(id, player, only = false) {
 // Returns the completeQuest result when a session was logged (for the clear window), else null.
 // `text` = the edition you were reading. A plain version counts for its book: the place is its own, the progress,
 // "your book" and finishing it are the book's.
-export async function closeBook(uid, player, { id: text, pos, pct, wpm, kind, minutes, done = false }) {
+export async function closeBook(uid, player, { id: text, pos, pct, wpm, kind, minutes, done = false, name = null }) {
   if (!uid) return null;
   const id = plainOf(text) ? baseOf(text) : text;
   const lib = bookById[id];
@@ -139,7 +140,7 @@ export async function closeBook(uid, player, { id: text, pos, pct, wpm, kind, mi
   const far = Math.round(pct * 1000) / 1000;
   const write = {
     books: {
-      [text]: { ch: pos.ch, p: pos.p, f: pos.f ?? 0, pct: far, at: Date.now(), ...(done ? { done: true } : {}) },
+      [text]: { ch: pos.ch, p: pos.p, f: pos.f ?? 0, pct: far, at: Date.now(), ...(name ? { name } : {}), ...(done ? { done: true } : {}) },
       ...(text !== id ? { [id]: { pct: far, ...(done ? { done: true } : {}) } } : {}),
     },
     ...(wpm ? { readWpm: { [kind]: wpm } } : {}),

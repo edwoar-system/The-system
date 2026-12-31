@@ -13,7 +13,7 @@ import { RANKS } from "../game/ladders";
 import { STATS, todayKey } from "../game/quests";
 import { statValue } from "../game/economy";
 import { Coins, Frame, Glow, HexBadge, Label, SysButton } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import { HelpDot } from "./Explain";
 import { needsWhy, whyNow } from "../game/why";
@@ -32,8 +32,8 @@ function Choice({ label, on, onPress, num }) {
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
       style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: "center", alignItems: "center", flexGrow: num ? 1 : 0, flexBasis: num ? 0 : "auto",
-        backgroundColor: on ? "rgba(159,203,255,0.18)" : "rgba(5,10,24,0.7)", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)" }}>
-      <Text style={{ fontFamily: num ? font.num : font.bodyBold, fontSize: num ? 18 : 14, color: on ? "#FFFFFF" : "#B8C7E3" }}>{label}</Text>
+        backgroundColor: on ? alpha(color.accent, 0.18) : alpha(color.panelBottom, 0.7), borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22) }}>
+      <Text style={{ fontFamily: num ? font.num : font.bodyBold, fontSize: num ? 18 : 14, color: on ? "#FFFFFF" : alpha(color.text, 0.8) }}>{label}</Text>
     </Pressable>
   );
 }
@@ -141,8 +141,8 @@ export default function Guild({ user, player, onClose, initialSkill, onAccepted 
           {["I", "II", "III"].map((r, i) => (
             <Pressable key={r} accessibilityRole="button" accessibilityState={{ selected: tier === i, disabled: i > unlocked }} disabled={i > unlocked} onPress={() => setTier(i)}
               style={{ flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", opacity: i > unlocked ? 0.35 : 1,
-                backgroundColor: tier === i ? "rgba(168,126,255,0.18)" : "rgba(5,10,24,0.7)", borderWidth: 1, borderColor: tier === i ? color.purple : "rgba(159,203,255,0.22)" }}>
-              <Text style={{ fontFamily: font.num, fontSize: 18, color: tier === i ? "#FFFFFF" : "#B8C7E3" }}>{r}</Text>
+                backgroundColor: tier === i ? alpha(color.purple, 0.18) : alpha(color.panelBottom, 0.7), borderWidth: 1, borderColor: tier === i ? color.purple : alpha(color.accent, 0.22) }}>
+              <Text style={{ fontFamily: font.num, fontSize: 18, color: tier === i ? "#FFFFFF" : alpha(color.text, 0.8) }}>{r}</Text>
             </Pressable>
           ))}
         </View>
@@ -153,7 +153,7 @@ export default function Guild({ user, player, onClose, initialSkill, onAccepted 
   const Counts = ({ text, title = t.guild.whatCounts }) => (
     <View style={{ gap: 4 }}>
       <Label>{title}</Label>
-      <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: "#CAD6EC" }}>{text}</Text>
+      <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: alpha(color.text, 0.86) }}>{text}</Text>
     </View>
   );
 
@@ -204,7 +204,7 @@ export default function Guild({ user, player, onClose, initialSkill, onAccepted 
               const s = STATS[Math.floor(Math.random() * STATS.length)];
               const simple = GUILD[s].filter((k) => k.kind === "simple");
               setStat(s); openSkill(simple[Math.floor(Math.random() * simple.length)]);
-            }} style={{ minHeight: 52, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.35)", backgroundColor: "rgba(159,203,255,0.06)" }}>
+            }} style={{ minHeight: 52, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.35), backgroundColor: alpha(color.accent, 0.06) }}>
               <Text style={{ fontFamily: font.bold, fontSize: 14, letterSpacing: 3, color: color.frame }}>{t.guild.random}</Text>
             </Pressable>
           </View>
@@ -290,7 +290,7 @@ export default function Guild({ user, player, onClose, initialSkill, onAccepted 
                     <Text style={{ fontFamily: font.num, fontSize: 16, color: color.frame }}>{done} / {p.readings.length}</Text>
                   </View>
                   <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{p.who}</Text>
-                  <View style={{ height: 3, backgroundColor: "rgba(159,203,255,0.12)" }}>
+                  <View style={{ height: 3, backgroundColor: alpha(color.accent, 0.12) }}>
                     <View style={{ height: 3, width: `${(done / p.readings.length) * 100}%`, backgroundColor: color.accent }} />
                   </View>
                 </Pressable>
@@ -306,8 +306,8 @@ export default function Guild({ user, player, onClose, initialSkill, onAccepted 
                 <Label tone={color.accent}>{fill(t.guild.readingOf, { n: readIdx + 1, total: path.readings.length })}</Label>
                 <Text style={{ fontFamily: font.bold, fontSize: 21, color: "#FFFFFF" }}>{reading[0]}</Text>
                 <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{reading[1]}</Text>
-                <Text style={{ fontFamily: font.body, fontSize: 15, lineHeight: 22, color: "#CAD6EC" }}>{reading[2]}</Text>
-                <View style={{ padding: 12, gap: 4, backgroundColor: "rgba(159,203,255,0.06)", borderLeftWidth: 2, borderLeftColor: "rgba(207,228,255,0.6)" }}>
+                <Text style={{ fontFamily: font.body, fontSize: 15, lineHeight: 22, color: alpha(color.text, 0.86) }}>{reading[2]}</Text>
+                <View style={{ padding: 12, gap: 4, backgroundColor: alpha(color.accent, 0.06), borderLeftWidth: 2, borderLeftColor: alpha(color.frame, 0.6) }}>
                   <Label>{t.guild.think}</Label>
                   <Text style={{ fontFamily: font.bodyMedium, fontSize: 15, lineHeight: 21, color: "#FFFFFF" }}>{reading[3]}</Text>
                 </View>
@@ -323,7 +323,7 @@ export default function Guild({ user, player, onClose, initialSkill, onAccepted 
         {screen === "done" ? (
           <View style={{ marginTop: 26, alignItems: "center", gap: 14 }}>
             <HexBadge w={70} h={78} label="✓" labelSize={30} fill={color.frame} ink={color.panelBottom} />
-            <Text style={{ fontFamily: font.body, fontSize: 15, lineHeight: 22, color: "#CAD6EC", textAlign: "center" }}>{fill(t.guild.acceptedText, { title: accepted })}</Text>
+            <Text style={{ fontFamily: font.body, fontSize: 15, lineHeight: 22, color: alpha(color.text, 0.86), textAlign: "center" }}>{fill(t.guild.acceptedText, { title: accepted })}</Text>
             <SysButton label={t.guild.backBoard} onPress={onClose} style={{ alignSelf: "stretch" }} />
             <Pressable accessibilityRole="button" onPress={() => { setScreen("stats"); setSkill(null); }} style={{ minHeight: 44, justifyContent: "center" }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{t.guild.another}</Text>

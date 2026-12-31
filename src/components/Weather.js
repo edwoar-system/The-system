@@ -10,7 +10,7 @@ import { setWeatherPlace } from "../lib/player";
 import { askLocation, setLocationOn } from "../lib/location";
 import { Frame, Label } from "./sys";
 import SwipeBack from "./SwipeBack";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -55,14 +55,14 @@ export function WeatherIcon({ code, day = true, size = 28 }) {
 // where you can see it"): the sky now, the temperature and the place, so you see at once if it's the wrong town.
 export function WeatherChip({ weather, onPress }) {
   const { color, font } = useTheme();
-  const tone = "rgba(159,203,255,0.32)";
+  const tone = alpha(color.accent, 0.32);
   const temp = weather ? Math.round(weather.temp) : null;
   const where = weather ? weather.place ?? (weather.src === "home" ? t.weatherPage.homeShort : null) : null;
   const a11y = weather ? fill(t.weatherPage.chipA11y, { temp, kind: t.weatherPage.kinds[weatherKind(weather.code)], where: where ?? t.weatherPage.here }) : t.weatherPage.open;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPress} hitSlop={4}
       style={({ pressed }) => ({ minHeight: 30, paddingLeft: weather ? 6 : 9, paddingRight: 9, flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderColor: tone,
-        backgroundColor: pressed ? "rgba(159,203,255,0.18)" : "transparent" })}>
+        backgroundColor: pressed ? alpha(color.accent, 0.18) : "transparent" })}>
       {weather ? <WeatherIcon code={weather.code} day={weather.day !== false} size={17} /> : null}
       <Text numberOfLines={1} style={{ maxWidth: 170, fontFamily: font.bodyBold, fontSize: 11, letterSpacing: 0.5, color: color.text }}>
         {weather ? `${temp}°${where ? `  ${where}` : ""}` : t.weatherPage.open}
@@ -84,7 +84,7 @@ function PlacePicker({ user, onPicked }) {
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: "row", gap: 8 }}>
         <TextInput value={q} onChangeText={setQ} onSubmitEditing={search} returnKeyType="search" placeholder={t.weatherPage.cityPlaceholder} placeholderTextColor={color.muted} accessibilityLabel={t.weatherPage.cityPlaceholder}
-          style={{ flex: 1, minHeight: 46, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+          style={{ flex: 1, minHeight: 46, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
         <Pressable accessibilityRole="button" onPress={search} disabled={busy} style={{ minHeight: 46, paddingHorizontal: 14, justifyContent: "center", borderWidth: 1, borderColor: color.frame }}>
           <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{busy ? "…" : t.weatherPage.search}</Text>
         </Pressable>
@@ -151,7 +151,7 @@ export default function Weather({ user, player, onClose }) {
             </View>
             {!player.locationOn && Platform.OS !== "web" ? (
               <View style={{ gap: 4 }}>
-                <Pressable accessibilityRole="button" onPress={useHere} style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.16)" : "rgba(159,203,255,0.06)" })}>
+                <Pressable accessibilityRole="button" onPress={useHere} style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? alpha(color.accent, 0.16) : alpha(color.accent, 0.06) })}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{t.weatherPage.useHere}</Text>
                   <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.weatherPage.useHereSub}</Text>
                 </Pressable>
@@ -197,7 +197,7 @@ export default function Weather({ user, player, onClose }) {
                 <Label tone={color.hi}>{t.weatherPage.hours}</Label>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                   {data.hourly.map((h, i) => (
-                    <View key={h.time} style={{ width: 58, paddingVertical: 10, alignItems: "center", gap: 4, borderWidth: 1, borderColor: i === 0 ? color.frame : "rgba(159,203,255,0.18)" }}>
+                    <View key={h.time} style={{ width: 58, paddingVertical: 10, alignItems: "center", gap: 4, borderWidth: 1, borderColor: i === 0 ? color.frame : alpha(color.accent, 0.18) }}>
                       <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: i === 0 ? "#FFFFFF" : color.muted }}>{i === 0 ? t.weatherPage.now : hh(h.time)}</Text>
                       <WeatherIcon code={h.code} day={h.day} size={26} />
                       <Text style={{ fontFamily: font.num, fontSize: 15, color: "#FFFFFF" }}>{deg(h.temp)}</Text>
@@ -220,7 +220,7 @@ export default function Weather({ user, player, onClose }) {
                         <WeatherIcon code={d.code} size={24} />
                         <Text style={{ width: 34, fontFamily: font.body, fontSize: 12, color: d.rain >= 40 ? "#60AAFF" : color.muted }}>{`${d.rain}%`}</Text>
                         <Text style={{ width: 30, fontFamily: font.num, fontSize: 14, color: color.muted, textAlign: "right" }}>{deg(d.min)}</Text>
-                        <View style={{ flex: 1, height: 4, backgroundColor: "rgba(159,203,255,0.12)" }}>
+                        <View style={{ flex: 1, height: 4, backgroundColor: alpha(color.accent, 0.12) }}>
                           <View style={{ position: "absolute", left: `${left}%`, width: `${Math.min(width, 100 - left)}%`, height: 4, backgroundColor: color.accent }} />
                         </View>
                         <Text style={{ width: 30, fontFamily: font.num, fontSize: 14, color: "#FFFFFF" }}>{deg(d.max)}</Text>

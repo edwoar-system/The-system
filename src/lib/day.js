@@ -31,7 +31,8 @@ import { dayCheck } from "../game/dayCheck";
 import { cleanWake, wakeMinutes, wakeQuest } from "../game/wakeLock";
 
 import { ladderById } from "../game/ladders";
-import { dayNum, habitRank, isHabit, passTrial, recordTraining, skillView, SKILL_RULES, trialQuest, trialState, weekNum } from "../game/skills";
+import { dayNum, habitRank, isHabit, keptParts, maxRank, passTrial, recordTraining, skillView, SKILL_RULES, trialAllowed, trialQuest, trialState, weekNum } from "../game/skills";
+import { betterResult, meetsNeed } from "../game/trials";
 import { tierForRank } from "../game/tiers";
 import { dutiesDue, dutyQuest, interestOfSkill, interestSkills, mountainFactor, pickedGroups } from "../game/profile";
 import { hitsTired, questLoad, tiredSet } from "../game/muscles";
@@ -342,6 +343,9 @@ export async function ensureDay(uid) {
     const apUp = apMarkNow ? { autopilot: { marks: { [last.date]: apMarkNow }, ...(apMins ? { mins: { [last.date]: apMins } } : {}) } } : {};
     // Today's board sees the mark (a comeback day after a missed one, game/autopilot.js apComeback).
     const forBoard = apMarkNow ? { ...learned, autopilot: { ...run, marks: { ...(run.marks ?? {}), [last.date]: apMarkNow } } } : learned;
+    // What you drank goes with the day that ended (the counts start again today).
+    const drank = last && player.quick?.date === last.date ? player.quick.counts?.water ?? 0 : 0;
+    if (drank) tx.set(doc(db, "players", uid, "journal", last.date), { date: last.date, glasses: drank, drinks: player.quick.drinks ?? {} }, { merge: true });
     tx.set(ref, { ...apUp, day: asReplace(player.day, newDay(forBoard, uid)), ...shield, ...sickKeep, ...(adapt ? { adapt } : {}), ...(statsWeek ? { statsWeek } : {}), ...(taperUp ?? {}), updatedAt: serverTimestamp() }, { merge: true });
   });
 }
@@ -522,6 +526,10 @@ export async function saveCheckin(uid, checkin) {
       ...(coins ? { coins: (player.coins ?? 0) + coins } : {}),
       updatedAt: serverTimestamp(),
     }, { merge: true });
+    // The board is replaced tomorrow; what you said this morning stays with the day (game/journal.js, your year).
+    if (!kept.skipped) {
+      tx.set(doc(db, "players", uid, "journal", day.date), { date: day.date, morning: { quality: kept.quality ?? null, hours: kept.hours ?? null, feel: kept.feel ?? null, note: String(kept.note ?? "").slice(0, 200) } }, { merge: true });
+    }
     return paid ? { ...paid, coins } : null;
   });
 }
@@ -615,6 +623,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
     const dayBefore = JSON.parse(JSON.stringify(day)); // for undo (a misclick)
     const today = dayNum(day.date);
     let trial = null; // the updated trial when this is a trial part
+    let maxes = null; // your bests, when a trial's result says more
     let duties = null; // the updated duties list when this is a duty
 
     const ownSide = {};
@@ -693,15 +702,21 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       if (slot === "duty" && m) m.done = true;
     }
     if (slot === "trial") {
+      // The trial starts by itself with its first part, and what was done before stays done (game/skills.js).
       const ladder = ladderById[q.skill];
-      const st = trialState(player.trials?.[q.skill], ladder, player.skills?.[q.skill]?.ticks, today);
-      if (!st || st.rank !== q.trial.rank) throw new Error("no-trial");
+      const was = player.skills?.[q.skill];
+      const run = player.trials?.[q.skill];
+      if (!ladder || !trialAllowed(skillView(q.skill, was), q.trial.rank)) throw new Error("no-trial");
+      const kept = keptParts(run, q.trial.rank);
+      const st = trialState({ rank: q.trial.rank, done: kept }, ladder, was);
       const part = st.parts.find((p) => p.key === q.trial.key);
       if (!part || part.done) throw new Error("already-done");
       const need = q.trial.need;
-      if (need && log?.value != null && (need.kind === "min" ? log.value < need.value : log.value > need.value)) throw new Error("below-test");
-      const done = { ...(st.expired ? {} : player.trials[q.skill].done ?? {}), [part.key]: { day: today, value: log?.value ?? null } };
-      trial = { rank: st.rank, started: st.started ?? today, done, complete: st.parts.every((p) => p.done || p.key === part.key) };
+      if (need && !need.alt && log?.value != null && !meetsNeed(need, log.value)) throw new Error("below-test");
+      const done = { ...kept, [part.key]: { day: today, value: log?.value ?? null } };
+      const all = trialState({ rank: q.trial.rank, done }, ladder, { ...was, sessions: (was?.sessions ?? 0) + 1, minutes: (was?.minutes ?? 0) + q.minutes }).complete;
+      trial = { rank: q.trial.rank, started: run?.rank === q.trial.rank ? run.started ?? today : today, done, board: run ? run.board !== false : false, complete: all };
+      if (need && log?.value > 0) maxes = { ...(player.maxes ?? {}), [q.skill]: betterResult(need, Number(player.maxes?.[q.skill]), log.value) };
     }
 
     const times = day.typeCounts[q.type] ?? 0;
@@ -783,6 +798,14 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       if (news && progressOpts(player).collection !== "off") collNews = { skill: q.skill, ...news };
       // Playing around keeps the skill fresh but isn't a rank session.
       if (q.did === "play") entry = { ...entry, sessions: player.skills?.[q.skill]?.sessions ?? 0 };
+      // The last thing missing was counted by the app itself (the 24th session): the trial is done with this session.
+      if (!trial && !isHabit(ladder) && q.did !== "play") {
+        const run = player.trials?.[q.skill];
+        const v = skillView(q.skill, player.skills?.[q.skill], today);
+        const next = run && trialAllowed(v, run.rank) ? run.rank : v.rank + 1;
+        const st = v.rusty || next > maxRank(ladder) ? null : trialState({ rank: next, done: run?.rank === next ? run.done : keptParts(run, next) }, ladder, entry);
+        if (st?.complete && st.parts.some((p) => p.auto)) trial = { rank: next, complete: true, counted: true };
+      }
       if (trial?.complete) entry = passTrial(entry, ladder, trial.rank).entry;
       if (isHabit(ladder)) entry = { ...entry, rank: habitRank({ ...entry, rank: skillBefore }, ladder, today) };
       const best = player.skillBest?.[q.skill] ?? 0;
@@ -852,7 +875,8 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       ...(playDayUp(player, day.date) ?? {}),
       // This week with friends (game/friendWeek.js): days you showed up, days every main was done, minutes.
       weekLog: weekLogUp(player, day.date, { cleared: lastAllMainsDate === day.date, minutes: standIn ? 0 : pay.minutes ?? q.minutes ?? 0 }),
-      ...(trial ? { trials: { [q.skill]: trial.complete ? deleteField() : { rank: trial.rank, started: trial.started, done: trial.done } } } : {}),
+      ...(trial ? { trials: { [q.skill]: trial.complete ? deleteField() : asReplace(player.trials?.[q.skill], { rank: trial.rank, started: trial.started, done: trial.done, board: trial.board }) } } : {}),
+      ...(maxes ? { maxes } : {}),
       ...(q.school ? philoProgress(player, q.school, q.reading) : {}),
       updatedAt: serverTimestamp(),
     };
@@ -864,7 +888,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
     tx.set(ref, write, { merge: true });
 
     return {
-      undoable: true, programDone, coins, xp, bonus, levelUp: after > before ? after : null, stat: q.stat, streak, skillUp, trialDone: trial?.complete ?? false,
+      undoable: true, programDone, coins, xp, bonus, levelUp: after > before ? after : null, stat: q.stat, streak, skillUp, trialDone: !!trial?.complete && !skillUp && skillView(q.skill, player.skills?.[q.skill]).rusty,
       loot, allClear: slot === "main" && lastAllMainsDate === day.date && (player.lastAllMainsDate ?? null) !== day.date, title: (slot === "did" && cleanOwn(opts.own)) || q.title, morningFull,
       muscles: trained ? trained.report : null, moveFirsts: movesUp?.firsts ?? [],
       didIndex: slot === "did" ? day.did.length - 1 : null, standIn, habitNew, limit: limitNew, collNews, theme: progressOpts(player).collection, fxOn: progressOpts(player).fx,

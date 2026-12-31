@@ -19,7 +19,7 @@ import { blockedNow, makePlan, rulePrice } from "../game/blocking";
 import { allowLine } from "../game/allowance";
 import { doneFeel } from "../lib/haptics";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
-import { SkinProvider, useTheme } from "../theme";
+import { SkinProvider, alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import SwipeBack, { HOME_W } from "./SwipeBack";
 
@@ -90,7 +90,7 @@ function Themes({ player, coins, busy, onPick }) {
                 return (
                   <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: sel === id }} onPress={() => setSel(sel === id ? null : id)}
                     style={{ width: wide ? "48%" : "31%", flexGrow: wide ? 1 : 0, gap: 6, padding: 4, borderWidth: 1,
-                      borderColor: sel === id || on ? RARITY_TONE[rar] : "rgba(159,203,255,0.16)" }}>
+                      borderColor: sel === id || on ? RARITY_TONE[rar] : alpha(color.accent, 0.16) }}>
                     <ThemeSample id={id} height={wide ? 92 : 64} />
                     <View style={{ paddingHorizontal: 4, paddingBottom: 2 }}>
                       <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 12, color: "#FFFFFF" }}>{SKINS[id].name}</Text>
@@ -262,7 +262,7 @@ export default function Shop({ user, player, onClose }) {
                   const on = kind === k;
                   return (
                     <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setKind(k)}
-                      style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+                      style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
                       <Text style={{ fontFamily: font.bold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{t.shop.kinds[k]}</Text>
                     </Pressable>
                   );
@@ -305,7 +305,7 @@ export default function Shop({ user, player, onClose }) {
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                     {friends.map((f) => (
                       <Pressable key={f.uid} accessibilityRole="button" onPress={() => setTrollFor(f)}
-                        style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" }}>
+                        style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3) }}>
                         <Text style={{ fontFamily: font.bold, fontSize: 13, color: "#FFFFFF" }}>{f.card?.name ?? f.name}</Text>
                       </Pressable>
                     ))}

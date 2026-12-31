@@ -1,7 +1,7 @@
 // Search in Settings: type "time limit", "penalty", "alarm"… and jump to the right place.
 // Each entry: id (its label is t.settings.find.items[id]), words to match, and where it goes:
-// a Settings section or part id (see PART_OF), or "blocking" | "health" | "check" | "links" | "injury" | "sick" (pages
-// opened from Settings).
+// a Settings section or part id (see PART_OF), or "blocking" | "health" | "check" | "links" | "injury" | "sick" |
+// "year" (pages opened from Settings). part: the page inside App blocking.
 export const FIND = [
   { id: "penalty", go: "s5", words: ["penalty", "zone", "punishment", "punish", "severity", "harsh", "light", "pressure", "off"] },
   { id: "deadline", go: "s5", words: ["deadline", "midnight", "due", "time", "late", "end of day", "penalty"] },
@@ -14,15 +14,18 @@ export const FIND = [
   { id: "sick", go: "sick", words: ["sick", "ill", "cold", "fever", "flu", "stomach", "headache", "sick mode", "unwell"] },
   { id: "battery", go: "s5q", words: ["low battery", "battery", "tired", "exhausted", "low energy", "energy", "recovery", "can't do much", "less"] },
   { id: "simple", go: "s5v", words: ["simple mode", "simple", "less", "clutter"] },
-  { id: "progress", go: "prog", words: ["progress", "past you", "ghost", "then and now", "growth", "collection", "shadow army", "army", "shadows", "stars", "sky", "constellation", "trophy", "trophies", "effects", "screen effect", "corny", "year", "pixels", "squares", "heatmap"] },
+  { id: "progress", go: "prog", words: ["progress", "past you", "ghost", "then and now", "growth", "collection", "shadow army", "army", "shadows", "stars", "sky", "constellation", "trophy", "trophies", "effects", "screen effect", "corny"] },
+  { id: "year", go: "year", words: ["year", "your year", "pixels", "squares", "heatmap", "journal", "diary", "notes", "evening", "past days"] },
   { id: "reveal", go: "s5v", words: ["what it shows", "show", "hidden", "hide", "features", "grow", "everything", "overwhelm", "too much", "new"] },
   { id: "urgent", go: "s5q", words: ["urgent quests", "urgent", "sub-scenario", "sub scenario", "pop up", "popup"] },
   { id: "blocking", go: "blocking", words: ["app blocking", "block", "blocking", "screen time", "apps", "instagram", "tiktok", "youtube", "social", "phone", "seal"] },
-  { id: "limits", go: "blocking", words: ["time limit", "limit", "limits", "daily limit", "minutes a day", "how long", "max", "cap", "cooldown"] },
-  { id: "unlock", go: "blocking", words: ["unlock", "open apps", "price", "coins", "earn it", "push-ups", "pushups", "ask a friend", "friend", "read first"] },
-  { id: "websites", go: "blocking", words: ["website", "websites", "sites", "safari", "adult", "browser"] },
-  { id: "commit", go: "blocking", words: ["commitment", "commit", "wait to edit", "lock settings", "lock"] },
-  { id: "nudge", go: "blocking", words: ["distracted", "distraction", "scrolling", "scroll", "nudge", "nudges", "doomscrolling", "too much phone", "instead"] },
+  { id: "limits", go: "blocking", part: "prices", words: ["time limit", "limit", "limits", "daily limit", "minutes a day", "how long", "max", "cap", "cooldown", "price", "prices", "cost", "costs", "coins", "expensive"] },
+  { id: "unlock", go: "blocking", part: "bonus", words: ["unlock", "open apps", "free", "cheaper", "earn it", "push-ups", "pushups", "ask a friend", "friend", "read first"] },
+  { id: "websites", go: "blocking", words: ["website", "websites", "sites", "safari", "browser"] },
+  { id: "adult", go: "blocking", part: "adult", words: ["adult", "adult websites", "filter", "nsfw"] },
+  { id: "commit", go: "blocking", part: "pledge", words: ["commitment", "commit", "wait to edit", "lock settings", "lock"] },
+  { id: "resetBlock", go: "blocking", part: "reset", words: ["app blocking", "blocking", "remove rules", "delete rules", "start over", "clear"] },
+  { id: "nudge", go: "blocking", part: "nudge", words: ["distracted", "distraction", "scrolling", "scroll", "nudge", "nudges", "doomscrolling", "too much phone", "instead"] },
   { id: "hard", go: "s4", words: ["hard mode", "no way out", "strict", "lock in"] },
   { id: "autopilot", go: "s5q", words: ["autopilot", "auto pilot", "automate", "automatic", "run my day", "control my day", "force me", "forced", "strict", "lock in", "productive", "discipline", "work first"] },
   { id: "notify", go: "s12", words: ["notifications", "notification", "nudges", "how often", "quiet", "messages", "voice", "lines"] },
@@ -49,7 +52,7 @@ export const FIND = [
   { id: "account", go: "s16", words: ["account", "password", "email", "log out", "logout", "sign out", "delete", "google", "apple", "login"] },
   { id: "name", go: "profile", words: ["name", "profile", "nickname"] },
   { id: "links", go: "links", words: ["connected apps", "chess.com", "github", "strava", "spotify", "connect"] },
-  { id: "reset", go: "reset", words: ["reset", "start over", "default", "defaults", "clear", "undo", "back to normal", "start again", "remove rules", "delete rules"] },
+  { id: "reset", go: "reset", words: ["reset", "start over", "default", "defaults", "clear", "undo", "back to normal", "start again"] },
   { id: "check", go: "check", words: ["system check", "not working", "debug", "broken", "report"] },
 ];
 
@@ -67,9 +70,14 @@ export const sectionOf = (id) => PART_OF[id] ?? id;
 
 const norm = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9.\- ]+/g, " ").replace(/\s+/g, " ").trim();
 
+// Little words that say nothing about where something is ("change my name" = "name").
+const SKIP = new Set(["for", "the", "my", "to", "in", "on", "of", "and", "how", "do", "is", "it", "an", "with", "where", "can", "change", "set", "turn"]);
+
 // The best matches for a query: every word of it must start a word in the entry (or its label).
 export function findSettings(q, labels = {}, max = 6) {
-  const words = norm(q).split(" ").filter((w) => w.length >= 2);
+  const typed = norm(q).split(" ").filter((w) => w.length >= 2);
+  const telling = typed.filter((w) => !SKIP.has(w));
+  const words = telling.length ? telling : typed;
   if (!words.length) return [];
   const scored = FIND.map((e) => {
     const hay = [...e.words, labels[e.id] ?? ""].map(norm);

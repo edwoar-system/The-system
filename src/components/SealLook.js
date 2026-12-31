@@ -8,7 +8,7 @@ import Unlock from "./Unlock";
 import { Label } from "./sys";
 import { BREAK_COLORS, BREAK_STYLES, PICK_COLORS, breakStyleById } from "../game/breakStyles";
 import { tapFeel } from "../lib/haptics";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const saveLook = (uid, look) => setDoc(doc(db, "players", uid), { sealLook: look, updatedAt: serverTimestamp() }, { merge: true });
@@ -17,7 +17,7 @@ function Chip({ on, label, swatch, onPress }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={onPress}
-      style={{ minHeight: 38, paddingHorizontal: 10, flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+      style={{ minHeight: 38, paddingHorizontal: 10, flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.14) : "transparent" }}>
       {swatch ? <View style={{ width: 12, height: 12, backgroundColor: swatch, borderWidth: swatch === "auto" ? 1 : 0, borderColor: color.muted }} /> : null}
       <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.text }}>{label}</Text>
     </Pressable>
@@ -42,7 +42,7 @@ export default function SealLook({ user, player, style }) {
         {PICK_COLORS.map((c) => <Chip key={c} on={look.color === c} label={t.sealLook.colours[c]} swatch={c === "auto" ? BREAK_COLORS[breakStyleById[look.style].tint] : BREAK_COLORS[c]} onPress={() => pick({ color: c })} />)}
       </View>
       <Pressable accessibilityRole="button" onPress={() => { tapFeel(); setPreview(true); }}
-        style={({ pressed }) => ({ minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.18)" : "rgba(159,203,255,0.08)" })}>
+        style={({ pressed }) => ({ minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? alpha(color.accent, 0.18) : alpha(color.accent, 0.08) })}>
         <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 1.5, color: "#FFFFFF" }}>{t.sealLook.preview}</Text>
       </Pressable>
       {preview ? (

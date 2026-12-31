@@ -43,4 +43,6 @@ export const BOOK_TEXTS = {
   "consolation": {"rev": "9cd506a6", "words": 40027, "ch": 43, "parts": 1, "lang": "en", "src": "Standard Ebooks", "url": "https://standardebooks.org/ebooks/boethius/the-consolation-of-philosophy/h-r-james", "by": "H. R. James", "cover": true, "credit": "Cover: The Prisoner, a painting completed between 1787 and 1790 by Joseph Wright of Derby."},
   "poe": {"rev": "2c7303ae", "words": 23797, "ch": 6, "parts": 1, "lang": "en", "src": "Standard Ebooks", "url": "https://standardebooks.org/ebooks/edgar-allan-poe/short-fiction", "cover": true, "credit": "Cover: Saint-Séverin, a painting completed in 1909 by Robert Delaunay."},
   "ethanfrome": {"rev": "a6a1f949", "words": 34782, "ch": 11, "parts": 1, "lang": "en", "src": "Standard Ebooks", "url": "https://standardebooks.org/ebooks/edith-wharton/ethan-frome", "cover": true, "credit": "Cover: The White Veil, a painting completed in 1909 by Willard Metcalf."},
+  "bible": {"rev": "ed935d2d", "words": 752243, "ch": 1189, "parts": 13, "lang": "en", "src": "worldenglish.bible", "url": "https://worldenglish.bible", "by": "World English Bible"},
+  "quran": {"rev": "324ea329", "words": 156315, "ch": 116, "parts": 3, "lang": "en", "src": "Project Gutenberg", "url": "https://www.gutenberg.org/ebooks/16955", "by": "Marmaduke Pickthall"},
 };

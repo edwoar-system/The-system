@@ -20,7 +20,7 @@ import { BOOK_TEXTS } from "./bookTexts";
 
 export const SITE = "https://edwoar-system.github.io/The-system";
 export const WPM = { fiction: 260, nonfiction: 238 };
-const NONFICTION = new Set(["meditations", "enchiridion", "shortness", "taoteching", "socrates", "zarathustra", "walden", "selfreliance", "confession", "bookoftea", "alps", "prophet", "symposium", "bushido", "consolation"]);
+const NONFICTION = new Set(["meditations", "enchiridion", "shortness", "taoteching", "socrates", "zarathustra", "walden", "selfreliance", "confession", "bookoftea", "alps", "prophet", "symposium", "bushido", "consolation", "bible", "quran"]);
 
 export const hasText = (id) => !!BOOK_TEXTS[id];
 export const textOf = (id) => (BOOK_TEXTS[id] ? { id, ...BOOK_TEXTS[id] } : null);
@@ -100,13 +100,15 @@ export function groupLabel(ch) {
 }
 
 // ---- the text ----
-// A paragraph string → runs: [{ t, i, b }] (only <i> and <b> exist in the files).
+// A paragraph string → runs: [{ t, i, b }] (only <i> and <b> exist in the files), and in the Bible [{ v: "12" }] = the
+// number of the verse that starts there (<v>12</v>).
 export function runs(s) {
   const out = [];
   let i = false;
   let b = false;
-  for (const part of String(s ?? "").split(/(<\/?[ib]>)/)) {
-    if (part === "<i>") i = true;
+  for (const part of String(s ?? "").split(/(<v>\d+<\/v>|<\/?[ib]>)/)) {
+    if (part.startsWith("<v>")) out.push({ v: part.slice(3, -4) });
+    else if (part === "<i>") i = true;
     else if (part === "</i>") i = false;
     else if (part === "<b>") b = true;
     else if (part === "</b>") b = false;
@@ -114,13 +116,69 @@ export function runs(s) {
   }
   return out;
 }
-export const plain = (s) => String(s ?? "").replace(/<\/?[ib]>/g, "");
+// The runs with the characters from–to marked ({ on: true }): the sentence that is being read aloud.
+export function markRuns(list, from, to) {
+  const out = [];
+  let at = 0;
+  for (const r of list) {
+    if (r.v) { out.push(r); continue; }
+    const a = at;
+    at += r.t.length;
+    const x = Math.max(a, from);
+    const y = Math.min(at, to);
+    if (x >= y) { out.push(r); continue; }
+    if (x > a) out.push({ ...r, t: r.t.slice(0, x - a) });
+    out.push({ ...r, t: r.t.slice(x - a, y - a), on: true });
+    if (y < at) out.push({ ...r, t: r.t.slice(y - a) });
+  }
+  return out;
+}
+export const plain = (s) => String(s ?? "").replace(/<v>\d+<\/v>/g, "").replace(/<\/?[ib]>/g, "");
+// A verse number as small raised figures (Literata has them): 12 → ¹².
+export const raised = (n) => [...String(n)].map((d) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[Number(d)] ?? "").join("");
+// What a block says, as plain text (reading aloud, saving a quote): a paragraph, a verse, a quote, lines of a poem.
+export function blockText(b) {
+  if (typeof b === "string") return plain(b);
+  if (b?.v) return b.v.map((l) => plain(l).trim()).join("\n");
+  return plain(b?.h ?? b?.q ?? b?.a ?? b?.m ?? b?.n ?? "");
+}
 // Words in a block (for words per page).
 export function blockWords(b) {
   if (typeof b === "string") return plain(b).split(/\s+/).filter(Boolean).length;
-  if (b?.v) return b.v.join(" ").split(/\s+/).filter(Boolean).length;
-  return plain(b?.h ?? b?.q ?? b?.n ?? "").split(/\s+/).filter(Boolean).length;
+  return blockText(b).split(/\s+/).filter(Boolean).length;
 }
+
+// ---- the holy books ----
+// Where a block is, the way you'd look it up: "Genesis 1:3", "Genesis 1:3–5", "Quran 2:255". null in other books.
+export function verseRef(id, ch, blocks, p) {
+  const b = blocks?.[p];
+  if (b == null || !ch) return null;
+  if (id === "quran") return b.a != null ? `Quran ${String(ch.t).replace(/\D+/g, "")}:${b.n}` : null;
+  if (id !== "bible") return null;
+  const nums = (x) => [...(typeof x === "string" ? x : (x?.v ?? []).join(" ")).matchAll(/<v>(\d+)<\/v>/g)].map((m) => Number(m[1]));
+  let list = nums(b);
+  // A paragraph that starts in the middle of a verse belongs to the one before it.
+  const starts = /^\s*<v>/.test(typeof b === "string" ? b : b?.v?.[0] ?? "");
+  if (!starts) for (let i = p - 1; i >= 0; i--) { const before = nums(blocks[i]); if (before.length) { list = [before[before.length - 1], ...list]; break; } }
+  if (!list.length) return null;
+  const name = /\d+$/.test(ch.t) ? `${ch.t}:` : `${ch.t} `;
+  return `${name}${list[0]}${list.length > 1 ? `–${list[list.length - 1]}` : ""}`;
+}
+// "Genesis 1", "Surah 2:255" → where to open: { ch, p }. blocksOf(i) gives a chapter's blocks (lib/books.js loads them).
+export async function findPlace(index, ref, blocksOf) {
+  const [, title, verse] = String(ref ?? "").match(/^(.*?)(?::(\d+))?$/) ?? [];
+  const at = index?.ch?.findIndex((c) => c.t === title) ?? -1;
+  if (at < 0) return null;
+  if (!verse) return { ch: at, p: 0 };
+  // A long surah comes in parts with the same title.
+  for (let i = at; i < index.ch.length && index.ch[i].t === title; i++) {
+    const p = (await blocksOf(i)).findIndex((b) => (b?.a != null ? String(b.n) === verse : (typeof b === "string" ? b : (b?.v ?? []).join(" ")).includes(`<v>${verse}</v>`)));
+    if (p >= 0) return { ch: i, p };
+  }
+  return { ch: at, p: 0 };
+}
+// The book of the Bible chapter i is in (index.books), or -1.
+export const bookAt = (index, i) => (index?.books ?? []).findIndex((b) => i >= b.at && i < b.at + b.n);
 
 // ---- the same chapter in two versions ----
 // The Tao Te Ching's numbered chapters are headings inside Part I and Part II, the same ones in both versions.
@@ -167,9 +225,9 @@ export function cleanSettings(s) {
 }
 // Colours: night is dark grey with warm off-white (not pure white on black, which glows), sepia and paper are light.
 export const PALETTES = {
-  night: { bg: "#111214", text: "#D9D3C7", muted: "#8C877E", line: "rgba(217,211,199,0.14)", accent: "#D2B077", bar: "#1A1B1E", dark: true },
-  sepia: { bg: "#F4EBD8", text: "#3B2E22", muted: "#86735E", line: "rgba(59,46,34,0.14)", accent: "#9A5B2A", bar: "#EADFC8", dark: false },
-  paper: { bg: "#FBF9F4", text: "#1D1B19", muted: "#77716A", line: "rgba(29,27,25,0.12)", accent: "#8A4F1E", bar: "#F0EDE6", dark: false },
+  night: { bg: "#111214", text: "#D9D3C7", muted: "#8C877E", line: "rgba(217,211,199,0.14)", accent: "#D2B077", mark: "rgba(210,176,119,0.26)", bar: "#1A1B1E", dark: true },
+  sepia: { bg: "#F4EBD8", text: "#3B2E22", muted: "#86735E", line: "rgba(59,46,34,0.14)", accent: "#9A5B2A", mark: "rgba(206,140,60,0.3)", bar: "#EADFC8", dark: false },
+  paper: { bg: "#FBF9F4", text: "#1D1B19", muted: "#77716A", line: "rgba(29,27,25,0.12)", accent: "#8A4F1E", mark: "rgba(214,160,70,0.3)", bar: "#F0EDE6", dark: false },
 };
 export function paletteFor(theme, hour) {
   if (theme === "auto") return PALETTES[hour >= 7 && hour < 20 ? "sepia" : "night"];

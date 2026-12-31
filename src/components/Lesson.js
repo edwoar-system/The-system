@@ -14,7 +14,7 @@ import { doneFeel, tapFeel } from "../lib/haptics";
 import { showSystem } from "../lib/popup";
 import WritePad from "./WritePad";
 import { Coins, Frame, Label, SysButton } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import Svg, { Path } from "react-native-svg";
 import SwipeBack from "./SwipeBack";
@@ -32,7 +32,7 @@ function Big({ item, onSay, course, opts = {} }) {
       {item.reading && opts.reading !== false ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 16, color: color.accent }}>{item.reading}</Text> : null}
       {onSay && canSpeak() && course.speech !== "none" ? (
         <Pressable accessibilityRole="button" accessibilityLabel={t.course.listen} onPress={() => say(item.say ?? item.front, course.speech)} hitSlop={8}
-          style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: pressed ? "rgba(159,203,255,0.15)" : "transparent" })}>
+          style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: pressed ? alpha(color.accent, 0.15) : "transparent" })}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={color.text} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
               <Path d="M4 9v6h4l5 4V5L8 9H4z" />
@@ -175,7 +175,7 @@ export default function Lesson({ user, course, set, review = null, exam = null, 
                 const past = order.indexOf(p) < order.indexOf(phase === "failed" ? "test" : phase);
                 return (
                   <View key={p} style={{ flex: 1, gap: 4 }}>
-                    <View style={{ height: 4, backgroundColor: on || past ? color.purple : "rgba(159,203,255,0.15)" }} />
+                    <View style={{ height: 4, backgroundColor: on || past ? color.purple : alpha(color.accent, 0.15) }} />
                     <Text style={{ fontFamily: font.bodyBold, fontSize: 10, color: on ? "#FFFFFF" : color.muted, textAlign: "center" }}>{t.course.steps[p]}</Text>
                   </View>
                 );
@@ -246,8 +246,8 @@ export default function Lesson({ user, course, set, review = null, exam = null, 
                   return (
                     <Pressable key={o} accessibilityRole="button" disabled={picked != null} onPress={() => answer(o)}
                       style={{ minHeight: 54, justifyContent: "center", alignItems: "center", paddingHorizontal: 12, borderWidth: 1,
-                        borderColor: show ? (correct ? color.accent : "#F6B45A") : "rgba(159,203,255,0.3)",
-                        backgroundColor: show ? (correct ? "rgba(159,203,255,0.18)" : "rgba(246,180,90,0.12)") : "rgba(5,10,24,0.7)" }}>
+                        borderColor: show ? (correct ? color.accent : "#F6B45A") : alpha(color.accent, 0.3),
+                        backgroundColor: show ? (correct ? alpha(color.accent, 0.18) : "rgba(246,180,90,0.12)") : alpha(color.panelBottom, 0.7) }}>
                       <Text style={{ fontFamily: q.dir === "fb" ? font.bodyBold : undefined, fontSize: q.dir === "fb" ? 16 : o.length > 3 ? 22 : 32, color: "#FFFFFF" }}>{o}</Text>
                     </Pressable>
                   );

@@ -25,7 +25,7 @@ import { QUOTES } from "../game/quotes";
 import { SCHOOLS } from "../game/philo";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import UpdatePill from "./UpdatePill";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -47,7 +47,7 @@ function lessonFor(player, seed) {
 function Brackets({ children, color }) {
   const c = { position: "absolute", width: 14, height: 14, borderColor: color };
   return (
-    <View style={{ borderWidth: 1, borderColor: "rgba(159,203,255,0.28)", backgroundColor: "rgba(6,12,28,0.7)" }}>
+    <View style={{ borderWidth: 1, borderColor: alpha(color.accent, 0.28), backgroundColor: alpha(color.panelBottom, 0.7) }}>
       <View style={[c, { top: -1, left: -1, borderTopWidth: 2, borderLeftWidth: 2 }]} />
       <View style={[c, { bottom: -1, right: -1, borderBottomWidth: 2, borderRightWidth: 2 }]} />
       {children}
@@ -175,7 +175,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   const Row = ({ id, title, sub, right, rightTone }) => (
     <Pressable accessibilityRole="button" disabled={busy} onPress={() => choose(id)}
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 14,
-        borderTopWidth: 1, borderTopColor: "rgba(159,203,255,0.12)", backgroundColor: pressed ? "rgba(159,203,255,0.08)" : "transparent" })}>
+        borderTopWidth: 1, borderTopColor: alpha(color.accent, 0.12), backgroundColor: pressed ? alpha(color.accent, 0.08) : "transparent" })}>
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={{ fontFamily: font.bold, fontSize: 16, color: "#FFFFFF" }}>{title}</Text>
         {sub ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{sub}</Text> : null}
@@ -208,14 +208,14 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
   // How long, for paying: right above the pay row, wherever it is (first = nothing above it in the card).
   const howLong = (first) => (
     <View key="howLong" style={[{ paddingHorizontal: 14, paddingTop: first ? 0 : 12, paddingBottom: 12, gap: 8 },
-      first ? null : { borderTopWidth: 1, borderTopColor: "rgba(159,203,255,0.12)" }]}>
+      first ? null : { borderTopWidth: 1, borderTopColor: alpha(color.accent, 0.12) }]}>
       <Label tone={color.hi}>{t.gate.howLong}</Label>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         {[...new Set([5, ...UNLOCK_STEPS])].filter((x) => x <= quote.max).map((x) => {
           const on = Math.min(minutes, quote.max) === x;
           return (
             <Pressable key={x} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setMinutes(x)}
-              style={{ minHeight: 40, minWidth: 56, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+              style={{ minHeight: 40, minWidth: 56, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.14) : "transparent" }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{`${x} min`}</Text>
             </Pressable>
           );
@@ -285,7 +285,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
             {blocked && quote && !quote.ok ? (
               <Frame cut={12} contentStyle={{ padding: 16, gap: 6 }}>
                 <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>
-                  {quote.reason === "cooling" ? fill(t.gate.cooling, { time: hm(quote.until) }) : quote.reason === "limit" ? t.gate.limit : quote.reason === "work" ? t.gate.work
+                  {quote.reason === "cooling" ? fill(t.gate.cooling, { time: hm(quote.until) }) : quote.reason === "limit" ? t.gate.limit : quote.reason === "work" ? t.gate.work : quote.reason === "lock" ? fill(t.gate.lock, { time: hm(quote.until) })
                     : (blocked.rules ?? []).some(({ rule }) => rule.auto === "ap") ? fill(t.gate.apNone, { time: hm(blocked.until) }) : fill(t.gate.none, { time: hm(blocked.until) })}
                 </Text>
               </Frame>
@@ -308,7 +308,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
                               setOnly(true);
                               if (v === "tapped") { setSrc(v); setOnlyInfo(workOut(v) ?? { n: 0 }); } else pickApp();
                             }}
-                            style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                            style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.14) : "transparent" }}>
                             <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.muted }}>{label}</Text>
                           </Pressable>
                         );
@@ -335,7 +335,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
                         const on = quote.chosen === o.id;
                         return (
                           <Pressable key={o.id} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !!o.cool }} disabled={!!o.cool} onPress={() => setPick(o.id)}
-                            style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent", opacity: o.cool ? 0.4 : 1 }}>
+                            style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.14) : "transparent", opacity: o.cool ? 0.4 : 1 }}>
                             <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.muted }}>
                               {o.cool ? fill(t.gate.optCool, { name: optName(o), time: hm(o.cool) }) : o.free ? fill(t.gate.optFree, { name: optName(o) }) : fill(t.gate.optPrice, { name: optName(o), n: o.per15 })}
                             </Text>
@@ -356,7 +356,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
                 {rows}
                 {more.length ? (
                   <Pressable accessibilityRole="button" accessibilityState={{ expanded: moreOpen }} onPress={() => { tapFeel(); setMoreOpen((v) => !v); }}
-                    style={{ minHeight: 48, paddingHorizontal: 14, justifyContent: "center", borderTopWidth: 1, borderTopColor: "rgba(159,203,255,0.12)" }}>
+                    style={{ minHeight: 48, paddingHorizontal: 14, justifyContent: "center", borderTopWidth: 1, borderTopColor: alpha(color.accent, 0.12) }}>
                     <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{moreOpen ? t.gate.fewerWays : fill(t.gate.moreWays, { n: more.length })}</Text>
                   </Pressable>
                 ) : null}
@@ -483,7 +483,7 @@ function ReadFirst({ player, minutes, free, seed, onSkip, onDone, onClose }) {
               const on = x.id === task.id;
               return (
                 <Pressable key={x.id} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setTask(x)}
-                  style={{ minHeight: 38, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                  style={{ minHeight: 38, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? alpha(color.accent, 0.14) : "transparent" }}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.text }}>{x.id === "lang" ? fill(t.gate.useful.lang, { name: x.skill.charAt(0).toUpperCase() + x.skill.slice(1) }) : t.gate.useful[x.id]}</Text>
                 </Pressable>
               );
@@ -499,7 +499,7 @@ function ReadFirst({ player, minutes, free, seed, onSkip, onDone, onClose }) {
           {reading ? <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 24, color: "#FFFFFF" }}>{lesson.title}</Text> : null}
           {reading ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{`${lesson.school} · ${lesson.source}`}</Text> : null}
           {!reading ? null : lesson.summary ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 16, lineHeight: 25, color: color.text }}>{lesson.summary}</Text> : null}
-          {(reading ? lesson.text ?? [] : []).map((p, i) => <Text key={i} style={{ fontFamily: font.body, fontSize: 16, lineHeight: 26, color: "#E6F0FF" }}>{p}</Text>)}
+          {(reading ? lesson.text ?? [] : []).map((p, i) => <Text key={i} style={{ fontFamily: font.body, fontSize: 16, lineHeight: 26, color: color.hi }}>{p}</Text>)}
           {reading && lesson.practice ? (
             <Frame cut={10} contentStyle={{ padding: 14, gap: 6 }}>
               <Label tone={color.gold}>{t.gate.useIt}</Label>
@@ -559,7 +559,7 @@ function EarnIt({ earn, choices, minutes, camera, onBack, onDone }) {
               const on = e.id === ex.id;
               return (
                 <Pressable key={e.id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => pickEx(e.id)}
-                  style={{ minHeight: 38, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                  style={{ minHeight: 38, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? alpha(color.accent, 0.14) : "transparent" }}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.text }}>{exName(e)}</Text>
                 </Pressable>
               );
@@ -572,7 +572,7 @@ function EarnIt({ earn, choices, minutes, camera, onBack, onDone }) {
         <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{hold ? t.gate.earnHold : fill(t.gate.earnTapEx, { name: t.gate.earnExOne[ex.id] ?? exName(ex).toLowerCase() })}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={hold ? (holdAt ? fill(t.gate.earnHoldCount, { n, reps }) : t.gate.earnHoldStart) : fill(t.gate.earnCount, { n, reps })}
           onPress={hold ? () => { if (!holdAt) { tapFeel(); setN(0); setHoldAt(Date.now()); } } : tap}
-          style={({ pressed }) => ({ flex: 1, minHeight: 200, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.14)" : "rgba(159,203,255,0.04)" })}>
+          style={({ pressed }) => ({ flex: 1, minHeight: 200, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? alpha(color.accent, 0.14) : alpha(color.accent, 0.04) })}>
           <Text style={{ fontFamily: font.num, fontSize: hold && !holdAt ? 28 : 64, color: n >= reps ? color.accent : "#FFFFFF" }}>
             {hold ? (holdAt ? fill(t.gate.earnHoldCount, { n: Math.min(n, reps), reps }) : t.gate.earnHoldStart) : fill(t.gate.earnCount, { n, reps })}
           </Text>

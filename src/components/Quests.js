@@ -34,7 +34,7 @@ import Nudges from "./Nudges";
 import { SpreadCard, SpreadSheet } from "./Spread";
 import DidIt from "./DidIt";
 import Weather, { WeatherChip } from "./Weather";
-import Evening from "./Evening";
+import Evening, { DayClosed } from "./Evening";
 import DayReview from "./DayReview";
 import { TaperCard } from "./Taper";
 import { exProgress, partProgress } from "../game/dayCheck";
@@ -67,7 +67,8 @@ import { minutesOf, reminderDone, remindersOn } from "../game/reminders";
 import { tickReminder } from "../lib/player";
 import { showClear, showSystem } from "../lib/popup";
 import { QUICK, goalFor, quickToday } from "../game/quick";
-import { dayNum, trialQuestId, trialState, weekNum } from "../game/skills";
+import { dayNum, skillView, trialAllowed, trialQuestId, trialState, weekNum } from "../game/skills";
+import { forYou, showResult } from "../game/trials";
 import { dutiesToday, dutyDay } from "../game/profile";
 import { ASK_SLOTS, needsProof } from "../game/proof";
 import { useTrolls } from "../lib/social";
@@ -123,7 +124,7 @@ function GoalRow({ questId, done, busy, onDone, onOpen, last, quick: quickIn, ti
       <Pressable accessibilityRole="button" accessibilityHint={t.board.openHint} onPress={onOpen} style={({ pressed }) => ({ flex: 1, gap: 5, opacity: pressed ? 0.7 : 1 })}>
         <Text style={{ fontFamily: font.bold, fontSize: 16, lineHeight: 21, color: "#FFFFFF" }}>{q.title}</Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <View style={{ flex: 1, height: 3, backgroundColor: "rgba(159,203,255,0.12)" }}>
+          <View style={{ flex: 1, height: 3, backgroundColor: alpha(color.accent, 0.12) }}>
             <View style={{ height: 3, width: `${ratio * 100}%`, backgroundColor: color.accent }} />
           </View>
           <Text style={{ fontFamily: font.num, fontSize: 15, color: color.frame }}>
@@ -184,12 +185,12 @@ function NowCard({ questId, time, nowHour, reward, quickItem, quick, notice, bus
       <View style={{ flexDirection: "row", gap: 8 }}>
         {quickItem ? (
           <Pressable accessibilityRole="button" disabled={busy} onPress={onQuick}
-            style={({ pressed }) => ({ flex: 1, minHeight: 46, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.22)" : "rgba(159,203,255,0.1)" })}>
+            style={({ pressed }) => ({ flex: 1, minHeight: 46, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? alpha(color.accent, 0.22) : alpha(color.accent, 0.1) })}>
             <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 1, color: "#FFFFFF" }}>{fill(t.now.plusOne, { what: t.now.quickShort[quickItem.id] ?? quickItem.label.toUpperCase() })}</Text>
           </Pressable>
         ) : null}
         <Pressable accessibilityRole="button" disabled={busy} onPress={onStart}
-          style={({ pressed }) => ({ flex: 1, minHeight: 46, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.22)" : "transparent" })}>
+          style={({ pressed }) => ({ flex: 1, minHeight: 46, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? alpha(color.accent, 0.22) : "transparent" })}>
           <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 2, color: "#FFFFFF" }}>{t.now.start}</Text>
         </Pressable>
         <HexCheck size={46} done={false} disabled={busy} onPress={onDone} label={fill(t.board.markDone, { title: q.title })} />
@@ -310,14 +311,13 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
 
   // Active rank trials, with the parts still to do.
   const trials = Object.entries(player.trials ?? {}).map(([skillId, tr]) => {
-    const st = ladders[skillId] ? trialState(tr, ladders[skillId], player.skills?.[skillId]?.ticks) : null;
-    return st ? { skillId, ...st } : null;
+    const st = ladders[skillId] && skillById[skillId] ? trialState(tr, ladders[skillId], player.skills?.[skillId]) : null;
+    return st?.board && trialAllowed(skillView(skillId, player.skills?.[skillId]), tr.rank) ? { skillId, ...st } : null;
   }).filter(Boolean);
   // Duties already on the main board today (a weekly one on its day) only show up there.
   const duties = dutiesToday(player, day.date, weekNum(dayNum(day.date))).filter((d) => !day.mains.some((m) => m.id === `d:${d.id}`));
   const trollQ = trollQueue(useTrolls(user.uid));
   // Suggested times for open main quests, in your free time today (from now on).
-  const [stopSure, setStopSure] = useState(null);
   const [sidePick, setSidePick] = useState(false);
   const [schedOpen, setSchedOpen] = useState(false);
   const busyToday = busyBlocks(player, day.date);
@@ -600,7 +600,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         <NewThing user={user} player={player} date={day.date} style={{ marginTop: 10, marginHorizontal: 14 }} />
 
         <Frame kind="hero" cut={16} style={{ marginTop: 14, marginHorizontal: 14 }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "rgba(159,203,255,0.18)" }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: alpha(color.accent, 0.18) }}>
             <Label tone={color.hi} style={{ letterSpacing: 4, fontSize: 12 }}>{t.board.goals}</Label>
             <Text style={{ fontFamily: font.num, fontSize: 18, color: color.frame }}>
               {mainsDone}<Text style={{ fontSize: 14, color: color.muted }}> / {day.mains.length}</Text>
@@ -622,16 +622,16 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
           ) : null}
           {day.rules?.length || dayOff(player, day.date) ? <View style={{ paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: color.line }}><BoardWhy day={day} player={player} /></View> : null}
           {mainsDone < day.mains.length && askMore && extraCost != null ? (
-            <View style={{ gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.line, backgroundColor: "rgba(255,90,107,0.07)" }}>
+            <View style={{ gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.line, backgroundColor: alpha(color.dangerSoft, 0.07) }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: "#FF8A97" }}>{t.board.moreTimeAsk}</Text>
               <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.text }}>{fill(t.board.moreTimeAskText, { time: hhmm(endH + 0.5), n: extraCost })}</Text>
               <View style={{ flexDirection: "row", gap: 8 }}>
                 <Pressable accessibilityRole="button" onPress={() => setAskMore(false)}
-                  style={({ pressed }) => ({ flex: 1, minHeight: 38, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.15)" : "transparent" })}>
+                  style={({ pressed }) => ({ flex: 1, minHeight: 38, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? alpha(color.accent, 0.15) : "transparent" })}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.text }}>{t.board.moreTimeNo}</Text>
                 </Pressable>
                 <Pressable accessibilityRole="button" disabled={busy} onPress={moreTime}
-                  style={({ pressed }) => ({ flex: 1, minHeight: 38, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(255,90,107,0.5)", backgroundColor: pressed ? "rgba(255,90,107,0.18)" : "transparent" })}>
+                  style={({ pressed }) => ({ flex: 1, minHeight: 38, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.dangerSoft, 0.5), backgroundColor: pressed ? alpha(color.dangerSoft, 0.18) : "transparent" })}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: "#FFD0D5" }}>{t.board.moreTimeYes}</Text>
                 </Pressable>
               </View>
@@ -644,7 +644,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
               </Text>
               {extraCost != null && sh("moretime") ? (
                 <Pressable accessibilityRole="button" disabled={busy} onPress={() => setAskMore(true)}
-                  style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: pressed ? "rgba(159,203,255,0.15)" : "transparent" })}>
+                  style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: pressed ? alpha(color.accent, 0.15) : "transparent" })}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.text }}>{fill(t.board.moreTime, { n: extraCost })}</Text>
                 </Pressable>
               ) : null}
@@ -652,13 +652,13 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
           ) : null}
           {/* Your Tune answers or difficulty changed since this board was made: offer to update the open quests. */}
           {day.source && day.source !== boardSource(player) && day.mains.some((m) => !m.done) ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.line, backgroundColor: "rgba(159,203,255,0.06)" }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.line, backgroundColor: alpha(color.accent, 0.06) }}>
               <Text style={{ flex: 1, fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.text }}>{t.board.retune}</Text>
               <Pressable accessibilityRole="button" disabled={busy} onPress={async () => {
                 setBusy(true);
                 try { const r = await refreshOpenMains(user.uid); tapFeel(); showToast({ note: r.changed ? fill(t.board.retuned, { n: r.changed }) : t.board.retunedNone }); }
                 catch { showToast({ error: true }); } finally { setBusy(false); }
-              }} style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.18)" : "transparent" })}>
+              }} style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? alpha(color.accent, 0.18) : "transparent" })}>
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.text }}>{t.board.retuneGo}</Text>
               </Pressable>
             </View>
@@ -720,7 +720,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
             </Text>
           </View>
           {allDone ? (
-            <View style={{ paddingHorizontal: 16, paddingVertical: 13, borderTopWidth: 1, borderTopColor: "rgba(235,200,110,0.4)", alignItems: "center" }}>
+            <View style={{ paddingHorizontal: 16, paddingVertical: 13, borderTopWidth: 1, borderTopColor: alpha(color.gold, 0.4), alignItems: "center" }}>
               <Label tone={color.reward}>{fill(t.board.allClear, { bonus: Math.round(day.mainCoins * ECONOMY.allMainsBonus) })}</Label>
             </View>
           ) : !penaltyOn(player, day.date) ? null /* no Penalty Zone: no red warning under your quests */ : (
@@ -761,26 +761,26 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
                 <View key={tr.skillId} style={{ paddingTop: 10 }}>
                   <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 14 }}>
                     <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 1.5, color: color.purple }}>{fill(t.board.trialOf, { skill: skillById[tr.skillId].name.toUpperCase(), rank: RANKS[tr.rank] })}</Text>
-                    <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{tr.daysLeft != null ? fill(t.skills.trialActive, { n: tr.daysLeft }) : t.skills.trialWaiting}</Text>
+                    <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.trial.met, { a: tr.parts.filter((p) => p.done).length, b: tr.parts.length })}</Text>
                   </View>
-                  {/* Started by accident? Stop it here (two taps). */}
-                  <Pressable accessibilityRole="button" onPress={() => (stopSure === tr.skillId ? stopTrial(user.uid, tr.skillId).catch(() => {}).finally(() => setStopSure(null)) : setStopSure(tr.skillId))}
-                    style={{ alignSelf: "flex-start", minHeight: 36, justifyContent: "center", paddingHorizontal: 14 }}>
-                    <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: stopSure === tr.skillId ? color.dangerSoft : color.muted }}>{stopSure === tr.skillId ? t.skills.trialStopSure : t.skills.trialStop}</Text>
-                  </Pressable>
                   {tr.parts.map((p) => {
                     const id = trialQuestId(tr.skillId, tr.rank, p.key);
                     return (
                       <View key={p.key} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, paddingLeft: 14, paddingRight: 8, opacity: p.done ? 0.55 : 1 }}>
-                        <Pressable accessibilityRole="button" accessibilityHint={t.board.openHint} onPress={() => setSheet({ id, slot: "trial", done: p.done })}
+                        <Pressable accessibilityRole="button" accessibilityHint={p.auto ? undefined : t.board.openHint} disabled={!!p.auto} onPress={() => setSheet({ id, slot: "trial", done: p.done })}
                           style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.7 : 1 })}>
-                          <Text style={{ fontFamily: font.bold, fontSize: 15, lineHeight: 20, color: "#FFFFFF" }}>{p.text}</Text>
-                          {p.value != null ? <Text style={{ fontFamily: font.num, fontSize: 14, color: color.accent }}>{p.value}</Text> : null}
+                          <Text style={{ fontFamily: font.bold, fontSize: 15, lineHeight: 20, color: "#FFFFFF" }}>{forYou(p.text, player.profile?.weight)}</Text>
+                          {p.auto && !p.done ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{fill(t.trial.counting, { have: p.auto.have, need: p.auto.need, unit: t.trial.units[p.auto.unit] })}</Text> : null}
+                          {p.value != null ? <Text style={{ fontFamily: font.num, fontSize: 14, color: color.accent }}>{p.need ? showResult(p.value, p.need.unit) : p.value}</Text> : null}
                         </Pressable>
-                        <HexCheck size={30} done={p.done} disabled={busy} onPress={() => complete(id, "trial")} label={fill(p.done ? t.board.isDone : t.board.markDone, { title: p.text })} />
+                        {/* A test with a number opens its window, so the result gets written down. */}
+                        <HexCheck size={30} done={p.done} disabled={busy || !!p.auto} onPress={() => (p.need ? setSheet({ id, slot: "trial", done: false }) : complete(id, "trial"))} label={fill(p.done ? t.board.isDone : t.board.markDone, { title: p.text })} />
                       </View>
                     );
                   })}
+                  <Pressable accessibilityRole="button" onPress={() => stopTrial(user.uid, tr.skillId).catch(() => {})} style={{ alignSelf: "flex-start", minHeight: 40, justifyContent: "center", paddingHorizontal: 14 }}>
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{t.trial.offTheBoard}</Text>
+                  </Pressable>
                 </View>
               ))}
               <View style={{ height: 6 }} />
@@ -794,7 +794,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
                   <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{day.side?.chosen ? t.board.sideChosen : t.board.sideSub}</Text>
                 </View>
                 {!day.side?.done ? (
-                  <Pressable accessibilityRole="button" onPress={() => setSidePick(true)} style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" }}>
+                  <Pressable accessibilityRole="button" onPress={() => setSidePick(true)} style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3) }}>
                     <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.text }}>{t.board.sideChoose}</Text>
                   </Pressable>
                 ) : null}
@@ -906,8 +906,9 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         {/* KISS: one list (today / this week / big goals) instead of priorities, goals, to-dos and week plans. */}
         <YourList user={user} player={player} day={day} sh={sh} style={{ marginTop: 14, marginHorizontal: 14 }} />
         {/* The evening journal and the day review come after the main quests, so they never push the board down. */}
-        {sh("evening") && (bedtime || nowD.getHours() >= JOURNAL_FROM_HOUR) && !journaledToday(day) ? (
-          <Evening user={user} done={eveningDone(player, day)} style={{ marginTop: 14, marginHorizontal: 14 }} />
+        {sh("evening") && (bedtime || nowD.getHours() >= JOURNAL_FROM_HOUR) ? (journaledToday(day)
+          ? <DayClosed user={user} player={player} done={eveningDone(player, day)} style={{ marginTop: 14, marginHorizontal: 14 }} />
+          : <Evening user={user} player={player} done={eveningDone(player, day)} style={{ marginTop: 14, marginHorizontal: 14 }} />
         ) : null}
         {/* The day review: the whole day, a grade and a reward (from 19:00 or after the journal). */}
         {sh("review") ? <DayReview user={user} player={player} day={day} now={nowD} style={{ marginTop: 14, marginHorizontal: 14 }} /> : null}
@@ -930,7 +931,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
       {/* Always in reach while you scroll: ask for a quest (urgent, or one from the guild). */}
       <Pressable accessibilityRole="button" accessibilityLabel={t.board.fab} onPress={() => { tapFeel(); setFab(true); }}
         style={({ pressed }) => ({ position: "absolute", right: 14, bottom: activeAppTime(player) ? 56 : 14, minHeight: 52, paddingHorizontal: 18, flexDirection: "row", alignItems: "center", gap: 8,
-          borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(30,50,90,0.98)" : "rgba(8,16,34,0.96)", shadowColor: color.blue, shadowOpacity: 0.5, shadowRadius: 14 })}>
+          borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? alpha(color.btnTop, 0.98) : alpha(color.surface, 0.96), shadowColor: color.blue, shadowOpacity: 0.5, shadowRadius: 14 })}>
         <Text style={{ fontFamily: font.bold, fontSize: 22, color: color.accent, marginTop: -2 }}>+</Text>
         <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 1.5, color: "#FFFFFF" }}>{t.board.fab}</Text>
       </Pressable>

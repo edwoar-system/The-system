@@ -15,11 +15,11 @@ import { t } from "../i18n";
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
 function Chip({ text, tone, filled, onPress, label }) {
-  const { font } = useTheme();
+  const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label ?? text} onPress={onPress} hitSlop={4}
       style={({ pressed }) => ({ minHeight: 30, paddingHorizontal: 9, justifyContent: "center", borderWidth: 1, borderColor: tone,
-        backgroundColor: pressed ? "rgba(159,203,255,0.18)" : filled ? "rgba(159,203,255,0.08)" : "transparent" })}>
+        backgroundColor: pressed ? alpha(color.accent, 0.18) : filled ? alpha(color.accent, 0.08) : "transparent" })}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 11, letterSpacing: 0.5, color: tone }}>{text}</Text>
     </Pressable>
   );
@@ -60,10 +60,10 @@ export default function Hud({ user, player, extra = null }) {
 
       {open ? (
         <Modal transparent animationType="fade" visible onRequestClose={() => setOpen(null)}>
-          <Pressable onPress={() => setOpen(null)} style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.7)", justifyContent: "center", padding: 16, paddingTop: insets.top + 16 }}>
+          <Pressable onPress={() => setOpen(null)} style={{ flex: 1, backgroundColor: alpha(color.bg, 0.7), justifyContent: "center", padding: 16, paddingTop: insets.top + 16 }}>
             <Pressable onPress={() => {}} style={{ maxWidth: 480, width: "100%", alignSelf: "center" }}>
               <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: 10 }}>
-                  <View style={{ borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(4,10,24,0.97)", padding: 16, gap: 10 }}>
+                  <View style={{ borderWidth: 1, borderColor: color.frame, backgroundColor: alpha(color.panelBottom, 0.97), padding: 16, gap: 10 }}>
                     <Text style={{ fontFamily: font.bold, fontSize: 12, letterSpacing: 3, color: color.hi }}>{t.hud.streakTitle}</Text>
                     <Text style={{ fontFamily: font.num, fontSize: 34, color: streak ? color.purple : color.muted }}>{fill(t.hud.days, { n: streak })}</Text>
                     <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>{isHard(player) ? t.hud.ruleHard : t.hud.ruleNormal}</Text>

@@ -7,7 +7,7 @@ import { db } from "../lib/firebase";
 import { DEFAULT_MOVE_MIN, OWN_MAX, STAGES, movesFor, ownMoveId, searchMoves } from "../game/moves";
 import { tapFeel } from "../lib/haptics";
 import { Label } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -44,8 +44,8 @@ export default function MovePicker({ uid, player, skill, value, onChange }) {
     setOwn(""); setAdding(false);
   }
 
-  const chip = (on) => ({ minHeight: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.2)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" });
-  const stepBtn = { width: 36, height: 36, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" };
+  const chip = (on) => ({ minHeight: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.2), backgroundColor: on ? alpha(color.accent, 0.14) : "transparent" });
+  const stepBtn = { width: 36, height: 36, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3) };
 
   return (
     <View style={{ gap: 8 }}>
@@ -58,7 +58,7 @@ export default function MovePicker({ uid, player, skill, value, onChange }) {
         const was = prog[id]?.stage ?? "learning";
         const stage = v.stage ?? was;
         return (
-          <View key={id} style={{ padding: 10, gap: 8, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(159,203,255,0.06)" }}>
+          <View key={id} style={{ padding: 10, gap: 8, borderWidth: 1, borderColor: color.frame, backgroundColor: alpha(color.accent, 0.06) }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <Text style={{ flex: 1, fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{m?.name ?? id}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel={t.moves.less} onPress={() => set(id, { min: Math.max(1, (v.min ?? DEFAULT_MOVE_MIN) - 1) })} style={stepBtn}><Text style={{ color: "#FFFFFF", fontSize: 18 }}>−</Text></Pressable>
@@ -87,7 +87,7 @@ export default function MovePicker({ uid, player, skill, value, onChange }) {
 
       {all.length > 10 ? (
         <TextInput value={q} onChangeText={setQ} placeholder={t.moves.search} placeholderTextColor={color.muted} accessibilityLabel={t.moves.search} autoCorrect={false}
-          style={{ minHeight: 40, paddingHorizontal: 10, fontFamily: font.body, fontSize: 14, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+          style={{ minHeight: 40, paddingHorizontal: 10, fontFamily: font.body, fontSize: 14, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
       ) : null}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         {found.filter((m) => !value[m.id]).slice(0, q ? 30 : 18).map((m) => (

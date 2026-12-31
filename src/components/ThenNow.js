@@ -3,7 +3,7 @@
 import { Text, View } from "react-native";
 import { thenNow } from "../game/progress";
 import { Frame, Label } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -34,7 +34,7 @@ export default function ThenNowCard({ player, date }) {
               <Text style={{ fontFamily: font.num, fontSize: 17, color: "#FFFFFF" }}>{now}</Text>
               <Text style={{ minWidth: 40, textAlign: "right", fontFamily: font.bold, fontSize: 12, color: color.purple }}>+{now - was}</Text>
             </View>
-            <View style={{ height: 4, flexDirection: "row", backgroundColor: "rgba(159,203,255,0.08)" }}>
+            <View style={{ height: 4, flexDirection: "row", backgroundColor: alpha(color.accent, 0.08) }}>
               <View style={{ width: `${part * 100}%`, backgroundColor: color.muted, opacity: 0.55 }} />
               <View style={{ width: `${(1 - part) * 100}%`, backgroundColor: color.purple }} />
             </View>

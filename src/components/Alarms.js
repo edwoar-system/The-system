@@ -11,7 +11,7 @@ import { alarmAuthorize, alarmsAvailable, newAlarmId } from "../lib/systemNative
 import { saveAlarms } from "../lib/alarms";
 import { ALL_DAYS, WEEKDAYS, fmtHM, nextRing } from "../game/alarms";
 import { dayTimes } from "../game/profile";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -74,7 +74,7 @@ export default function Alarms({ user, player, onClose }) {
 
   const Chip = ({ on, label, onPress }) => (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
-      style={{ minWidth: 40, minHeight: 36, paddingHorizontal: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+      style={{ minWidth: 40, minHeight: 36, paddingHorizontal: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? alpha(color.accent, 0.14) : "transparent" }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.muted }}>{label}</Text>
     </Pressable>
   );

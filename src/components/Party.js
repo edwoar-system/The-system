@@ -9,7 +9,7 @@ import { todayKey } from "../game/quests";
 import { cancelParty, claimParty, createParty, declineParty, doGroupPart, joinParty, logRaid, useParties, usePartyInvites } from "../lib/party";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Coins, Frame, Label, SysButton } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -19,7 +19,7 @@ function Chip({ label, on, onPress, flex, sub }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
-      style={{ flex: flex ? 1 : undefined, minHeight: 44, paddingHorizontal: 12, paddingVertical: 6, justifyContent: "center", alignItems: flex ? "center" : "flex-start", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+      style={{ flex: flex ? 1 : undefined, minHeight: 44, paddingHorizontal: 12, paddingVertical: 6, justifyContent: "center", alignItems: flex ? "center" : "flex-start", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
       <Text style={{ fontFamily: font.bold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{label}</Text>
       {sub ? <Text style={{ fontFamily: font.body, fontSize: 11, color: color.muted }}>{sub}</Text> : null}
     </Pressable>
@@ -56,7 +56,7 @@ function PartyCard({ me, party }) {
 
       {party.kind === "raid" ? (
         <View style={{ gap: 4 }}>
-          <View style={{ height: 8, backgroundColor: "rgba(159,203,255,0.12)" }}>
+          <View style={{ height: 8, backgroundColor: alpha(color.accent, 0.12) }}>
             <View style={{ height: 8, width: `${Math.min(100, (total / Math.max(1, target)) * 100)}%`, backgroundColor: color.purple }} />
           </View>
           <Text style={{ fontFamily: font.num, fontSize: 15, color: color.frame }}>{`${total} / ${target} ${raid?.unit ?? ""}`}</Text>
@@ -96,12 +96,12 @@ function PartyCard({ me, party }) {
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Pressable accessibilityRole="button" accessibilityLabel={t.party.less} onPress={() => setAmount((a) => Math.max(raid.step, Math.round((a - raid.step) * 10) / 10))}
-              style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" }}>
+              style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3) }}>
               <Text style={{ fontFamily: font.bold, fontSize: 20, color: color.text }}>−</Text>
             </Pressable>
             <Text style={{ flex: 1, textAlign: "center", fontFamily: font.num, fontSize: 20, color: "#FFFFFF" }}>{`${amount} ${raid.unit}`}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel={t.party.more} onPress={() => setAmount((a) => Math.round((a + raid.step) * 10) / 10)}
-              style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" }}>
+              style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3) }}>
               <Text style={{ fontFamily: font.bold, fontSize: 20, color: color.text }}>+</Text>
             </Pressable>
           </View>

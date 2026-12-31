@@ -27,19 +27,19 @@ export function useYearPixels(uid, cache, today) {
   return days;
 }
 
-// What you did on one day (the titles from the quest log), for the tapped square.
+// What you did on one day, in order ([{ title, at }] from the quest log; null while loading), for the tapped square.
 export function useDay(uid, date, version) {
-  const [state, setState] = useState({ date: null, titles: null });
+  const [state, setState] = useState({ date: null, list: null });
   useEffect(() => {
     if (!uid || !date) return undefined;
     let alive = true;
     getDocs(query(collection(db, "players", uid, "log"), where("date", "==", date)))
       .then((snap) => {
         const list = doneOn(snap.docs.map((d) => d.data())).sort((a, b) => (a.at?.seconds ?? 0) - (b.at?.seconds ?? 0));
-        if (alive) setState({ date, titles: list.map((e) => e.title).filter(Boolean) });
+        if (alive) setState({ date, list: list.filter((e) => e.title).map((e) => ({ title: e.title, at: e.at ?? null })) });
       })
-      .catch(() => { if (alive) setState({ date, titles: [] }); });
+      .catch(() => { if (alive) setState({ date, list: [] }); });
     return () => { alive = false; };
   }, [uid, date, version]);
-  return state.date === date ? state.titles : null;
+  return state.date === date ? state.list : null;
 }

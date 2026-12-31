@@ -5,7 +5,7 @@ import Svg, { Defs, LinearGradient, Polygon, RadialGradient, Rect, Stop } from "
 import { levelFromXp } from "../game/economy";
 import { levelRewards } from "../game/levelRewards";
 import { Frame, Label, SysButton, hexPoints, nativeDriver } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -33,7 +33,7 @@ export default function LevelUp({ data, onClose }) {
 
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.96)", alignItems: "center", justifyContent: "center", padding: 24 }}>
+      <View style={{ flex: 1, backgroundColor: alpha(color.bg, 0.96), alignItems: "center", justifyContent: "center", padding: 24 }}>
         <Animated.View pointerEvents="none" style={{ position: "absolute", width: 600, height: 600, opacity: at(0.15, 0.35), transform: [{ rotate }] }}>
           <Svg width={600} height={600}>
             <Defs>
@@ -58,12 +58,12 @@ export default function LevelUp({ data, onClose }) {
           <Svg width={130} height={144} style={{ position: "absolute" }}>
             <Defs>
               <LinearGradient id="lvE" x1="0" y1="0" x2="1" y2="1">
-                <Stop offset="0" stopColor="#EAF4FF" />
+                <Stop offset="0" stopColor={color.hi} />
                 <Stop offset="0.4" stopColor={color.purple} />
                 <Stop offset="1" stopColor={color.blue} />
               </LinearGradient>
             </Defs>
-            <Polygon points={hexPoints(130, 144, 2)} fill="#0A0A1C" stroke="url(#lvE)" strokeWidth={3} />
+            <Polygon points={hexPoints(130, 144, 2)} fill={color.panelBottom} stroke="url(#lvE)" strokeWidth={3} />
             <Polygon points={hexPoints(130, 144, 14)} fill="none" stroke={color.accent} strokeOpacity={0.3} strokeWidth={1} />
           </Svg>
           <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 4, color: color.muted }}>{t.levelUp.level}</Text>

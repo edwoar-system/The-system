@@ -25,7 +25,7 @@ import { todayKey } from "../game/quests";
 import { currentDay } from "../lib/day";
 import { claimWeekly, saveWorkouts, startDeload } from "../lib/gym";
 import { doneFeel, tapFeel } from "../lib/haptics";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -44,7 +44,7 @@ function Chip({ label, on, onPress }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on }} onPress={onPress}
-      style={{ minHeight: 38, paddingHorizontal: 11, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+      style={{ minHeight: 38, paddingHorizontal: 11, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.14) : "transparent" }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.text }}>{label}</Text>
     </Pressable>
   );
@@ -96,8 +96,8 @@ function ExerciseInfo({ id, player, onClose }) {
         {Object.entries(e.muscles ?? {}).sort((a, b) => b[1] - a[1]).map(([m, k]) => (
           <View key={m} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <Text style={{ width: 150, fontFamily: font.body, fontSize: 13, color: color.text }}>{muscleById[m]?.name ?? m}</Text>
-            <View style={{ flex: 1, height: 6, backgroundColor: "rgba(159,203,255,0.12)" }}>
-              <View style={{ width: `${Math.round(Math.min(1, k) * 100)}%`, height: "100%", backgroundColor: k >= 0.9 ? color.accent : "rgba(159,203,255,0.5)" }} />
+            <View style={{ flex: 1, height: 6, backgroundColor: alpha(color.accent, 0.12) }}>
+              <View style={{ width: `${Math.round(Math.min(1, k) * 100)}%`, height: "100%", backgroundColor: k >= 0.9 ? color.accent : alpha(color.accent, 0.5) }} />
             </View>
           </View>
         ))}
@@ -131,8 +131,8 @@ function Bank({ player, onClose }) {
     <Page onClose={onClose}>
       <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 26, color: "#FFFFFF" }}>{t.gymPlus.bankTitle}</Text>
       <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{fill(t.gymPlus.bankSub, { n: EXERCISES.length })}</Text>
-      <TextInput value={q} onChangeText={setQ} placeholder={t.gym.search} placeholderTextColor="#4A5A7A" accessibilityLabel={t.gym.search} autoCorrect={false} clearButtonMode="while-editing" returnKeyType="search"
-        style={{ minHeight: 46, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+      <TextInput value={q} onChangeText={setQ} placeholder={t.gym.search} placeholderTextColor={alpha(color.muted, 0.75)} accessibilityLabel={t.gym.search} autoCorrect={false} clearButtonMode="while-editing" returnKeyType="search"
+        style={{ minHeight: 46, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         <Chip label={t.gymPlus.all} on={!region} onPress={() => setRegion(null)} />
         {REGIONS.map((r) => <Chip key={r} label={t.body.regions[r]} on={region === r} onPress={() => { tapFeel(); setRegion(region === r ? null : r); }} />)}
@@ -178,8 +178,8 @@ function WorkoutEditor({ user, player, workout, onClose }) {
   const up = (k) => setW((cur) => { const ex = [...cur.ex]; [ex[k - 1], ex[k]] = [ex[k], ex[k - 1]]; return { ...cur, ex }; });
   return (
     <Page onClose={onClose} keyboard>
-      <TextInput value={w.name} onChangeText={(name) => setW((cur) => ({ ...cur, name: name.slice(0, 40) }))} placeholder={t.gymPlus.workoutName} placeholderTextColor="#4A5A7A" accessibilityLabel={t.gymPlus.workoutName}
-        style={{ minHeight: 52, paddingHorizontal: 12, fontFamily: font.bold, fontSize: 20, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+      <TextInput value={w.name} onChangeText={(name) => setW((cur) => ({ ...cur, name: name.slice(0, 40) }))} placeholder={t.gymPlus.workoutName} placeholderTextColor={alpha(color.muted, 0.75)} accessibilityLabel={t.gymPlus.workoutName}
+        style={{ minHeight: 52, paddingHorizontal: 12, fontFamily: font.bold, fontSize: 20, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
       {w.ex.length ? (
         <View style={{ alignItems: "center" }}><BodyMap load={asLoad(dayMuscles(w.ex))} width={240} /></View>
       ) : <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{t.gymPlus.emptyWorkout}</Text>}
@@ -252,7 +252,7 @@ export function GymCard({ user, player, onPress }) {
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
           {lastWeeks(player, today).map((w) => (
-            <View key={w.key} style={{ flex: 1, height: 6, backgroundColor: w.trained ? color.purple : "rgba(159,203,255,0.14)" }} />
+            <View key={w.key} style={{ flex: 1, height: 6, backgroundColor: w.trained ? color.purple : alpha(color.accent, 0.14) }} />
           ))}
           {goal ? <Text style={{ marginLeft: 6, fontFamily: font.num, fontSize: 12, color: (week.n ?? 0) >= goal ? color.gold : color.muted }}>{fill((week.n ?? 0) >= goal ? t.gymPlus.cardWeekDone : t.gymPlus.cardWeek, { n: week.n ?? 0, of: goal })}</Text> : null}
         </View>
@@ -359,12 +359,12 @@ export default function GymHub({ user, player, onClose, onGymQuest }) {
               <View accessibilityLabel={`${t.gymPlus.weeks}: ${lastWeeks(player, today).filter((w) => w.trained).length} / 8`} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
                 <Text style={{ fontFamily: font.body, fontSize: 11, color: color.muted, marginRight: 4 }}>{t.gymPlus.weeks}</Text>
                 {lastWeeks(player, today).map((w) => (
-                  <View key={w.key} style={{ width: 14, height: 14, borderWidth: 1, borderColor: w.now ? color.frame : "rgba(159,203,255,0.25)", backgroundColor: w.trained ? color.purple : "transparent" }} />
+                  <View key={w.key} style={{ width: 14, height: 14, borderWidth: 1, borderColor: w.now ? color.frame : alpha(color.accent, 0.25), backgroundColor: w.trained ? color.purple : "transparent" }} />
                 ))}
               </View>
               {deloadNow(player, today) ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.purple }}>{t.gymPlus.deloadOn}</Text>
                 : deloadDue(player, today) ? (
-                  <View style={{ gap: 4, marginTop: 4, padding: 10, borderWidth: 1, borderColor: "rgba(168,126,255,0.4)" }}>
+                  <View style={{ gap: 4, marginTop: 4, padding: 10, borderWidth: 1, borderColor: alpha(color.purple, 0.4) }}>
                     <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.text }}>{t.gymPlus.deloadDue}</Text>
                     <Pressable accessibilityRole="button" onPress={() => startDeload(user.uid).catch(() => setMsg(t.gymPlus.failed))} style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
                       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.gymPlus.deloadStart}</Text>
@@ -377,7 +377,7 @@ export default function GymHub({ user, player, onClose, onGymQuest }) {
             <Frame cut={12} contentStyle={{ padding: 14, gap: 8 }}>
               <Label tone={color.gold}>{t.gymPlus.weeklyTitle}</Label>
               <Text style={{ fontFamily: font.bodyMedium, fontSize: 15, lineHeight: 21, color: "#FFFFFF" }}>{fill(t.gymPlus.weekly[ch.id], { n: kg(ch.goal) })}</Text>
-              <View style={{ height: 6, backgroundColor: "rgba(240,196,92,0.14)" }}>
+              <View style={{ height: 6, backgroundColor: alpha(color.gold, 0.14) }}>
                 <View style={{ width: `${Math.round((ch.value / ch.goal) * 100)}%`, height: "100%", backgroundColor: color.gold }} />
               </View>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 40 }}>

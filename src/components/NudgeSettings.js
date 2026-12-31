@@ -12,7 +12,7 @@ import { EVERYS, FIRSTS, KINDS, MAXES, kindsOf, nudgeEvents, nudgeSettings, nudg
 import { selOf } from "../game/blocking";
 import { dayTimes } from "../game/profile";
 import { doneFeel, tapFeel } from "../lib/haptics";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -41,7 +41,7 @@ export default function NudgeSettings({ user, player, bare = false }) {
 
   const Chip = ({ on, label, onPress, disabled }) => (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on, disabled: !!disabled }} onPress={() => { tapFeel(); onPress(); }} disabled={disabled}
-      style={{ minHeight: 36, paddingHorizontal: 10, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent", opacity: disabled ? 0.45 : 1 }}>
+      style={{ minHeight: 36, paddingHorizontal: 10, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? alpha(color.accent, 0.14) : "transparent", opacity: disabled ? 0.45 : 1 }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.muted }}>{label}</Text>
     </Pressable>
   );

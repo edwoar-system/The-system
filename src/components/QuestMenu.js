@@ -8,7 +8,7 @@ import { Label, nativeDriver } from "./sys";
 import { apDayN, apOn, apRun } from "../game/autopilot";
 import { tapFeel } from "../lib/haptics";
 import { t } from "../i18n";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
@@ -39,7 +39,7 @@ export default function QuestMenu({ player, date, busy, urgent, spread, urgentOp
   const Tile = ({ id, title, sub, tone, disabled }) => (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={() => go(id)}
       style={({ pressed }) => ({ flex: 1, minHeight: 116, padding: 14, gap: 10, justifyContent: "space-between", borderWidth: 1, borderColor: tone, opacity: disabled ? 0.45 : 1,
-        backgroundColor: pressed ? "rgba(159,203,255,0.14)" : "rgba(159,203,255,0.04)" })}>
+        backgroundColor: pressed ? alpha(color.accent, 0.14) : alpha(color.accent, 0.04) })}>
       <Mark id={id} tone={tone} />
       <View style={{ gap: 2 }}>
         <Text style={{ fontFamily: font.bold, fontSize: 15, color: tone === gold ? gold : "#FFFFFF" }}>{title}</Text>
@@ -49,7 +49,7 @@ export default function QuestMenu({ player, date, busy, urgent, spread, urgentOp
   );
   const Row = ({ id, title, sub, tone, last }) => (
     <Pressable accessibilityRole="button" onPress={() => go(id)}
-      style={({ pressed }) => ({ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 8, borderBottomWidth: last ? 0 : 1, borderBottomColor: "rgba(159,203,255,0.13)", backgroundColor: pressed ? "rgba(159,203,255,0.08)" : "transparent" })}>
+      style={({ pressed }) => ({ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 8, borderBottomWidth: last ? 0 : 1, borderBottomColor: alpha(color.accent, 0.13), backgroundColor: pressed ? alpha(color.accent, 0.08) : "transparent" })}>
       <Mark id={id} tone={tone} size={24} />
       <View style={{ flex: 1, gap: 1 }}>
         <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{title}</Text>
@@ -63,11 +63,11 @@ export default function QuestMenu({ player, date, busy, urgent, spread, urgentOp
     // Fade, not slide: what you pick opens its own screen right away, and iOS drops that one while a slow close runs.
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: "flex-end" }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t.board.fabClose} onPress={onClose} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(1,4,10,0.55)" }} />
-        <Animated.View style={{ transform: [{ translateY: up }], width: "100%", maxWidth: 560, alignSelf: "center", backgroundColor: "#070D1C", borderTopWidth: 1, borderTopColor: color.frame, paddingHorizontal: 16, paddingTop: 16, paddingBottom: Math.max(insets.bottom, 12) + 6, gap: 14 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t.board.fabClose} onPress={onClose} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: alpha(color.bg, 0.55) }} />
+        <Animated.View style={{ transform: [{ translateY: up }], width: "100%", maxWidth: 560, alignSelf: "center", backgroundColor: color.btnBottom, borderTopWidth: 1, borderTopColor: color.frame, paddingHorizontal: 16, paddingTop: 16, paddingBottom: Math.max(insets.bottom, 12) + 6, gap: 14 }}>
           {/* What you did on your own: playing around, a real session, or pushing to your limit. */}
           <Pressable accessibilityRole="button" onPress={() => go("did")}
-            style={({ pressed }) => ({ minHeight: 68, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 14, backgroundColor: pressed ? "rgba(159,203,255,0.32)" : "rgba(159,203,255,0.18)", borderLeftWidth: 3, borderLeftColor: color.accent })}>
+            style={({ pressed }) => ({ minHeight: 68, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 14, backgroundColor: pressed ? alpha(color.accent, 0.32) : alpha(color.accent, 0.18), borderLeftWidth: 3, borderLeftColor: color.accent })}>
             <Mark id="did" tone={color.accent} />
             <View style={{ flex: 1, gap: 1 }}>
               <Text style={{ fontFamily: font.bold, fontSize: 17, color: "#FFFFFF" }}>{t.did.button}</Text>

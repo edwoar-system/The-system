@@ -2,8 +2,10 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, Text, View } from "react-native";
 import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop, Text as SvgText } from "react-native-svg";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { Lightning, Mark } from "./shapes";
+
+export { alpha }; // many screens take it from here
 
 export const nativeDriver = Platform.OS !== "web";
 let gid = 0;
@@ -33,10 +35,11 @@ export const hexPoints = (w, h, i = 0) => {
 // Now card and the main quests: a heavier edge, an inner line and corner marks) or "quiet" (small side cards:
 // no frame at all, a flat dark panel with a thin rule on the left), so not every card looks the same.
 export function Frame({ children, cut = 14, kind = "plain", style, contentStyle, corners = false, tone }) {
+  const { color } = useTheme();
   const [size, setSize] = useState(null);
   if (kind === "quiet") {
     return (
-      <View style={[{ backgroundColor: "rgba(9,16,32,0.62)", borderLeftWidth: 2, borderLeftColor: tone ?? "rgba(159,203,255,0.38)" }, style]}>
+      <View style={[{ backgroundColor: alpha(color.surface, 0.62), borderLeftWidth: 2, borderLeftColor: tone ?? alpha(color.accent, 0.38) }, style]}>
         <View style={contentStyle}>{children}</View>
       </View>
     );
@@ -67,7 +70,7 @@ const FrameArt = memo(function FrameArt({ w, h, cut, kind, corners, tone }) {
             <LinearGradient id={edgeId} x1="0" y1="0" x2="1" y2="1">
               {kind === "premium" || hero ? (
                 <>
-                  <Stop offset="0" stopColor="#EAF4FF" />
+                  <Stop offset="0" stopColor={color.hi} />
                   <Stop offset="0.38" stopColor={edge} stopOpacity="0.3" />
                   <Stop offset="0.62" stopColor={edge} stopOpacity="0.1" />
                   <Stop offset="1" stopColor={color.blue} />
@@ -130,7 +133,7 @@ export function HexBadge({ w = 36, h = 40, label, sub, labelSize = 11, tone, lit
   return (
     <View style={{ width: w, height: h, alignItems: "center", justifyContent: "center" }}>
       <Svg width={w} height={h} style={{ position: "absolute" }}>
-        <Polygon points={hexPoints(w, h, 1)} fill={fill ?? "rgba(159,203,255,0.08)"} stroke={t} strokeOpacity={0.8} strokeWidth={1.2} />
+        <Polygon points={hexPoints(w, h, 1)} fill={fill ?? alpha(color.accent, 0.08)} stroke={t} strokeOpacity={0.8} strokeWidth={1.2} />
         {lit ? <Path d={`M1.5 ${h / 4} L${w / 2} 1.5 L${w - 1.5} ${h / 4}`} stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={1.2} fill="none" /> : null}
       </Svg>
       <Text style={{ fontFamily: font.bold, fontSize: labelSize, letterSpacing: 1, color: ink ?? color.hi }}>{label}</Text>
@@ -160,23 +163,16 @@ export function HexCheck({ done, onPress, disabled, label, size = 40 }) {
       onPress={onPress} disabled={disabled || done} hitSlop={8}
       style={({ pressed }) => ({ width: w + 8, height: h + 8, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}>
       <Animated.View style={{ position: "absolute", opacity: done ? 1 : pulse }}>
-        <Svg width={w} height={h}><Polygon points={hexPoints(w, h, 1)} fill={done ? color.frame : "rgba(159,203,255,0.16)"} /></Svg>
+        <Svg width={w} height={h}><Polygon points={hexPoints(w, h, 1)} fill={done ? color.frame : alpha(color.accent, 0.16)} /></Svg>
       </Animated.View>
       <View style={{ width: w, height: h }}><Svg width={w} height={h}>
         <Polygon points={hexPoints(w, h, 1)} fill="none" stroke={color.frame} strokeWidth={1.5} />
         <Path d={`M${w * 0.31} ${h * 0.51} L${w * 0.45} ${h * 0.64} L${w * 0.7} ${h * 0.39}`} fill="none"
-          stroke={done ? color.panelBottom : "rgba(234,244,255,0.55)"} strokeWidth={2.4} strokeLinecap="square" />
+          stroke={done ? color.panelBottom : alpha(color.hi, 0.55)} strokeWidth={2.4} strokeLinecap="square" />
       </Svg></View>
     </Pressable>
   );
 }
-
-// "#RRGGBB" + opacity → "rgba(…)", so a skin's colours can be used see-through (bar tracks, washes).
-export const alpha = (hex, a) => {
-  const h = String(hex ?? "").replace("#", "");
-  if (h.length !== 6) return hex;
-  return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${a})`;
-};
 
 // Reduce motion (read once, and again when it changes): moving skins and name styles stand still then.
 export function useStill() {
@@ -210,8 +206,8 @@ export function Glow({ height = 520, at = 0.24 }) {
               <Stop offset="1" stopColor={color.glow} stopOpacity="0" />
             </RadialGradient>
             <RadialGradient id={b} cx="50%" cy={`${at * 100 + 6}%`} rx="18%" ry="12%">
-              <Stop offset="0" stopColor="#EAF4FF" stopOpacity="0.16" />
-              <Stop offset="1" stopColor="#EAF4FF" stopOpacity="0" />
+              <Stop offset="0" stopColor={color.hi} stopOpacity="0.16" />
+              <Stop offset="1" stopColor={color.hi} stopOpacity="0" />
             </RadialGradient>
           </Defs>
           {glowOff ? null : <Rect x="0" y="0" width={w} height={height} fill={`url(#${a})`} />}
@@ -861,6 +857,26 @@ export function Label({ children, style, tone }) {
 // The main action button: dark fill, light edge, lit top (same as Sealed's hold button).
 // The main button. Each skin gives it its own design (`button` in SKINS): colours of the fill, edge and label, and a
 // glow in the skin's light that lights up while you press it (Sumi: flat ink with a small red seal, no glow).
+// The one switch of the app, in the skin's colours. The phone's round one was white on white when it was on, and the
+// website drew it green. SwitchBox = only the picture, for a row that is the switch itself; Switch = one you can tap,
+// with the same props as React Native's own.
+export function SwitchBox({ on }) {
+  const { color } = useTheme();
+  return (
+    <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: on ? color.accent : alpha(color.accent, 0.35), backgroundColor: on ? alpha(color.accent, 0.25) : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
+      <View style={{ width: 18, height: 18, backgroundColor: on ? "#FFFFFF" : color.muted, alignSelf: on ? "flex-end" : "flex-start" }} />
+    </View>
+  );
+}
+export function Switch({ value, onValueChange, disabled, accessibilityLabel }) {
+  return (
+    <Pressable accessibilityRole="switch" accessibilityLabel={accessibilityLabel} accessibilityState={{ checked: !!value, disabled: !!disabled }} disabled={disabled} onPress={() => onValueChange?.(!value)} hitSlop={8}
+      style={{ minHeight: 44, minWidth: 54, alignItems: "flex-end", justifyContent: "center", opacity: disabled ? 0.5 : 1 }}>
+      <SwitchBox on={!!value} />
+    </Pressable>
+  );
+}
+
 export function SysButton({ label, onPress, disabled, tone, style }) {
   const { color, font, shape = "chamfer", button: b } = useTheme();
   const [size, setSize] = useState(null);

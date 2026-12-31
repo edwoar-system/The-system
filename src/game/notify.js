@@ -6,9 +6,9 @@ import { questById, todayKey } from "./quests";
 import { URGENT } from "./urgent";
 import { dayEndHour, deadlineHour, isInPenalty, penaltyOn } from "./penalty";
 import { quietUntil } from "./night";
-import { ladderById, RANKS } from "./ladders";
+import { ladderById } from "./ladders";
 import { guildQuest, skillById } from "./guild";
-import { dayNum, skillView, trialState, TRIAL_DAYS } from "./skills";
+import { dayNum, skillView } from "./skills";
 import { quoteOfDay } from "./quotes";
 import { quickById, quickToday } from "./quick";
 import { dayTimes, dutyQuest } from "./profile";
@@ -27,7 +27,7 @@ import { apTimes, apToday, autopilotQuest } from "./autopilot";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
-export const NOTIFY_KINDS = ["morning", "nudge", "comeback", "logit", "almost", "breaks", "schedule", "deadline", "bedtime", "penalty", "water", "trial", "rust", "apptime"];
+export const NOTIFY_KINDS = ["morning", "nudge", "comeback", "logit", "almost", "breaks", "schedule", "deadline", "bedtime", "penalty", "water", "rust", "apptime"];
 export const NOTIFY_DEFAULTS = { ...Object.fromEntries(NOTIFY_KINDS.map((k) => [k, true])), often: "normal" };
 // How often (players.notify.often): open-quest nudges a day and "come back" check-ins after you leave the app.
 export const OFTEN = ["few", "normal", "lots"];
@@ -293,18 +293,8 @@ export function notificationPlan(player, uid, now = new Date()) {
     }
   }
 
-  // Low battery: no pushing about trials or rust either.
+  // Low battery: no pushing about rust either.
   const batNow = batteryOn(player, today);
-  // Rank trials: the evening two days before the 7-day week runs out (so today and tomorrow are left).
-  if (s.trial && !batNow) {
-    Object.entries(player.trials ?? {}).forEach(([id, tr]) => {
-      const L = ladderById[id];
-      const st = L ? trialState(tr, L, player.skills?.[id]?.ticks) : null;
-      if (!st || st.started == null || st.complete) return;
-      add({ id: `trial-${id}`, date: fromDayNum(st.started + TRIAL_DAYS - 2, 18), title: t.notify.trialTitle,
-        body: fill(t.notify.trialBody, { skill: skillById[id]?.name ?? id, rank: RANKS[st.rank] }), data: { kind: "skill", skill: id } });
-    });
-  }
 
   // Rust: two days before a trained skill starts to rust (the nearest few only).
   if (s.rust && !batNow) {

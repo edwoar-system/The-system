@@ -15,7 +15,7 @@ import { saidGoodnight, clock, hoursSince } from "../game/night";
 import { BONUS } from "../game/bonusPay";
 import { WAKE_CHOICES, WAKE_MAX, cleanWake, promisedWake } from "../game/wakeLock";
 import { showSystem } from "../lib/popup";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import { clearDraft, useDraft } from "../lib/draft";
 
@@ -27,7 +27,7 @@ function Pick({ on, text, onPress, wide }) {
   return (
     <Pressable accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={onPress}
       style={({ pressed }) => ({ minHeight: 42, minWidth: wide ? "100%" : 52, paddingHorizontal: 10, alignItems: wide ? "flex-start" : "center", justifyContent: "center", borderWidth: 1,
-        borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: pressed ? "rgba(159,203,255,0.2)" : on ? "rgba(159,203,255,0.16)" : "transparent" })}>
+        borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: pressed ? alpha(color.accent, 0.2) : on ? alpha(color.accent, 0.16) : "transparent" })}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.text }}>{text}</Text>
     </Pressable>
   );
@@ -102,12 +102,12 @@ export default function MorningCheckin({ user, player }) {
   if (early) {
     return (
       <Modal transparent animationType="fade" visible onRequestClose={backToSleep}>
-        <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.85)", justifyContent: "center", padding: 18 }}>
-          <View style={{ maxWidth: 420, width: "100%", alignSelf: "center", padding: 18, gap: 12, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(4,10,24,0.98)" }}>
+        <View style={{ flex: 1, backgroundColor: alpha(color.bg, 0.85), justifyContent: "center", padding: 18 }}>
+          <View style={{ maxWidth: 420, width: "100%", alignSelf: "center", padding: 18, gap: 12, borderWidth: 1, borderColor: color.frame, backgroundColor: alpha(color.panelBottom, 0.98) }}>
             <Text style={{ fontFamily: font.bold, fontSize: 12, letterSpacing: 4, color: color.accent, textAlign: "center" }}>{fill(t.morning.earlyHeader, { time: clock(now.getTime()) })}</Text>
             <Text style={{ fontFamily: font.bold, fontSize: 20, color: "#FFFFFF", textAlign: "center" }}>{t.morning.earlyTitle}</Text>
             <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.muted, textAlign: "center" }}>{t.morning.earlySub}</Text>
-            <Pressable accessibilityRole="button" onPress={backToSleep} style={{ minHeight: 52, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(159,203,255,0.12)" }}>
+            <Pressable accessibilityRole="button" onPress={backToSleep} style={{ minHeight: 52, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: alpha(color.accent, 0.12) }}>
               <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{t.morning.earlySleep}</Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => setEarly(false)} style={{ minHeight: 48, alignItems: "center", justifyContent: "center" }}>
@@ -120,8 +120,8 @@ export default function MorningCheckin({ user, player }) {
   }
   return (
     <Modal transparent animationType="fade" visible onRequestClose={() => save(true)}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.8)", justifyContent: "center", padding: 14 }}>
-        <View style={{ maxWidth: 460, width: "100%", maxHeight: "92%", alignSelf: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(4,10,24,0.98)",
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: alpha(color.bg, 0.8), justifyContent: "center", padding: 14 }}>
+        <View style={{ maxWidth: 460, width: "100%", maxHeight: "92%", alignSelf: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: alpha(color.panelBottom, 0.98),
           shadowColor: color.accent, shadowOpacity: 0.5, shadowRadius: 22, shadowOffset: { width: 0, height: 0 } }}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 8 }}>
             <Text style={{ fontFamily: font.bold, fontSize: 12, letterSpacing: 4, color: color.accent, textAlign: "center" }}>{t.morning.checkHeader}</Text>
@@ -161,16 +161,16 @@ export default function MorningCheckin({ user, player }) {
             <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
               {[1, 2, 3, 4, 5].map((f) => <Pick key={f} on={feel === f} text={t.morning.feels[f]} onPress={() => setFeel(f)} />)}
             </View>
-            <TextInput value={note} onChangeText={setNote} placeholder={t.morning.notePh} placeholderTextColor="#4A5A7A" maxLength={200} multiline
-              style={{ minHeight: 44, paddingHorizontal: 12, paddingVertical: 10, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+            <TextInput value={note} onChangeText={setNote} placeholder={t.morning.notePh} placeholderTextColor={alpha(color.muted, 0.75)} maxLength={200} multiline
+              style={{ minHeight: 44, paddingHorizontal: 12, paddingVertical: 10, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
 
             {mid && shows(player, "goals", todayKey()) ? <>
             <H>{t.morning.qGoals}</H>
             <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.morning.goalsSub}</Text>
             {goals.map((g, i) => (
-              <TextInput key={i} value={g} placeholder={i === 0 ? t.morning.goalPh : t.morning.goalPhMore} placeholderTextColor="#4A5A7A" maxLength={80} returnKeyType="done"
+              <TextInput key={i} value={g} placeholder={i === 0 ? t.morning.goalPh : t.morning.goalPhMore} placeholderTextColor={alpha(color.muted, 0.75)} maxLength={80} returnKeyType="done"
                 onChangeText={(v) => setGoals((list) => { const next = list.map((x, j) => (j === i ? v : x)); return v && i === next.length - 1 && next.length < 5 ? [...next, ""] : next; })}
-                style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
             ))}
 
             </> : null}
@@ -185,13 +185,13 @@ export default function MorningCheckin({ user, player }) {
               ))}
               <TextInput value={ownMin} onChangeText={(v) => { const d = v.replace(/[^0-9]/g, "").slice(0, 3); setOwnMin(d); if (d) setPhoneMin(Math.max(committed ? promised : 1, Math.min(WAKE_MAX, Number(d)))); }}
                 keyboardType="number-pad" placeholder={t.wakeLock.own} placeholderTextColor={color.muted} accessibilityLabel={t.wakeLock.ownA11y}
-                style={{ minHeight: 42, minWidth: 74, paddingHorizontal: 10, textAlign: "center", fontFamily: font.bodyBold, fontSize: 13, color: "#FFFFFF", borderWidth: 1, borderColor: ownMin ? color.frame : "rgba(159,203,255,0.22)" }} />
+                style={{ minHeight: 42, minWidth: 74, paddingHorizontal: 10, textAlign: "center", fontFamily: font.bodyBold, fontSize: 13, color: "#FFFFFF", borderWidth: 1, borderColor: ownMin ? color.frame : alpha(color.accent, 0.22) }} />
             </View>
             {noPhone ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.text }}>{lockedToday ? fill(t.wakeLock.started, { from: fmtHM(todayLock.from), until: fmtHM(todayLock.until) }) : fill(canLock ? t.wakeLock.lockLine : t.wakeLock.questLine, { n: phoneMin })}</Text> : null}
             </> : null}
 
             <Pressable accessibilityRole="button" disabled={busy} onPress={() => save(false)}
-              style={({ pressed }) => ({ marginTop: 8, minHeight: 50, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.22)" : "rgba(159,203,255,0.12)" })}>
+              style={({ pressed }) => ({ marginTop: 8, minHeight: 50, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? alpha(color.accent, 0.22) : alpha(color.accent, 0.12) })}>
               <Text style={{ fontFamily: font.bold, fontSize: 14, letterSpacing: 2, color: "#FFFFFF" }}>{t.morning.go}</Text>
             </Pressable>
             <Pressable accessibilityRole="button" disabled={busy} onPress={() => save(true)} style={{ minHeight: 40, alignItems: "center", justifyContent: "center" }}>

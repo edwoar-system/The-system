@@ -800,7 +800,7 @@ export { blockedNow, lockActive };
 // Open the App blocking screen from anywhere (Settings, Wind down, a shield notification); Shell shows it.
 const openers = new Set();
 export const onOpenBlocking = (fn) => { openers.add(fn); return () => openers.delete(fn); };
-// part: opens with that part unfolded ("reset" from Settings → Reset).
+// part: opens on that page or line (Blocking.js PAGES and MORE): "lock" from the Lock in button, "reset" from Settings → Reset.
 export const openBlocking = (part = null) => openers.forEach((fn) => fn(typeof part === "string" ? part : null));
 // The unlock screen (UnlockSheet), from the block screen's notification, the shop and thesystem://do/unlock.
 const gateOpeners = new Set();

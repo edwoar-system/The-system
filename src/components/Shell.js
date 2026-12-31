@@ -28,7 +28,7 @@ import { setFeel, tapFeel } from "../lib/haptics";
 import { skillById } from "../game/guild";
 
 import { isInPenalty, boardKey } from "../game/penalty";
-import { useTheme, SkinProvider } from "../theme";
+import { SkinProvider, alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import { useSituation } from "../lib/location";
 import { useWeather } from "../lib/weather";
@@ -73,7 +73,8 @@ const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc
 const TABS = ["status", "quests", "skills", "learn", "friends", "settings"];
 
 const TabIcon = memo(function TabIcon({ id, active, c }) {
-  const p = { fill: active ? "rgba(159,203,255,0.25)" : "none", stroke: c, strokeWidth: 1.6 };
+  const { color } = useTheme();
+  const p = { fill: active ? alpha(color.accent, 0.25) : "none", stroke: c, strokeWidth: 1.6 };
   return (
     <Svg width={24} height={24} viewBox="0 0 24 24">
       {id === "status" ? <Polygon points="12,2.5 20.5,7.3 20.5,16.7 12,21.5 3.5,16.7 3.5,7.3" {...p} /> : null}
@@ -112,7 +113,7 @@ function AppTimeBanner({ appTime }) {
   const kind = appTime.kind === "mixed" ? t.shop.mixed : t.shop.kinds[appTime.kind];
   return (
     <View pointerEvents="none" style={{ position: "absolute", right: 12, bottom: 10 }}>
-      <View style={{ paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(6,14,30,0.95)" }}>
+      <View style={{ paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: color.frame, backgroundColor: alpha(color.panelBottom, 0.95) }}>
         <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: "#FFFFFF" }}>{fill(t.shop.banner, { kind, left: leftText(appTime.end - now) })}</Text>
       </View>
     </View>
@@ -130,7 +131,7 @@ function BackPill({ place, onPress }) {
     <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "flex-start" }}>
       <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { tapFeel(); onPress(); }}
         style={({ pressed }) => ({ marginLeft: 12, marginBottom: 10, minHeight: 44, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", gap: 8,
-          borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(30,50,90,0.98)" : "rgba(8,16,34,0.96)" })}>
+          borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? alpha(color.btnTop, 0.98) : alpha(color.surface, 0.96) })}>
         <Text style={{ fontFamily: font.bold, fontSize: 18, color: color.accent, marginTop: -2 }}>‹</Text>
         <Text numberOfLines={1} style={{ maxWidth: 240, fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{label}</Text>
       </Pressable>
@@ -432,7 +433,7 @@ function ShellBody({ user, state, tryOn }) {
       ) : null}
       {player && instead ? <Instead user={user} player={player} data={instead} onClose={() => setInstead(null)} /> : null}
       {player && tourOpen ? <Tour barH={barH} onTab={(id) => { setTrail([]); setTab(id); }} onClose={closeTour} /> : null}
-      <View accessibilityRole="tablist" onLayout={(e) => setBarH(e.nativeEvent.layout.height)} style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: color.line, backgroundColor: "rgba(1,4,10,0.96)", paddingBottom: Math.max(insets.bottom, 8) }}>
+      <View accessibilityRole="tablist" onLayout={(e) => setBarH(e.nativeEvent.layout.height)} style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: color.line, backgroundColor: alpha(color.bg, 0.96), paddingBottom: Math.max(insets.bottom, 8) }}>
         {TABS.map((id) => {
           const active = tab === id;
           const c = active ? color.hi : color.muted;

@@ -5,7 +5,7 @@ import { PanResponder, Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { go } from "../lib/nav";
 import { tapFeel } from "../lib/haptics";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const EDGE = 30;
@@ -43,7 +43,7 @@ export function HomeButton() {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={t.back.home} hitSlop={8} onPress={() => { tapFeel(); go({ tab: "quests" }); }}
       style={({ pressed }) => ({ position: "absolute", top: insets.top + 8, right: 12, height: 36, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6,
-        borderWidth: 1, borderColor: "rgba(159,203,255,0.35)", backgroundColor: pressed ? "rgba(30,50,90,0.98)" : "rgba(4,9,20,0.9)" })}>
+        borderWidth: 1, borderColor: alpha(color.accent, 0.35), backgroundColor: pressed ? alpha(color.btnTop, 0.98) : alpha(color.panelBottom, 0.92) })}>
       <Text style={{ fontFamily: font.bold, fontSize: 12, letterSpacing: 1, color: color.accent }}>{t.back.homeShort}</Text>
     </Pressable>
   );

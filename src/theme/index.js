@@ -21,4 +21,25 @@ export function SkinProvider({ skin, id, children }) {
 }
 
 export const useTheme = () => useContext(ThemeContext);
+
+// "#RRGGBB" + opacity → "rgba(…)": a skin's colour used see-through (borders, washes, bar tracks). Screens never write
+// a blue of their own: alpha(color.accent, 0.24), so every skin carries through. Remembered, it's asked for a lot.
+const seen = new Map();
+export const alpha = (hex, a) => {
+  const key = `${hex}${a}`;
+  const hit = seen.get(key);
+  if (hit) return hit;
+  const h = String(hex ?? "").replace("#", "");
+  if (h.length !== 6) return hex;
+  const out = `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${a})`;
+  if (seen.size < 2000) seen.set(key, out);
+  return out;
+};
+// Two colours mixed into one solid one: mix(color.bg, color.accent, 0.3) = 30% of the accent on the background.
+export const mix = (a, b, f) => {
+  const n = (hex) => [1, 3, 5].map((i) => parseInt(String(hex).slice(i, i + 2), 16));
+  const [x, y] = [n(a), n(b)];
+  if ([...x, ...y].some(Number.isNaN)) return a;
+  return `#${x.map((v, i) => Math.round(v + (y[i] - v) * f).toString(16).padStart(2, "0")).join("")}`;
+};
 export { themes };

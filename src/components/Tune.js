@@ -9,7 +9,7 @@ import { byName, skillById } from "../game/guild";
 import { useTrack } from "./saved";
 import { HelpDot } from "./Explain";
 import { isHard } from "../game/hard";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { Label } from "./sys";
 import { t } from "../i18n";
 import TimeInput from "./TimeInput";
@@ -27,9 +27,9 @@ function Chip({ label, sub, on, onPress, flex }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
-      style={{ flex: flex ? 1 : undefined, minHeight: 44, paddingHorizontal: 12, paddingVertical: 6, justifyContent: "center", alignItems: flex ? "center" : "flex-start", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+      style={{ flex: flex ? 1 : undefined, minHeight: 44, paddingHorizontal: 12, paddingVertical: 6, justifyContent: "center", alignItems: flex ? "center" : "flex-start", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
       <Text style={{ fontFamily: font.bold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{label}</Text>
-      {sub ? <Text style={{ fontFamily: font.body, fontSize: 11, color: color.muted }}>{sub}</Text> : null}
+      {sub ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{sub}</Text> : null}
     </Pressable>
   );
 }
@@ -113,7 +113,7 @@ function NumberInput({ label, value, onChangeText, keyboardType, width }) {
     <View style={{ gap: 6, width, flex: width ? undefined : 1 }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{label}</Text>
       <TextInput value={value} onChangeText={onChangeText} keyboardType={keyboardType} accessibilityLabel={label}
-        style={{ minHeight: 46, paddingHorizontal: 12, fontFamily: font.bodyMedium, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+        style={{ minHeight: 46, paddingHorizontal: 12, fontFamily: font.bodyMedium, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
     </View>
   );
 }
@@ -135,7 +135,7 @@ function InterestsForm({ draft, set, user, player }) {
         return (
           <View key={g.id} style={{ gap: 8 }}>
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpenId(open ? null : g.id)}
-              style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderWidth: 1, borderColor: n ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: n ? "rgba(159,203,255,0.1)" : "transparent" }}>
+              style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderWidth: 1, borderColor: n ? color.frame : alpha(color.accent, 0.22), backgroundColor: n ? alpha(color.accent, 0.1) : "transparent" }}>
               <Text style={{ flex: 1, fontFamily: font.bold, fontSize: 14, color: n ? "#FFFFFF" : color.text }}>{g.name}</Text>
               {n ? <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.accent }}>{fill(t.tune.pickedCount, { n })}</Text> : null}
               <Text style={{ fontFamily: font.bold, fontSize: 14, color: color.muted }}>{open ? "−" : "+"}</Text>
@@ -179,10 +179,10 @@ function GoalRow({ goal, onChange, onRemove }) {
   const row = { flexDirection: "row", flexWrap: "wrap", gap: 6 };
   const sub = { fontFamily: font.bodyBold, fontSize: 12, color: color.muted };
   return (
-    <View style={{ gap: 8, padding: 10, borderWidth: 1, borderColor: "rgba(159,203,255,0.22)" }}>
+    <View style={{ gap: 8, padding: 10, borderWidth: 1, borderColor: alpha(color.accent, 0.22) }}>
       <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
         <TextInput value={goal.text} onChangeText={(text) => onChange({ text })} placeholder={t.tune.goalPlaceholder} placeholderTextColor={color.muted} accessibilityLabel={t.tune.goalPlaceholder} multiline
-          style={{ flex: 1, minHeight: 46, paddingHorizontal: 12, paddingVertical: 10, fontFamily: font.bodyMedium, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+          style={{ flex: 1, minHeight: 46, paddingHorizontal: 12, paddingVertical: 10, fontFamily: font.bodyMedium, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
         <Pressable accessibilityRole="button" accessibilityLabel={t.tune.goalRemove} onPress={onRemove} hitSlop={6} style={{ minWidth: 40, minHeight: 44, alignItems: "center", justifyContent: "center" }}>
           <Text style={{ fontFamily: font.bold, fontSize: 18, color: color.muted }}>×</Text>
         </Pressable>
@@ -199,7 +199,7 @@ function GoalRow({ goal, onChange, onRemove }) {
         </>
       ) : null}
       <TextInput value={q} onChangeText={setQ} placeholder={t.tune.goalSearch} placeholderTextColor={color.muted} accessibilityLabel={t.tune.goalSearch}
-        style={{ minHeight: 40, paddingHorizontal: 12, fontFamily: font.body, fontSize: 14, color: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "rgba(159,203,255,0.3)" }} />
+        style={{ minHeight: 40, paddingHorizontal: 12, fontFamily: font.body, fontSize: 14, color: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: alpha(color.accent, 0.3) }} />
       {found.length ? <View style={row}>{found.map((id) => <Chip key={id} label={`+ ${skillById[id].name}`} onPress={() => { onChange({ skills: [...linked, id] }); setQ(""); }} />)}</View> : null}
     </View>
   );
@@ -213,12 +213,12 @@ function GoalsForm({ draft, set }) {
       {/* The best version of you: the person these goals add up to. */}
       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.gold }}>{t.bestSelf.tuneLabel}</Text>
       <TextInput value={draft.bestSelf ?? ""} onChangeText={(bestSelf) => set({ bestSelf })} multiline maxLength={400} placeholder={t.bestSelf.placeholder} placeholderTextColor={color.muted} accessibilityLabel={t.bestSelf.tuneLabel}
-        style={{ minHeight: 70, padding: 12, fontFamily: font.body, fontSize: 15, lineHeight: 21, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)", textAlignVertical: "top" }} />
+        style={{ minHeight: 70, padding: 12, fontFamily: font.body, fontSize: 15, lineHeight: 21, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7), textAlignVertical: "top" }} />
       {goals.map((g, i) => (
         <GoalRow key={g.id ?? i} goal={g} onChange={(patch) => put(goals.map((x, k) => (k === i ? { ...x, ...patch } : x)))} onRemove={() => put(goals.filter((_, k) => k !== i))} />
       ))}
       {goals.length < MAX_GOALS ? (
-        <Pressable accessibilityRole="button" onPress={() => put([...goals, newGoal()])} style={{ minHeight: 44, justifyContent: "center", alignItems: "center", borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(159,203,255,0.35)" }}>
+        <Pressable accessibilityRole="button" onPress={() => put([...goals, newGoal()])} style={{ minHeight: 44, justifyContent: "center", alignItems: "center", borderWidth: 1, borderStyle: "dashed", borderColor: alpha(color.accent, 0.35) }}>
           <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{t.tune.goalAdd}</Text>
         </Pressable>
       ) : null}
@@ -317,7 +317,7 @@ function PartForm({ part, draft, set, user, player }) {
   }
   if (part === "mind") {
     const list = draft.schools ?? [];
-    return <View style={row}>{Object.entries(SCHOOL_NAMES).map(([id, name]) => <Chip key={id} label={name} on={list.includes(id)} onPress={() => set({ schools: toggle(list, id) })} />)}</View>;
+    return <View style={{ gap: 6 }}>{Object.entries(SCHOOL_NAMES).map(([id, name]) => <Chip key={id} label={name} sub={t.philo.means[id]} on={list.includes(id)} onPress={() => set({ schools: toggle(list, id) })} />)}</View>;
   }
   // about
   return (

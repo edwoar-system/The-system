@@ -3,20 +3,20 @@
 import { Pressable, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { tapFeel } from "../lib/haptics";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 
-const RULE = "rgba(159,203,255,0.14)";
 export function FoldList({ children, style, onLayout }) {
-  return <View onLayout={onLayout} style={[{ borderLeftWidth: 1, borderLeftColor: "rgba(159,203,255,0.45)", borderBottomWidth: 1, borderBottomColor: RULE, backgroundColor: "rgba(6,12,28,0.6)" }, style]}>{children}</View>;
+  const { color } = useTheme();
+  return <View onLayout={onLayout} style={[{ borderLeftWidth: 1, borderLeftColor: alpha(color.accent, 0.45), borderBottomWidth: 1, borderBottomColor: alpha(color.accent, 0.14), backgroundColor: alpha(color.panelBottom, 0.6) }, style]}>{children}</View>;
 }
 
 // onBody: where the opened part starts inside this line (to scroll to something in it).
 export default function Fold({ title, value, tone, open = false, onToggle, onLayout, onBody, children }) {
   const { color, font } = useTheme();
   return (
-    <View onLayout={onLayout} style={{ borderTopWidth: 1, borderTopColor: RULE, backgroundColor: open ? "rgba(16,30,62,0.55)" : "transparent" }}>
+    <View onLayout={onLayout} style={{ borderTopWidth: 1, borderTopColor: alpha(color.accent, 0.14), backgroundColor: open ? alpha(color.panelTop, 0.75) : "transparent" }}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={value ? `${title}, ${value}` : title} onPress={() => { tapFeel(); onToggle?.(); }}
-        style={({ pressed }) => ({ minHeight: 58, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: pressed ? "rgba(159,203,255,0.08)" : "transparent" })}>
+        style={({ pressed }) => ({ minHeight: 58, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: pressed ? alpha(color.accent, 0.08) : "transparent" })}>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontFamily: font.bold, fontSize: 15, color: tone ?? "#FFFFFF" }}>{title}</Text>
           {value ? <Text numberOfLines={open ? undefined : 1} style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{value}</Text> : null}

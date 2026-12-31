@@ -12,7 +12,7 @@ import { patchProfile } from "../lib/player";
 import { tapFeel } from "../lib/haptics";
 import { Frame, Label, SysButton } from "./sys";
 import SwipeBack from "./SwipeBack";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -34,7 +34,7 @@ function Steps({ steps }) {
       <Text style={{ fontFamily: font.bold, fontSize: 17, color: "#FFFFFF" }}>{s.title}</Text>
       <Text style={{ fontFamily: font.body, fontSize: 15, lineHeight: 23, color: color.text }}>{s.body}</Text>
       {s.code ? (
-        <View style={{ padding: 12, backgroundColor: "rgba(5,10,24,0.9)", borderLeftWidth: 2, borderLeftColor: color.frame }}>
+        <View style={{ padding: 12, backgroundColor: alpha(color.panelBottom, 0.9), borderLeftWidth: 2, borderLeftColor: color.frame }}>
           <Text selectable style={{ fontFamily: MONO, fontSize: 15, lineHeight: 23, color: "#FFFFFF" }}>{s.code}</Text>
         </View>
       ) : null}
@@ -61,7 +61,7 @@ function Need({ need, skill, player, onMove, onSkill }) {
   }
   return (
     <Pressable accessibilityRole="button" onPress={press} disabled={!press}
-      style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: met ? color.purple : "rgba(159,203,255,0.28)" }}>
+      style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: met ? color.purple : alpha(color.accent, 0.28) }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: met ? color.purple : color.text }}>{met ? `✓ ${label}` : label}</Text>
     </Pressable>
   );

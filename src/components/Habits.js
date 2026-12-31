@@ -16,7 +16,7 @@ import { quickLog } from "../lib/quick";
 import { addCustomCheck, addQuit, logCheck, logHabit, logScreen, logSleep, removeQuit, setTracked, slipQuit, takeRedemption } from "../lib/habits";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Frame, Glow, Label, SysButton } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import SwipeBack from "./SwipeBack";
 
@@ -29,7 +29,7 @@ function Chip({ label, on, onPress, flex }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
-      style={{ flex: flex ? 1 : undefined, minHeight: 44, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+      style={{ flex: flex ? 1 : undefined, minHeight: 44, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
       <Text style={{ fontFamily: font.bold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{label}</Text>
     </Pressable>
   );
@@ -39,7 +39,7 @@ function Stepper({ label, value, onChange, step, min, max, format }) {
   const { color, font } = useTheme();
   const b = (d, s) => (
     <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${s}`} onPress={() => onChange(Math.min(max, Math.max(min, value + d)))}
-      style={{ width: 46, height: 46, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" }}>
+      style={{ width: 46, height: 46, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3) }}>
       <Text style={{ fontFamily: font.bold, fontSize: 20, color: color.text }}>{s}</Text>
     </Pressable>
   );
@@ -100,7 +100,7 @@ function HabitsTab({ user, player }) {
               </View>
               <Pressable accessibilityRole="button" accessibilityState={{ checked: doneToday }} disabled={doneToday}
                 onPress={() => (isCheck(id, player) ? logCheck(user.uid, id) : logHabit(user.uid, id)).then((r) => { if (!r?.already) doneFeel(); }).catch(() => {})}
-                style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: doneToday ? color.purple : color.frame, backgroundColor: doneToday ? "rgba(168,126,255,0.18)" : "transparent" }}>
+                style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: doneToday ? color.purple : color.frame, backgroundColor: doneToday ? alpha(color.purple, 0.18) : "transparent" }}>
                 <Text style={{ fontFamily: font.bold, fontSize: 12, color: doneToday ? "#FFFFFF" : color.accent }}>{doneToday ? t.habits.doneToday : t.habits.markToday}</Text>
               </Pressable>
             </View>
@@ -108,7 +108,7 @@ function HabitsTab({ user, player }) {
               {grid.map((week, w) => (
                 <View key={w} style={{ flexDirection: "row", gap: 3 }}>
                   {week.map((d, i) => (
-                    <View key={i} style={{ flex: 1, height: 14, backgroundColor: d === null ? "transparent" : d ? color.purple : "rgba(159,203,255,0.08)", borderWidth: d === null ? 0 : 1, borderColor: d ? color.purple : "rgba(159,203,255,0.12)" }} />
+                    <View key={i} style={{ flex: 1, height: 14, backgroundColor: d === null ? "transparent" : d ? color.purple : alpha(color.accent, 0.08), borderWidth: d === null ? 0 : 1, borderColor: d ? color.purple : alpha(color.accent, 0.12) }} />
                   ))}
                 </View>
               ))}
@@ -125,8 +125,8 @@ function HabitsTab({ user, player }) {
             {checkIds.map((id) => <Chip key={id} label={habitName(player, id)} on={list.includes(id)} onPress={() => toggle(id)} />)}
           </View>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <TextInput value={mine} onChangeText={setMine} placeholder={t.habits.ownPh} placeholderTextColor="#4A5A7A" accessibilityLabel={t.habits.ownPh} maxLength={40}
-              style={{ flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 14, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+            <TextInput value={mine} onChangeText={setMine} placeholder={t.habits.ownPh} placeholderTextColor={alpha(color.muted, 0.75)} accessibilityLabel={t.habits.ownPh} maxLength={40}
+              style={{ flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 14, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
             <SysButton label={t.habits.add} disabled={mine.trim().length < 2 || list.length >= MAX_TRACKED} onPress={() => { addCustomCheck(user.uid, mine).catch(() => {}); setMine(""); }} style={{ minHeight: 44 }} />
           </View>
           <Label tone={color.hi}>{t.habits.skillsTitle}</Label>
@@ -188,7 +188,7 @@ function QuitTab({ user, player }) {
                   <>
                     {REDEMPTION_QUESTS.map((id) => (
                       <Pressable key={id} accessibilityRole="button" onPress={() => takeRedemption(user.uid, id).then(() => { doneFeel(); setTaken(id); }).catch(() => setTaken("error"))}
-                        style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.25)" }}>
+                        style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.25) }}>
                         <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, color: "#FFFFFF" }}>{getQuest(id)?.title}</Text>
                       </Pressable>
                     ))}
@@ -223,8 +223,8 @@ function QuitTab({ user, player }) {
             {QUIT_PRESETS.filter((id) => !quits.some((q) => q.id === id)).map((id) => <Chip key={id} label={t.habits.presets[id]} onPress={() => add(id, t.habits.presets[id])} />)}
           </View>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <TextInput value={custom} onChangeText={setCustom} placeholder={t.habits.customPh} placeholderTextColor="#4A5A7A" accessibilityLabel={t.habits.customPh} maxLength={40}
-              style={{ flex: 1, minWidth: 0, minHeight: 46, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+            <TextInput value={custom} onChangeText={setCustom} placeholder={t.habits.customPh} placeholderTextColor={alpha(color.muted, 0.75)} accessibilityLabel={t.habits.customPh} maxLength={40}
+              style={{ flex: 1, minWidth: 0, minHeight: 46, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
             <SysButton label={t.habits.add} disabled={custom.trim().length < 2} onPress={() => add(`c${Date.now()}`, custom.trim())} style={{ minHeight: 46 }} />
           </View>
           <Pressable accessibilityRole="button" onPress={() => setAdding(false)} style={{ minHeight: 40, alignItems: "center", justifyContent: "center" }}>
@@ -379,7 +379,7 @@ export function HabitsCard({ user, player }) {
                 <Pressable key={id} accessibilityRole="button" accessibilityState={{ checked: on, busy: busyId === id }}
                   accessibilityLabel={fill(on ? t.habits.chipDone : t.habits.chipTap, { name: habitName(player, id) })}
                   onPress={() => (on ? setOpen("habits") : tick(id))}
-                  style={({ pressed }) => ({ minHeight: 36, justifyContent: "center", paddingHorizontal: 10, borderWidth: 1, borderColor: on ? color.purple : "rgba(159,203,255,0.3)", backgroundColor: on ? "rgba(168,126,255,0.15)" : pressed || busyId === id ? "rgba(159,203,255,0.18)" : "transparent" })}>
+                  style={({ pressed }) => ({ minHeight: 36, justifyContent: "center", paddingHorizontal: 10, borderWidth: 1, borderColor: on ? color.purple : alpha(color.accent, 0.3), backgroundColor: on ? alpha(color.purple, 0.15) : pressed || busyId === id ? alpha(color.accent, 0.18) : "transparent" })}>
                   <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: on ? "#FFFFFF" : color.text }}>{on ? "✓ " : "+ "}{habitName(player, id)}</Text>
                 </Pressable>
               );

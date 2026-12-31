@@ -3,6 +3,7 @@
 import { RANKS, ladderById } from "./ladders";
 import { todayKey } from "./quests";
 import { skillById } from "./guild";
+import { autoPart, cleanItem, forYou, mainParts, testHow } from "./trials";
 
 import { withHour } from "./rhythm";
 export const SKILL_RULES = {
@@ -43,7 +44,7 @@ export function trialItems(ladder, r) {
     if (i > r || i === 0) return;
     const text = ladder.trials?.[letter];
     if (!text) return;
-    text.split(/;\s*/).forEach((part, k) => items.push({ key: `${letter}.${k}`, rank: i, text: part.replace(/\.$/, "") }));
+    text.split(/;\s*/).forEach((part, k) => items.push({ key: `${letter}.${k}`, rank: i, text: cleanItem(part) }));
   });
   return items;
 }
@@ -180,42 +181,41 @@ export function tickAchievement(entry = {}, key, on = true) {
 export const rankLetter = (player, id) => (ladderById[id] ? skillView(id, player?.skills?.[id]).letter : "F");
 
 // ───────────── Rank trials as quests ─────────────
-// A trial = the main test plus every open achievement up to the target rank, each done as a quest.
-// All parts must be done within 7 days of the first one; after that the done parts expire.
-export const TRIAL_DAYS = 7;
-
-export function trialParts(ladder, target, ticks = {}) {
+// A trial = the main test plus every open achievement up to the target rank, each done as a quest (game/trials.js has
+// the words). No time limit (Dec 31): a part you've done stays done until the rank is yours. Parts the app counts
+// itself (sessions, hours) tick on their own. players.trials[skill] = { rank, started, done: { key: { day, value } },
+// board } (board: false = not on the quest board; missing = on it, from before).
+const shape = (s) => s.toLowerCase().replace(/\d[\d.,:]*/g, "#");
+export function trialParts(ladder, target, entry = {}) {
   // Habit skills have no main test: their days are checked by themselves.
-  const parts = isHabit(ladder) ? [] : [{ key: "main", text: `${ladder.col}: ${ladder.ranks[target]}`, main: true }];
-  trialItems(ladder, target).forEach((it) => { if (!ticks[it.key]) parts.push({ key: it.key, text: it.text, rank: it.rank }); });
+  const parts = isHabit(ladder) ? [] : mainParts(ladder, target, entry);
+  // Your own rank again after two months without training: only its test, not the achievements.
+  if (!isHabit(ladder) && target <= (entry?.rank ?? 0)) return parts;
+  const open = trialItems(ladder, target).filter((it) => !entry?.ticks?.[it.key]);
+  open.forEach((it, i) => {
+    // "5 pull-ups" from a rank below doesn't show next to this rank's "10 pull-ups".
+    if (open.slice(i + 1).some((x) => shape(x.text) === shape(it.text))) return;
+    const auto = autoPart(it.text, entry);
+    parts.push({ key: it.key, text: it.text, rank: it.rank, ...(auto ? { auto, done: auto.have >= auto.need } : {}) });
+  });
   return parts;
 }
 
-// A main test as a number to check a logged result against (only when you log one).
-// "40–56" -> at least 40; "Under 24:00" or "Under 12.5 s" -> at most that many seconds.
-export function testNeed(text = "") {
-  const under = text.match(/^Under (\d+):(\d\d)/);
-  if (under) return { kind: "max", value: Number(under[1]) * 60 + Number(under[2]) };
-  const underS = text.match(/^Under (\d+(?:\.\d+)?) s/);
-  if (underS) return { kind: "max", value: Number(underS[1]) };
-  const min = text.match(/^(\d[\d,]*)(?:[–+ ]|$)/);
-  if (min) return { kind: "min", value: Number(min[1].replace(/,/g, "")) };
-  return null;
-}
-
-// The trial as it stands today: which parts are done, and how many days are left.
-export function trialState(trial, ladder, ticks = {}, today = dayNum()) {
+// The trial as it stands: which parts are done. entry = players.skills[skill].
+export function trialState(trial, ladder, entry = {}) {
   if (!trial) return null;
-  const expired = trial.started != null && today - trial.started >= TRIAL_DAYS;
-  const done = expired ? {} : trial.done ?? {};
-  const parts = trialParts(ladder, trial.rank, ticks).map((p) => ({ ...p, done: !!done[p.key], value: done[p.key]?.value ?? null }));
-  return {
-    rank: trial.rank, parts, expired,
-    started: expired ? null : trial.started ?? null,
-    daysLeft: !expired && trial.started != null ? TRIAL_DAYS - (today - trial.started) : null,
-    complete: parts.every((p) => p.done),
-  };
+  const done = trial.done ?? {};
+  const parts = trialParts(ladder, trial.rank, entry).map((p) => {
+    // A main test done before it was split in parts counts for all of them.
+    const d = done[p.key] ?? (p.main ? done.main : null);
+    return { ...p, done: !!p.done || !!d, value: d?.value ?? null };
+  });
+  return { rank: trial.rank, parts, board: trial.board !== false, complete: parts.length > 0 && parts.every((p) => p.done) };
 }
+// May you take the trial for rank r? The next rank or a higher one, or your own again when it's rusty.
+export const trialAllowed = (v, r) => (v.rusty && r === v.earned) || (r > v.rank && r <= v.max);
+// Going for another rank: what you did for the achievements still counts, the main test is a new one.
+export const keptParts = (trial, r) => (trial?.rank === r ? trial.done ?? {} : Object.fromEntries(Object.entries(trial?.done ?? {}).filter(([k]) => !k.startsWith("main"))));
 
 export function trialQuestId(skillId, rank, key) {
   return `t:${skillId}:${rank}:${key}`;
@@ -228,16 +228,14 @@ export function trialQuest(id) {
   const skill = skillById[skillId];
   const rank = Number(rankStr);
   if (kind !== "t" || !ladder || !skill || !RANKS[rank] || !key) return null;
-  let text;
-  if (key === "main") text = `${ladder.col}: ${ladder.ranks[rank]}`;
-  else {
-    const [letter, k] = key.split(".");
-    text = ladder.trials?.[letter]?.split(/;\s*/)[Number(k)]?.replace(/\.$/, "");
-  }
-  if (!text) return null;
+  const main = key.startsWith("main");
+  // A part "main" saved before the test was split still opens: as the whole test.
+  const all = main ? mainParts(ladder, rank) : [];
+  const part = main ? all.find((p) => p.key === key) ?? { text: all.map((p) => p.text).join("; "), need: all[0]?.need } : trialItems(ladder, rank).find((it) => it.key === key);
+  if (!part?.text) return null;
   return {
     id, skill: skillId, stat: skill.stat, type: "trial", difficulty: "hard", minutes: skill.minutes, tier: 0,
-    trial: { rank, key, need: key === "main" ? testNeed(ladder.ranks[rank]) : null },
-    title: text, counts: key === "main" ? ladder.test : skill.counts,
+    trial: { rank, key, need: part.need ?? null },
+    title: forYou(part.text), counts: main ? testHow(ladder) ?? ladder.test : skill.counts,
   };
 }

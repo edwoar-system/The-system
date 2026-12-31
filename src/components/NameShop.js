@@ -8,7 +8,7 @@ import { boardKey } from "../game/penalty";
 import { liveStreak } from "../game/streak";
 import NameText from "./NameText";
 import { Coins, Frame, Label, SysButton } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -30,7 +30,7 @@ export default function NameShop({ player, coins, busy, onPick }) {
   const wearingNeon = current === "holo" && (player.nameColor ?? "pink") === neon;
   const chip = (on, label, onPress, swatch) => (
     <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={label} onPress={onPress} hitSlop={4}
-      style={{ minHeight: 36, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, borderWidth: 1, borderColor: on ? color.accent : "rgba(159,203,255,0.2)", backgroundColor: on ? "rgba(159,203,255,0.12)" : "transparent" }}>
+      style={{ minHeight: 36, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, borderWidth: 1, borderColor: on ? color.accent : alpha(color.accent, 0.2), backgroundColor: on ? alpha(color.accent, 0.12) : "transparent" }}>
       {swatch ? <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: swatch, shadowColor: swatch, shadowOpacity: 0.9, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } }} /> : null}
       <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? color.hi : color.muted }}>{label}</Text>
     </Pressable>
@@ -58,7 +58,7 @@ export default function NameShop({ player, coins, busy, onPick }) {
                   <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: sel === id }} accessibilityLabel={NAME_STYLES[id].name}
                     onPress={() => setSel(sel === id ? null : id)}
                     style={{ width: "48%", flexGrow: 1, gap: 4, paddingVertical: 10, paddingHorizontal: 8, borderWidth: 1, backgroundColor: "rgba(0,0,0,0.28)",
-                      borderColor: sel === id || on ? TIER_TONE[tier] : "rgba(159,203,255,0.16)" }}>
+                      borderColor: sel === id || on ? TIER_TONE[tier] : alpha(color.accent, 0.16) }}>
                     <View style={{ height: 46, alignItems: "center", justifyContent: "center" }}>
                       <NameText effect={id} tint={id === current ? tintOf(player) ?? tintFor(id) : tintFor(id)} style={{ fontFamily: font.displayHeavy, fontSize: 18, letterSpacing: 2, color: color.hi }}>{short}</NameText>
                     </View>

@@ -11,7 +11,7 @@ import { doBlock, doRound, saveSpread, stopSpread } from "../lib/spread";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Frame, Label, SysButton } from "./sys";
 import KeyboardFit from "./KeyboardFit";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -26,7 +26,7 @@ function Chip({ label, on, onPress }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on }} onPress={onPress}
-      style={{ minHeight: 42, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+      style={{ minHeight: 42, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.24), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.text }}>{label}</Text>
     </Pressable>
   );
@@ -74,7 +74,7 @@ export function SpreadSheet({ user, player, onClose }) {
 
   return (
     <Modal transparent animationType="slide" visible onRequestClose={onClose}><KeyboardFit>
-      <Pressable accessibilityLabel={t.spread.close} onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.6)" }} />
+      <Pressable accessibilityLabel={t.spread.close} onPress={onClose} style={{ flex: 1, backgroundColor: alpha(color.bg, 0.6) }} />
       <View style={{ maxHeight: "90%", backgroundColor: color.bg, borderTopWidth: 1, borderColor: color.frame }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 20, gap: 12, maxWidth: 520, width: "100%", alignSelf: "center" }}>
           <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 18, color: "#FFFFFF", textAlign: "center" }}>{t.spread.title}</Text>
@@ -90,7 +90,7 @@ export function SpreadSheet({ user, player, onClose }) {
             {QUICK_EX.filter((id) => exerciseById[id]).map((id) => <Chip key={id} label={exerciseById[id].name} on={has("ex", id)} onPress={() => addEx(id)} />)}
           </View>
           <TextInput value={q} onChangeText={setQ} placeholder={t.spread.search} placeholderTextColor={color.muted} accessibilityLabel={t.spread.search} autoCorrect={false}
-            style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+            style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
           {found.length ? (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
               {found.map((e) => <Chip key={e.id} label={e.name} onPress={() => addEx(e.id)} />)}
@@ -116,7 +116,7 @@ export function SpreadSheet({ user, player, onClose }) {
                     )}
                     <TextInput value={r.total} onChangeText={(x) => setRow(i, { total: x.replace(/[^0-9]/g, "").slice(0, 4) })} keyboardType="number-pad" selectTextOnFocus
                       accessibilityLabel={fill(t.spread.totalOf, { what: e?.name ?? blockName(r.id) })}
-                      style={{ width: 64, minHeight: 40, textAlign: "center", fontFamily: font.num, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                      style={{ width: 64, minHeight: 40, textAlign: "center", fontFamily: font.num, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
                     <Text style={{ width: 44, fontFamily: font.body, fontSize: 12, color: color.muted }}>{r.kind === "block" ? t.spread.min : e?.unit === "secs" ? t.spread.secs : t.spread.reps}</Text>
                     <Pressable accessibilityRole="button" accessibilityLabel={t.spread.remove} hitSlop={8} onPress={() => setRows((x) => x.filter((_, k) => k !== i))}
                       style={{ width: 32, height: 40, alignItems: "center", justifyContent: "center" }}>

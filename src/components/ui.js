@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 
 // Soft glow for text in themes that use it (System). Empty object otherwise.
 export function glow(theme, c) {
@@ -71,7 +71,7 @@ export function Button({ label, onPress, kind = "primary", disabled, testID, sty
           paddingHorizontal: 18,
           alignItems: "center",
           backgroundColor: outline
-            ? pressed ? "rgba(142,197,255,0.28)" : "rgba(142,197,255,0.12)"
+            ? pressed ? alpha(color.accent, 0.28) : alpha(color.accent, 0.12)
             : primary ? color.silver : "transparent",
           borderWidth: outline || kind === "secondary" ? 1 : 0,
           borderColor: outline ? color.silver : color.line,

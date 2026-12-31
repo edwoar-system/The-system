@@ -803,7 +803,7 @@ export const LADDERS = [
     id: "japanese", stat: "INT", stats: "INT (main), WIL", basis: "milestone",
     note: "The rank comes from what you can do with the language, not from how many kanji you know. JLPT N5 is roughly A1, N4 A2, N3 B1, N2 B2 and N1 C1.",
     col: "You can",
-    ranks: ["Learning hiragana", "Read all hiragana and katakana", "Know 100 core words; simple sentences in present, past and negative (A1, N5)", "Link sentences (te-form); translate short texts with a dictionary (A2, N4)", "Hold an everyday conversation; read graded readers (B1, N3)", "Follow shows and news mostly without subtitles (B2, N2)", "Use Japanese for work or study (C1, N1)", "Native-like: translator or interpreter (C2)"],
+    ranks: ["Learning hiragana", "Read all hiragana and katakana", "Know 100 core words; make simple sentences in present, past and negative (A1, N5)", "Link sentences (te-form); translate short texts with a dictionary (A2, N4)", "Hold an everyday conversation; read graded readers (B1, N3)", "Follow shows and news mostly without subtitles (B2, N2)", "Use Japanese for work or study (C1, N1)", "Native-like: translator or interpreter (C2)"],
     trials: {
       E: "The kana test in the Learn tab: hiragana and katakana, in order then mixed, no mistakes.",
       D: "The 100-word test in the Learn tab; conjugate 10 common verbs.",
@@ -856,7 +856,7 @@ export const LADDERS = [
     id: "reading", stat: "INT", stats: "INT (main), WIL", basis: "milestone",
     note: "The rank comes from books finished per year and regularity. In a 2025 YouGov survey the median American read 2 books and the average was 8; 4% read 50 or more. Hard books count double.",
     col: "Books per year",
-    ranks: ["Finish one book", "3 books in a year", "6–9 books, reading at least 3 days a week", "10–19 books", "20–49 books", "50+ books, or 20+ hard books", "Reads and writes about books professionally", "World-renowned scholar or critic"],
+    ranks: ["Finish one book", "Read 3 books in a year", "Read 6 books in a year; read on at least 3 days a week", "Read 10 books in a year", "Read 20 books in a year", "Read 50 books in a year, or 20 hard ones", "Read and write about books for a living", "A scholar or critic the world knows"],
     trials: {},
     quests: "Read 20–60 minutes; finish a chapter; write 3 lines about what you read.",
     earn: "Read 10 pages.",

@@ -14,7 +14,7 @@ import { healthAvailable, healthStepsAvailable } from "../lib/systemNative";
 import { openBlocking } from "../lib/blocking";
 import { fmtDur, fmtHM, nightSummary } from "../game/alarms";
 import { todayKey } from "../game/quests";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -29,7 +29,7 @@ function Week({ week, goal }) {
       <Svg width="100%" height={H} viewBox={`0 0 ${week.length * 20} ${H}`} preserveAspectRatio="none">
         {week.map((d, i) => {
           const h = Math.max(2, (d.value / top) * (H - 4));
-          return <Rect key={d.day} x={i * 20 + 4} y={H - h} width={12} height={h} fill={d.value >= goal ? color.accent : "rgba(159,203,255,0.35)"} />;
+          return <Rect key={d.day} x={i * 20 + 4} y={H - h} width={12} height={h} fill={d.value >= goal ? color.accent : alpha(color.accent, 0.35)} />;
         })}
         <Path d={`M0 ${H - (goal / top) * (H - 4)} H${week.length * 20}`} stroke={color.gold} strokeWidth={0.6} strokeDasharray="2 2" />
       </Svg>
@@ -93,7 +93,7 @@ export default function HealthPage({ user, player, onClose }) {
                   <Text style={{ fontFamily: font.num, fontSize: 34, color: (data.today ?? 0) >= goal ? color.accent : "#FFFFFF" }}>{fmtSteps(data.today)}</Text>
                   <Text style={muted}>{fill(t.health.ofGoal, { goal: goal.toLocaleString("en-US") })}</Text>
                 </View>
-                <View style={{ height: 6, backgroundColor: "rgba(159,203,255,0.15)" }}>
+                <View style={{ height: 6, backgroundColor: alpha(color.accent, 0.15) }}>
                   <View style={{ height: 6, width: `${Math.min(100, ((data.today ?? 0) / goal) * 100)}%`, backgroundColor: color.accent }} />
                 </View>
                 {data.week?.length ? <Week week={data.week} goal={goal} /> : null}

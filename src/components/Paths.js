@@ -7,7 +7,7 @@ import { readPage, readingTime, setReadingReminder } from "../lib/paths";
 import { showSystem } from "../lib/popup";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Frame, Label, SysButton } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -104,7 +104,7 @@ export default function Paths({ user, player }) {
             <Frame cut={12} contentStyle={{ padding: 14, gap: 6 }}>
               <Text style={{ fontFamily: font.bold, fontSize: 18, color: "#FFFFFF" }}>{path.name}</Text>
               <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.text }}>{path.sub}</Text>
-              <View style={{ height: 5, backgroundColor: "rgba(168,126,255,0.14)" }}>
+              <View style={{ height: 5, backgroundColor: alpha(color.purple, 0.14) }}>
                 <View style={{ width: `${(n / path.pages.length) * 100}%`, height: "100%", backgroundColor: color.purple }} />
               </View>
               <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.paths.progress, { n, of: path.pages.length })}</Text>
@@ -120,8 +120,8 @@ export default function Paths({ user, player }) {
             const on = time === tm;
             return (
               <Pressable key={tm ?? "off"} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { tapFeel(); setReadingReminder(user.uid, player, tm).catch(() => {}); }}
-                style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)",
-                  backgroundColor: pressed ? "rgba(159,203,255,0.2)" : on ? "rgba(159,203,255,0.14)" : "transparent" })}>
+                style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22),
+                  backgroundColor: pressed ? alpha(color.accent, 0.2) : on ? alpha(color.accent, 0.14) : "transparent" })}>
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.text }}>{tm ?? t.paths.off}</Text>
               </Pressable>
             );

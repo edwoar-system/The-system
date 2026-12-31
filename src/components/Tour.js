@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, Text, View, useWindowDimensions } from "react-native";
 import { Frame, Label, SysButton, nativeDriver } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const TABS = ["status", "quests", "skills", "learn", "friends", "settings"];
@@ -54,7 +54,7 @@ export default function Tour({ barH = 64, onTab, onClose }) {
   return (
     <View accessibilityViewIsModal style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} pointerEvents="box-none">
       {/* The app behind, dimmed (the tab bar stays clear so you can see what's pointed at). */}
-      <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: barH, backgroundColor: "rgba(1,4,10,0.8)" }} />
+      <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: barH, backgroundColor: alpha(color.bg, 0.8) }} />
       {/* Where the + button and the coins are, for the steps about them. */}
       {step.corner === "coins" ? (
         <Animated.Text style={{ position: "absolute", right: 30, top: 70, fontSize: 26, color: color.gold, transform: [{ translateY: arrowY }, { rotate: "180deg" }] }}>▼</Animated.Text>

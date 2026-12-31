@@ -15,7 +15,7 @@ import { courseById } from "../game/courses";
 import { go } from "../lib/nav";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { todayKey } from "../game/quests";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -37,7 +37,7 @@ function Breathe({ onDone }) {
   return (
     <View style={{ alignItems: "center", gap: 14, paddingVertical: 8 }}>
       <View style={{ width: 160, height: 160, alignItems: "center", justifyContent: "center" }}>
-        <View style={{ width: 160 * size, height: 160 * size, borderWidth: 2, borderColor: color.accent, backgroundColor: "rgba(159,203,255,0.10)" }} />
+        <View style={{ width: 160 * size, height: 160 * size, borderWidth: 2, borderColor: color.accent, backgroundColor: alpha(color.accent, 0.10) }} />
       </View>
       <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.bold, fontSize: 20, letterSpacing: 2, color: "#FFFFFF" }}>{over ? W().breathDone : W().phases[phase]}</Text>
       <Text style={{ fontFamily: font.num, fontSize: 14, color: color.muted }}>{fill(W().left, { s: BREATH - sec })}</Text>
@@ -135,7 +135,7 @@ export default function Instead({ user, player, data, onClose }) {
                     {stage === "plan" ? (
                       <>
                         <TextInput value={todo} onChangeText={(v) => setTodo(v.slice(0, 120))} placeholder={W().planPh} placeholderTextColor={color.muted} accessibilityLabel={W().planPh} autoFocus
-                          style={{ minHeight: 48, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: color.line, backgroundColor: "rgba(5,10,24,0.6)" }} />
+                          style={{ minHeight: 48, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: color.line, backgroundColor: alpha(color.panelBottom, 0.6) }} />
                         <SysButton label={W().planAdd} disabled={!todo.trim() || busy} onPress={() => done("plan", { todo: todo.trim() })} />
                       </>
                     ) : <SysButton label={label} disabled={busy} onPress={action} />}
@@ -148,11 +148,11 @@ export default function Instead({ user, player, data, onClose }) {
             ) : (
               <View style={{ flexDirection: "row", gap: 8 }}>
                 <Pressable accessibilityRole="button" disabled={!others.length} onPress={() => another(false)}
-                  style={({ pressed }) => ({ flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.line, opacity: others.length ? 1 : 0.4, backgroundColor: pressed ? "rgba(159,203,255,0.12)" : "transparent" })}>
+                  style={({ pressed }) => ({ flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.line, opacity: others.length ? 1 : 0.4, backgroundColor: pressed ? alpha(color.accent, 0.12) : "transparent" })}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: "#FFFFFF" }}>{W().other}</Text>
                 </Pressable>
                 <Pressable accessibilityRole="button" disabled={ready.length < 2} onPress={() => another(true)}
-                  style={({ pressed }) => ({ flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.line, opacity: ready.length < 2 ? 0.4 : 1, backgroundColor: pressed ? "rgba(159,203,255,0.12)" : "transparent" })}>
+                  style={({ pressed }) => ({ flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.line, opacity: ready.length < 2 ? 0.4 : 1, backgroundColor: pressed ? alpha(color.accent, 0.12) : "transparent" })}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.muted }}>{W().notForMe}</Text>
                 </Pressable>
               </View>

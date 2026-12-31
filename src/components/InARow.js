@@ -14,7 +14,7 @@ import { skillById } from "../game/guild";
 import { todayKey } from "../game/quests";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { showSystem } from "../lib/popup";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -30,8 +30,8 @@ function Chain({ chain, color, small = false }) {
       {chain.map((c, i) => (
         <View key={i} style={{
           width: size, height: size, borderWidth: 1,
-          borderColor: c.s === "missed" ? "#FF5A6B" : c.s === "future" ? "rgba(159,203,255,0.18)" : color.purple,
-          backgroundColor: c.s === "done" ? color.purple : c.s === "bridged" ? "rgba(159,203,255,0.2)" : c.s === "missed" ? "rgba(255,46,69,0.25)" : "transparent",
+          borderColor: c.s === "missed" ? color.dangerSoft : c.s === "future" ? alpha(color.accent, 0.18) : color.purple,
+          backgroundColor: c.s === "done" ? color.purple : c.s === "bridged" ? alpha(color.accent, 0.2) : c.s === "missed" ? "rgba(255,46,69,0.25)" : "transparent",
         }} />
       ))}
     </View>
@@ -195,7 +195,7 @@ function Chip({ on, label, sub, onPress, role = "radio" }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole={role} accessibilityState={role === "checkbox" ? { checked: on } : { selected: on }} onPress={onPress}
-      style={{ minHeight: 44, paddingHorizontal: 12, paddingVertical: 8, justifyContent: "center", gap: 2, borderWidth: 1, borderColor: on ? color.accent : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.12)" : "transparent" }}>
+      style={{ minHeight: 44, paddingHorizontal: 12, paddingVertical: 8, justifyContent: "center", gap: 2, borderWidth: 1, borderColor: on ? color.accent : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.12) : "transparent" }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.text }}>{label}</Text>
       {sub ? <Text style={{ fontFamily: font.body, fontSize: 11, lineHeight: 15, color: color.muted }}>{sub}</Text> : null}
     </Pressable>

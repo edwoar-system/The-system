@@ -5,7 +5,7 @@ import Svg, { Path } from "react-native-svg";
 import { FEEDBACK_KINDS, FEEDBACK_MAX, sendFeedback } from "../lib/feedback";
 import { doneFeel } from "../lib/haptics";
 import { Frame, Label, SysButton } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import { clearDraft, useDraft } from "../lib/draft";
 
@@ -34,7 +34,7 @@ export function FeedbackSheet({ user, player, onClose }) {
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-        <Pressable accessibilityLabel={t.feedback.close} onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.9)", justifyContent: "center", padding: 18 }}>
+        <Pressable accessibilityLabel={t.feedback.close} onPress={onClose} style={{ flex: 1, backgroundColor: alpha(color.bg, 0.9), justifyContent: "center", padding: 18 }}>
           <Pressable onPress={() => {}} style={{ width: "100%", maxWidth: 420, alignSelf: "center" }}>
             <Frame kind="premium" cut={16} contentStyle={{ padding: 18, gap: 14 }}>
               {state === "sent" ? (
@@ -56,15 +56,15 @@ export function FeedbackSheet({ user, player, onClose }) {
                       const on = kind === k;
                       return (
                         <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setKind(k)}
-                          style={{ flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+                          style={{ flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
                           <Text style={{ fontFamily: font.bold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{t.feedback.kinds[k]}</Text>
                         </Pressable>
                       );
                     })}
                   </View>
                   <TextInput value={text} onChangeText={setText} multiline maxLength={FEEDBACK_MAX} accessibilityLabel={t.feedback.placeholder[kind]}
-                    placeholder={t.feedback.placeholder[kind]} placeholderTextColor="#4A5A7A" textAlignVertical="top"
-                    style={{ minHeight: 120, maxHeight: 220, padding: 12, fontFamily: font.body, fontSize: 15, lineHeight: 21, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                    placeholder={t.feedback.placeholder[kind]} placeholderTextColor={alpha(color.muted, 0.75)} textAlignVertical="top"
+                    style={{ minHeight: 120, maxHeight: 220, padding: 12, fontFamily: font.body, fontSize: 15, lineHeight: 21, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
                   {state === "failed" ? <Text style={{ fontFamily: font.body, fontSize: 13, color: "#F6B45A" }}>{t.feedback.failed}</Text> : null}
                   <SysButton label={state === "sending" ? t.feedback.sending : t.feedback.send} disabled={state === "sending" || text.trim().length < 3} onPress={send} />
                   <Pressable accessibilityRole="button" onPress={onClose} style={{ minHeight: 40, alignItems: "center", justifyContent: "center" }}>

@@ -22,7 +22,7 @@ import { skillById } from "../game/guild";
 import { showClear } from "../lib/popup";
 import { clearDraft, useDraft } from "../lib/draft";
 import { doneFeel, tapFeel } from "../lib/haptics";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -119,7 +119,7 @@ export default function PoemWriter({ user, player, way = null, prompt = null, ed
       <Text numberOfLines={1} style={{ flex: 1, textAlign: "center", fontFamily: font.bold, fontSize: 12, letterSpacing: 2.5, color: color.muted }}>{(guide?.t ?? t.poemWriter.title).toUpperCase()}</Text>
       {saved ? <View style={{ width: 64 }} /> : (
         <Pressable accessibilityRole="button" accessibilityState={{ disabled: !ok || busy }} disabled={!ok || busy} onPress={save}
-          style={({ pressed }) => ({ minHeight: 40, minWidth: 64, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: ok ? color.accent : color.line, backgroundColor: ok ? "rgba(159,203,255,0.16)" : "transparent", opacity: busy ? 0.5 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+          style={({ pressed }) => ({ minHeight: 40, minWidth: 64, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: ok ? color.accent : color.line, backgroundColor: ok ? alpha(color.accent, 0.16) : "transparent", opacity: busy ? 0.5 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
           <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 1.5, color: ok ? "#FFFFFF" : color.muted }}>{t.poemWriter.save}</Text>
         </Pressable>
       )}
@@ -129,7 +129,7 @@ export default function PoemWriter({ user, player, way = null, prompt = null, ed
   // The coach: the step you're on (a guided way), or a craft tip (a blank page). Folded = one line.
   const coachLine = guide ? (last ? t.poemWriter.polishTitle : fill(t.poemWriter.stepOf, { n: step + 1, of: steps.length, ask: s.ask })) : fill(t.poemWriter.tipOf, { n: tip + 1, of: CRAFT.length, t: CRAFT[tip].t });
   const coach = (
-    <View style={{ marginHorizontal: 14, borderWidth: 1, borderColor: color.line, backgroundColor: "rgba(5,10,24,0.6)" }}>
+    <View style={{ marginHorizontal: 14, borderWidth: 1, borderColor: color.line, backgroundColor: alpha(color.panelBottom, 0.6) }}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => { tapFeel(); setOpen((x) => !x); if (!open) Keyboard.dismiss(); }}
         style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 12 }}>
         <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.bodyBold, fontSize: 13, color: color.hi }}>{coachLine}</Text>

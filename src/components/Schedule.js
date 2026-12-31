@@ -7,7 +7,7 @@ import { todayKey } from "../game/quests";
 import { addGap, addToday, editToday, removeToday, resetToday, saveSchedule, skipToday } from "../lib/schedule";
 import { SavedStamp, useSavedStamp } from "./saved";
 import { Frame, Glow, Label, SysButton } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { patchProfile } from "../lib/player";
 import { t } from "../i18n";
 import SwipeBack from "./SwipeBack";
@@ -36,7 +36,7 @@ function BlockDays({ block, day, onDays }) {
   const { color, font } = useTheme();
   const chip = (key, label, on, press) => (
     <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={press}
-      style={{ minWidth: 40, minHeight: 36, paddingHorizontal: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+      style={{ minWidth: 40, minHeight: 36, paddingHorizontal: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.muted }}>{label}</Text>
     </Pressable>
   );
@@ -65,7 +65,7 @@ function BlockEditor({ block, day, onChange, onDays, onRemove, shared }) {
     <View style={{ gap: 8, paddingVertical: 10, borderTopWidth: 1, borderTopColor: color.line }}>
       <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
         <TextInput value={block.label} onChangeText={(v) => onChange({ label: v.slice(0, 30) })} accessibilityLabel={t.schedule.name}
-          style={{ flex: 1, minWidth: 0, minHeight: 42, paddingHorizontal: 10, fontFamily: font.bold, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.25)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+          style={{ flex: 1, minWidth: 0, minHeight: 42, paddingHorizontal: 10, fontFamily: font.bold, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.25), backgroundColor: alpha(color.panelBottom, 0.7) }} />
         <Pressable accessibilityRole="button" onPress={onRemove} style={{ minHeight: 40, justifyContent: "center", paddingHorizontal: 6 }}>
           <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.muted }}>{t.schedule.remove}</Text>
         </Pressable>
@@ -88,7 +88,7 @@ function TodayBlock({ user, block, edited, skipped, gaps, track }) {
   const changed = !!edited || skipped || gaps.length > 0;
   const opt = (key, label, onPress) => (
     <Pressable key={key} accessibilityRole="button" onPress={onPress}
-      style={{ minHeight: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: mode === key ? color.frame : "rgba(159,203,255,0.25)", backgroundColor: mode === key ? "rgba(159,203,255,0.16)" : "transparent" }}>
+      style={{ minHeight: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: mode === key ? color.frame : alpha(color.accent, 0.25), backgroundColor: mode === key ? alpha(color.accent, 0.16) : "transparent" }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.text }}>{label}</Text>
     </Pressable>
   );
@@ -196,8 +196,8 @@ export default function Schedule({ user, player, onClose }) {
               ))}
               {extra ? (
                 <View style={{ gap: 8, marginTop: 6 }}>
-                  <TextInput value={extra.label} onChangeText={(v) => setExtra({ ...extra, label: v.slice(0, 30) })} placeholder={t.schedule.extraPh} placeholderTextColor="#4A5A7A" accessibilityLabel={t.schedule.extraPh}
-                    style={{ minHeight: 42, paddingHorizontal: 10, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.25)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                  <TextInput value={extra.label} onChangeText={(v) => setExtra({ ...extra, label: v.slice(0, 30) })} placeholder={t.schedule.extraPh} placeholderTextColor={alpha(color.muted, 0.75)} accessibilityLabel={t.schedule.extraPh}
+                    style={{ minHeight: 42, paddingHorizontal: 10, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.25), backgroundColor: alpha(color.panelBottom, 0.7) }} />
                   <Step label={t.schedule.from} value={extra.start} onChange={(v) => setExtra({ ...extra, start: v, end: Math.max(extra.end, v + 0.25) })} />
                   <Step label={t.schedule.to} value={extra.end} onChange={(v) => setExtra({ ...extra, end: Math.max(v, extra.start + 0.25) })} />
                   <SysButton label={t.schedule.addIt} disabled={extra.label.trim().length < 2} onPress={() => { track(addToday(user.uid, { label: extra.label.trim(), start: extra.start, end: extra.end })).catch(() => {}); setExtra(null); }} />
@@ -220,7 +220,7 @@ export default function Schedule({ user, player, onClose }) {
                   return (
                     <Pressable key={how} accessibilityRole="radio" accessibilityState={{ checked: on }}
                       onPress={() => track(patchProfile(user.uid, { commute: how === "none" ? null : { how, min: player.profile?.commute?.min ?? 15 } })).catch(() => {})}
-                      style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.accent : "rgba(159,203,255,0.3)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+                      style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.accent : alpha(color.accent, 0.3), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
                       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{t.schedule.commuteHow[how]}</Text>
                     </Pressable>
                   );
@@ -250,7 +250,7 @@ export default function Schedule({ user, player, onClose }) {
                   const n = blocksOn(blocks, i).length;
                   return (
                     <Pressable key={d} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => { setDay(i); setCopyTo(null); }}
-                      style={{ flex: 1, minHeight: 46, alignItems: "center", justifyContent: "center", gap: 1, borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.2)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+                      style={{ flex: 1, minHeight: 46, alignItems: "center", justifyContent: "center", gap: 1, borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.2), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
                       <Text style={{ fontFamily: font.bold, fontSize: 12, color: on ? "#FFFFFF" : color.muted }}>{d}</Text>
                       <Text style={{ fontFamily: font.num, fontSize: 10, color: color.muted }}>{n || "·"}</Text>
                     </Pressable>
@@ -269,7 +269,7 @@ export default function Schedule({ user, player, onClose }) {
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
                   {Object.keys(PRESETS).map((k) => (
                     <Pressable key={k} accessibilityRole="button" onPress={() => change(addOnDay(blocks, day, { label: t.schedule.presets[k], start: PRESETS[k].start, end: PRESETS[k].end }))}
-                      style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" }}>
+                      style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3) }}>
                       <Text style={{ fontFamily: font.bold, fontSize: 13, color: color.accent }}>{fill(t.schedule.addPreset, { name: t.schedule.presets[k] })}</Text>
                     </Pressable>
                   ))}
@@ -285,7 +285,7 @@ export default function Schedule({ user, player, onClose }) {
                         return (
                           <Pressable key={d} accessibilityRole="button" accessibilityState={{ selected: on }} disabled={i === day}
                             onPress={() => setCopyTo(on ? copyTo.filter((x) => x !== i) : [...copyTo, i])}
-                            style={{ flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", opacity: i === day ? 0.3 : 1, borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.2)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+                            style={{ flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", opacity: i === day ? 0.3 : 1, borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.2), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
                             <Text style={{ fontFamily: font.bold, fontSize: 12, color: on ? "#FFFFFF" : color.muted }}>{d}</Text>
                           </Pressable>
                         );

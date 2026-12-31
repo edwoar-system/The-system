@@ -34,7 +34,7 @@ import { learnDefaults, splitRooms } from "../game/rooms";
 import { interestSkills } from "../game/profile";
 import { useRooms } from "../lib/rooms";
 import { tapFeel } from "../lib/haptics";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import SwipeBack from "./SwipeBack";
 import Toolbox from "./Toolbox";
@@ -112,13 +112,13 @@ function Article({ title, onClose }) {
       ) : null}
       {a ? (
         <>
-          {a.image ? <Image source={{ uri: a.image }} accessibilityIgnoresInvertColors style={{ width: "100%", height: 200, resizeMode: "contain", backgroundColor: "rgba(159,203,255,0.05)" }} /> : null}
-          {a.intro ? <Text selectable style={{ fontFamily: font.body, fontSize: 15, lineHeight: 23, color: "#DCE6F7" }}>{a.intro}</Text> : null}
+          {a.image ? <Image source={{ uri: a.image }} accessibilityIgnoresInvertColors style={{ width: "100%", height: 200, resizeMode: "contain", backgroundColor: alpha(color.accent, 0.05) }} /> : null}
+          {a.intro ? <Text selectable style={{ fontFamily: font.body, fontSize: 15, lineHeight: 23, color: color.text }}>{a.intro}</Text> : null}
           {a.sections.map((s, i) => (
             <View key={i} style={{ gap: 6, marginTop: s.level === 2 ? 8 : 0 }}>
               {s.title ? (s.level === 2 ? <Label tone={color.hi}>{s.title.toUpperCase()}</Label>
                 : <Text style={{ fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{s.title}</Text>) : null}
-              <Text selectable style={{ fontFamily: font.body, fontSize: 14, lineHeight: 21, color: "#CAD6EC" }}>{s.text}</Text>
+              <Text selectable style={{ fontFamily: font.body, fontSize: 14, lineHeight: 21, color: alpha(color.text, 0.86) }}>{s.text}</Text>
             </View>
           ))}
           <View style={{ borderTopWidth: 1, borderTopColor: color.line, paddingTop: 8 }}>
@@ -137,7 +137,7 @@ function KanaGrid({ list }) {
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
       {list.map(([k, r], i) => (
-        <View key={k || `gap${i}`} style={{ width: "18.5%", minHeight: 58, paddingVertical: 6, alignItems: "center", borderWidth: 1, borderColor: k ? "rgba(159,203,255,0.2)" : "transparent" }}>
+        <View key={k || `gap${i}`} style={{ width: "18.5%", minHeight: 58, paddingVertical: 6, alignItems: "center", borderWidth: 1, borderColor: k ? alpha(color.accent, 0.2) : "transparent" }}>
           <Text style={{ fontSize: 24, color: "#FFFFFF" }}>{k}</Text>
           <Text style={{ fontFamily: font.body, fontSize: 11, color: color.muted }}>{r}</Text>
         </View>
@@ -182,7 +182,7 @@ function LanguagePage({ id, user, onClose, onWiki, onOpenSkill, onOpenCourse }) 
           <View style={{ flexDirection: "row", gap: 6 }}>
             {[["hira", t.learn.hiragana], ["kata", t.learn.katakana]].map(([k, label]) => (
               <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: kana === k }} onPress={() => setKana(k)}
-                style={{ flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: kana === k ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: kana === k ? "rgba(159,203,255,0.16)" : "transparent" }}>
+                style={{ flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: kana === k ? color.frame : alpha(color.accent, 0.22), backgroundColor: kana === k ? alpha(color.accent, 0.16) : "transparent" }}>
                 <Text style={{ fontFamily: font.bold, fontSize: 13, color: kana === k ? "#FFFFFF" : color.muted }}>{label}</Text>
               </Pressable>
             ))}
@@ -320,9 +320,9 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
         <View style={{ flexDirection: "row", gap: 6 }}>
           <TextInput value={q} onChangeText={(v) => { setQ(v); if (!v.trim()) setWiki(null); }} onSubmitEditing={search} returnKeyType="search"
             placeholder={t.learn.searchPh} placeholderTextColor={color.muted} accessibilityLabel={t.learn.searchPh} autoCorrect={false}
-            style={{ flex: 1, minHeight: 48, paddingHorizontal: 14, borderWidth: 1, borderColor: "rgba(159,203,255,0.35)", backgroundColor: "rgba(5,10,24,0.8)", color: "#FFFFFF", fontFamily: font.body, fontSize: 15 }} />
+            style={{ flex: 1, minHeight: 48, paddingHorizontal: 14, borderWidth: 1, borderColor: alpha(color.accent, 0.35), backgroundColor: alpha(color.panelBottom, 0.8), color: "#FFFFFF", fontFamily: font.body, fontSize: 15 }} />
           <Pressable accessibilityRole="button" accessibilityLabel={t.learn.search} onPress={search} disabled={!q.trim()}
-            style={({ pressed }) => ({ minHeight: 48, paddingHorizontal: 14, justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.2)" : "rgba(159,203,255,0.08)", opacity: q.trim() ? 1 : 0.5 })}>
+            style={({ pressed }) => ({ minHeight: 48, paddingHorizontal: 14, justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? alpha(color.accent, 0.2) : alpha(color.accent, 0.08), opacity: q.trim() ? 1 : 0.5 })}>
             <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 1, color: "#FFFFFF" }}>{t.learn.search.toUpperCase()}</Text>
           </Pressable>
         </View>
@@ -369,7 +369,7 @@ export default function Learn({ user, player, onOpenSkill, onGoToQuest, focusCou
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
               {rooms.small.map((id) => shelfById[id]).map((s) => (
                 <Pressable key={s.id} accessibilityRole="button" onPress={() => { mark(s.id); s.go(); }}
-                  style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.24)", backgroundColor: pressed ? "rgba(159,203,255,0.12)" : "transparent" })}>
+                  style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.24), backgroundColor: pressed ? alpha(color.accent, 0.12) : "transparent" })}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.text }}>{t.learn.shelves[s.id].title}</Text>
                 </Pressable>
               ))}

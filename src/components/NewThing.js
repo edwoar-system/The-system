@@ -7,7 +7,7 @@ import { nextNew } from "../game/reveal";
 import { markSeen, setShow } from "../lib/reveal";
 import { go } from "../lib/nav";
 import { tapFeel } from "../lib/haptics";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 // Where "Show me" goes, for the ones that don't live on the quest board.
@@ -28,7 +28,7 @@ export default function NewThing({ user, player, date, style }) {
       <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{words.line}</Text>
       <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
         <Pressable accessibilityRole="button" disabled={busy} onPress={() => act(async () => { await markSeen(user.uid, player, f.id); if (SHOW[f.id]) go(SHOW[f.id], { tab: "quests" }); })}
-          style={({ pressed }) => ({ flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.18)" : "rgba(159,203,255,0.08)" })}>
+          style={({ pressed }) => ({ flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? alpha(color.accent, 0.18) : alpha(color.accent, 0.08) })}>
           <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: "#FFFFFF" }}>{SHOW[f.id] ? t.reveal.showMe : t.reveal.gotIt}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" disabled={busy} onPress={() => act(() => setShow(user.uid, player, f.id, false))}

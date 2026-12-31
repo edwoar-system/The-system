@@ -14,7 +14,7 @@ import { addTodo } from "../lib/todos";
 import { startRow } from "../lib/inarow";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { useAutosave, useDraft } from "../lib/drafts";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -30,7 +30,7 @@ function Field({ value, onChange, placeholder, multiline = false, max = 120, lab
   const { color, font } = useTheme();
   return (
     <TextInput value={value} onChangeText={(v) => onChange(v.slice(0, max))} placeholder={placeholder} placeholderTextColor={color.muted} accessibilityLabel={label ?? placeholder} multiline={multiline}
-      style={{ minHeight: multiline ? 72 : 44, paddingHorizontal: 10, paddingVertical: multiline ? 8 : 0, borderWidth: 1, borderColor: color.line, color: "#FFFFFF", fontFamily: font.body, fontSize: 14, lineHeight: 20, textAlignVertical: multiline ? "top" : "center", backgroundColor: "rgba(5,10,24,0.6)" }} />
+      style={{ minHeight: multiline ? 72 : 44, paddingHorizontal: 10, paddingVertical: multiline ? 8 : 0, borderWidth: 1, borderColor: color.line, color: "#FFFFFF", fontFamily: font.body, fontSize: 14, lineHeight: 20, textAlignVertical: multiline ? "top" : "center", backgroundColor: alpha(color.panelBottom, 0.6) }} />
   );
 }
 function Small({ children, tone }) {
@@ -74,7 +74,7 @@ function ChartTool({ user, player }) {
   const touch = useAutosave(chart, (c) => saveChart(user.uid, c).catch(() => {}));
   const setPillar = (k, v) => { const c = cleanChart(chart); c.pillars[k] = v; touch(); setChart(c); };
   const setAction = (k, j, v) => { const c = cleanChart(chart); c.actions[k][j] = v; touch(); setChart(c); };
-  const tint = (x) => (x?.kind === "goal" ? "rgba(255,206,102,0.22)" : x?.kind === "pillar" || x?.kind === "copy" ? "rgba(159,203,255,0.16)" : "rgba(5,10,24,0.7)");
+  const tint = (x) => (x?.kind === "goal" ? "rgba(255,206,102,0.22)" : x?.kind === "pillar" || x?.kind === "copy" ? alpha(color.accent, 0.16) : alpha(color.panelBottom, 0.7));
   if (block != null) {
     const mid = block === "mid";
     return (
@@ -122,7 +122,7 @@ function ChartTool({ user, player }) {
                 // Small enough that the longest word fits on a line (no "Homewo-rk" in a tiny box).
                 const size = fitSize(x?.text, (cell * 3 - 4) / 3 - 4, cell > 44 ? 9 : 7.5);
                 return (
-                  <View key={`${r}${c}`} style={{ width: (cell * 3 - 4) / 3, height: cell, padding: 2, backgroundColor: tint(x), borderWidth: 0.5, borderColor: "rgba(159,203,255,0.12)", justifyContent: "center" }}>
+                  <View key={`${r}${c}`} style={{ width: (cell * 3 - 4) / 3, height: cell, padding: 2, backgroundColor: tint(x), borderWidth: 0.5, borderColor: alpha(color.accent, 0.12), justifyContent: "center" }}>
                     <Text numberOfLines={3} style={{ fontFamily: x?.kind === "action" ? font.body : font.bodyBold, fontSize: size, lineHeight: Math.round(size * 1.22), color: x?.kind === "goal" ? color.gold : "#FFFFFF", textAlign: "center" }}>{x?.text ?? ""}</Text>
                   </View>
                 );
@@ -211,7 +211,7 @@ function WheelTool({ user, player }) {
           <View style={{ flexDirection: "row", gap: 3 }}>
             {Array.from({ length: 10 }, (_, i) => i + 1).map((v) => (
               <Pressable key={v} accessibilityRole="radio" accessibilityState={{ selected: s[k] === v }} accessibilityLabel={`${t.tools.wheel.parts[k]} ${v}`} onPress={() => setS({ ...s, [k]: v })}
-                style={{ flex: 1, height: 30, borderWidth: 1, borderColor: v <= s[k] ? color.purple : color.line, backgroundColor: v <= s[k] ? "rgba(159,203,255,0.18)" : "transparent" }} />
+                style={{ flex: 1, height: 30, borderWidth: 1, borderColor: v <= s[k] ? color.purple : color.line, backgroundColor: v <= s[k] ? alpha(color.accent, 0.18) : "transparent" }} />
             ))}
           </View>
         </View>

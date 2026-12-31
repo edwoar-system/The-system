@@ -13,7 +13,7 @@ import { skillAliases } from "../game/custom";
 import { skillById } from "../game/guild";
 import { savePriorities } from "../lib/priorities";
 import { doneFeel, tapFeel } from "../lib/haptics";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -70,9 +70,9 @@ export function PrioSheet({ user, player, onClose }) {
               ))}
               {list.length < PRIO_MAX ? (
                 <Frame cut={10} contentStyle={{ padding: 12, gap: 8 }}>
-                  <TextInput value={text} onChangeText={(v) => { setText(v.slice(0, PRIO_TEXT_MAX)); setSkill(null); }} placeholder={list.length ? t.prio.placeholderMore : t.prio.placeholder} placeholderTextColor="#4A5A7A"
+                  <TextInput value={text} onChangeText={(v) => { setText(v.slice(0, PRIO_TEXT_MAX)); setSkill(null); }} placeholder={list.length ? t.prio.placeholderMore : t.prio.placeholder} placeholderTextColor={alpha(color.muted, 0.75)}
                     accessibilityLabel={t.prio.add} returnKeyType="done" onSubmitEditing={add}
-                    style={{ minHeight: 48, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                    style={{ minHeight: 48, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
                   {skill ? (
                     <Pressable accessibilityRole="button" onPress={() => setSkill(null)} style={{ minHeight: 36, justifyContent: "center" }}>
                       <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.accent }}>{fill(t.prio.linked, { skill: skillById[skill]?.name ?? skill })}<Text style={{ color: color.muted }}>{`   ${t.prio.unlink}`}</Text></Text>
@@ -83,7 +83,7 @@ export function PrioSheet({ user, player, onClose }) {
                       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                         {matches.map((s) => (
                           <Pressable key={s} accessibilityRole="button" onPress={() => { tapFeel(); setSkill(s); }}
-                            style={{ minHeight: 38, paddingHorizontal: 11, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" }}>
+                            style={{ minHeight: 38, paddingHorizontal: 11, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3) }}>
                             <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.text }}>{skillById[s]?.name ?? s}</Text>
                           </Pressable>
                         ))}

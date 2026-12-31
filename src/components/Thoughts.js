@@ -13,7 +13,7 @@ import { doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import KeyboardFit from "./KeyboardFit";
 import SwipeBack from "./SwipeBack";
-import { Frame, Label, SysButton } from "./sys";
+import { Frame, Label, SwitchBox, SysButton } from "./sys";
 import { EXERCISES, OPEN, answered, exerciseById, questionById, questionOfDay, stepsOf } from "../game/questions";
 import { lastThought, removeThought, saveThought, useThoughts } from "../lib/thoughts";
 import { setShow } from "../lib/reveal";
@@ -23,7 +23,7 @@ import { clearDraft, useDraft } from "../lib/draft";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { boardKey } from "../game/penalty";
 import { skillById } from "../game/guild";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -67,7 +67,7 @@ export function ThoughtCard({ user, player, style }) {
           ) : <Text style={{ fontFamily: font.bodyMedium, fontSize: 15, lineHeight: 22, color: "#FFFFFF" }}>{q.q}</Text>}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 14, marginTop: 2 }}>
             <Pressable accessibilityRole="button" onPress={() => { tapFeel(); setOpen(q); }}
-              style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 14, justifyContent: "center", borderWidth: 1, borderColor: color.accent, backgroundColor: pressed ? "rgba(159,203,255,0.2)" : "rgba(159,203,255,0.08)" })}>
+              style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 14, justifyContent: "center", borderWidth: 1, borderColor: color.accent, backgroundColor: pressed ? alpha(color.accent, 0.2) : alpha(color.accent, 0.08) })}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: "#FFFFFF" }}>{q.kind === "exercise" ? W().doIt : W().thinkIt}</Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={notToday} hitSlop={6} style={{ minHeight: 40, justifyContent: "center" }}>
@@ -87,7 +87,7 @@ function Box({ value, onChange, placeholder, big, label }) {
   const { color, font } = useTheme();
   return (
     <TextInput value={value} onChangeText={(v) => onChange(v.slice(0, 1500))} multiline placeholder={placeholder} placeholderTextColor={color.muted} accessibilityLabel={label ?? placeholder}
-      style={{ minHeight: big ? 180 : 84, padding: 10, fontFamily: font.body, fontSize: 15, lineHeight: 22, color: "#FFFFFF", borderWidth: 1, borderColor: color.line, backgroundColor: "rgba(5,10,24,0.6)", textAlignVertical: "top" }} />
+      style={{ minHeight: big ? 180 : 84, padding: 10, fontFamily: font.body, fontSize: 15, lineHeight: 22, color: "#FFFFFF", borderWidth: 1, borderColor: color.line, backgroundColor: alpha(color.panelBottom, 0.6), textAlignVertical: "top" }} />
   );
 }
 
@@ -157,7 +157,7 @@ export function ThoughtWriter({ user, player, q, date, onClose, onSeeAll, onSave
       <Text numberOfLines={1} style={{ flex: 1, textAlign: "center", fontFamily: font.bold, fontSize: 12, letterSpacing: 2.5, color: color.muted }}>{W().card}</Text>
       {saved ? <View style={{ width: 64 }} /> : (
         <Pressable accessibilityRole="button" accessibilityState={{ disabled: !ok || busy }} disabled={!ok || busy} onPress={save}
-          style={({ pressed }) => ({ minHeight: 40, minWidth: 64, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: ok ? color.accent : color.line, backgroundColor: ok ? "rgba(159,203,255,0.16)" : "transparent", opacity: busy ? 0.5 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+          style={({ pressed }) => ({ minHeight: 40, minWidth: 64, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: ok ? color.accent : color.line, backgroundColor: ok ? alpha(color.accent, 0.16) : "transparent", opacity: busy ? 0.5 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
           <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 1.5, color: ok ? "#FFFFFF" : color.muted }}>{W().save}</Text>
         </Pressable>
       )}
@@ -282,9 +282,7 @@ export function ThoughtToday({ user, player, onWrite, onAll, compact }) {
             <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{W().onBoard}</Text>
             <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{W().onBoardSub}</Text>
           </View>
-          <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: onBoard ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: onBoard ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
-            <View style={{ width: 18, height: 18, backgroundColor: onBoard ? "#FFFFFF" : color.muted, alignSelf: onBoard ? "flex-end" : "flex-start" }} />
-          </View>
+          <SwitchBox on={!!onBoard} />
         </Pressable>
       )}
     </Frame>
@@ -329,7 +327,7 @@ export function ThoughtsBody({ user, player }) {
           ))}
         </Frame>
         <Pressable accessibilityRole="button" onPress={() => { tapFeel(); write(anotherOpen(player, today.q?.id)); }}
-          style={({ pressed }) => ({ minHeight: 48, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.line, backgroundColor: pressed ? "rgba(159,203,255,0.12)" : "transparent" })}>
+          style={({ pressed }) => ({ minHeight: 48, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.line, backgroundColor: pressed ? alpha(color.accent, 0.12) : "transparent" })}>
           <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{W().randomOpen}</Text>
         </Pressable>
       </View>

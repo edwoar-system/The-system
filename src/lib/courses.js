@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { deleteField, doc, getDoc, onSnapshot, runTransaction, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { completeQuest, currentDay, getQuest } from "./day";
-import { startTrial } from "./skills";
 import { reviewCard } from "../game/courses";
 import { dayNum, recordTraining, trialQuestId } from "../game/skills";
 import { skillById } from "../game/guild";
@@ -95,19 +94,17 @@ export async function passExam(uid, course, exam, minutes) {
   const today = dayNum(todayKey());
   const r = await practise(uid, course.skill, minutes, 1).catch(() => null);
   await setDoc(playerRef(uid), { exams: { [course.id]: { [exam.id]: today } }, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
-  // The running trial's target rank (a D trial still holds the E kana test if that wasn't done before). No trial
-  // running: start the one this test belongs to, so passing it counts right away (not when you're past that rank).
-  let running = (await getDoc(playerRef(uid)).catch(() => null))?.data()?.trials?.[course.skill]?.rank;
-  if (running == null) {
-    try { await startTrial(uid, course.skill, exam.rank); running = exam.rank; } catch { return { xp: r?.xp ?? 0, coins: r?.coins ?? 0, trial: "past" }; }
-  }
+  // The rank you're going for (a D trial still holds the E kana test if that wasn't done before), else the one this
+  // test belongs to. It proves a part of that rank's main test too (exam.also). Past that rank it's practice.
+  const target = Math.max(exam.rank, (await getDoc(playerRef(uid)).catch(() => null))?.data()?.trials?.[course.skill]?.rank ?? 0);
   let trial = "none";
-  if (running >= exam.rank) {
+  for (const key of [exam.trial, ...(exam.also && target === exam.rank ? [exam.also] : [])]) {
     try {
-      await completeQuest(uid, trialQuestId(course.skill, running, exam.trial), "trial");
+      await completeQuest(uid, trialQuestId(course.skill, target, key), "trial");
       trial = "ticked";
     } catch (e) {
-      trial = e?.message === "already-done" ? "ticked" : "none";
+      if (e?.message === "already-done") trial = "ticked";
+      else if (e?.message === "no-trial" && trial === "none") trial = "past";
     }
   }
   return { xp: r?.xp ?? 0, coins: r?.coins ?? 0, trial };

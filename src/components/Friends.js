@@ -17,7 +17,7 @@ import { UnlockAsksSection } from "./FriendAsk";
 import { RankHex } from "./skillParts";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
 import TabHead from "./TabHead";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { REACTIONS, SPONSOR_AMOUNTS, eventLine, observerHint, reactFriend, sponsorFriend, useObservers, watchFriend } from "../lib/observers";
 import { auraPower } from "../game/nameStyles";
 import { todayKey } from "../game/quests";
@@ -80,7 +80,7 @@ function WeekBoard({ user, player, friends }) {
           <View style={{ flexDirection: "row", gap: 3 }} importantForAccessibility="no-hide-descendants">
             {r.d.split("").map((c, i) => (
               <View key={i} style={{ width: 11, height: 11, borderWidth: 1,
-                borderColor: c === "1" ? color.purple : i <= now ? "rgba(159,203,255,0.35)" : "rgba(159,203,255,0.12)",
+                borderColor: c === "1" ? color.purple : i <= now ? alpha(color.accent, 0.35) : alpha(color.accent, 0.12),
                 backgroundColor: c === "1" ? color.purple : "transparent" }} />
             ))}
           </View>
@@ -145,7 +145,7 @@ export function TrollPicker({ name, card, coins, onPick, onClose }) {
               const on = level === l;
               return (
                 <Pressable key={l} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setLevel(l)}
-                  style={{ flex: 1, minHeight: 56, alignItems: "center", justifyContent: "center", gap: 2, borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+                  style={{ flex: 1, minHeight: 56, alignItems: "center", justifyContent: "center", gap: 2, borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
                   <Text style={{ fontFamily: font.bold, fontSize: 14, color: on ? "#FFFFFF" : color.muted }}>{t.troll.levels[l]}</Text>
                   <Coins value={TROLL_LEVELS[l]} size={13} />
                 </Pressable>
@@ -529,8 +529,8 @@ export default function Friends({ user, player }) {
       </View>
       <View style={{ flexDirection: "row", gap: 8 }}>
         <TextInput value={input} onChangeText={(v) => { setInput(cleanCode(v)); setFound(null); }} autoCapitalize="characters" autoCorrect={false}
-          placeholder={t.friends.theirCode} placeholderTextColor="#4A5A7A" accessibilityLabel={t.friends.codeLabel} returnKeyType="search" onSubmitEditing={find}
-          style={{ flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 14, fontFamily: input ? font.num : font.body, fontSize: input ? 20 : 15, letterSpacing: input ? 4 : 0, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+          placeholder={t.friends.theirCode} placeholderTextColor={alpha(color.muted, 0.75)} accessibilityLabel={t.friends.codeLabel} returnKeyType="search" onSubmitEditing={find}
+          style={{ flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 14, fontFamily: input ? font.num : font.body, fontSize: input ? 20 : 15, letterSpacing: input ? 4 : 0, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
         <SysButton label={t.friends.find} disabled={busy || input.length < 6} onPress={find} style={{ minHeight: 48 }} />
       </View>
       {found?.uid ? (

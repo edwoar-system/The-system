@@ -11,7 +11,7 @@ import { completeQuest, currentDay, getQuest } from "../lib/day";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Coins, Frame, Label, SysButton } from "./sys";
 import SwipeBack from "./SwipeBack";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -109,7 +109,7 @@ export default function Routine({ user, player, routine, onClose, onDone }) {
 
             {!finished && step ? (
               <>
-                <View style={{ height: 4, backgroundColor: "rgba(159,203,255,0.14)" }}>
+                <View style={{ height: 4, backgroundColor: alpha(color.accent, 0.14) }}>
                   <View style={{ width: `${Math.round((i / steps.length) * 100)}%`, height: 4, backgroundColor: color.purple }} />
                 </View>
                 <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.muted }}>{fill(t.routine.progress, { round: step.round, rounds: routine.rounds, n: Math.min(exDone + 1, exCount), of: exCount })}</Text>

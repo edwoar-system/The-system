@@ -11,7 +11,7 @@ import { completeQuest } from "../lib/day";
 import { didId } from "../game/didit";
 import { doneFeel } from "../lib/haptics";
 import { healthAvailable } from "../lib/systemNative";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -40,7 +40,7 @@ function Linked({ user, player, k, title, sub, load, render, logSkill }) {
       <View style={{ flexDirection: "row", gap: 8 }}>
         <TextInput value={name} onChangeText={setName} placeholder={t.connect.username} placeholderTextColor={color.muted} autoCapitalize="none" autoCorrect={false} accessibilityLabel={t.connect.username}
           onSubmitEditing={() => saveLink(user.uid, k, name)}
-          style={{ flex: 1, minHeight: 42, paddingHorizontal: 10, fontFamily: font.body, fontSize: 14, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" }} />
+          style={{ flex: 1, minHeight: 42, paddingHorizontal: 10, fontFamily: font.body, fontSize: 14, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3) }} />
         <Pressable accessibilityRole="button" onPress={() => saveLink(user.uid, k, name)} style={{ minHeight: 42, paddingHorizontal: 14, justifyContent: "center", borderWidth: 1, borderColor: color.frame }}>
           <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: "#FFFFFF" }}>{saved && saved === name.trim() ? t.connect.saved : t.connect.save}</Text>
         </Pressable>

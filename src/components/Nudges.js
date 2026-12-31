@@ -9,7 +9,7 @@ import { lifeDay } from "../game/away";
 import { answerLapse, logCommute } from "../lib/nudges";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Frame } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -18,7 +18,7 @@ function Btn({ label, onPress, strong, disabled }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
-      style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: strong ? color.frame : "rgba(159,203,255,0.24)", opacity: disabled ? 0.5 : pressed ? 0.8 : 1 })}>
+      style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: strong ? color.frame : alpha(color.accent, 0.24), opacity: disabled ? 0.5 : pressed ? 0.8 : 1 })}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: strong ? "#FFFFFF" : color.muted }}>{label}</Text>
     </Pressable>
   );

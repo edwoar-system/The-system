@@ -19,7 +19,7 @@ import { Coins, Label, SysButton } from "./sys";
 import MovePicker from "./MovePicker";
 import { hasMoves, moveName } from "../game/moves";
 import { showSystem } from "../lib/popup";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import KeyboardFit from "./KeyboardFit";
 
@@ -29,7 +29,7 @@ function Chip({ label, on, onPress, wide, sub }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on }} onPress={onPress}
-      style={{ flex: wide ? 1 : undefined, minHeight: 42, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+      style={{ flex: wide ? 1 : undefined, minHeight: 42, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.24), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.text }}>{label}</Text>
       {sub ? <Text style={{ fontFamily: font.body, fontSize: 10, color: color.muted }}>{sub}</Text> : null}
     </Pressable>
@@ -116,7 +116,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
     return (
       <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={fill(t.did.exSets, { name: e.name, n: ex[e.id]?.sets ?? 0 })} accessibilityHint={t.did.exHint}
         onPress={() => { tapFeel(); addSet(e); }} onLongPress={() => clearEx(e.id)}
-        style={{ minHeight: 40, paddingHorizontal: 12, paddingVertical: muscles ? 5 : 0, justifyContent: "center", borderWidth: 1, borderColor: n ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: n ? "rgba(159,203,255,0.16)" : "transparent" }}>
+        style={{ minHeight: 40, paddingHorizontal: 12, paddingVertical: muscles ? 5 : 0, justifyContent: "center", borderWidth: 1, borderColor: n ? color.frame : alpha(color.accent, 0.24), backgroundColor: n ? alpha(color.accent, 0.16) : "transparent" }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: n ? "#FFFFFF" : color.text }}>{label ?? e.name}</Text>
           {n ? <Text style={{ fontFamily: font.num, fontSize: 13, color: color.purple }}>{`×${n}`}</Text> : null}
@@ -200,14 +200,14 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
   if (stand) {
     return (
       <Modal transparent animationType="slide" visible onRequestClose={() => onDone?.(stand.r, stand.id)}>
-        <Pressable accessibilityLabel={t.did.close} onPress={() => onDone?.(stand.r, stand.id)} style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.6)" }} />
+        <Pressable accessibilityLabel={t.did.close} onPress={() => onDone?.(stand.r, stand.id)} style={{ flex: 1, backgroundColor: alpha(color.bg, 0.6) }} />
         <View style={{ backgroundColor: color.bg, borderTopWidth: 1, borderColor: color.purple }}>
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 20, gap: 10, maxWidth: 520, width: "100%", alignSelf: "center" }}>
             <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 18, color: "#FFFFFF", textAlign: "center" }}>{t.did.standTitle}</Text>
             <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text, textAlign: "center" }}>{t.did.standSub}</Text>
             {standInMains(day).map((m) => (
               <Pressable key={m.id} accessibilityRole="button" disabled={busy} onPress={() => { tapFeel(); standFor(m.id); }}
-                style={({ pressed }) => ({ minHeight: 52, paddingHorizontal: 14, justifyContent: "center", borderWidth: 1, borderColor: "rgba(168,126,255,0.55)", backgroundColor: pressed ? "rgba(168,126,255,0.16)" : "transparent" })}>
+                style={({ pressed }) => ({ minHeight: 52, paddingHorizontal: 14, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.purple, 0.55), backgroundColor: pressed ? alpha(color.purple, 0.16) : "transparent" })}>
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{getQuest(m.id, player)?.title ?? m.id}</Text>
               </Pressable>
             ))}
@@ -222,7 +222,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
 
   return (
     <Modal transparent animationType="slide" visible onRequestClose={onClose}><KeyboardFit>
-      <Pressable accessibilityLabel={t.did.close} onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.6)" }} />
+      <Pressable accessibilityLabel={t.did.close} onPress={onClose} style={{ flex: 1, backgroundColor: alpha(color.bg, 0.6) }} />
       <View style={{ maxHeight: "86%", backgroundColor: color.bg, borderTopWidth: 1, borderColor: color.frame }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 20, gap: 12, maxWidth: 520, width: "100%", alignSelf: "center" }}>
           <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 18, color: "#FFFFFF", textAlign: "center" }}>{late ? t.did.titleLate : t.did.title}</Text>
@@ -235,7 +235,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
           {!skill ? (
             <>
               <TextInput value={q} onChangeText={setQ} placeholder={t.did.search} placeholderTextColor={color.muted} accessibilityLabel={t.did.search} autoCorrect={false}
-                style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
               {own ? (
                 <>
                   {/* Your own words: what does it count for? */}
@@ -259,7 +259,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
                   ) : <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.did.nothing}</Text>}
                   {/* Not in the list (or not quite): log it in your own words. */}
                   <Pressable accessibilityRole="button" onPress={() => { tapFeel(); setOwn(cleanOwn(q)); }}
-                    style={({ pressed }) => ({ minHeight: 46, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(159,203,255,0.4)", backgroundColor: pressed ? "rgba(159,203,255,0.1)" : "transparent" })}>
+                    style={({ pressed }) => ({ minHeight: 46, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderStyle: "dashed", borderColor: alpha(color.accent, 0.4), backgroundColor: pressed ? alpha(color.accent, 0.1) : "transparent" })}>
                     <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{fill(t.did.ownLog, { text: cleanOwn(q) })}</Text>
                   </Pressable>
                 </>
@@ -294,7 +294,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
                 const gold = l === "max";
                 return (
                   <Pressable key={l} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: !!wait }} disabled={!!wait} onPress={() => { tapFeel(); pickLevel(l); }}
-                    style={{ padding: 12, gap: 2, opacity: wait ? 0.5 : 1, borderWidth: 1, borderColor: on ? (gold ? color.gold : color.frame) : gold ? "rgba(240,200,110,0.35)" : "rgba(159,203,255,0.2)", backgroundColor: on ? (gold ? "rgba(240,200,110,0.12)" : "rgba(159,203,255,0.12)") : "transparent" }}>
+                    style={{ padding: 12, gap: 2, opacity: wait ? 0.5 : 1, borderWidth: 1, borderColor: on ? (gold ? color.gold : color.frame) : gold ? alpha(color.gold, 0.35) : alpha(color.accent, 0.2), backgroundColor: on ? (gold ? alpha(color.gold, 0.12) : alpha(color.accent, 0.12)) : "transparent" }}>
                     <Text style={{ fontFamily: font.bold, fontSize: 15, color: on ? "#FFFFFF" : gold ? color.gold : color.text }}>{t.did.levels[l]}</Text>
                     <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{wait ? fill(t.did.maxWait, { date: wait.slice(8, 10) + "-" + wait.slice(5, 7) }) : t.did.levelSub[l]}</Text>
                   </Pressable>
@@ -320,7 +320,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
                           {exChip(base, { total: n })}
                           <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen }} accessibilityLabel={fill(t.did.famOpen, { name: base?.name, n: all.length - 1 })}
                             onPress={() => setOpenFam(isOpen ? null : f.id)}
-                            style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderLeftWidth: 0, borderColor: isOpen ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: isOpen ? "rgba(159,203,255,0.12)" : "transparent" }}>
+                            style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderLeftWidth: 0, borderColor: isOpen ? color.frame : alpha(color.accent, 0.24), backgroundColor: isOpen ? alpha(color.accent, 0.12) : "transparent" }}>
                             <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.accent }}>{fill(isOpen ? t.did.famLess : t.did.famMore, { n: all.length - 1 })}</Text>
                           </Pressable>
                         </View>
@@ -328,7 +328,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
                     })}
                   </View>
                   {openFam && familyById[openFam] ? (
-                    <View style={{ gap: 10, padding: 12, borderWidth: 1, borderColor: color.line, backgroundColor: "rgba(5,10,24,0.55)" }}>
+                    <View style={{ gap: 10, padding: 12, borderWidth: 1, borderColor: color.line, backgroundColor: alpha(color.panelBottom, 0.55) }}>
                       <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.did.famSub}</Text>
                       {familyById[openFam].groups.map((g) => (
                         <View key={g.key} style={{ gap: 6 }}>
@@ -376,11 +376,11 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
                                 <Text style={{ width: 16, fontFamily: font.num, fontSize: 13, color: color.muted }}>{i + 1}</Text>
                                 <TextInput value={v.kg[i] ?? ""} onChangeText={(x) => setOneKg(id, i, x)} keyboardType="decimal-pad" selectTextOnFocus placeholder={e?.place === "home" ? "+0" : "kg"} placeholderTextColor={color.muted}
                                   accessibilityLabel={fill(t.did.kgN, { i: i + 1 })}
-                                  style={{ width: 56, minHeight: 40, textAlign: "center", fontFamily: font.num, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                                  style={{ width: 56, minHeight: 40, textAlign: "center", fontFamily: font.num, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
                                 <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.did.kgX}</Text>
                                 <TextInput value={r ? String(r) : ""} onChangeText={(x) => setOneRep(id, i, x)} keyboardType="number-pad" selectTextOnFocus
                                   accessibilityLabel={fill(t.did.setN, { i: i + 1 })}
-                                  style={{ width: 44, minHeight: 40, textAlign: "center", fontFamily: font.num, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                                  style={{ width: 44, minHeight: 40, textAlign: "center", fontFamily: font.num, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
                               </View>
                             ))}
                           </View>
@@ -392,7 +392,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
                           {list.map((r, i) => (
                             <TextInput key={i} value={r ? String(r) : ""} onChangeText={(x) => setOneRep(id, i, x)} keyboardType="number-pad" selectTextOnFocus
                               accessibilityLabel={fill(t.did.setN, { i: i + 1 })}
-                              style={{ width: 48, minHeight: 40, textAlign: "center", fontFamily: font.num, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                              style={{ width: 48, minHeight: 40, textAlign: "center", fontFamily: font.num, fontSize: 16, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
                           ))}
                           {!secs ? (
                             <Pressable accessibilityRole="button" onPress={() => addWeights(id)} style={{ minHeight: 40, paddingHorizontal: 6, justifyContent: "center" }}>
@@ -419,12 +419,12 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                 <Text style={{ fontFamily: font.body, fontSize: 13, color: color.text }}>{t.did.typeMin}</Text>
                 <TextInput value={typedMin} onChangeText={(v) => setTypedMin(v.replace(/[^0-9]/g, "").slice(0, 3))} keyboardType="number-pad" placeholder="–" placeholderTextColor={color.muted} accessibilityLabel={t.did.typeMin}
-                  style={{ width: 70, minHeight: 44, textAlign: "center", fontFamily: font.num, fontSize: 18, color: "#FFFFFF", borderWidth: 1, borderColor: typedMin ? color.frame : "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                  style={{ width: 70, minHeight: 44, textAlign: "center", fontFamily: font.num, fontSize: 18, color: "#FFFFFF", borderWidth: 1, borderColor: typedMin ? color.frame : alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
                 <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.sheet.minutesShort}</Text>
               </View>
               {!typedMin && chipMin == null ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(movesMin || picked.length ? t.did.estimate : t.did.defaultMin, { n: minutes })}</Text> : null}
               <TextInput value={note} onChangeText={setNote} maxLength={80} placeholder={t.did.notePlaceholder} placeholderTextColor={color.muted} accessibilityLabel={t.did.note}
-                style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                style={{ minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
               {open ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, lineHeight: 18, color: color.gold }}>{fill(t.did.counts, { quest: open.title })}</Text> : null}
               {reward && !open && late ? <Text style={{ fontFamily: font.num, fontSize: 14, color: color.accent }}>{`+${reward.xp} EXP`}</Text> : null}
               {reward && !open && !late ? (

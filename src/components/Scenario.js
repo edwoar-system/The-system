@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Text, View } from "react-native";
 import { nativeDriver } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 
 // Text that types itself out after `delay` ms.
 export function Typed({ text, delay = 0, speed = 16, style }) {
@@ -39,7 +39,7 @@ export function MsgBox({ text, tone, delay = 0, strong = false, align = "center"
   const textStyle = { fontFamily: strong ? font.bold : font.bodyMedium, fontSize: strong ? 15 : 13, lineHeight: strong ? 21 : 19, color: strong ? "#FFFFFF" : color.text, textAlign: align };
   return (
     <Animated.View style={{ opacity: a, transform: [{ scaleY: a.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }],
-      borderWidth: 1, borderColor: "rgba(255,255,255,0.28)", backgroundColor: "rgba(0,0,0,0.88)", paddingVertical: strong ? 10 : 8, paddingHorizontal: 14 }}>
+      borderWidth: 1, borderColor: "rgba(255,255,255,0.28)", backgroundColor: alpha(color.bg, 0.97), paddingVertical: strong ? 10 : 8, paddingHorizontal: 14 }}>
       <View pointerEvents="none" style={{ position: "absolute", left: -1, top: -1, bottom: -1, width: 3, backgroundColor: edge }} />
       {text != null ? (
         typed ? <Typed text={text} delay={delay + 120} style={textStyle} /> : <Text style={textStyle}>{text}</Text>

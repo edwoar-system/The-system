@@ -7,14 +7,14 @@ import { QUOTES, SCHOOL_NAMES } from "../game/quotes";
 import { Glow, Label } from "./sys";
 import { addMyQuote, removeMyQuote } from "../lib/player";
 import QuotePage, { StarButton } from "./QuotePage";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 function Chip({ label, on, onPress }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
-      style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+      style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
       <Text style={{ fontFamily: font.bold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{label}</Text>
     </Pressable>
   );
@@ -33,7 +33,7 @@ function OwnQuotes({ user, list }) {
     setBusy(true);
     try { await addMyQuote(user.uid, x, who.trim()); setText(""); setWho(""); } catch { /* the banner shows a lost connection */ } finally { setBusy(false); }
   };
-  const input = { minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" };
+  const input = { minHeight: 44, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) };
   return (
     <View style={{ marginTop: 22, gap: 10 }}>
       <Label tone={color.hi}>{t.quote.ownTitle}</Label>
@@ -106,6 +106,7 @@ export default function QuoteLibrary({ mine = [], favs = [], onStar, onClose, us
                 <Label tone={color.hi}>{SCHOOL_NAMES[s].toUpperCase()}</Label>
                 {mine.includes(s) ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.quote.yours}</Text> : null}
               </View>
+              <Text style={{ marginTop: -8, fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{t.philo.means[s]}</Text>
               {QUOTES.filter((q) => q.school === s).map((q) => row(q, mine.includes(s)))}
             </View>
           ))}

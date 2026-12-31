@@ -67,7 +67,7 @@ function Option({ title, sub, on, onPress, multi, disabled }) {
     <Pressable accessibilityRole={multi ? "checkbox" : "radio"} accessibilityState={{ checked: !!on, disabled: !!disabled }} disabled={disabled}
       onPress={() => { tapFeel(); onPress(); }}
       style={({ pressed }) => ({ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1,
-        borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(70,140,255,0.16)" : pressed ? "rgba(159,203,255,0.08)" : "transparent", opacity: disabled ? 0.45 : 1 })}>
+        borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.blue, 0.16) : pressed ? alpha(color.accent, 0.08) : "transparent", opacity: disabled ? 0.45 : 1 })}>
       <View style={{ width: 18, height: 18, borderWidth: 1.5, borderColor: on ? color.frame : color.muted, borderRadius: multi ? 2 : 9, alignItems: "center", justifyContent: "center" }}>
         {on ? <View style={{ width: 8, height: 8, backgroundColor: "#FFFFFF", borderRadius: multi ? 1 : 4 }} /> : null}
       </View>
@@ -87,7 +87,7 @@ function Chips({ list, on, pick, label }) {
         const sel = on === k;
         return (
           <Pressable key={String(k)} accessibilityRole="radio" accessibilityState={{ selected: sel }} onPress={() => { tapFeel(); pick(k); }}
-            style={{ minHeight: 44, minWidth: 56, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: sel ? color.frame : "rgba(159,203,255,0.25)", backgroundColor: sel ? "rgba(70,140,255,0.2)" : "transparent" }}>
+            style={{ minHeight: 44, minWidth: 56, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: sel ? color.frame : alpha(color.accent, 0.25), backgroundColor: sel ? alpha(color.blue, 0.2) : "transparent" }}>
             <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: sel ? "#FFFFFF" : color.text }}>{label(k)}</Text>
           </Pressable>
         );
@@ -115,7 +115,7 @@ function Hold({ label, onDone, disabled }) {
   const stop = () => { anim.current?.stop(); Animated.timing(p, { toValue: 0, duration: 150, useNativeDriver: false }).start(); };
   return (
     <Pressable accessibilityRole="button" accessibilityHint={W().holdHint} accessibilityState={{ disabled: !!disabled }} onPressIn={start} onPressOut={stop}
-      style={{ minHeight: 58, justifyContent: "center", alignItems: "center", borderWidth: 1.5, borderColor: color.frame, overflow: "hidden", opacity: disabled ? 0.5 : 1, backgroundColor: "rgba(16,30,60,0.9)" }}>
+      style={{ minHeight: 58, justifyContent: "center", alignItems: "center", borderWidth: 1.5, borderColor: color.frame, overflow: "hidden", opacity: disabled ? 0.5 : 1, backgroundColor: alpha(color.btnTop, 0.9) }}>
       <Animated.View style={{ position: "absolute", left: 0, top: 0, bottom: 0, backgroundColor: alpha(color.purple, 0.45), width: p.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }) }} />
       <Text style={{ fontFamily: font.bold, fontSize: 14, letterSpacing: 3, color: "#FFFFFF" }}>{label}</Text>
     </Pressable>
@@ -261,7 +261,7 @@ function trainLine(player, w) {
 
 // One line to type (the goal, a test's name, a block's line).
 function inputStyle(color, font) {
-  return { minHeight: 46, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" };
+  return { minHeight: 46, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) };
 }
 
 // A test or deadline: its name and a day in the coming four weeks.
@@ -280,7 +280,7 @@ function TestAdder({ onAdd }) {
           const on = d === date;
           return (
             <Pressable key={d} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={dateText(d)} onPress={() => { tapFeel(); setDate(d); }}
-              style={{ minWidth: 52, minHeight: 48, paddingHorizontal: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+              style={{ minWidth: 52, minHeight: 48, paddingHorizontal: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.14) : "transparent" }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 11, color: on ? "#FFFFFF" : color.muted }}>{new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: "short" })}</Text>
               <Text style={{ fontFamily: font.num, fontSize: 15, color: on ? "#FFFFFF" : color.text }}>{new Date(`${d}T12:00:00`).getDate()}</Text>
             </Pressable>
@@ -311,7 +311,7 @@ function LastRun({ user, entry }) {
             <View style={{ flexDirection: "row", gap: 6 }}>
               {["yes", "partly", "no"].map((k) => (
                 <Pressable key={k} accessibilityRole="button" onPress={() => { tapFeel(); setHit(k); answerGoal(user.uid, entry.at, k).catch(() => setHit(null)); }}
-                  style={{ flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" }}>
+                  style={{ flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3) }}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.text }}>{w.goalBtn[k]}</Text>
                 </Pressable>
               ))}
@@ -420,7 +420,7 @@ export function AutopilotSetup({ user, player, onClose }) {
         </Pressable>
       </View>
     )}>
-      <View style={{ height: 3, backgroundColor: "rgba(159,203,255,0.15)" }}>
+      <View style={{ height: 3, backgroundColor: alpha(color.accent, 0.15) }}>
         <View style={{ height: 3, width: `${Math.round(((at + 1) / steps.length) * 100)}%`, backgroundColor: color.purple }} />
       </View>
       <Label tone={color.hi}>{w.title}</Label>
@@ -474,7 +474,7 @@ export function AutopilotSetup({ user, player, onClose }) {
                   </View>
                   {[["−", -1, w.less], ["+", 1, w.more]].map(([sym, dir, lbl]) => (
                     <Pressable key={sym} accessibilityRole="button" accessibilityLabel={fill(lbl, { name })} onPress={() => { tapFeel(); setTouched(true); setA((y) => ({ ...y, work: y.work.map((z) => (z.id === x.id ? { ...z, min: stepMin(z.min, dir) } : z)) })); }}
-                      style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)" }}>
+                      style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3) }}>
                       <Text style={{ fontFamily: font.num, fontSize: 18, color: color.hi }}>{sym}</Text>
                     </Pressable>
                   ))}
@@ -500,7 +500,7 @@ export function AutopilotSetup({ user, player, onClose }) {
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                 {choices.map((id) => (
                   <Pressable key={id} accessibilityRole="button" onPress={() => { tapFeel(); setTouched(true); setA((y) => ({ ...y, work: [...y.work, { id, min: id === "meditation" ? 10 : 30 }] })); }}
-                    style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.25)" }}>
+                    style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.25) }}>
                     <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.text }}>{`+ ${workName(id, w)}`}</Text>
                   </Pressable>
                 ))}
@@ -657,7 +657,7 @@ function Squares({ rec }) {
           const soft = r.mark === "sick" || r.mark === "away";
           return (
             <View key={r.date} style={{ width: 26, height: 26, alignItems: "center", justifyContent: "center", borderWidth: r.today ? 2 : 1,
-              borderColor: kept ? color.purple : missed ? "rgba(255,90,107,0.7)" : r.today ? "#FFFFFF" : !r.work ? "rgba(159,203,255,0.12)" : "rgba(159,203,255,0.3)",
+              borderColor: kept ? color.purple : missed ? alpha(color.dangerSoft, 0.7) : r.today ? "#FFFFFF" : !r.work ? alpha(color.accent, 0.12) : alpha(color.accent, 0.3),
               backgroundColor: kept ? color.purple : missed ? "rgba(255,46,69,0.18)" : "transparent", opacity: r.future && !r.today ? 0.6 : 1 }}>
               <Text style={{ fontFamily: font.num, fontSize: 11, color: kept ? "#FFFFFF" : soft ? color.gold : color.muted }}>{soft ? "·" : missed ? "✕" : r.n}</Text>
             </View>
@@ -808,7 +808,7 @@ export function AutopilotPage({ user, player, onClose, onOpenQuest }) {
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{q.title}</Text>
                   {q.focus && !m.done ? <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.text }}>{q.focus}</Text> : null}
                   {!m.done && did > 0 ? (
-                    <View style={{ height: 3, backgroundColor: "rgba(159,203,255,0.15)" }}><View style={{ height: 3, width: `${Math.round((did / q.minutes) * 100)}%`, backgroundColor: color.purple }} /></View>
+                    <View style={{ height: 3, backgroundColor: alpha(color.accent, 0.15) }}><View style={{ height: 3, width: `${Math.round((did / q.minutes) * 100)}%`, backgroundColor: color.purple }} /></View>
                   ) : null}
                 </View>
                 <Text style={{ fontFamily: font.num, fontSize: 13, color: m.done ? color.purple : color.muted }}>{m.done ? "✓" : fill(w.minDone, { n: Math.round(did), of: q.minutes })}</Text>

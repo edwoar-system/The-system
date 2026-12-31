@@ -1,6 +1,6 @@
 // Delete your account: everything the app stored about you, then the login itself.
 // Order: your friends' links to you, your public card and its requests/trolls, your friend code,
-// your player data (log, sent, courses, proof), and last the login (Firebase asks for your password again).
+// your player data (log, sent, courses, proof, journal, thoughts…), and last the login (Firebase asks for your password again).
 import { EmailAuthProvider, deleteUser, reauthenticateWithCredential } from "firebase/auth";
 import { collection, deleteDoc, doc, getDoc, getDocs, writeBatch } from "firebase/firestore";
 import { auth, db } from "./firebase";
@@ -37,7 +37,8 @@ export async function deleteAccount(password) {
     const snap = await soft(getDoc(ref));
     if (snap?.exists() && snap.data().uid === uid) await soft(deleteDoc(ref));
   }
-  for (const sub of ["log", "sent", "courses", "proof"]) await soft(clear(["players", uid, sub]));
+  // Everything under your player: the journals, answers, own lessons and rescue copies too (they stayed behind before).
+  for (const sub of ["log", "sent", "courses", "proof", "journal", "thoughts", "philoOwn", "backup"]) await soft(clear(["players", uid, sub]));
   await deleteDoc(doc(db, "players", uid));
   await deleteUser(user);
 }

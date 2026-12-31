@@ -8,7 +8,7 @@
 import { BOOKS } from "./library";
 import { hasText, kindOf, minutesFor, startWpm, textOf } from "./books";
 
-export const KINDS = ["novel", "short", "stories", "philosophy", "nonfiction"];
+export const KINDS = ["novel", "short", "stories", "philosophy", "nonfiction", "scripture"];
 export const FROMS = ["russia", "europe", "america", "asia", "ancient"];
 export const LENGTHS = ["lt1h", "h1to3", "gt3h"];
 export const STATES = ["unread", "reading", "done"];
@@ -16,7 +16,7 @@ export const SORTS = ["suggested", "short", "title", "author", "old", "new"];
 export const FILTER_GROUPS = { length: LENGTHS, kind: KINDS, from: FROMS, here: ["inapp"], state: STATES };
 
 // What the first 27 books are (the newer ones carry their own kind, from and themes, game/libraryMore.js).
-// kind: novel | short (a novella or one story) | stories (a collection) | philosophy | nonfiction.
+// kind: novel | short (a novella or one story) | stories (a collection) | philosophy | nonfiction | scripture (the holy books).
 const TAGS = {
   underground: { kind: "short", from: ["russia"], themes: ["freedom", "pride", "loneliness", "absurd", "existentialism"] },
   crime: { kind: "novel", from: ["russia"], themes: ["guilt", "murder", "morality", "poverty", "redemption"] },
@@ -54,6 +54,7 @@ const SAME = {
   japanese: "japan", chinese: "china", greek: "ancient", roman: "ancient", stoic: "stoicism", stoics: "stoicism", taoist: "taoism",
   existential: "existentialism", absurdism: "absurd", absurdist: "absurd", scary: "horror", spooky: "horror", "sci-fi": "science fiction",
   scifi: "science fiction", novella: "short", story: "stories", essays: "nonfiction", essay: "nonfiction", philosopher: "philosophy",
+  religious: "religion", islamic: "islam", christian: "christianity", jewish: "judaism", hebrew: "judaism", gospels: "gospel", psalm: "psalms", surah: "islam",
 };
 
 export const tagsOf = (b) => ({ kind: b?.kind ?? TAGS[b?.id]?.kind ?? "novel", from: b?.from ?? TAGS[b?.id]?.from ?? [], themes: b?.themes ?? TAGS[b?.id]?.themes ?? [] });
@@ -112,7 +113,7 @@ export function passes(b, player, filters = []) {
   return true;
 }
 
-const GROUP_RANK = { start: 0, next: 1, big: 2 };
+const GROUP_RANK = { start: 0, next: 1, big: 2, holy: 3 };
 export function sortBooks(list, sort, player = null) {
   const by = {
     suggested: (a, b) => (GROUP_RANK[a.group ?? "next"] - GROUP_RANK[b.group ?? "next"]) || a.pages - b.pages,

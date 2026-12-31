@@ -6,11 +6,12 @@ import { Modal, Platform, Pressable, ScrollView, Share, Text, View } from "react
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { collection, getDocs, limit, orderBy, query } from "firebase/firestore";
 import SwipeBack from "./SwipeBack";
-import { Frame, SysButton } from "./sys";
+import { Frame, SwitchBox, SysButton } from "./sys";
 import { db } from "../lib/firebase";
 import { getQuest } from "../lib/day";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { claudeText } from "../game/forClaude";
+import { wrote } from "../game/journal";
 import { recentThoughts } from "../lib/thoughts";
 import { todayKey } from "../game/quests";
 import { useTheme } from "../theme";
@@ -26,8 +27,9 @@ async function readCourses(uid) {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 async function readJournals(uid) {
-  const snap = await getDocs(query(collection(db, "players", uid, "journal"), orderBy("date", "desc"), limit(3)));
-  return snap.docs.map((d) => d.data());
+  // A day can also hold only its morning note or drinks: the last three evenings you wrote.
+  const snap = await getDocs(query(collection(db, "players", uid, "journal"), orderBy("date", "desc"), limit(14)));
+  return snap.docs.map((d) => d.data()).filter(wrote).slice(0, 3);
 }
 
 export function ForClaudeSheet({ user, player, onClose }) {
@@ -77,9 +79,7 @@ export function ForClaudeSheet({ user, player, onClose }) {
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{t.forClaude.ui.notes}</Text>
                 <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.forClaude.ui.notesSub}</Text>
               </View>
-              <View style={{ width: 46, height: 26, borderWidth: 1, borderColor: notes ? color.accent : "rgba(159,203,255,0.35)", backgroundColor: notes ? "rgba(159,203,255,0.25)" : "transparent", justifyContent: "center", paddingHorizontal: 3 }}>
-                <View style={{ width: 18, height: 18, backgroundColor: notes ? "#FFFFFF" : color.muted, alignSelf: notes ? "flex-end" : "flex-start" }} />
-              </View>
+              <SwitchBox on={!!notes} />
             </Pressable>
             <SysButton label={Platform.OS === "web" ? t.forClaude.ui.copy : t.forClaude.ui.share} disabled={!data} onPress={send} />
             {msg ? <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.purple }}>{msg}</Text> : null}

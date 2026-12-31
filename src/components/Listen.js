@@ -46,7 +46,8 @@ async function findRecording(bookId) {
   return rec;
 }
 
-export default function Listen({ bookId, user, pal }) {
+// hush: a number that goes up when something else starts talking (the phone's voice): this one pauses. onPlay: the other way.
+export default function Listen({ bookId, user, pal, hush = 0, onPlay = null }) {
   // This build can keep playing with the screen off (its Info.plist has the audio background mode).
   const background = Platform.OS === "ios" && hasNative("bgAudio");
   const [rec, setRec] = useState(null);
@@ -79,6 +80,8 @@ export default function Listen({ bookId, user, pal }) {
       .catch(() => setState("fail"));
   }, [bookId]);
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => { if (hush) { try { player.pause(); } catch { /* nothing loaded yet */ } } }, [hush]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Your place: kept every few seconds while playing.
   useEffect(() => {
@@ -131,6 +134,7 @@ export default function Listen({ bookId, user, pal }) {
   function start(i, at = null) {
     const tr = rec?.tracks?.[i];
     if (!tr?.url) return;
+    onPlay?.();
     setAudioModeAsync({ playsInSilentMode: true, interruptionMode: "doNotMix", shouldPlayInBackground: background }).catch(() => {});
     setCur(i);
     if (at != null) seekTo.current = at;
@@ -145,7 +149,7 @@ export default function Listen({ bookId, user, pal }) {
     tapFeel();
     if (loadedFor.current !== cur) return start(cur, seekTo.current ?? 0);
     if (status?.playing) player.pause();
-    else player.play();
+    else { onPlay?.(); player.play(); }
     return undefined;
   };
   const jump = (d) => {

@@ -11,6 +11,8 @@ import { skillById } from "../game/guild";
 import { interestSkills } from "../game/profile";
 import { RANKS } from "../game/ladders";
 import { skillView } from "../game/skills";
+import { bestFor, betterResult, readResult, showResult } from "../game/trials";
+import { saveBest } from "../lib/skills";
 import { Coins, Frame, Label, SysButton } from "./sys";
 import { swapPrice } from "../game/shop";
 import { isHard } from "../game/hard";
@@ -19,7 +21,7 @@ import { courseForSkill, questPlace } from "../game/courses";
 import { guideFor } from "../game/guides";
 import Guide from "./Guide";
 import { todayKey } from "../game/quests";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import { tapFeel } from "../lib/haptics";
 import { quickReps, quickTarget, quickToday, setItemFor } from "../game/quick";
@@ -50,7 +52,7 @@ function Step({ label, onPress }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
-      style={({ pressed }) => ({ minWidth: 52, minHeight: 48, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: pressed ? "rgba(159,203,255,0.18)" : "rgba(5,10,24,0.7)" })}>
+      style={({ pressed }) => ({ minWidth: 52, minHeight: 48, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: pressed ? alpha(color.accent, 0.18) : alpha(color.panelBottom, 0.7) })}>
       <Text style={{ fontFamily: font.num, fontSize: 20, color: color.hi }}>{label}</Text>
     </Pressable>
   );
@@ -83,11 +85,11 @@ function SetsPanel({ user, player, item, day, onFinished }) {
         <Label tone={color.hi}>{t.sheet.sets}</Label>
         <Text style={{ fontFamily: font.num, fontSize: 16, color: "#FFFFFF" }}>{Math.min(n, goal)}<Text style={{ fontSize: 13, color: color.muted }}> / {goal}</Text></Text>
       </View>
-      <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: "#CAD6EC" }}>{t.sheet.whatSet}</Text>
+      <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: alpha(color.text, 0.86) }}>{t.sheet.whatSet}</Text>
       {reps.length ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {reps.map((r, i) => (
-            <View key={i} style={{ paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderColor: "rgba(159,203,255,0.25)" }}>
+            <View key={i} style={{ paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderColor: alpha(color.accent, 0.25) }}>
               <Text style={{ fontFamily: font.bodyMedium, fontSize: 12, color: color.text }}>{fill(t.sheet.setN, { n: i + 1, reps: r })}</Text>
             </View>
           ))}
@@ -124,7 +126,7 @@ function FeelRow({ user, player, skill }) {
       <View style={{ flexDirection: "row", gap: 6 }}>
         {["easy", "right", "hard"].map((f) => (
           <Pressable key={f} accessibilityRole="button" accessibilityState={{ selected: picked === f }} disabled={busy} onPress={() => feel(f)}
-            style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: picked === f ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: picked === f ? "rgba(159,203,255,0.14)" : "transparent" }}>
+            style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: picked === f ? color.frame : alpha(color.accent, 0.22), backgroundColor: picked === f ? alpha(color.accent, 0.14) : "transparent" }}>
             <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: picked === f ? "#FFFFFF" : color.text }}>{t.adapt.feel[f]}</Text>
           </Pressable>
         ))}
@@ -142,18 +144,20 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
   // Why this quest is here (so a skill you never meant to pick can be dropped).
   const skillName = q?.skill ? skillById[q.skill]?.name ?? q.skill : "";
   const isMain = slot === "main" || slot === "guild";
-  const why = !q?.skill || done ? null : q.autopilot ? t.sheet.whyAutopilot : questId.startsWith("cb:") ? t.sheet.whyComeback
+  const why = !q?.skill || done || q.trial ? null : q.autopilot ? t.sheet.whyAutopilot : questId.startsWith("cb:") ? t.sheet.whyComeback
     : slot === "side" ? t.sheet.whySide
     : goalFor(player?.profile, q.skill) ? null
     : interestSkills(player?.profile).has(q.skill) ? fill(t.sheet.whyPicked, { skill: skillName })
     : isMain ? t.sheet.whyWiden : null;
   const canDrop = !done && isMain && !!q?.skill && interestSkills(player?.profile).has(q.skill) && questId.startsWith("g:");
-  const need = q?.trial?.need ?? null;
+  const need = q?.trial?.need ?? null; // a rank test with a number: it asks for that, not for reps or a timer
+  const best = need ? bestFor(q.skill, need, player) : null;
+  const [result, setResult] = useState(() => (best ? showResult(best.value, need.unit).replace(/[^0-9:.,]/g, "").replace(/,/g, "") : ""));
   const [typedMin, setTypedMin] = useState("");
   const [wordOpen, setWordOpen] = useState(false); // "how long", typed instead of using the timer
   const [count, setCount] = useState(0);
   // Reps matter for workouts and climbs (and trials that test reps); for a run or stretching they're one tap away.
-  const [showCount, setShowCount] = useState(() => need?.kind !== "max" && (!!need || ["workout", "climb"].includes(q?.type)));
+  const [showCount, setShowCount] = useState(() => ["workout", "climb"].includes(q?.type));
   const [elapsed, setElapsed] = useState(0); // seconds, while paused
   const [runningSince, setRunningSince] = useState(null);
   const [now, setNow] = useState(() => Date.now());
@@ -235,12 +239,13 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
   async function complete(tiny = false) {
     setBusy(true);
     setError(null);
-    // Reps and time can both be logged. A trial's test reads the one it needs (a hold = seconds, else reps).
+    // Reps and time can both be logged. A rank test with a number logs that number, in its own unit.
     const secs = seconds >= 1 ? Math.round(seconds) : null;
     const reps = count > 0 ? count : null;
-    const main = need?.kind === "max" ? (secs != null ? { value: secs, unit: "seconds" } : null)
+    const typedResult = need ? readResult(result, need.unit) : null;
+    const main = need ? (typedResult > 0 ? { value: typedResult, unit: need.unit } : null)
       : reps != null ? { value: reps, unit: "reps" } : secs != null ? { value: secs, unit: "seconds" } : null;
-    const log = main ? { ...main, ...(reps != null ? { reps } : {}), ...(secs != null ? { seconds: secs } : {}) } : null;
+    const log = main ? { ...main, ...(!need && reps != null ? { reps } : {}), ...(!need && secs != null ? { seconds: secs } : {}) } : null;
     try {
       // Sets already logged counted their minutes; don't count them twice.
       const r = await completeQuest(user.uid, questId, slot, setItem ? null : log, { ...(setsLogged ? { quick: true } : {}), ...(tiny === true ? { tiny: true } : {}) });
@@ -248,7 +253,11 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
       onClose();
       setTimeout(() => onResult?.(r), Platform.OS === "web" ? 0 : 380);
     } catch (e) {
-      if (e.message === "below-test") setError(fill(t.sheet.below, { n: need.kind === "max" ? clock(need.value) : need.value }));
+      if (e.message === "below-test") {
+        // Not there yet: say so, and keep it as your best when it is one.
+        setError(fill(betterResult(need, Number(player.maxes?.[q.skill]) || null, log.value) === log.value ? t.trial.belowBest : t.trial.below, { x: showResult(log.value, need.unit), need: showResult(need.value, need.unit) }));
+        saveBest(user.uid, player, q.skill, need, log.value).catch(() => {});
+      }
       else if (e.message === "ap-time") setError(fill(t.sheet.apTime, { n: e.need ?? Math.ceil((q.minutes ?? 0) * 0.8) }));
       else if (e.message === "already-done") onClose();
       else setError(t.sheet.failed);
@@ -271,11 +280,11 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
 
   return (
     <Modal transparent animationType="slide" visible onRequestClose={onClose}><KeyboardFit>
-      <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.7)", justifyContent: "flex-end" }}>
+      <View style={{ flex: 1, backgroundColor: alpha(color.bg, 0.7), justifyContent: "flex-end" }}>
         <Pressable accessibilityLabel={t.sheet.close} onPress={onClose} style={{ flex: 1 }} />
-        <View style={{ maxHeight: "88%", backgroundColor: color.bg, borderTopWidth: 1, borderTopColor: "rgba(159,203,255,0.35)" }}>
+        <View style={{ maxHeight: "88%", backgroundColor: color.bg, borderTopWidth: 1, borderTopColor: alpha(color.accent, 0.35) }}>
           <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 18, gap: 16, maxWidth: 520, width: "100%", alignSelf: "center" }}>
-            <View style={{ alignSelf: "center", width: 40, height: 4, backgroundColor: "rgba(159,203,255,0.3)" }} />
+            <View style={{ alignSelf: "center", width: 40, height: 4, backgroundColor: alpha(color.accent, 0.3) }} />
             <View style={{ gap: 6 }}>
               <Label tone={q.trial ? color.purple : color.accent}>{kicker}</Label>
               <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 22, lineHeight: 28, color: "#FFFFFF" }}>{q.title}</Text>
@@ -291,7 +300,7 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
             {q.counts ? (
               <View style={{ gap: 4 }}>
                 <Label>{t.sheet.whatCounts}</Label>
-                <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: "#CAD6EC" }}>{q.counts}</Text>
+                <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: alpha(color.text, 0.86) }}>{q.counts}</Text>
               </View>
             ) : null}
 
@@ -327,13 +336,13 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
             {q.why && (done || !needsWhy(q)) ? (
               <View style={{ gap: 4 }}>
                 <Label>{t.sheet.why}</Label>
-                <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: "#CAD6EC" }}>{q.why}</Text>
+                <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: alpha(color.text, 0.86) }}>{q.why}</Text>
               </View>
             ) : null}
 
             {/* A hard quest comes with a reason to start now (and a quote to go with it). */}
-            {!done && needsWhy(q) ? (() => { const w = whyNow(q, todayKey()); return (
-              <View style={{ gap: 6, padding: 12, borderLeftWidth: 2, borderLeftColor: color.purple, backgroundColor: "rgba(168,126,255,0.07)" }}>
+            {!done && !q.trial && needsWhy(q) ? (() => { const w = whyNow(q, todayKey()); return (
+              <View style={{ gap: 6, padding: 12, borderLeftWidth: 2, borderLeftColor: color.purple, backgroundColor: alpha(color.purple, 0.07) }}>
                 <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 3, color: color.purple }}>{t.sheet.whyNow}</Text>
                 <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 20, color: "#FFFFFF" }}>{q.why ? `${q.why} ${w.line}` : w.line}</Text>
                 <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.text, fontStyle: "italic" }}>{`"${w.quote.text}"`}<Text style={{ fontStyle: "normal", color: color.muted }}>{`  ${w.quote.who}`}</Text></Text>
@@ -341,30 +350,30 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
             ); })() : null}
 
             {!done && q.tiny && slot === "main" ? (
-              <View style={{ gap: 8, padding: 12, borderWidth: 1, borderColor: small ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: small ? "rgba(159,203,255,0.08)" : "transparent" }}>
+              <View style={{ gap: 8, padding: 12, borderWidth: 1, borderColor: small ? color.frame : alpha(color.accent, 0.22), backgroundColor: small ? alpha(color.accent, 0.08) : "transparent" }}>
                 <Label tone={small ? color.hi : undefined}>{small ? t.small.title : t.sheet.tinyTitle}</Label>
                 <Text style={{ fontFamily: font.bodyMedium, fontSize: small ? 16 : 14, lineHeight: small ? 23 : 20, color: "#FFFFFF" }}>{q.tiny}</Text>
                 <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{small ? `${day?.rough ? `${t.small.lowDay} ` : ""}${t.small.sub}` : fill(t.sheet.tinySub, { p: Math.round(TINY_FACTOR * 100) })}</Text>
                 <Pressable accessibilityRole="button" disabled={busy} onPress={() => complete(true)}
-                  style={({ pressed }) => ({ minHeight: small ? 48 : 42, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? "rgba(159,203,255,0.2)" : small ? "rgba(159,203,255,0.12)" : "transparent" })}>
+                  style={({ pressed }) => ({ minHeight: small ? 48 : 42, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: pressed ? alpha(color.accent, 0.2) : small ? alpha(color.accent, 0.12) : "transparent" })}>
                   <Text style={{ fontFamily: font.bold, fontSize: 12, letterSpacing: 1.5, color: "#FFFFFF" }}>{small ? t.small.do : t.sheet.tinyDone}</Text>
                 </Pressable>
                 {small ? <Text style={{ fontFamily: font.body, fontSize: 11, color: color.muted }}>{fill(t.sheet.tinySub, { p: Math.round(SMALL_FACTOR * 100) })}</Text> : null}
               </View>
             ) : null}
             {!done && (day?.rules ?? []).some((n) => n.id === "taster" && n.quest === questId) && q.skill ? (
-              <View style={{ gap: 6, padding: 12, borderWidth: 1, borderColor: "rgba(240,196,92,0.4)" }}>
+              <View style={{ gap: 6, padding: 12, borderWidth: 1, borderColor: alpha(color.gold, 0.4) }}>
                 <Label tone={color.gold}>{t.small.tryTitle}</Label>
                 <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{t.small.tryLine}</Text>
                 <QuestsToggle user={user} player={player} skill={q.skill} />
               </View>
             ) : null}
             {nParts > 1 ? (
-              <View style={{ gap: 8, padding: 12, borderWidth: 1, borderColor: "rgba(168,126,255,0.35)" }}>
+              <View style={{ gap: 8, padding: 12, borderWidth: 1, borderColor: alpha(color.purple, 0.35) }}>
                 <Label tone={color.purple}>{fill(t.parts.progress, { k: Math.min(nParts, partsDone + 1), n: nParts })}</Label>
                 <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{fill(t.parts.sub, { m: partMinutes(q) })}</Text>
                 <View style={{ flexDirection: "row", gap: 4 }}>
-                  {Array.from({ length: nParts }, (_, i) => <View key={i} style={{ flex: 1, height: 6, backgroundColor: i < partsDone ? color.purple : "rgba(168,126,255,0.16)" }} />)}
+                  {Array.from({ length: nParts }, (_, i) => <View key={i} style={{ flex: 1, height: 6, backgroundColor: i < partsDone ? color.purple : alpha(color.purple, 0.16) }} />)}
                 </View>
                 <SysButton label={partsDone + 1 >= nParts ? t.parts.last : fill(t.parts.done, { k: partsDone + 1 })} disabled={busy} onPress={part} />
               </View>
@@ -386,9 +395,9 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
             {q.focus || q.limit || q.method ? (
               <View style={{ gap: 4 }}>
                 <Label tone={color.accent}>{t.sheet.yourWay}</Label>
-                {q.method ? <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: "#CAD6EC" }}>{q.method === "own" ? q.ownMethod : `${t.methods.names[q.method]}: ${t.methods.how[q.method]}`}</Text> : null}
+                {q.method ? <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: alpha(color.text, 0.86) }}>{q.method === "own" ? q.ownMethod : `${t.methods.names[q.method]}: ${t.methods.how[q.method]}`}</Text> : null}
                 {q.focus ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 20, color: "#FFFFFF" }}>{fill(t.sheet.focusLine, { x: q.focus })}</Text> : null}
-                {q.limit ? <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: "#CAD6EC" }}>{fill(t.sheet.limitLine, { x: q.limit })}</Text> : null}
+                {q.limit ? <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: alpha(color.text, 0.86) }}>{fill(t.sheet.limitLine, { x: q.limit })}</Text> : null}
               </View>
             ) : null}
 
@@ -414,12 +423,26 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 10, borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line }}>
               <Label>{t.sheet.reward}</Label>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                <Coins value={reward.coins} sign="+" size={18} />
+                {q.trial ? null : <Coins value={reward.coins} sign="+" size={18} />}
                 <Text style={{ fontFamily: font.num, fontSize: 18, color: color.accent }}>+{reward.xp} <Text style={{ fontSize: 13 }}>{t.status.exp}</Text></Text>
               </View>
             </View>
 
-            {!done && setItem ? (
+            {!done && need ? (
+              <Frame cut={12} contentStyle={{ padding: 14, gap: 8 }}>
+                <Label tone={color.hi}>{t.trial.result}</Label>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                  <TextInput value={result} onChangeText={(x) => setResult(x.replace(/[^0-9:.,]/g, "").slice(0, 7))} keyboardType={["min5k", "plankMin", "sec100swim", "secCube"].includes(need.unit) && Platform.OS === "ios" ? "numbers-and-punctuation" : "decimal-pad"} returnKeyType="done" placeholder="–" placeholderTextColor={color.muted}
+                    accessibilityLabel={t.assess.units[need.unit]}
+                    style={{ width: 118, minHeight: 56, textAlign: "center", fontFamily: font.num, fontSize: 26, color: "#FFFFFF", borderWidth: 1, borderColor: color.frame, backgroundColor: alpha(color.panelBottom, 0.7) }} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 19, color: "#FFFFFF" }}>{fill(need.kind === "max" ? t.trial.atMost : t.trial.atLeast, { x: showResult(need.value, need.unit) })}</Text>
+                    <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{[t.assess.units[need.unit], ["min5k", "plankMin"].includes(need.unit) ? t.trial.clockHint : null].filter(Boolean).join(". ").replace(/\.\./, ".")}</Text>
+                  </View>
+                </View>
+                {need.alt ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{t.trial.emptyOk}</Text> : null}
+              </Frame>
+            ) : !done && setItem ? (
               <SetsPanel user={user} player={player} item={setItem} day={day} onFinished={(r) => { onClose(); setTimeout(() => onResult?.(r), Platform.OS === "web" ? 0 : 380); }} />
             ) : !done ? (
               <Frame cut={12} contentStyle={{ padding: 14, gap: 12 }}>
@@ -464,15 +487,10 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 10, alignSelf: "stretch" }}>
                       <Text style={{ fontFamily: font.body, fontSize: 13, color: color.text }}>{t.sheet.orType}</Text>
                       <TextInput value={typedMin} onChangeText={(v) => setTypedMin(v.replace(/[^0-9.,]/g, "").slice(0, 5))} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={color.muted} accessibilityLabel={t.sheet.orType}
-                        style={{ width: 70, minHeight: 44, textAlign: "center", fontFamily: font.num, fontSize: 18, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+                        style={{ width: 70, minHeight: 44, textAlign: "center", fontFamily: font.num, fontSize: 18, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
                       <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.sheet.minutesShort}</Text>
                     </View>
                   </View>
-                {need ? (
-                  <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>
-                    {fill(need.kind === "max" ? t.sheet.needMax : t.sheet.needMin, { n: need.kind === "max" ? clock(need.value) : need.value })}
-                  </Text>
-                ) : null}
               </Frame>
             ) : null}
 
@@ -499,7 +517,7 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.small.full}</Text>
               </Pressable>
             ) : (
-              <SysButton label={q.trial ? t.sheet.completeTrial : nParts > 1 ? t.sheet.completeAll : t.sheet.complete} onPress={complete} disabled={busy} />
+              <SysButton label={q.trial ? t.trial.save : nParts > 1 ? t.sheet.completeAll : t.sheet.complete} onPress={complete} disabled={busy} />
             )}
             {/* KISS: every way out of an open main quest behind one link: swap it, can't today (free, fits where you
                 are), something else planned / a hard session stands in, or stop getting this skill. */}
@@ -513,7 +531,7 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
                     <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.hard.noSwap}</Text>
                   ) : !questId.startsWith("pl:") ? (
                     <>
-                      <Pressable accessibilityRole="button" disabled={busy} onPress={swap} style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.24)" }}>
+                      <Pressable accessibilityRole="button" disabled={busy} onPress={swap} style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.24) }}>
                         <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{swapCost ? fill(t.sheet.swapCost, { n: swapCost }) : t.sheet.swapFree}</Text>
                       </Pressable>
                       <Text style={{ marginTop: 6, fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{fill(t.sheet.cantWhy, { n: Math.max(0, FREE_FIT_SWAPS - (day?.fitSwaps ?? 0)) })}</Text>
@@ -523,7 +541,7 @@ export default function QuestSheet({ user, player, questId, slot, done, onClose,
                           try { await swapToFit(user.uid, questId, k === "away" ? "out" : null); tapFeel(); onClose(); }
                           catch (e) { setError(e.message === "no-free" ? t.sheet.cantNoFree : e.message === "no-other" ? t.sheet.swapNone : t.quests.error); }
                           finally { setBusy(false); }
-                        }} style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.24)", opacity: (day?.fitSwaps ?? 0) >= FREE_FIT_SWAPS ? 0.5 : 1 }}>
+                        }} style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.24), opacity: (day?.fitSwaps ?? 0) >= FREE_FIT_SWAPS ? 0.5 : 1 }}>
                           <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: "#FFFFFF" }}>{t.sheet.cant[k]}</Text>
                         </Pressable>
                       ))}

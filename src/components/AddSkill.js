@@ -8,7 +8,7 @@ import { STATS } from "../game/quests";
 import { saveCustomSkill } from "../lib/player";
 import { showSystem } from "../lib/popup";
 import { Label } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -21,7 +21,7 @@ function Choice({ on, text, sub, onPress }) {
   return (
     <Pressable accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={onPress}
       style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 12, paddingVertical: 8, justifyContent: "center", borderWidth: 1,
-        borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: pressed ? "rgba(159,203,255,0.2)" : on ? "rgba(159,203,255,0.14)" : "transparent" })}>
+        borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: pressed ? alpha(color.accent, 0.2) : on ? alpha(color.accent, 0.14) : "transparent" })}>
       <Text style={{ fontFamily: font.bold, fontSize: 13, color: on ? "#FFFFFF" : color.text }}>{text}</Text>
       {sub ? <Text style={{ fontFamily: font.body, fontSize: 11, color: color.muted }}>{sub}</Text> : null}
     </Pressable>
@@ -57,7 +57,7 @@ export default function AddSkill({ user, start = "", onClose, onAdded }) {
     }
   }
 
-  const input = { minHeight: 46, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" };
+  const input = { minHeight: 46, paddingHorizontal: 12, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) };
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: color.bg }}>
@@ -70,7 +70,7 @@ export default function AddSkill({ user, start = "", onClose, onAdded }) {
           <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.muted }}>{t.addSkill.sub}</Text>
 
           <Label>{t.addSkill.name}</Label>
-          <TextInput value={name} onChangeText={(v) => { setName(v); setError(null); }} placeholder={t.addSkill.namePh} placeholderTextColor="#4A5A7A" maxLength={40} style={input} />
+          <TextInput value={name} onChangeText={(v) => { setName(v); setError(null); }} placeholder={t.addSkill.namePh} placeholderTextColor={alpha(color.muted, 0.75)} maxLength={40} style={input} />
 
           <Label>{t.addSkill.kind}</Label>
           <View style={{ gap: 6 }}>
@@ -88,9 +88,9 @@ export default function AddSkill({ user, start = "", onClose, onAdded }) {
           </View>
 
           <Label>{t.addSkill.counts}</Label>
-          <TextInput value={counts} onChangeText={setCounts} placeholder={t.addSkill.countsPh} placeholderTextColor="#4A5A7A" maxLength={140} multiline style={[input, { minHeight: 70, paddingTop: 12 }]} />
+          <TextInput value={counts} onChangeText={setCounts} placeholder={t.addSkill.countsPh} placeholderTextColor={alpha(color.muted, 0.75)} maxLength={140} multiline style={[input, { minHeight: 70, paddingTop: 12 }]} />
 
-          <View style={{ borderWidth: 1, borderColor: "rgba(159,203,255,0.2)", padding: 12, gap: 4 }}>
+          <View style={{ borderWidth: 1, borderColor: alpha(color.accent, 0.2), padding: 12, gap: 4 }}>
             <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 2, color: color.muted }}>{t.addSkill.preview}</Text>
             <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{name.trim() || t.addSkill.namePh}</Text>
             <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.text }}>{fill(kind === "habit" ? t.addSkill.previewHabit : t.addSkill.previewLine, { n: minutes, stat: theStat })}</Text>
@@ -99,7 +99,7 @@ export default function AddSkill({ user, start = "", onClose, onAdded }) {
           {error ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: "#F6B45A" }}>{error}</Text> : null}
           <Pressable accessibilityRole="button" disabled={busy || name.trim().length < 2} onPress={save}
             style={({ pressed }) => ({ minHeight: 50, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame,
-              opacity: name.trim().length < 2 ? 0.45 : 1, backgroundColor: pressed ? "rgba(159,203,255,0.22)" : "rgba(159,203,255,0.1)" })}>
+              opacity: name.trim().length < 2 ? 0.45 : 1, backgroundColor: pressed ? alpha(color.accent, 0.22) : alpha(color.accent, 0.1) })}>
             <Text style={{ fontFamily: font.bold, fontSize: 14, letterSpacing: 2, color: "#FFFFFF" }}>{busy ? t.addSkill.saving : t.addSkill.save}</Text>
           </Pressable>
         </ScrollView>

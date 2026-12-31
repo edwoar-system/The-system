@@ -5,7 +5,7 @@ import { Modal, Pressable, Text, TextInput, View } from "react-native";
 import { doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { setPlayerName } from "../lib/player";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import KeyboardFit from "./KeyboardFit";
 
@@ -16,8 +16,8 @@ function Btn({ label, onPress, main }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="button" onPress={onPress}
-      style={({ pressed }) => ({ minHeight: 48, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: main ? color.frame : "rgba(159,203,255,0.25)",
-        backgroundColor: pressed ? "rgba(159,203,255,0.22)" : main ? "rgba(159,203,255,0.12)" : "transparent" })}>
+      style={({ pressed }) => ({ minHeight: 48, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: main ? color.frame : alpha(color.accent, 0.25),
+        backgroundColor: pressed ? alpha(color.accent, 0.22) : main ? alpha(color.accent, 0.12) : "transparent" })}>
       <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 2, color: main ? "#FFFFFF" : color.muted }}>{label}</Text>
     </Pressable>
   );
@@ -51,8 +51,8 @@ export default function Welcome({ user, player, onDone }) {
   };
   return (
     <Modal transparent animationType="fade" visible onRequestClose={close}><KeyboardFit>
-      <View style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.78)", justifyContent: "center", padding: 18 }}>
-        <View style={{ maxWidth: 440, width: "100%", alignSelf: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(4,10,24,0.98)", padding: 18, gap: 14,
+      <View style={{ flex: 1, backgroundColor: alpha(color.bg, 0.78), justifyContent: "center", padding: 18 }}>
+        <View style={{ maxWidth: 440, width: "100%", alignSelf: "center", borderWidth: 1, borderColor: color.frame, backgroundColor: alpha(color.panelBottom, 0.98), padding: 18, gap: 14,
           shadowColor: color.accent, shadowOpacity: 0.6, shadowRadius: 24, shadowOffset: { width: 0, height: 0 } }}>
           <Text style={{ fontFamily: font.bold, fontSize: 12, letterSpacing: 4, color: color.accent, textAlign: "center" }}>{t.welcome.header}</Text>
           <Text style={{ fontFamily: font.bold, fontSize: 21, lineHeight: 27, color: "#FFFFFF", textAlign: "center" }}>{t.welcome.title}</Text>
@@ -62,8 +62,8 @@ export default function Welcome({ user, player, onDone }) {
             <Step n="2" title={t.welcome.s2} text={t.welcome.s2Text} />
           </View>
           {!player.name ? (
-            <TextInput value={name} onChangeText={setName} placeholder={t.welcome.namePh} placeholderTextColor="#4A5A7A" maxLength={24} autoCapitalize="words" accessibilityLabel={t.welcome.namePh}
-              style={{ minHeight: 46, paddingHorizontal: 12, fontFamily: font.bodyBold, fontSize: 16, color: "#FFFFFF", textAlign: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.35)", backgroundColor: "rgba(5,10,24,0.7)" }} />
+            <TextInput value={name} onChangeText={setName} placeholder={t.welcome.namePh} placeholderTextColor={alpha(color.muted, 0.75)} maxLength={24} autoCapitalize="words" accessibilityLabel={t.welcome.namePh}
+              style={{ minHeight: 46, paddingHorizontal: 12, fontFamily: font.bodyBold, fontSize: 16, color: "#FFFFFF", textAlign: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.35), backgroundColor: alpha(color.panelBottom, 0.7) }} />
           ) : null}
           <Btn main label={t.welcome.go} onPress={close} />
         </View>

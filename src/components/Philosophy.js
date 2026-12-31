@@ -13,8 +13,9 @@ import { doneFeel, tapFeel } from "../lib/haptics";
 import { Coins, Frame, Label, SysButton } from "./sys";
 import SwipeBack from "./SwipeBack";
 import { Combo, ComboList, OwnLesson, OwnList, PathHome, PathLesson, PathList, Toolbox } from "./PhiloPath";
-import { comboById, pathById } from "../game/philo/path";
-import { useTheme } from "../theme";
+import { PATH, comboById, nextLesson, pathById, pathCount } from "../game/philo/path";
+import Fold, { FoldList } from "./Fold";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import SkillLink from "./SkillLink";
 import { ThoughtToday, ThoughtsBody } from "./Thoughts";
@@ -89,76 +90,95 @@ function Body({ children, muted, italic }) {
   return <Text style={{ fontFamily: font.body, fontSize: 16, lineHeight: 25, color: muted ? color.muted : color.text, fontStyle: italic ? "italic" : "normal" }}>{children}</Text>;
 }
 
+// First what you came for: today's question and the philosophies, each with what it says in one line. The rest is one
+// line each, open when you want it (Dec 31, Edward: "for every philosophy, already what they mean… it needs to be
+// placed at a better place").
 function Home({ user, player, go, onFlashcards }) {
   const { color, font } = useTheme();
+  const [open, setOpen] = useState(null);
   const today = thinkerOfDay(todayKey(), player?.profile?.schools);
+  const f = t.philo;
+  const next = nextLesson(player);
+  const morning = player?.philoMorning === true || player?.philoMorning === "thinker" ? "thinker" : player?.philoMorning === "path" ? "path" : "off";
+  const fold = (id, title, value, body) => <Fold key={id} title={title} value={value} open={open === id} onToggle={() => setOpen(open === id ? null : id)}>{open === id ? body() : null}</Fold>;
+  const small = { fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted };
   return (
     <>
-      <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.muted }}>{t.philo.homeSub}</Text>
       {/* Question of the day: a question or an exercise to think about and write on (components/Thoughts.js). */}
       <Section label={t.thoughts.card}>
         <ThoughtToday user={user} player={player} onAll={() => go({ kind: "thoughts" })} />
       </Section>
-      <PathHome user={user} player={player} go={go} />
-      {onFlashcards ? (
-        <Section label={t.philo.flashTitle}>
-          <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
-            <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{t.philo.flashSub}</Text>
-            <SysButton label={t.philo.flashGo} onPress={onFlashcards} />
-          </Frame>
-        </Section>
-      ) : null}
-      <Section label={t.philo.struggle}>
-        <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.muted }}>{t.philo.struggleSub}</Text>
-        <Frame cut={12} contentStyle={{ paddingHorizontal: 14, paddingVertical: 4 }}>
-          {PROBLEMS.map((p, i) => <Row key={p.id} first={i === 0} title={p.problem} sub={p.schools.map((s) => schoolById[s]?.name).filter(Boolean).join(" · ")} onPress={() => go({ kind: "problem", id: p.id })} />)}
-        </Frame>
-      </Section>
-      <Section label={t.philo.morningTitle}>
-        <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
-          <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{t.philo.morningSub}</Text>
-          {/* Your choice: nothing, the thinker of the day (short), or the next morning path lesson (long). */}
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            {[["off", false], ["thinker", true], ["path", "path"]].map(([k, v]) => {
-              const sel = (player?.philoMorning ?? false) === v || (k === "thinker" && player?.philoMorning === true);
-              return (
-                <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: sel }} onPress={() => { tapFeel(); setDoc(doc(db, "players", user.uid), { philoMorning: v, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {}); }}
-                  style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: sel ? color.frame : color.line, backgroundColor: sel ? "rgba(159,203,255,0.14)" : "transparent" }}>
-                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: sel ? "#FFFFFF" : color.text }}>{t.philo.morningKinds[k]}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <Pressable accessibilityRole="button" onPress={() => go({ kind: "school", id: today.school })} style={{ gap: 3 }}>
-            <Text style={{ fontFamily: font.bodyBold, fontSize: 11, letterSpacing: 1.5, color: color.hi }}>{t.philo.todayThinker}</Text>
-            <Text style={{ fontFamily: font.bold, fontSize: 16, color: "#FFFFFF" }}>{`${today.name} · ${today.schoolName}`}</Text>
-            <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 21, color: color.text }}>{today.how}</Text>
-            {today.question ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 21, color: color.accent }}>{today.question}</Text> : null}
-          </Pressable>
-        </Frame>
-      </Section>
-      <Section label={t.philo.situations}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          {SITUATIONS.map((s) => (
-            <Pressable key={s.id} accessibilityRole="button" onPress={() => go({ kind: "situation", id: s.id })}
-              style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.28)", backgroundColor: pressed ? "rgba(159,203,255,0.14)" : "transparent" })}>
-              <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.text }}>{t.philo.situationNames[s.id]}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </Section>
-      <Section label={fill(t.philo.thinkers, { n: THINKERS.length })}>
-        <Frame cut={12} contentStyle={{ paddingHorizontal: 14, paddingVertical: 4 }}>
-          {SCHOOLS.map((s, i) => <Row key={s.id} first={i === 0} title={s.name} sub={(s.thinkers ?? []).map((x) => x.name).join(", ")} onPress={() => go({ kind: "school", id: s.id, at: "thinkers" })} />)}
-        </Frame>
-      </Section>
-      <Section label={t.philo.schools}>
+      <Section label={f.schools}>
+        <Text style={small}>{f.schoolsSub}</Text>
         <Frame cut={12} contentStyle={{ paddingHorizontal: 14, paddingVertical: 4 }}>
           {SCHOOLS.map((s, i) => {
             const n = readSet(player, s.id).size;
-            return <Row key={s.id} first={i === 0} title={s.name} sub={`${s.who}. ${s.when}`} right={`${Math.min(n, s.lessons.length)}/${s.lessons.length}`} onPress={() => go({ kind: "school", id: s.id })} />;
+            return (
+              <Pressable key={s.id} accessibilityRole="button" onPress={() => go({ kind: "school", id: s.id })}
+                style={({ pressed }) => ({ paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 12, borderTopWidth: i ? 1 : 0, borderTopColor: color.line, opacity: pressed ? 0.7 : 1 })}>
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text style={{ fontFamily: font.bold, fontSize: 16, color: "#FFFFFF" }}>{s.name}</Text>
+                  <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text }}>{f.means[s.id]}</Text>
+                </View>
+                {n ? <Text style={{ fontFamily: font.num, fontSize: 12, color: color.purple }}>{`${Math.min(n, s.lessons.length)}/${s.lessons.length}`}</Text> : null}
+                <Text style={{ fontFamily: font.bold, fontSize: 18, color: color.muted }}>›</Text>
+              </Pressable>
+            );
           })}
         </Frame>
+      </Section>
+      <Section label={f.more}>
+        <FoldList>
+          {fold("path", f.pathName, next ? fill(f.pathValue, { who: next.who, n: pathCount(player), of: PATH.length }) : fill(f.pathDone, { n: PATH.length }), () => <PathHome user={user} player={player} go={go} />)}
+          {fold("problems", f.problemsName, fill(f.problemsValue, { n: PROBLEMS.length }), () => (
+            <>
+              <Text style={small}>{f.struggleSub}</Text>
+              {PROBLEMS.map((p, i) => <Row key={p.id} first={i === 0} title={p.problem} sub={p.schools.map((s) => schoolById[s]?.name).filter(Boolean).join(", ")} onPress={() => go({ kind: "problem", id: p.id })} />)}
+            </>
+          ))}
+          {fold("situations", f.situationsName, SITUATIONS.slice(0, 3).map((s) => f.situationNames[s.id]).join(", "), () => (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {SITUATIONS.map((s) => (
+                <Pressable key={s.id} accessibilityRole="button" onPress={() => go({ kind: "situation", id: s.id })}
+                  style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.28), backgroundColor: pressed ? alpha(color.accent, 0.14) : "transparent" })}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.text }}>{f.situationNames[s.id]}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ))}
+          {fold("thinkers", fill(f.thinkersName, { n: THINKERS.length }), f.thinkersValue, () => THINKERS.map((x, i) => (
+            <Row key={x.name} first={i === 0} title={x.name} sub={x.how} onPress={() => go({ kind: "school", id: x.school })} />
+          )))}
+          {onFlashcards ? fold("flash", f.flashName, f.flashValue, () => (
+            <>
+              <Text style={small}>{f.flashSub}</Text>
+              <SysButton label={f.flashGo} onPress={onFlashcards} />
+            </>
+          )) : null}
+          {fold("morning", f.morningName, morning === "off" ? f.morningNone : f.morningKinds[morning], () => (
+            <>
+              <Text style={small}>{f.morningSub}</Text>
+              {/* Your choice: nothing, the thinker of the day (short), or the next morning path lesson (long). */}
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {[["off", false], ["thinker", true], ["path", "path"]].map(([k, v]) => {
+                  const sel = morning === k;
+                  return (
+                    <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: sel }} onPress={() => { tapFeel(); setDoc(doc(db, "players", user.uid), { philoMorning: v, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {}); }}
+                      style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: sel ? color.frame : color.line, backgroundColor: sel ? alpha(color.accent, 0.14) : "transparent" }}>
+                      <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: sel ? "#FFFFFF" : color.text }}>{f.morningKinds[k]}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Pressable accessibilityRole="button" onPress={() => go({ kind: "school", id: today.school })} style={{ gap: 3 }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 11, letterSpacing: 1.5, color: color.hi }}>{f.todayThinker}</Text>
+                <Text style={{ fontFamily: font.bold, fontSize: 16, color: "#FFFFFF" }}>{`${today.name} · ${today.schoolName}`}</Text>
+                <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 21, color: color.text }}>{today.how}</Text>
+                {today.question ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 21, color: color.accent }}>{today.question}</Text> : null}
+              </Pressable>
+            </>
+          ))}
+        </FoldList>
       </Section>
     </>
   );
@@ -170,7 +190,8 @@ function School({ player, id, go }) {
   const read = readSet(player, id);
   return (
     <>
-      <Text style={{ fontFamily: font.body, fontSize: 13, color: color.accent }}>{`${s.who}. ${s.when}`}</Text>
+      <Text style={{ fontFamily: font.bodyMedium, fontSize: 17, lineHeight: 25, color: color.hi }}>{t.philo.means[id]}</Text>
+      <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.accent }}>{`${s.who}. ${s.when}`}</Text>
       {s.define?.length ? <Section label={t.philo.whatItIs}>{s.define.map((p, i) => <Body key={i}>{p}</Body>)}</Section> : null}
       {s.whenHelps?.length ? <Section label={t.philo.whenHelps}><Bullets items={s.whenHelps} strong /></Section> : null}
       {s.why?.length ? <Section label={t.philo.whyHelps}><Bullets items={s.why} /></Section> : null}
@@ -219,11 +240,11 @@ function Check({ quiz, onPassed }) {
             {shuffled(q).map((o) => {
               const right = o === q.right;
               const shown = p === o;
-              const tone = shown ? (right ? color.accent : color.dangerSoft) : "rgba(159,203,255,0.24)";
+              const tone = shown ? (right ? color.accent : color.dangerSoft) : alpha(color.accent, 0.24);
               return (
                 <Pressable key={o} accessibilityRole="radio" accessibilityState={{ checked: shown }} disabled={p === q.right}
                   onPress={() => { tapFeel(); setPicked((x) => ({ ...x, [i]: o })); }}
-                  style={{ minHeight: 44, paddingHorizontal: 12, paddingVertical: 10, justifyContent: "center", borderWidth: 1, borderColor: tone, backgroundColor: shown ? "rgba(159,203,255,0.08)" : "transparent" }}>
+                  style={{ minHeight: 44, paddingHorizontal: 12, paddingVertical: 10, justifyContent: "center", borderWidth: 1, borderColor: tone, backgroundColor: shown ? alpha(color.accent, 0.08) : "transparent" }}>
                   <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 20, color: shown ? "#FFFFFF" : color.text }}>{o}</Text>
                 </Pressable>
               );
@@ -260,7 +281,7 @@ function Lesson({ user, player, id, n, go }) {
   return (
     <>
       <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.accent }}>{`${s.name}  ·  ${l.source}`}</Text>
-      <Text style={{ fontFamily: font.bodyMedium, fontSize: 16, lineHeight: 23, color: color.gold }}>{l.intro}</Text>
+      <Text style={{ fontFamily: font.bodyMedium, fontSize: 16, lineHeight: 23, color: color.hi }}>{l.intro}</Text>
       <Section label={t.philo.inShort}><Body>{l.summary}</Body></Section>
       <Section label={t.philo.text}>
         <Frame cut={12} contentStyle={{ padding: 16, gap: 12 }}>
@@ -317,6 +338,7 @@ function Problem({ player, id, go }) {
       {p.schools.map((s) => schoolById[s]).filter(Boolean).map((s) => (
         <Section key={s.id} label={s.name}>
           <Frame cut={12} contentStyle={{ padding: 14, gap: 8 }}>
+            <Text style={{ fontFamily: font.bodyMedium, fontSize: 15, lineHeight: 22, color: color.hi }}>{t.philo.means[s.id]}</Text>
             {s.define?.[0] ? <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 21, color: color.text }}>{s.define[0]}</Text> : null}
             {s.ask?.[0] ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 21, color: color.accent }}>{s.ask[0]}</Text> : null}
             <SysButton label={fill(t.philo.openSchool, { name: s.name })} tone={color.line} onPress={() => go({ kind: "school", id: s.id })} />

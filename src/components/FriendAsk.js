@@ -9,7 +9,7 @@ import { answerUnlockAsk, askLink, cancelUnlockAsk, sendUnlockAsk, useAsksToMe, 
 import { useFriends } from "../lib/social";
 import { pickProof } from "../lib/proof";
 import { doneFeel, tapFeel } from "../lib/haptics";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -19,7 +19,7 @@ function Chip({ on, label, onPress, disabled }) {
   const { color, font } = useTheme();
   return (
     <Pressable accessibilityRole="radio" accessibilityState={{ checked: !!on, disabled: !!disabled }} disabled={disabled} onPress={onPress}
-      style={{ minHeight: 40, minWidth: 56, paddingHorizontal: 10, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.22)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent", opacity: disabled ? 0.4 : 1 }}>
+      style={{ minHeight: 40, minWidth: 56, paddingHorizontal: 10, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.14) : "transparent", opacity: disabled ? 0.4 : 1 }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.muted }}>{label}</Text>
     </Pressable>
   );
@@ -169,7 +169,7 @@ export function AnswerCard({ ask, askName = false, onAnswered }) {
       {err ? <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.gold }}>{err}</Text> : null}
       <View style={{ flexDirection: "row", gap: 8 }}>
         <SysButton label={fill(t.friendAsk.yesBtn, { m: minutes })} disabled={busy} onPress={() => answer(true)} style={{ flex: 1 }} />
-        <Pressable accessibilityRole="button" disabled={busy} onPress={() => answer(false)} style={{ flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(255,90,107,0.5)" }}>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={() => answer(false)} style={{ flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.dangerSoft, 0.5) }}>
           <Text style={{ fontFamily: font.bold, fontSize: 14, letterSpacing: 1, color: "#FF8A96" }}>{t.friendAsk.noBtn}</Text>
         </Pressable>
       </View>

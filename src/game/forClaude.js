@@ -220,7 +220,7 @@ export function claudeText(player, ctx) {
       const pct = rd.bookId && p.books?.[rd.bookId]?.pct != null ? Math.round(p.books[rd.bookId].pct * 100) : null;
       add(fill(w.readNow, { title: rd.title, author: rd.author ? `, ${rd.author}` : "", where: pct != null ? fill(w.readPct, { pct }) : rd.pages ? fill(w.readPage, { page: rd.page ?? 0, pages: rd.pages }) : "" }));
     }
-    if (started.length) add(fill(w.readStarted, { list: started.slice(0, 5).map(([id, b]) => `${bookById[id].title} ${Math.round(b.pct * 100)}%`).join(", ") }));
+    if (started.length) add(fill(w.readStarted, { list: started.slice(0, 5).map(([id, b]) => `${bookById[id].title} ${b.name ? `(${b.name})` : `${Math.round(b.pct * 100)}%`}`).join(", ") }));
     if (fin.length) add(fill(w.readDone, { n: fin.length, list: fin.slice(-8).join(", ") }));
     const wpm = p.readWpm ?? {};
     if (wpm.fiction || wpm.nonfiction) add(fill(w.readSpeed, { list: [wpm.fiction ? `${wpm.fiction} wpm ${w.fiction}` : null, wpm.nonfiction ? `${wpm.nonfiction} wpm ${w.nonfiction}` : null].filter(Boolean).join(", ") }));

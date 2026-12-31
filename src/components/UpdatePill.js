@@ -9,11 +9,12 @@ import { fill } from "./skillParts";
 export default function UpdatePill({ over = false, style }) {
   const { ready } = useOta();
   const insets = useSafeAreaInsets();
+  const { color } = useTheme();
   if (!ready) return null;
   return (
     <View pointerEvents="box-none" style={[{ alignItems: "center" }, over && { position: "absolute", top: insets.top + 6, left: 0, right: 0 }, style]}>
       <Pressable accessibilityRole="button" onPress={restartForUpdate}
-        style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 16, justifyContent: "center", borderWidth: 1, borderColor: "#9FCBFF", backgroundColor: pressed ? "#16305C" : "#0C1832" })}>
+        style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 16, justifyContent: "center", borderWidth: 1, borderColor: color.accent, backgroundColor: pressed ? color.btnTop : color.panelTop })}>
         <Text style={{ fontFamily: "Oxanium_700Bold", fontSize: 13, letterSpacing: 1, color: "#FFFFFF" }}>{t.stage.updateReady}</Text>
       </Pressable>
     </View>

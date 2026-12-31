@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
 import { Frame, Label } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 export const TERMS = ["quests", "coins", "exp", "stats", "ranks", "trials", "rust", "tiers", "streak", "penalty", "urgent", "mountains", "proof", "duties", "recovery", "split"];
@@ -14,7 +14,7 @@ export function ExplainCard({ term, onClose }) {
   const e = t.explain.terms[term];
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
-      <Pressable accessibilityLabel={t.explain.close} onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(1,4,10,0.88)", justifyContent: "center", padding: 18 }}>
+      <Pressable accessibilityLabel={t.explain.close} onPress={onClose} style={{ flex: 1, backgroundColor: alpha(color.bg, 0.88), justifyContent: "center", padding: 18 }}>
         <Pressable onPress={() => {}} style={{ width: "100%", maxWidth: 420, alignSelf: "center" }}>
           <Frame kind="premium" cut={16} contentStyle={{ padding: 18, gap: 12 }}>
             <Label tone={color.hi}>{t.explain.kicker}</Label>

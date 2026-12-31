@@ -2,7 +2,7 @@
 // ("1510", "15:10", "9"). Value is in hours (15.1667 = 15:10); hours past 24 mean after midnight.
 import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const STEP = 5 / 60;
@@ -94,7 +94,7 @@ export default function TimeInput({ label, value, onChange, min = 0, max = 30, c
   const btn = (sign, s) => (
     <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${s}`} accessibilityHint={t.time.holdHint}
       onPressIn={() => start(sign)} onPressOut={stop} onBlur={stop} onTouchEnd={stop} onTouchCancel={stop} onResponderTerminate={stop}
-      style={({ pressed }) => ({ width: size, height: size, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: pressed ? "rgba(159,203,255,0.14)" : "transparent" })}>
+      style={({ pressed }) => ({ width: size, height: size, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: pressed ? alpha(color.accent, 0.14) : "transparent" })}>
       <Text style={{ fontFamily: font.bold, fontSize: 18, color: color.text }}>{s}</Text>
     </Pressable>
   );
@@ -104,10 +104,10 @@ export default function TimeInput({ label, value, onChange, min = 0, max = 30, c
       {typing != null ? (
         <TextInput value={typing} onChangeText={setTyping} onSubmitEditing={commit} onBlur={commit} autoFocus selectTextOnFocus
           keyboardType="numbers-and-punctuation" returnKeyType="done" maxLength={5} accessibilityLabel={label}
-          style={{ flex: 1, minWidth: 62, height: size, textAlign: "center", fontFamily: font.num, fontSize: 18, color: "#FFFFFF", borderWidth: 1, borderColor: color.accent, backgroundColor: "rgba(5,10,24,0.8)" }} />
+          style={{ flex: 1, minWidth: 62, height: size, textAlign: "center", fontFamily: font.num, fontSize: 18, color: "#FFFFFF", borderWidth: 1, borderColor: color.accent, backgroundColor: alpha(color.panelBottom, 0.8) }} />
       ) : (
         <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${fmtTime(shown)}`} accessibilityHint={t.time.typeHint} onPress={() => setTyping(fmtTime(shown))}
-          style={{ flex: 1, minWidth: 62, height: size, alignItems: "center", justifyContent: "center", borderBottomWidth: 1, borderBottomColor: "rgba(159,203,255,0.3)" }}>
+          style={{ flex: 1, minWidth: 62, height: size, alignItems: "center", justifyContent: "center", borderBottomWidth: 1, borderBottomColor: alpha(color.accent, 0.3) }}>
           <Text style={{ fontFamily: font.num, fontSize: 18, color: "#FFFFFF" }}>{fmtTime(shown)}</Text>
         </Pressable>
       )}

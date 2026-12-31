@@ -431,7 +431,9 @@ export function unlockQuote(plan, limits, t = Date.now(), date, profile, pick = 
   const s = stateAt(plan, t);
   const active = rulesAt(plan, t).filter(({ rule }) => s.ruleIds.includes(rule.id));
   const liftable = active.filter(({ rule }) => rule.strength !== "none").map(({ rule }) => rule);
-  if (!liftable.length) return { ok: false, reason: active.length || s.lock ? "none" : "nothing" };
+  // A lock you can still end (it has its own price) isn't "no way out": say that you end it first.
+  const lockEnds = s.lock && plan.lockNow?.strength !== "none";
+  if (!liftable.length) return { ok: false, reason: lockEnds && !active.length ? "lock" : active.length || s.lock ? "none" : "nothing", ...(lockEnds ? { until: plan.lockNow.until } : {}) };
   const l = { ...DEFAULT_LIMITS, ...(limits ?? {}) };
   const used = limits?.unlocks?.date === date ? limits.unlocks.n ?? 0 : 0;
   const usage = usageOf(limits, date);
@@ -451,7 +453,8 @@ export function unlockQuote(plan, limits, t = Date.now(), date, profile, pick = 
   // phone (needs: "cats", lib/blocking.js catSel). Only this block's price counts.
   const appsOnly = new Set(ctx.appsOnly ?? []);
   // Behind a no-way-out all-apps rule or an all-apps lock nothing opens: don't sell it.
-  if ((s.lock && plan.lockNow?.apps === "all") || active.some(({ rule }) => rule.apps === "all" && rule.strength === "none")) return { ok: false, reason: "none" };
+  if (active.some(({ rule }) => rule.apps === "all" && rule.strength === "none")) return { ok: false, reason: "none" };
+  if (s.lock && plan.lockNow?.apps === "all") return { ok: false, reason: lockEnds ? "lock" : "none", until: plan.lockNow.until };
   const blocks = liftable.filter((x) => x.apps !== "all");
   for (const r of blocks) {
     const ready = !alls.length || appsOnly.has(r.id);
@@ -567,7 +570,7 @@ export function changeBlocked(plan, oldRule, newRule, { hard = false, now = Date
   if (oldRule.auto === "ap") return "autopilot";
   const active = !!windowAt(oldRule, now) && plan.on;
   if (active && oldRule.strength === "none") return "lockedNow";
-  if (lockWhile && active && !unlockActive(plan, now) && ruleLooser(oldRule, newRule)) return "lockedNow";
+  if (lockWhile && active && !unlockActive(plan, now) && ruleLooser(oldRule, newRule)) return "lockWhile";
   if (hard && ruleLooser(oldRule, newRule)) return "hard";
   return null;
 }
@@ -586,7 +589,7 @@ function ruleLooser(oldRule, newRule) {
 export function offBlocked(plan, { hard = false, now = Date.now(), lockWhile = false } = {}) {
   if (hard) return "hard";
   if ((plan?.rules ?? []).some((r) => r.on && r.auto === "ap")) return "autopilot";
-  if (lockWhile && plan.on && blockedNow(plan, now) && !unlockActive(plan, now)) return "lockedNow";
+  if (lockWhile && plan.on && blockedNow(plan, now) && !unlockActive(plan, now)) return "lockWhile";
   if (rulesAt(plan, now).some(({ rule }) => rule.strength === "none")) return "lockedNow";
   if (lockActive(plan, now) && plan.lockNow.strength === "none") return "lockedNow";
   return null;

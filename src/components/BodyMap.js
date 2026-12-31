@@ -6,6 +6,7 @@ import { Animated, Easing, View } from "react-native";
 import Svg, { ClipPath, Defs, G, Line, Polygon, Rect } from "react-native-svg";
 import { level, recoveryState } from "../game/muscles";
 import { nativeDriver } from "./sys";
+import { mix, useTheme } from "../theme";
 
 const HEAD = [60,3, 68,6, 71.5,16, 68,26, 60,30, 52,26, 48.5,16, 52,6];
 // [muscle or "base", flat points x,y,…, centred (not mirrored)]. 35 real muscles over the two views.
@@ -61,14 +62,23 @@ const BACK = [
   ["base", [47.5,193, 53,193, 54.5,201, 46,201]],
 ];
 
-const BG = "#08101F";
-const BASE = "#101830";
-// Untrained, then four steps up to a full week.
-const STEPS = ["#18233F", "#22406E", "#3D6DB0", "#6FA8EE", "#CFE4FF"];
-export const stepColor = (v) => (v <= 0 ? STEPS[0] : v < 0.34 ? STEPS[1] : v < 0.67 ? STEPS[2] : v < 1 ? STEPS[3] : STEPS[4]);
-// Recovery: fresh, recovering, tired.
-export const REST_COLORS = { fresh: "#22406E", recovering: "#8C6A3C", tired: "#F6B45A" };
-export const restColor = (v) => REST_COLORS[recoveryState(v ?? 0)];
+// The body in your skin's colour (it used to stay blue in every skin): the lines, the parts without a muscle, and
+// steps = untrained, then four steps up to a full week. rest = recovery: fresh, recovering, tired. The System's own
+// blues were picked by hand; a skin mixes them from its background and accent.
+const REST = { recovering: "#8C6A3C", tired: "#F6B45A" };
+const SYSTEM = { line: "#08101F", base: "#101830", steps: ["#18233F", "#22406E", "#3D6DB0", "#6FA8EE", "#CFE4FF"], rest: { fresh: "#22406E", ...REST } };
+const cache = {};
+export function useBodyTones() {
+  const { color, skinId } = useTheme();
+  if (!skinId || skinId === "system") return SYSTEM;
+  return (cache[skinId] ??= {
+    line: mix(color.bg, color.accent, 0.05), base: mix(color.bg, color.accent, 0.11),
+    steps: [...[0.17, 0.34, 0.58, 0.84].map((f) => mix(color.bg, color.accent, f)), color.hi],
+    rest: { fresh: mix(color.bg, color.accent, 0.34), ...REST },
+  });
+}
+export const stepColor = (v, tones) => tones.steps[v <= 0 ? 0 : v < 0.34 ? 1 : v < 0.67 ? 2 : v < 1 ? 3 : 4];
+export const restColor = (v, tones) => tones.rest[recoveryState(v ?? 0)];
 
 const pairs = (flat) => {
   const out = [];
@@ -93,6 +103,7 @@ const HEADS = [pts(pairs(HEAD), 0), pts(pairs(HEAD), 120)];
 // mode "rest" colours by fatigue instead ({ muscle: 0–2 } in fatigue). onMuscle: tap a muscle.
 // water (0–1): how far today's water has filled the body, drawn as a rising blue level.
 export default function BodyMap({ load = {}, hit = null, width = 300, mode = "week", fatigue = {}, onMuscle, selected, water = 0 }) {
+  const tones = useBodyTones();
   const clipId = `wl${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const waterY = 206 * (1 - Math.max(0, Math.min(1, water)));
   const height = Math.round((width * 206) / 240);
@@ -113,14 +124,14 @@ export default function BodyMap({ load = {}, hit = null, width = 300, mode = "we
   return (
     <View style={{ width, height }} accessibilityRole="image">
       <Svg width={width} height={height} viewBox="0 0 240 206">
-        {HEADS.map((p, i) => <Polygon key={i} points={p} fill={BASE} stroke={BG} strokeWidth={1.1} strokeLinejoin="round" />)}
+        {HEADS.map((p, i) => <Polygon key={i} points={p} fill={tones.base} stroke={tones.line} strokeWidth={1.1} strokeLinejoin="round" />)}
         {ALL.map((s) => (
           <Polygon key={s.key} points={s.points} strokeLinejoin="round"
-            fill={s.m === "base" ? BASE : mode === "rest" ? restColor(fatigue[s.m]) : stepColor(level(load[s.m]))}
-            stroke={selected && s.m === selected ? "#FFFFFF" : BG} strokeWidth={selected && s.m === selected ? 1.6 : 1.1}
+            fill={s.m === "base" ? tones.base : mode === "rest" ? restColor(fatigue[s.m], tones) : stepColor(level(load[s.m]), tones)}
+            stroke={selected && s.m === selected ? "#FFFFFF" : tones.line} strokeWidth={selected && s.m === selected ? 1.6 : 1.1}
             onPress={onMuscle && s.m !== "base" ? () => onMuscle(s.m) : undefined} />
         ))}
-        {[72, 80, 88].map((y) => <Line key={y} x1={52.5} y1={y} x2={67.5} y2={y} stroke={BG} strokeWidth={1} />)}
+        {[72, 80, 88].map((y) => <Line key={y} x1={52.5} y1={y} x2={67.5} y2={y} stroke={tones.line} strokeWidth={1} />)}
         {water > 0 ? (
           <>
             <Defs><ClipPath id={clipId}><Rect x={0} y={waterY} width={240} height={206 - waterY} /></ClipPath></Defs>

@@ -13,7 +13,7 @@ import { cameraCounts } from "../lib/repCamera";
 import { showSystem } from "../lib/popup";
 import { doneFeel } from "../lib/haptics";
 import { ANSWER_HOURS, ATTEMPT_MIN, CAP, DUEL_KINDS, PULLS, duelMax, fmtPct, needed, opponent, repsNeeded, ropeFor } from "../game/duel";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -117,7 +117,7 @@ export function DuelPage({ user, player, duel: d, onClose }) {
   const choiceMax = choice && choice !== "lockin" ? duelMax(player, choice) : null;
   const Chip = ({ on, label, onPress }) => (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
-      style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+      style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? alpha(color.accent, 0.14) : "transparent" }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.text }}>{label}</Text>
     </Pressable>
   );
@@ -252,7 +252,7 @@ function NewDuel({ user, player, friends, initial = null, onClose }) {
   const [msg, setMsg] = useState(null);
   const Chip = ({ on, label, onPress }) => (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
-      style={{ minHeight: 38, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+      style={{ minHeight: 38, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : color.line, backgroundColor: on ? alpha(color.accent, 0.14) : "transparent" }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.text }}>{label}</Text>
     </Pressable>
   );

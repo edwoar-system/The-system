@@ -17,7 +17,7 @@ import { setProgress } from "../lib/progress";
 import { tapFeel } from "../lib/haptics";
 import { Frame, Label, hexPoints } from "./sys";
 import SwipeBack from "./SwipeBack";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -270,12 +270,12 @@ export function CollectionCard({ player, onOpen }) {
   const up = nextUp(list);
   const tone = theme === "stars" ? color.accent : color.purple;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${c.title[theme]}, ${fill(c.count[theme], { n: list.length })}`} onPress={onOpen}
+    <Pressable accessibilityRole="button" accessibilityLabel={`${c.title[theme]}, ${fill((list.length === 1 ? c.countOne : c.count)[theme], { n: list.length })}`} onPress={onOpen}
       style={({ pressed }) => ({ marginTop: 18, marginHorizontal: 14, transform: [{ scale: pressed ? 0.99 : 1 }] })}>
       <Frame contentStyle={{ padding: 14, gap: 10 }}>
         <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
           <Label tone={color.hi} style={{ letterSpacing: 2 }}>{c.title[theme]}</Label>
-          <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{`${fill(c.count[theme], { n: list.length })}  ${c.open}`}</Text>
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.muted }}>{`${fill((list.length === 1 ? c.countOne : c.count)[theme], { n: list.length })}  ${c.open}`}</Text>
         </View>
         {list.length ? (
           <View style={{ flexDirection: "row", alignItems: "flex-end", gap: theme === "shadow" ? 0 : 6, flexWrap: "wrap" }}>
@@ -333,7 +333,7 @@ export default function Collection({ user, player, onClose }) {
                   return (
                     <Pressable key={id} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => pick(id)}
                       style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1,
-                        borderColor: on ? color.accent : color.line, backgroundColor: on ? "rgba(159,203,255,0.1)" : pressed ? "rgba(159,203,255,0.05)" : "transparent" })}>
+                        borderColor: on ? color.accent : color.line, backgroundColor: on ? alpha(color.accent, 0.1) : pressed ? alpha(color.accent, 0.05) : "transparent" })}>
                       {id !== "off" ? <Glyph theme={id} rank={3} size={22} tone={id === "stars" ? color.accent : color.purple} /> : null}
                       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? color.hi : color.text }}>{c.themes[id]}</Text>
                     </Pressable>
@@ -362,7 +362,7 @@ export default function Collection({ user, player, onClose }) {
                           <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.bold, fontSize: 15, color: "#FFFFFF" }}>{nameOf(m.skill)}</Text>
                           <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 1.5, color: shown === "trophies" ? METALS[m.rank - 1][0] : tone }}>{c.ranks[shown][m.rank - 1].toUpperCase()}</Text>
                         </View>
-                        <View style={{ height: 3, backgroundColor: "rgba(159,203,255,0.1)" }}>
+                        <View style={{ height: 3, backgroundColor: alpha(color.accent, 0.1) }}>
                           <View style={{ width: `${pct * 100}%`, height: "100%", backgroundColor: tone, opacity: m.resting ? 0.4 : 0.85 }} />
                         </View>
                         <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>
@@ -382,7 +382,7 @@ export default function Collection({ user, player, onClose }) {
                           <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.text }}>{nameOf(f.skill)}</Text>
                           <Text style={{ fontFamily: font.num, fontSize: 13, color: color.muted }}>{f.n} / 14</Text>
                         </View>
-                        <View style={{ height: 3, backgroundColor: "rgba(159,203,255,0.1)" }}>
+                        <View style={{ height: 3, backgroundColor: alpha(color.accent, 0.1) }}>
                           <View style={{ width: `${Math.min(1, f.n / 14) * 100}%`, height: "100%", backgroundColor: tone, opacity: 0.5 }} />
                         </View>
                       </View>

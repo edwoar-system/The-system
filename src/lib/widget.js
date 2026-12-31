@@ -116,7 +116,7 @@ async function applyTaps(uid, items) {
 // A control or the Action button asked to open a place.
 function openPlace(target) {
   if (!target) return;
-  if (target === "lock") { require("./blocking").openBlocking(); return; }
+  if (target === "lock") { require("./blocking").openBlocking("lock"); return; }
   const { queueLink } = require("./links");
   queueLink(target === "rows" ? "quests" : target);
 }

@@ -4,7 +4,7 @@ import { Text, View } from "react-native";
 import { COIN_PILL_W } from "./CoinPill";
 import { Label } from "./sys";
 import { t } from "../i18n";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 
 export default function TabHead({ title, sub, style }) {
   const { color, font } = useTheme();
@@ -15,7 +15,7 @@ export default function TabHead({ title, sub, style }) {
         <View style={{ width: COIN_PILL_W, height: 32 }} />
       </View>
       <Text accessibilityRole="header" style={{ marginTop: 20, textAlign: "center", fontFamily: font.bold, fontSize: 26, letterSpacing: 1, color: "#FFFFFF" }}>{title}</Text>
-      {sub ? <Text style={{ marginTop: 4, fontFamily: font.body, fontSize: 14, color: color.muted, textAlign: "center" }}>{sub}</Text> : null}
+      {sub ? <Text style={{ marginTop: 4, fontFamily: font.body, fontSize: 14, color: alpha(color.text, 0.82), textAlign: "center" }}>{sub}</Text> : null}
     </View>
   );
 }

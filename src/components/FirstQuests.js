@@ -13,7 +13,7 @@ import { partsDone } from "../game/profile";
 import Schedule from "./Schedule";
 import { MsgBox, bracket } from "./Scenario";
 import { Coins, Frame, HexCheck, SysButton } from "./sys";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -42,9 +42,9 @@ function NameStep({ user, player, onClose }) {
   const save = () => { if (name.trim()) setPlayerName(user.uid, name.trim()).catch(() => {}); onClose(); };
   return (
     <StepPage title={t.first.q.name.title} onClose={save}>
-      <TextInput value={name} onChangeText={setName} placeholder={t.welcome.namePh} placeholderTextColor="#4A5A7A" maxLength={24} autoCapitalize="words" autoFocus
+      <TextInput value={name} onChangeText={setName} placeholder={t.welcome.namePh} placeholderTextColor={alpha(color.muted, 0.75)} maxLength={24} autoCapitalize="words" autoFocus
         accessibilityLabel={t.welcome.namePh} onSubmitEditing={save} returnKeyType="done"
-        style={{ minHeight: 50, paddingHorizontal: 14, fontFamily: font.bodyBold, fontSize: 18, color: "#FFFFFF", borderWidth: 1, borderColor: color.frame, backgroundColor: "rgba(5,10,24,0.7)" }} />
+        style={{ minHeight: 50, paddingHorizontal: 14, fontFamily: font.bodyBold, fontSize: 18, color: "#FFFFFF", borderWidth: 1, borderColor: color.frame, backgroundColor: alpha(color.panelBottom, 0.7) }} />
     </StepPage>
   );
 }
@@ -124,7 +124,7 @@ export default function FirstQuests({ user, player, onOpenAssess }) {
             const on = player.profile?.aim === k;
             return (
               <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { tapFeel(); setAim(user.uid, k).catch(() => {}); }}
-                style={{ minHeight: 52, paddingHorizontal: 14, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.25)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+                style={{ minHeight: 52, paddingHorizontal: 14, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.25), backgroundColor: on ? alpha(color.accent, 0.14) : "transparent" }}>
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: on ? "#FFFFFF" : color.text }}>{t.aim.options[k]}</Text>
               </Pressable>
             );

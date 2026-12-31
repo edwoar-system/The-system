@@ -11,7 +11,7 @@ import { markWordUsed, saveWordSentences } from "../lib/player";
 import { doneFeel } from "../lib/haptics";
 import { Frame, Label, SysButton } from "./sys";
 import SwipeBack from "./SwipeBack";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import SkillLink from "./SkillLink";
 
@@ -59,7 +59,7 @@ export default function WordOfDay({ user, player, onClose }) {
     }
   }
 
-  const input = { minHeight: 48, paddingHorizontal: 12, paddingVertical: 10, fontFamily: font.body, fontSize: 15, lineHeight: 21, color: "#FFFFFF", borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", backgroundColor: "rgba(5,10,24,0.7)" };
+  const input = { minHeight: 48, paddingHorizontal: 12, paddingVertical: 10, fontFamily: font.body, fontSize: 15, lineHeight: 21, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) };
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
       <SwipeBack home onBack={onClose}>

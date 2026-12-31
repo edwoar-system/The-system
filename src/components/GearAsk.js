@@ -3,7 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { gearOf, hasGear } from "../game/gear";
 import { skillById } from "../game/guild";
 import { setGear } from "../lib/player";
-import { useTheme } from "../theme";
+import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
@@ -25,7 +25,7 @@ export default function GearAsk({ user, player, skill, boxed = false, showName =
           const on = now === v;
           return (
             <Pressable key={String(v)} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setGear(user.uid, skill, v).catch(() => {})}
-              style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.3)", backgroundColor: on ? "rgba(159,203,255,0.14)" : "transparent" }}>
+              style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.3), backgroundColor: on ? alpha(color.accent, 0.14) : "transparent" }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.text }}>{label}</Text>
             </Pressable>
           );

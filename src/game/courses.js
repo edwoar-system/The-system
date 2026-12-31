@@ -914,10 +914,11 @@ const RU_SETS = RU_ALPHABET_SETS.map(([a, b], i) => ({
 // ---- The courses ----
 export const COURSES = [
   // Exams: the rank-trial tests the Japanese ladder names (game/ladders.js trials E and D), taken in the course.
+  // also: the part of that rank's main test it proves at the same time ("Read all hiragana and katakana").
   { id: "japanese", name: "Japanese", skill: "japanese", speech: "ja-JP", stages: ["hira", "kata", "words", ...MORE_STAGES],
     exams: [
-      { id: "kana", stages: ["hira", "kata"], ordered: true, trial: "E.0", rank: 1 },
-      { id: "words100", stages: ["words"], trial: "D.0", rank: 2 },
+      { id: "kana", stages: ["hira", "kata"], ordered: true, trial: "E.0", also: "main", rank: 1 },
+      { id: "words100", stages: ["words"], trial: "D.0", also: "main.0", rank: 2 },
     ], sets: [...[...kanaSets("hira"), ...kanaSets("kata"), ...wordSets("ja", JA_WORDS)], ...more("ja")] },
   { id: "korean", name: "Korean", skill: "korean", speech: "ko-KR", stages: ["hangul", "words", ...MORE_STAGES], sets: [...[...HANGUL_SETS, ...wordSets("ko", KO_WORDS)], ...more("ko")] },
   { id: "mandarin", name: "Mandarin Chinese", skill: "mandarin", speech: "zh-CN", stages: ["words", ...MORE_STAGES], sets: [...wordSets("zh", ZH_WORDS), ...more("zh")] },

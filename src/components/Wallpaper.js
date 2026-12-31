@@ -282,11 +282,11 @@ export default function Wallpaper({ player, onClose }) {
 
   const chip = (on, label, onPress, key) => (
     <Pressable key={key} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={onPress}
-      style={{ minHeight: 42, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : "rgba(159,203,255,0.24)", backgroundColor: on ? "rgba(159,203,255,0.16)" : "transparent" }}>
+      style={{ minHeight: 42, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.24), backgroundColor: on ? alpha(color.accent, 0.16) : "transparent" }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? "#FFFFFF" : color.text }}>{label}</Text>
     </Pressable>
   );
-  const input = { minHeight: 46, borderWidth: 1, borderColor: "rgba(159,203,255,0.3)", color: "#FFFFFF", paddingHorizontal: 12, fontFamily: font.body, fontSize: 15 };
+  const input = { minHeight: 46, borderWidth: 1, borderColor: alpha(color.accent, 0.3), color: "#FFFFFF", paddingHorizontal: 12, fontFamily: font.body, fontSize: 15 };
 
   return (
     <Modal animationType="slide" visible onRequestClose={onClose}>
@@ -320,7 +320,7 @@ export default function Wallpaper({ player, onClose }) {
               <View style={{ gap: 6 }}>
                 {t.phone.wall.lines.map((ln, i) => (
                   <Pressable key={i} accessibilityRole="radio" accessibilityState={{ checked: !own.trim() && lineIdx === i }} onPress={() => { setOwn(""); setLineIdx(i); }}
-                    style={{ minHeight: 44, paddingHorizontal: 12, paddingVertical: 8, justifyContent: "center", borderWidth: 1, borderColor: !own.trim() && lineIdx === i ? color.frame : "rgba(159,203,255,0.2)", backgroundColor: !own.trim() && lineIdx === i ? "rgba(159,203,255,0.12)" : "transparent" }}>
+                    style={{ minHeight: 44, paddingHorizontal: 12, paddingVertical: 8, justifyContent: "center", borderWidth: 1, borderColor: !own.trim() && lineIdx === i ? color.frame : alpha(color.accent, 0.2), backgroundColor: !own.trim() && lineIdx === i ? "rgba(159,203,255,0.12)" : "transparent" }}>
                     <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, color: color.text }}>{ln}</Text>
                   </Pressable>
                 ))}
