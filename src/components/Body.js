@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
-import BodyMap, { restColor, stepColor, useBodyTones } from "./BodyMap";
+import { BodyStage, restColor, stepColor, useBodyTones } from "./BodyMap";
 import { MUSCLES, REGIONS, coverage, fatigueNow, hoursToFresh, level, muscleById, recoveryState, weekLoad } from "../game/muscles";
 import { dayNum, weekNum } from "../game/skills";
 import { Frame, Glow, Label, SysButton } from "./sys";
@@ -60,6 +60,8 @@ export function BodyCard({ user, player }) {
   const [sleepOpen, setSleepOpen] = useState(false);
   const { load, lastWeek } = weekLoad(player.muscleLoad, weekNum(dayNum()));
   const pct = coverage(load);
+  // What got the most this week, the four on top.
+  const top = Object.entries(load).filter(([m]) => muscleById[m]).map(([m, n]) => [m, level(n)]).filter(([, v]) => v >= 0.1).sort((a, b) => b[1] - a[1]).slice(0, 4);
   const tired = Object.entries(fatigueNow(player.fatigue)).filter(([, v]) => recoveryState(v) === "tired").map(([m]) => muscleById[m]?.name).filter(Boolean);
   return (
     <>
@@ -67,16 +69,31 @@ export function BodyCard({ user, player }) {
         <Pressable accessibilityRole="button" accessibilityLabel={`${t.body.title} ${pct}%. ${t.body.open}`} onPress={() => setOpen(true)}
           style={({ pressed }) => ({ gap: 10, opacity: pressed ? 0.85 : 1 })}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
-            <View style={{ gap: 4 }}>
-              <Label tone={color.hi}>{t.body.title}</Label>
-              <Percent value={pct} />
-              <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.body.vsLast, { n: coverage(lastWeek) })}</Text>
-            </View>
-            <View style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3) }}>
-              <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" fill="none" stroke={color.muted} strokeWidth={1.8} /></Svg>
+            <Label tone={color.hi}>{t.body.title}</Label>
+            <View style={{ width: 36, height: 36, marginTop: -6, marginRight: -4, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3) }}>
+              <Svg width={16} height={16} viewBox="0 0 24 24"><Path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" fill="none" stroke={color.muted} strokeWidth={1.8} /></Svg>
             </View>
           </View>
-          <View style={{ alignItems: "center" }}><BodyMap load={load} width={300} water={waterLevel(player)} /></View>
+          {/* The numbers on the left, you on the right, in the light of what you trained. */}
+          <View style={{ flexDirection: "row", marginTop: -14 }}>
+            <View style={{ flex: 1, paddingTop: 10, gap: 4 }}>
+              <Percent value={pct} size={50} />
+              <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.body.vsLast, { n: coverage(lastWeek) })}</Text>
+              <View style={{ marginTop: 18, gap: 12 }}>
+                {top.length ? <Label tone={color.muted} style={{ fontSize: 10, letterSpacing: 2 }}>{t.body.most}</Label> : <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 18, color: color.muted }}>{t.body.sub}</Text>}
+                {top.map(([m, v]) => (
+                  <View key={m} style={{ gap: 5 }}>
+                    <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 6 }}>
+                      <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.bodyMedium, fontSize: 13, color: color.text }}>{muscleById[m].name}</Text>
+                      <Text style={{ fontFamily: font.num, fontSize: 14, color: v >= 1 ? "#FFFFFF" : color.muted }}>{Math.round(v * 100)}%</Text>
+                    </View>
+                    <View style={{ height: 3, backgroundColor: alpha(color.accent, 0.13) }}><View style={{ width: `${v * 100}%`, height: 3, backgroundColor: stepColor(v, tones) }} /></View>
+                  </View>
+                ))}
+              </View>
+            </View>
+            <BodyStage size={290} load={load} water={waterLevel(player)} label={fill(t.body.stageLabel, { pct })} onPress={() => setOpen(true)} />
+          </View>
           <Legend />
           {tired.length ? (
             <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: tones.rest.tired }}>{fill(t.body.tiredLine, { list: tired.slice(0, 4).join(", ") })}</Text>
@@ -137,7 +154,7 @@ export function BodyScreen({ user, player, onClose }) {
             ))}
           </View>
           <View style={{ alignItems: "center", marginTop: 12 }}>
-              <BodyMap load={load} mode={mode} fatigue={fat} width={340} onMuscle={pick} selected={sel} />
+              <BodyStage size={390} load={load} mode={mode} fatigue={fat} onMuscle={pick} selected={sel} auto={false} />
             </View>
             <View style={{ marginTop: 10 }}>{mode === "week" ? <Legend /> : <RestLegend />}</View>
             {sel ? (
@@ -188,7 +205,7 @@ export function BodyReport({ data, onClose, onOpenSkill }) {
       <View style={{ flex: 1, backgroundColor: alpha(color.bg, 0.96), alignItems: "center", justifyContent: "center", padding: 20 }}>
         <View style={{ width: "100%", maxWidth: 420, alignItems: "center", gap: 10 }}>
           <Label tone={color.hi}>{t.body.updated}</Label>
-          <BodyMap load={data.load} hit={data.hit} width={330} />
+          <BodyStage size={330} load={data.load} hit={data.hit} />
           <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.body.trained}</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 6 }}>
             {names.map((n) => (

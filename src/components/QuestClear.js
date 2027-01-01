@@ -1,11 +1,17 @@
 // The quest-clear window, Solo Leveling style: a line of light opens into a System window, the header flickers in,
-// the rewards count up, and if loot dropped it pops out after a beat with its rarity glow.
-// Tap anywhere to close; it also closes by itself. What comes next (level up, rank up, body report) waits for it.
+// the rewards count up, and if loot dropped it pops out after a beat with its rarity glow. Did it train a skill? Then
+// its last twelve weeks stand in the window, and today's square lands in them (Jan 1: the work visibly becomes light).
+// Tap anywhere to close; it also closes by itself. A second window that comes meanwhile (a quest your training ticked
+// off) waits its turn, and what comes next (level up, rank up, body report) waits for the last one.
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, Text, View } from "react-native";
 import { clearClosed, onClear } from "../lib/popup";
 import { clearFeel, lootFeel } from "../lib/haptics";
+import { MiniLight } from "./Lights";
 import { CoinMark, nativeDriver } from "./sys";
+import { skillById } from "../game/guild";
+import { todayKey } from "../game/quests";
+import { dayNum } from "../game/skills";
 import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
@@ -15,7 +21,32 @@ const OPEN_MS = 220;
 const COUNT_MS = 800;
 const LOOT_AT = 1100;
 
-export default function QuestClear() {
+// The skills this trained, with today's square landing. One: bigger, with the number of days next to it.
+function Landed({ skills, player }) {
+  const { color, font } = useTheme();
+  const today = dayNum(todayKey());
+  const list = skills.slice(0, 3).map((id) => ({ id, days: player?.skills?.[id]?.days ?? [] }));
+  const daysIn = (days) => new Set([...days.filter((d) => d > today - 84 && d <= today), today]).size;
+  const one = list.length === 1;
+  return (
+    <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: one ? 18 : 22 }}>
+      {list.map((x, i) => (
+        <View key={x.id} style={{ alignItems: "center", gap: 6 }}>
+          <MiniLight days={x.days} pitch={one ? 9 : 6} land={OPEN_MS + 420 + i * 260} />
+          {one ? null : <Text numberOfLines={1} style={{ maxWidth: 84, fontFamily: font.bodyMedium, fontSize: 12, color: color.text }}>{skillById[x.id].name}</Text>}
+        </View>
+      ))}
+      {one ? (
+        <View>
+          <Text style={{ fontFamily: font.num, fontSize: 30, lineHeight: 32, color: "#FFFFFF" }}>{daysIn(list[0].days)}<Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{` ${daysIn(list[0].days) === 1 ? t.lights.dayUnit : t.lights.daysUnit}`}</Text></Text>
+          <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.clear.weeks}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export default function QuestClear({ player }) {
   const { color, font } = useTheme();
   const [msg, setMsg] = useState(null);
   const [n, setN] = useState(0); // 0 → 1 while the numbers count up
@@ -27,15 +58,15 @@ export default function QuestClear() {
   const dim = useRef(new Animated.Value(0)).current;
   const timers = useRef([]);
   const current = useRef(null);
+  const waiting = useRef([]); // windows that came while one was open
+  const after = useRef([]); // what follows once the last one is closed
 
   const RARITY = { common: color.accent, rare: color.purple, epic: color.reward, legendary: color.reward };
 
   function clearTimers() { timers.current.forEach((x) => clearTimeout(x)); timers.current = []; }
   const later = (ms, f) => timers.current.push(setTimeout(f, ms));
 
-  useEffect(() => onClear((m) => {
-    // A new clear while one is open: finish the old one first (so its follow-ups still run).
-    if (current.current) current.current.then?.();
+  function open(m) {
     clearTimers();
     current.current = m;
     setMsg(m);
@@ -67,8 +98,10 @@ export default function QuestClear() {
         Animated.spring(pop, { toValue: 1, friction: 5, tension: 120, useNativeDriver: nativeDriver }).start();
       });
     }
-    later(m.loot ? 5600 : 3400, close);
-  }), []); // eslint-disable-line react-hooks/exhaustive-deps
+    later(m.loot ? 5600 : 3800, close);
+  }
+
+  useEffect(() => onClear((m) => { if (current.current) waiting.current.push(m); else open(m); }), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => () => clearTimers(), []);
 
@@ -77,17 +110,23 @@ export default function QuestClear() {
     clearTimers();
     const m = current.current;
     current.current = null;
-    if (undo) m?.onUndo?.();
+    if (undo) m?.onUndo?.(); else if (m?.then) after.current.push(m.then);
+    const next = waiting.current.shift();
+    if (next) { open(next); return; }
     Animated.parallel([
       Animated.timing(dim, { toValue: 0, duration: 200, useNativeDriver: nativeDriver }),
       Animated.timing(tall, { toValue: 0, duration: 160, useNativeDriver: nativeDriver }),
-    ]).start(() => { setMsg(null); clearClosed(); if (!undo) m?.then?.(); });
+    ]).start(() => {
+      if (current.current) return; // another one opened while this one faded
+      setMsg(null); clearClosed(); after.current.splice(0).forEach((f) => f());
+    });
   }
 
   if (!msg) return null;
   const coins = msg.coins ?? 0;
   const xp = msg.xp ?? 0;
   const loot = msg.loot;
+  const skills = [...new Set(msg.skills ?? [])].filter((id) => skillById[id]);
   const tone = loot && lootOn ? RARITY[loot.rarity] : color.accent;
   const header = msg.morningFull ? t.clear.morningHeader : msg.allClear ? t.clear.allHeader : t.clear.header;
   return (
@@ -108,7 +147,7 @@ export default function QuestClear() {
           {msg.title ? <Text style={{ fontFamily: font.bold, fontSize: 19, lineHeight: 24, color: "#FFFFFF", textAlign: "center" }}>{msg.title}</Text> : null}
 
           <View style={{ height: 1, backgroundColor: alpha(color.accent, 0.25) }} />
-          <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 3, color: color.muted }}>{t.clear.rewards}</Text>
+          {skills.length ? <Landed key={msg.key} skills={skills} player={player} /> : <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 3, color: color.muted }}>{t.clear.rewards}</Text>}
           <View style={{ flexDirection: "row", justifyContent: "space-around", alignItems: "center" }}>
             {coins ? (
               <View style={{ alignItems: "center", gap: 2 }}>

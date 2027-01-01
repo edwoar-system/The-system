@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { DID_LEVELS, DID_ORDER, OWN_SKILLS, maxNextDate, STAND_IN_MAX, cleanOwn, didId, didQuest, didSkills, openQuestFor, standInMains, standInOk } from "../game/didit";
+import { DID_LEVELS, DID_ORDER, OWN_SKILLS, maxNextDate, STAND_IN_MAX, cleanOwn, didId, didQuest, didSkills, openQuestFor, sameSize, standInMains, standInOk } from "../game/didit";
 import { EVERYDAY, activityById, searchDid } from "../game/activities";
 import { skillAliases } from "../game/custom";
 import { EXERCISES, exerciseById } from "../game/gym";
@@ -16,6 +16,7 @@ import { FOCUS, familyById, familyIds, foldFamilies, moreThanBase, topMuscles } 
 import { LATE_MAX, completeQuest, currentDay, getQuest, logYesterday } from "../lib/day";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Coins, Label, SysButton } from "./sys";
+import StandIn, { withStandIn } from "./StandIn";
 import MovePicker from "./MovePicker";
 import { hasMoves, moveName } from "../game/moves";
 import { showSystem } from "../lib/popup";
@@ -94,6 +95,8 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
   const day = currentDay(player, user.uid);
   // Hardest ever is always its own entry (the record book, its pay); the day check still counts it for a quest.
   const open = skill && level !== "play" && level !== "max" && !late ? openQuestFor(day, skill, (id) => getQuest(id, player)) : null;
+  // Much longer than the quest asks: logged as what it was, so the minutes count, and the day check ticks the quest.
+  const tick = open && (picked.length || minutes <= (getQuest(open.id, player)?.minutes ?? 0) || sameSize(getQuest(open.id, player), minutes)) ? open : null;
   const preview = skill ? didQuest(didId(skill, level, minutes, act?.id)) : null;
   // More sets or reps pay more, even past the time you picked (lib/day.js does the same).
   const pay = preview && picked.length ? { ...preview, minutes: Math.max(preview.minutes, Math.min(240, Math.max(setsMinutes(ex), effortMinutes(ex, player)))) } : preview;
@@ -157,13 +160,13 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
       }
       return;
     }
-    const id = open ? open.id : didId(skill, level, minutes, act?.id);
+    const id = tick ? tick.id : didId(skill, level, minutes, act?.id);
     const sets = Object.fromEntries(picked.map(([id, v]) => [id, v.sets]));
     const logged = Object.fromEntries(picked.map(([id, v]) => [id, exSaved(v, exerciseById[id]?.reps ?? 10)]));
     const gym = picked.length ? { gym: { muscles: setsMuscles(sets), minutes } } : {};
     try {
       const mv = Object.keys(moves).length ? { moves } : {};
-      const r = await completeQuest(user.uid, id, open ? open.slot : "did", null, open ? { ...gym, ...mv } : { note, ex: logged, ...gym, ...mv, ...(own ? { own } : {}) });
+      const r = await completeQuest(user.uid, id, tick ? tick.slot : "did", null, tick ? { ...gym, ...mv } : { note, ex: logged, ...gym, ...mv, ...(own ? { own } : {}) });
       doneFeel();
       // Sets with weights also go to the gym history: last time, bests, progression, the week's volume.
       const heavy = Object.entries(logged).filter(([, x]) => x.ws).map(([eid, x]) => ({ id: eid, sets: savedSets(x).filter((z) => z.r > 0) })).filter((x) => x.sets.length);
@@ -185,40 +188,8 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
     }
   }
 
-  // It stands in for this main: the board counts it (the all-clear and streak too); its result joins the session's.
-  async function standFor(mainId) {
-    setBusy(true);
-    try {
-      const r2 = await completeQuest(user.uid, mainId, "main", null, { standIn: stand.i });
-      doneFeel();
-      onDone?.({ ...stand.r, bonus: (stand.r.bonus ?? 0) + (r2.bonus ?? 0), streak: r2.streak, allClear: r2.allClear, undoable: false }, stand.id);
-    } catch {
-      onDone?.(stand.r, stand.id);
-    }
-  }
-
-  if (stand) {
-    return (
-      <Modal transparent animationType="slide" visible onRequestClose={() => onDone?.(stand.r, stand.id)}>
-        <Pressable accessibilityLabel={t.did.close} onPress={() => onDone?.(stand.r, stand.id)} style={{ flex: 1, backgroundColor: alpha(color.bg, 0.6) }} />
-        <View style={{ backgroundColor: color.bg, borderTopWidth: 1, borderColor: color.purple }}>
-          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 20, gap: 10, maxWidth: 520, width: "100%", alignSelf: "center" }}>
-            <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 18, color: "#FFFFFF", textAlign: "center" }}>{t.did.standTitle}</Text>
-            <Text style={{ fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.text, textAlign: "center" }}>{t.did.standSub}</Text>
-            {standInMains(day).map((m) => (
-              <Pressable key={m.id} accessibilityRole="button" disabled={busy} onPress={() => { tapFeel(); standFor(m.id); }}
-                style={({ pressed }) => ({ minHeight: 52, paddingHorizontal: 14, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.purple, 0.55), backgroundColor: pressed ? alpha(color.purple, 0.16) : "transparent" })}>
-                <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: "#FFFFFF" }}>{getQuest(m.id, player)?.title ?? m.id}</Text>
-              </Pressable>
-            ))}
-            <Pressable accessibilityRole="button" disabled={busy} onPress={() => onDone?.(stand.r, stand.id)} style={{ minHeight: 48, alignItems: "center", justifyContent: "center" }}>
-              <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.muted }}>{t.did.standNo}</Text>
-            </Pressable>
-          </ScrollView>
-        </View>
-      </Modal>
-    );
-  }
+  // Does it stand in for one of today's mains? The board counts it then; its result joins the session's.
+  if (stand) return <StandIn user={user} player={player} index={stand.i} onDone={(r2) => onDone?.(withStandIn(stand.r, r2), stand.id)} />;
 
   return (
     <Modal transparent animationType="slide" visible onRequestClose={onClose}><KeyboardFit>

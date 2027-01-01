@@ -11,7 +11,8 @@ import Guild from "./Guild";
 import SkillPage from "./SkillPage";
 import { Frame, Glow, Label } from "./sys";
 import TabHead from "./TabHead";
-import { AMBER, RankHex, StepBar, skillStatus } from "./skillParts";
+import { AMBER, RankHex, skillStatus } from "./skillParts";
+import { MiniLight } from "./Lights";
 import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import StatInfo from "./StatInfo";
@@ -48,19 +49,20 @@ function MoreRow({ title, sub, onPress }) {
 }
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
-function Row({ v, name, onPress }) {
+// Its rank (the edge fills up towards the next one), and the last twelve weeks of it as light.
+function Row({ v, name, days, onPress }) {
   const { color, font } = useTheme();
   const st = skillStatus(v);
   const tone = st.tone === "amber" ? AMBER : st.tone === "hi" ? color.accent : color.muted;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${t.skills.rank} ${v.letter}`} onPress={onPress}
       style={({ pressed }) => ({ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, opacity: pressed ? 0.7 : 1 })}>
-      <RankHex v={v} />
+      <RankHex v={v} size={38} bar={v.trained ? v.bar : null} />
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: v.trained ? color.text : alpha(color.text, 0.8) }}>{name}</Text>
         <Text style={{ fontFamily: font.bodyMedium, fontSize: 11, letterSpacing: 0.5, color: tone }}>{st.text}</Text>
       </View>
-      {v.trained ? <View style={{ width: 64 }}><StepBar value={v.bar} dim={v.draining || v.rusty} /></View> : null}
+      {v.trained ? <MiniLight days={days} dim={v.draining || v.rusty} /> : null}
       <Svg width={16} height={16} viewBox="0 0 24 24"><Path d="M9 5l7 7-7 7" fill="none" stroke={color.muted} strokeWidth={1.8} /></Svg>
     </Pressable>
   );
@@ -180,7 +182,7 @@ export default function Skills({ user, player, onGoToQuest, focusSkill, onFocusD
             <View style={{ marginTop: 4 }}>
               {yours.map((v, i) => (
                 <View key={v.id} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: color.line }}>
-                  <Row v={v} name={skillById[v.id].name} onPress={() => setOpen(v.id)} />
+                  <Row v={v} name={skillById[v.id].name} days={player.skills?.[v.id]?.days} onPress={() => setOpen(v.id)} />
                 </View>
               ))}
             </View>

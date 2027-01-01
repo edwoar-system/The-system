@@ -35,11 +35,12 @@ export function skillStatus(v) {
   return { text: fill(t.skills.freshDays, { n: v.since }), tone: "muted" };
 }
 
-export function RankHex({ v, size = 34 }) {
+// The rank, with its edge filling up towards the next one (bar: only where that's known).
+export function RankHex({ v, size = 34, bar = null }) {
   const { color } = useTheme();
   const on = v.trained && !v.rusty;
   return (
-    <HexBadge w={size} h={Math.round(size * 1.12)} label={v.letter} labelSize={Math.round(size * 0.42)}
+    <HexBadge w={size} h={Math.round(size * 1.12)} label={v.letter} labelSize={Math.round(size * 0.42)} bar={bar}
       tone={on ? color.purple : alpha(color.muted, 0.7)} fill={on ? alpha(color.purple, 0.14) : alpha(color.accent, 0.05)} ink={on ? "#FFFFFF" : color.muted} lit={on} />
   );
 }

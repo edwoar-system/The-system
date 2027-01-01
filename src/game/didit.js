@@ -62,6 +62,10 @@ export function openQuestFor(day, skill, getQuest) {
   return null;
 }
 
+// What you did is about as long as that quest: logging it ticks the quest itself. An hour on a 20-minute quest is
+// logged as the hour it was; the day check then ticks the quest (game/dayCheck.js).
+export const sameSize = (q, minutes) => minutes >= (q?.minutes ?? 0) * 0.8 && minutes <= Math.max(5, (q?.minutes ?? 0) * 1.25);
+
 // An extra hard session stands in for a main quest: "pushed my limit" for 30+ minutes, or a training of an hour or
 // more, can count as one open main quest a day (it already paid its coins; the main counts as done, so the
 // all-clear and the streak work). Not the phone-free hour, not a "never miss twice" comeback.

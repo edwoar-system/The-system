@@ -1,9 +1,12 @@
 // The + QUEST menu (rebuilt Dec 29: it was seven see-through bars over the page, the last one half under the tab bar).
-// One solid sheet in the order you need it: log what you did, get a quest, plan ahead.
-import { useEffect, useRef } from "react";
-import { Animated, Easing, Modal, Pressable, Text, View } from "react-native";
+// One solid sheet in the order you need it: log what you did (type it how you'd say it: SayIt.js), get a quest, plan
+// ahead. While you type, only the line and what the System makes of it are there.
+import { useEffect, useState } from "react";
+import { Animated, Easing, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Circle, Path, Polygon, Rect } from "react-native-svg";
+import Svg, { Circle, Path, Rect } from "react-native-svg";
+import KeyboardFit from "./KeyboardFit";
+import SayIt from "./SayIt";
 import { Label, nativeDriver } from "./sys";
 import { apDayN, apOn, apRun } from "../game/autopilot";
 import { tapFeel } from "../lib/haptics";
@@ -16,7 +19,6 @@ const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc
 function Mark({ id, tone, size = 26 }) {
   const line = { fill: "none", stroke: tone, strokeWidth: 1.5 };
   const parts = {
-    did: <><Polygon points="7,2 24,2 24,19 19,24 2,24 2,7" {...line} /><Path d="M8 13l4 4 7-8" {...line} strokeWidth={2} /></>,
     guild: <><Path d="M6 3h14v20l-7-5-7 5z" {...line} /><Path d="M13 7.5v7M9.5 11h7" {...line} /></>,
     urgent: <><Circle cx={13} cy={13} r={10.5} {...line} /><Path d="M13 7v7.5" {...line} strokeWidth={2.4} /><Rect x={11.8} y={17} width={2.4} height={2.4} fill={tone} /></>,
     autopilot: <><Circle cx={13} cy={13} r={10.5} {...line} /><Path d="M17.5 8.5l-3 6-6 3 3-6z" {...line} /></>,
@@ -26,18 +28,20 @@ function Mark({ id, tone, size = 26 }) {
   return <Svg width={size} height={size} viewBox="0 0 26 26">{parts[id]}</Svg>;
 }
 
-export default function QuestMenu({ player, date, busy, urgent, spread, urgentOpen, onPick, onClose }) {
+export default function QuestMenu({ user, player, date, busy, urgent, spread, urgentOpen, onPick, onSaid, onClose }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const [typing, setTyping] = useState(false);
   const w = t.questMenu;
   const run = apRun(player);
   const go = (id) => { tapFeel(); onPick(id); };
   const gold = "#F6B45A";
-  const up = useRef(new Animated.Value(90)).current;
+  const [up] = useState(() => new Animated.Value(90));
   useEffect(() => { Animated.timing(up, { toValue: 0, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: nativeDriver }).start(); }, [up]);
 
-  const Tile = ({ id, title, sub, tone, disabled }) => (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={() => go(id)}
+  const tile = ({ id, title, sub, tone, disabled }) => (
+    <Pressable key={id} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={() => go(id)}
       style={({ pressed }) => ({ flex: 1, minHeight: 116, padding: 14, gap: 10, justifyContent: "space-between", borderWidth: 1, borderColor: tone, opacity: disabled ? 0.45 : 1,
         backgroundColor: pressed ? alpha(color.accent, 0.14) : alpha(color.accent, 0.04) })}>
       <Mark id={id} tone={tone} />
@@ -47,8 +51,8 @@ export default function QuestMenu({ player, date, busy, urgent, spread, urgentOp
       </View>
     </Pressable>
   );
-  const Row = ({ id, title, sub, tone, last }) => (
-    <Pressable accessibilityRole="button" onPress={() => go(id)}
+  const row = ({ id, title, sub, tone, last }) => (
+    <Pressable key={id} accessibilityRole="button" onPress={() => go(id)}
       style={({ pressed }) => ({ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 8, borderBottomWidth: last ? 0 : 1, borderBottomColor: alpha(color.accent, 0.13), backgroundColor: pressed ? alpha(color.accent, 0.08) : "transparent" })}>
       <Mark id={id} tone={tone} size={24} />
       <View style={{ flex: 1, gap: 1 }}>
@@ -61,36 +65,33 @@ export default function QuestMenu({ player, date, busy, urgent, spread, urgentOp
 
   return (
     // Fade, not slide: what you pick opens its own screen right away, and iOS drops that one while a slow close runs.
-    <Modal transparent animationType="fade" visible onRequestClose={onClose}>
+    <Modal transparent animationType="fade" visible onRequestClose={onClose}><KeyboardFit>
       <View style={{ flex: 1, justifyContent: "flex-end" }}>
         <Pressable accessibilityRole="button" accessibilityLabel={t.board.fabClose} onPress={onClose} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: alpha(color.bg, 0.55) }} />
-        <Animated.View style={{ transform: [{ translateY: up }], width: "100%", maxWidth: 560, alignSelf: "center", backgroundColor: color.btnBottom, borderTopWidth: 1, borderTopColor: color.frame, paddingHorizontal: 16, paddingTop: 16, paddingBottom: Math.max(insets.bottom, 12) + 6, gap: 14 }}>
-          {/* What you did on your own: playing around, a real session, or pushing to your limit. */}
-          <Pressable accessibilityRole="button" onPress={() => go("did")}
-            style={({ pressed }) => ({ minHeight: 68, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 14, backgroundColor: pressed ? alpha(color.accent, 0.32) : alpha(color.accent, 0.18), borderLeftWidth: 3, borderLeftColor: color.accent })}>
-            <Mark id="did" tone={color.accent} />
-            <View style={{ flex: 1, gap: 1 }}>
-              <Text style={{ fontFamily: font.bold, fontSize: 17, color: "#FFFFFF" }}>{t.did.button}</Text>
-              <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 17, color: color.text }}>{w.did}</Text>
-            </View>
-          </Pressable>
+        <Animated.View style={{ transform: [{ translateY: up }], width: "100%", maxWidth: 560, maxHeight: height - Math.max(insets.top, 12) - 8, flexShrink: 1, alignSelf: "center", backgroundColor: color.btnBottom, borderTopWidth: 1, borderTopColor: color.frame }}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: Math.max(insets.bottom, 12) + 6, gap: 14 }}>
+          {/* What you did on your own: in one line, or from the list. */}
+          <SayIt user={user} player={player} onLogged={onSaid} onList={() => onPick("did")} onTyping={setTyping} />
 
+          {typing ? null : <>
           <View style={{ gap: 8 }}>
             <Label tone={color.hi}>{w.get}</Label>
             <View style={{ flexDirection: "row", gap: 10 }}>
-              <Tile id="guild" title={w.guild} sub={w.guildSub} tone={color.accent} />
-              {urgent ? <Tile id="urgent" title={w.urgent} sub={urgentOpen ? w.urgentOpen : w.urgentSub} tone={gold} disabled={busy || urgentOpen} /> : null}
+              {tile({ id: "guild", title: w.guild, sub: w.guildSub, tone: color.accent })}
+              {urgent ? tile({ id: "urgent", title: w.urgent, sub: urgentOpen ? w.urgentOpen : w.urgentSub, tone: gold, disabled: busy || urgentOpen }) : null}
             </View>
           </View>
 
           <View>
             <Label tone={color.hi}>{w.plan}</Label>
-            <Row id="autopilot" tone={color.purple} title={t.autopilot.button} sub={run && apOn(player, date) ? fill(w.apOn, { n: apDayN(run, date), of: run.days }) : run ? t.autopilot.buttonOnSub : w.ap} />
-            {spread ? <Row id="spread" tone={color.hi} title={t.spread.button} sub={w.spread} /> : null}
-            <Row id="row" tone={color.gold} title={t.rows.button} sub={w.row} last />
+            {row({ id: "autopilot", tone: color.purple, title: t.autopilot.button, sub: run && apOn(player, date) ? fill(w.apOn, { n: apDayN(run, date), of: run.days }) : run ? t.autopilot.buttonOnSub : w.ap })}
+            {spread ? row({ id: "spread", tone: color.hi, title: t.spread.button, sub: w.spread }) : null}
+            {row({ id: "row", tone: color.gold, title: t.rows.button, sub: w.row, last: true })}
           </View>
+          </>}
+          </ScrollView>
         </Animated.View>
       </View>
-    </Modal>
+    </KeyboardFit></Modal>
   );
 }

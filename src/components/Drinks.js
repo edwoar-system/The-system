@@ -1,22 +1,27 @@
-// What did you drink? (game/drinks.js). Opens from the water button: hold it, or tap its arrow. Your day stands on
-// top as a row of glasses, each in the colour of what was in it; a drink below adds a glass, and tapping a glass
-// changes it ("that one was a cola") or takes it back.
+// What did you drink? (game/drinks.js). Opens from the water button: hold it, or tap its arrow. On top your day in
+// one glass (PourGlass.js): what you tap is poured into it and the litres run up. Next to it every glass in the order
+// you drank them; tapping one changes it ("that one was a cola") or takes it back. Had caffeine? Then the sheet also
+// says what is left of it at bedtime (Caffeine.js). The drinks stay where they are under your thumb.
 import { useEffect, useId, useState } from "react";
-import { Animated, Easing, Modal, Pressable, Text, View } from "react-native";
+import { Animated, Easing, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, ClipPath, Defs, G, Line, Path, Rect } from "react-native-svg";
-import { DRINKS, drinksToday } from "../game/drinks";
+import { CAFFEINE_MG } from "../game/caffeine";
+import { DRINKS, GLASS_ML, glassesToday } from "../game/drinks";
 import { statusEffects } from "../game/effects";
 import { changeDrink, quickLog, quickUndo } from "../lib/quick";
 import { doneFeel, tapFeel } from "../lib/haptics";
+import Caffeine from "./Caffeine";
+import { DRINK_TONE } from "./drinkTone";
+import { useRunTo } from "./Lights";
+import PourGlass from "./PourGlass";
 import { nativeDriver } from "./sys";
 import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
-// What each drink looks like in a glass.
-export const DRINK_TONE = { water: "#60AAFF", tea: "#C98A3A", coffee: "#7B4B2C", milk: "#F3EEE2", soda: "#A3432F", juice: "#F2A03D", shake: "#D8B08C", energy: "#B9D84A" };
+const clock = (min) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 const TUMBLER = "M6 4h12l-1.6 16H7.6z";
 
 // A tumbler with today's drinks in it, water at the bottom (the water button). layers = [[tone, share of the glass]].
@@ -41,7 +46,7 @@ export function glassLayers(now, goal) {
 }
 
 // Each drink in what you drink it from.
-function Vessel({ id, line, size = 34 }) {
+export function Vessel({ id, line, size = 34 }) {
   const s = { fill: "none", stroke: line, strokeWidth: 1.5, strokeLinejoin: "round", strokeLinecap: "round" };
   const c = DRINK_TONE[id];
   const parts = {
@@ -60,16 +65,18 @@ function Vessel({ id, line, size = 34 }) {
 export default function DrinkSheet({ user, player, onClose }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const w = t.drinks;
-  const [pick, setPick] = useState(null); // a glass you tapped: its kind, to change it or take it back
+  const [pick, setPick] = useState(null); // a glass you tapped (its place in the day), to change it or take it back
+  const [pour, setPour] = useState(null); // { n, tone }: what is falling in now
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const { bars } = statusEffects(player);
   const goal = bars.hydration.max;
-  const now = drinksToday(player);
-  const glasses = DRINKS.flatMap((d) => Array.from({ length: now[d] ?? 0 }, () => d));
+  const glasses = glassesToday(player);
   const total = glasses.length;
-  const chosen = pick && now[pick.kind] ? pick : null; // gone once that kind has run out
+  const chosen = pick == null ? null : glasses[pick] ?? null;
+  const litres = useRunTo((total * GLASS_ML) / 1000);
   const [up] = useState(() => new Animated.Value(80));
   useEffect(() => { Animated.timing(up, { toValue: 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: nativeDriver }).start(); }, [up]);
 
@@ -78,65 +85,81 @@ export default function DrinkSheet({ user, player, onClose }) {
     setBusy(true); setFailed(false);
     try { await fn(); setPick(null); } catch { setFailed(true); } finally { setBusy(false); }
   }
+  // at: undefined = the last one of its kind; null = a glass without a time.
   const choose = (id) => {
     tapFeel();
-    if (chosen) { run(() => (chosen.kind === id ? Promise.resolve() : changeDrink(user.uid, chosen.kind, id))); return; }
+    if (chosen) { run(() => (chosen.kind === id ? Promise.resolve() : changeDrink(user.uid, chosen.kind, id, chosen.at))); return; }
+    setPour((p) => ({ n: (p?.n ?? 0) + 1, tone: DRINK_TONE[id] }));
     run(async () => { const r = await quickLog(user.uid, "water", null, { drink: id, quiet: true }); if (r.count === goal) doneFeel(); });
   };
   const cells = Math.max(goal, total);
+  const enough = total >= goal;
 
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: "flex-end" }}>
         <Pressable accessibilityRole="button" accessibilityLabel={w.done} onPress={onClose} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: alpha(color.bg, 0.6) }} />
-        <Animated.View style={{ transform: [{ translateY: up }], width: "100%", maxWidth: 560, alignSelf: "center", backgroundColor: color.btnBottom, borderTopWidth: 1, borderTopColor: color.frame, paddingHorizontal: 16, paddingTop: 16, paddingBottom: Math.max(insets.bottom, 12) + 4, gap: 14 }}>
-          <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 10 }}>
-            <Text accessibilityRole="header" style={{ flexShrink: 1, fontFamily: font.bold, fontSize: 19, color: "#FFFFFF" }}>{w.title}</Text>
-            <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: total >= goal ? color.accent : color.muted }}>{fill(w.total, { n: total, goal })}</Text>
-          </View>
+        <Animated.View style={{ transform: [{ translateY: up }], width: "100%", maxWidth: 560, maxHeight: height - Math.max(insets.top, 12) - 8, alignSelf: "center", backgroundColor: color.btnBottom, borderTopWidth: 1, borderTopColor: color.frame }}>
+          <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: Math.max(insets.bottom, 12) + 4, gap: 14 }}>
+            <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 19, color: "#FFFFFF" }}>{w.title}</Text>
 
-          {/* Your day in glasses. */}
-          <View style={{ flexDirection: "row", flexWrap: "wrap", marginHorizontal: -2 }}>
-            {Array.from({ length: cells }, (_, i) => {
-              const kind = glasses[i] ?? null;
-              const on = chosen?.at === i;
-              return (
-                <Pressable key={i} accessibilityRole="button" accessibilityLabel={kind ? fill(w.glass, { name: w.small[kind] }) : w.empty} accessibilityState={{ selected: on, disabled: !kind }} disabled={!kind || busy}
-                  onPress={() => { tapFeel(); setPick(on ? null : { kind, at: i }); }}
-                  style={{ width: "10%", minHeight: 44, alignItems: "center", justifyContent: "center", borderBottomWidth: 2, borderBottomColor: on ? color.frame : "transparent" }}>
-                  <GlassMark size={28} line={kind ? (on ? "#FFFFFF" : color.text) : alpha(color.accent, 0.3)} layers={kind ? [[DRINK_TONE[kind], 0.82]] : []} />
+            <View style={{ flexDirection: "row", gap: 18, paddingTop: 2 }}>
+              <PourGlass tones={glasses.map((g) => DRINK_TONE[g.kind])} goal={goal} pour={pour} ground={color.btnBottom} />
+              <View style={{ flex: 1, gap: 8 }}>
+                <View accessible accessibilityLabel={fill(w.total, { n: total, goal })}>
+                  <Text numberOfLines={1} style={{ fontFamily: font.num, fontSize: 42, lineHeight: 46, color: "#FFFFFF", fontVariant: ["tabular-nums"] }}>
+                    {litres.toFixed(2)}<Text style={{ fontFamily: font.bodyBold, fontSize: 18, color: color.accent }}>{` ${w.litre}`}</Text>
+                  </Text>
+                  <Text style={{ fontFamily: font.body, fontSize: 13, color: enough ? color.accent : color.muted }}>{enough ? w.enough : fill(w.ofGoal, { n: (goal * GLASS_ML) / 1000 })}</Text>
+                </View>
+                {/* Your day, glass by glass. */}
+                <View style={{ flexDirection: "row", flexWrap: "wrap", marginHorizontal: -4 }}>
+                  {Array.from({ length: cells }, (_, i) => {
+                    const g = glasses[i] ?? null;
+                    const on = !!chosen && pick === i;
+                    return (
+                      <Pressable key={i} accessibilityRole="button" accessibilityLabel={g ? fill(g.at == null ? w.glass : w.glassAt, { name: w.small[g.kind], time: g.at == null ? "" : clock(g.at) }) : w.empty} accessibilityState={{ selected: on, disabled: !g }} disabled={!g || busy}
+                        onPress={() => { tapFeel(); setPick(on ? null : i); }}
+                        style={{ width: "20%", minHeight: 42, alignItems: "center", justifyContent: "center", borderBottomWidth: 2, borderBottomColor: on ? color.frame : "transparent" }}>
+                        <GlassMark size={26} line={g ? (on ? "#FFFFFF" : color.text) : alpha(color.accent, 0.3)} layers={g ? [[DRINK_TONE[g.kind], 0.82]] : []} />
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            </View>
+
+            <Caffeine player={player} glasses={glasses} />
+
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 36 }}>
+              <Text accessibilityLiveRegion="polite" style={{ flex: 1, fontFamily: font.body, fontSize: 13, lineHeight: 18, color: failed ? color.gold : chosen ? color.text : color.muted }}>
+                {failed ? w.failed : chosen ? fill(chosen.at == null ? w.changeHint : w.changeHintAt, { name: w.small[chosen.kind], time: chosen.at == null ? "" : clock(chosen.at) }) : total ? w.addHint : w.firstHint}
+              </Text>
+              {chosen ? (
+                <Pressable accessibilityRole="button" disabled={busy} onPress={() => { tapFeel(); run(() => quickUndo(user.uid, "water", chosen.kind, chosen.at)); }} hitSlop={6} style={{ minHeight: 36, justifyContent: "center" }}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{w.takeBack}</Text>
                 </Pressable>
-              );
-            })}
-          </View>
+              ) : null}
+            </View>
 
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 36 }}>
-            <Text accessibilityLiveRegion="polite" style={{ flex: 1, fontFamily: font.body, fontSize: 13, lineHeight: 18, color: failed ? color.gold : chosen ? color.text : color.muted }}>
-              {failed ? w.failed : chosen ? fill(w.changeHint, { name: w.small[chosen.kind] }) : total ? w.addHint : w.firstHint}
-            </Text>
-            {chosen ? (
-              <Pressable accessibilityRole="button" disabled={busy} onPress={() => { tapFeel(); run(() => quickUndo(user.uid, "water", chosen.kind)); }} hitSlop={6} style={{ minHeight: 36, justifyContent: "center" }}>
-                <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{w.takeBack}</Text>
-              </Pressable>
-            ) : null}
-          </View>
-
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {DRINKS.map((id) => {
-              const same = chosen?.kind === id;
-              return (
-                <Pressable key={id} accessibilityRole="button" accessibilityLabel={fill(chosen ? w.changeTo : w.add, { name: w.names[id] })} disabled={busy} onPress={() => choose(id)}
-                  style={({ pressed }) => ({ flexGrow: 1, flexBasis: "22%", minHeight: 82, alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 8, borderWidth: 1,
-                    borderColor: same ? color.frame : alpha(color.accent, 0.22), backgroundColor: pressed ? alpha(color.accent, 0.18) : same ? alpha(color.accent, 0.12) : alpha(color.accent, 0.03) })}>
-                  <Vessel id={id} line={color.text} />
-                  <Text numberOfLines={1} style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.text }}>{w.names[id]}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <Pressable accessibilityRole="button" onPress={onClose} style={{ minHeight: 48, alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: color.accent }}>{w.done}</Text>
-          </Pressable>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {DRINKS.map((id) => {
+                const same = chosen?.kind === id;
+                return (
+                  <Pressable key={id} accessibilityRole="button" accessibilityLabel={fill(chosen ? w.changeTo : w.add, { name: w.names[id] })} disabled={busy} onPress={() => choose(id)}
+                    style={({ pressed }) => ({ flexGrow: 1, flexBasis: "22%", minHeight: 82, alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 8, borderWidth: 1,
+                      borderColor: same ? color.frame : alpha(color.accent, 0.22), backgroundColor: pressed ? alpha(color.accent, 0.18) : same ? alpha(color.accent, 0.12) : alpha(color.accent, 0.03) })}>
+                    <Vessel id={id} line={color.text} />
+                    <Text numberOfLines={1} style={{ fontFamily: font.bodyBold, fontSize: 12, color: color.text }}>{w.names[id]}</Text>
+                    {CAFFEINE_MG[id] ? <Text style={{ position: "absolute", right: 5, top: 4, fontFamily: font.body, fontSize: 10, color: color.muted }}>{fill(w.mg, { n: CAFFEINE_MG[id] })}</Text> : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Pressable accessibilityRole="button" onPress={onClose} style={{ minHeight: 48, alignItems: "center", justifyContent: "center" }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: color.accent }}>{w.done}</Text>
+            </Pressable>
+          </ScrollView>
         </Animated.View>
       </View>
     </Modal>

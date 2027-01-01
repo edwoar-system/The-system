@@ -15,6 +15,7 @@ import { SIDE_BONUS, todayKey } from "../game/quests";
 import { activeAppTime } from "../game/shop";
 import Guild from "./Guild";
 import QuestMenu from "./QuestMenu";
+import { nameOf } from "./SayIt";
 import MoreToday from "./MoreToday";
 import { requestUrgent } from "../lib/urgent";
 import { ECONOMY } from "../game/economy";
@@ -33,6 +34,7 @@ import { usualHour } from "../game/rhythm";
 import Nudges from "./Nudges";
 import { SpreadCard, SpreadSheet } from "./Spread";
 import DidIt from "./DidIt";
+import StandIn, { withStandIn } from "./StandIn";
 import Weather, { WeatherChip } from "./Weather";
 import Evening, { DayClosed } from "./Evening";
 import DayReview from "./DayReview";
@@ -83,6 +85,7 @@ import { HelpDot } from "./Explain";
 import SwipeBack from "./SwipeBack";
 import { stopTrial } from "../lib/skills";
 import { dayOff } from "../game/holidays";
+import { STAND_IN_MAX, openQuestFor, standInMains, standInOk } from "../game/didit";
 import { useBoost } from "../lib/config";
 import { BatteryLine } from "./LowBattery";
 import { AutopilotLine, AutopilotSheet } from "./Autopilot";
@@ -263,6 +266,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
     try { await requestUrgent(user.uid); } catch (e) { showToast({ error: true, text: e?.message === "no-skills" ? t.urgent.noSkills : t.urgent.open }); } finally { setBusy(false); }
   }
   const [didOpen, setDidOpen] = useState(false);
+  const [stand, setStand] = useState(null); // a typed hard session that may stand in for a main: { out, at }
   const [spreadOpen, setSpreadOpen] = useState(false);
   const [apOpen, setApOpen] = useState(false);
   useEffect(() => onOpenAutopilot(() => setApOpen(true)), []);
@@ -392,7 +396,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   const undone = (u) => { tapFeel(); showToast({ note: fill(t.undo.done, { coins: u.coins, xp: u.xp }) }); };
 
   resultRef.current = (r, id) => onResult(r, id);
-  function onResult(r, questId) {
+  function onResult(r, questId, name = null) {
     const q = getQuest(questId);
     // The clear window first; level ups, rank ups, the body report and the check-in follow when it closes
     // (an iPhone sheet would cover the window otherwise).
@@ -406,7 +410,40 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
       else if (r.trialDone && q?.skill) setRankUp({ letter: RANKS[q.trial.rank], name: skillById[q.skill]?.name ?? "", xp: 0, restored: true, skill: q.skill });
     };
     const onUndo = r.undoable ? () => { undoLastQuest(user.uid).then(undone).catch((e) => showToast({ error: true, text: t.undo[e.message] ?? null })); } : null;
-    showClear({ onUndo, title: r.morningFull ? t.morning.fullTitle : q?.title ?? r.title, coins: r.coins + r.bonus, bonus: r.bonus, xp: r.xp + (r.morningFull ? FULL_MORNING_XP : 0), streak: r.streak, allClear: r.allClear, morningFull: !!r.morningFull, loot: r.loot ?? null, then: next });
+    showClear({ onUndo, skills: [q?.skill], title: r.morningFull ? t.morning.fullTitle : name ?? q?.title ?? r.title, coins: r.coins + r.bonus, bonus: r.bonus, xp: r.xp + (r.morningFull ? FULL_MORNING_XP : 0), streak: r.streak, allClear: r.allClear, morningFull: !!r.morningFull, loot: r.loot ?? null, then: next });
+  }
+
+  // Everything from one typed line (components/SayIt.js). Only drinks, sleep or to-dos: they say so themselves, or in
+  // one short line. A hard session with main quests still open: first the question whether it counts as one.
+  function onSaid(out) {
+    setFab(false);
+    const later = (f) => setTimeout(f, 380); // the sheet closes first (an iPhone drops a window that opens meanwhile)
+    if (out.failed.length) showToast({ error: true, text: fill(t.say.failedSome, { list: out.failed.map((x) => x.own ?? x.title ?? t.drinks.names[x.drink] ?? skillById[x.skill]?.name ?? x.kind).join(", ") }) });
+    else if (out.todos.length && !out.done.length) showToast({ note: fill(t.say.todosAdded, { list: out.todos.map((x) => x.title).join(", ") }) });
+    if (out.late.length) later(() => showSystem({ title: t.did.lateDone, tone: "buff", lines: out.late.map((r) => fill(t.did.lateLine, { what: r.title, xp: r.xp })) }));
+    if (!out.done.length) return;
+    const look = (id) => getQuest(id, player);
+    const hard = (day.standIns ?? 0) < STAND_IN_MAX && standInMains(day).length
+      ? out.done.findIndex((d) => d.x && d.r.didIndex != null && standInOk(d.x) && !openQuestFor(day, d.x.skill, look)) : -1;
+    later(() => (hard >= 0 ? setStand({ out, at: hard }) : showSaid(out)));
+  }
+  // One window for all of it, the level-ups after it.
+  function showSaid(out) {
+    if (out.done.length === 1) { const [d] = out.done; onResult(d.r, d.id, d.x && d.id.startsWith("did:") ? nameOf(d.x) : null); return; }
+    const rs = out.done.map((x) => x.r);
+    const sum = (k) => rs.reduce((n, r) => n + (r[k] ?? 0), 0);
+    const last = (k) => rs.filter((r) => r[k]).at(-1)?.[k] ?? null;
+    const body = out.done.filter((x) => x.r.muscles && getQuest(x.id)?.did !== "play").at(-1);
+    showClear({
+      skills: out.done.map((x) => getQuest(x.id, player)?.skill), title: [...new Set(out.done.map((d) => (d.x ? nameOf(d.x) : d.r.title ?? getQuest(d.id)?.title)))].join(", "),
+      coins: sum("coins") + sum("bonus"), bonus: sum("bonus"), xp: sum("xp"), streak: last("streak"), allClear: rs.some((r) => r.allClear), loot: last("loot"),
+      then: () => {
+        if (last("levelUp")) setLevelUp({ level: last("levelUp"), xp: (player.xp ?? 0) + sum("xp"), coins: sum("coins") + sum("bonus") });
+        if (body && sh("bodyreport")) { const sk = getQuest(body.id)?.skill; setBody({ ...body.r.muscles, skillId: sk, skillName: skillById[sk]?.name ?? "" }); }
+        const up = last("skillUp");
+        if (up) setRankUp({ letter: RANKS[up.rank], name: skillById[up.id]?.name ?? "", xp: up.xp, skill: up.id });
+      },
+    });
   }
 
   async function complete(questId, slot) {
@@ -935,7 +972,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         <Text style={{ fontFamily: font.bold, fontSize: 22, color: color.accent, marginTop: -2 }}>+</Text>
         <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 1.5, color: "#FFFFFF" }}>{t.board.fab}</Text>
       </Pressable>
-      {fab ? <QuestMenu player={player} date={day.date} busy={busy} urgent={sh("urgent")} spread={sh("more")} urgentOpen={urgentOpen} onClose={() => setFab(false)} onPick={pickFromMenu} /> : null}
+      {fab ? <QuestMenu user={user} onSaid={onSaid} player={player} date={day.date} busy={busy} urgent={sh("urgent")} spread={sh("more")} urgentOpen={urgentOpen} onClose={() => setFab(false)} onPick={pickFromMenu} /> : null}
 
       {toast ? (
         <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: insets.top + 54, alignItems: "center",
@@ -964,6 +1001,13 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         onOpenQuest={(id) => { setApOpen(false); focusTimer.current = setTimeout(() => setSheet({ id, slot: "main", done: false }), 400); }} /> : null}
       {hurtOpen ? <SickSheet user={user} player={player} injury={hurtOpen === "injury"} onClose={() => setHurtOpen(null)} /> : null}
       {rowOpen ? <RowSheet user={user} player={player} onClose={() => setRowOpen(false)} /> : null}
+      {stand ? (
+        <StandIn user={user} player={player} index={stand.out.done[stand.at].r.didIndex} onDone={(r2) => {
+          const { out, at } = stand;
+          setStand(null);
+          setTimeout(() => showSaid({ ...out, done: out.done.map((d, i) => (i === at ? { ...d, r: withStandIn(d.r, r2) } : d)) }), 380);
+        }} />
+      ) : null}
       {didOpen ? <DidIt user={user} player={player} onClose={() => setDidOpen(false)} onDone={(r, id) => { setDidOpen(false); onResult(r, id); }} /> : null}
       {sidePick ? <SidePicker user={user} player={player} onClose={() => setSidePick(false)} /> : null}
       {sheet && sheet.id.startsWith("gs:") && !sheet.done ? (

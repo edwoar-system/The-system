@@ -126,15 +126,23 @@ export function Coins({ value, size = 18, sign = "" }) {
   );
 }
 
-// A hexagon badge with a label inside (stat, rank, level).
-export function HexBadge({ w = 36, h = 40, label, sub, labelSize = 11, tone, lit = false, fill, ink }) {
+// A hexagon badge with a label inside (stat, rank, level). bar (0–1): its edge fills up clockwise from the top, for how
+// far you are inside a rank.
+const hexEdge = (w, h, i) => {
+  const p = hexPoints(w, h, i).split(" ").map((x) => x.split(",").map(Number));
+  const len = p.reduce((n, [x, y], k) => { const [a, b] = p[(k + 1) % 6]; return n + Math.hypot(a - x, b - y); }, 0);
+  return { d: `M${p.map((x) => x.join(" ")).join("L")}Z`, len };
+};
+export function HexBadge({ w = 36, h = 40, label, sub, labelSize = 11, tone, lit = false, fill, ink, bar = null }) {
   const { color, font } = useTheme();
   const t = tone ?? color.frame;
+  const edge = bar == null ? null : hexEdge(w, h, 1.4);
   return (
     <View style={{ width: w, height: h, alignItems: "center", justifyContent: "center" }}>
       <Svg width={w} height={h} style={{ position: "absolute" }}>
-        <Polygon points={hexPoints(w, h, 1)} fill={fill ?? alpha(color.accent, 0.08)} stroke={t} strokeOpacity={0.8} strokeWidth={1.2} />
-        {lit ? <Path d={`M1.5 ${h / 4} L${w / 2} 1.5 L${w - 1.5} ${h / 4}`} stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={1.2} fill="none" /> : null}
+        <Polygon points={hexPoints(w, h, edge ? 1.4 : 1)} fill={fill ?? alpha(color.accent, 0.08)} stroke={t} strokeOpacity={edge ? 0.26 : 0.8} strokeWidth={edge ? 2 : 1.2} />
+        {edge && bar > 0 ? <Path d={edge.d} fill="none" stroke={t} strokeWidth={2.4} strokeDasharray={`${edge.len * Math.min(1, bar)} ${edge.len}`} /> : null}
+        {lit && !edge ? <Path d={`M1.5 ${h / 4} L${w / 2} 1.5 L${w - 1.5} ${h / 4}`} stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={1.2} fill="none" /> : null}
       </Svg>
       <Text style={{ fontFamily: font.bold, fontSize: labelSize, letterSpacing: 1, color: ink ?? color.hi }}>{label}</Text>
       {sub ? <Text style={{ fontFamily: font.num, fontSize: labelSize + 2, color: color.hi }}>{sub}</Text> : null}

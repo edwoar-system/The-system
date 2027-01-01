@@ -1,9 +1,14 @@
-// Your to-dos on the quest screen: add one in a line, tick it off, it rolls over until it's done.
+// Your to-dos on the quest screen: add one in a line, tick it off, it rolls over until it's done. Say the day in the
+// line ("call opa tomorrow", "friday: hand in essay") and the button next to it shows what was understood
+// (game/say.js sayTodo); without one, that button switches between today and tomorrow.
 import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { todayKey } from "../game/quests";
 import { TODO_COINS, TODO_PAID_PER_DAY, paidToday, todosLater, todosToday } from "../game/todos";
+import { sayTodo } from "../game/say";
+import { addDays } from "../game/streak";
 import { addTodo, removeTodo, toggleTodo } from "../lib/todos";
+import { dayWord } from "./SayIt";
 import { doneFeel, tapFeel } from "../lib/haptics";
 import { Frame, HexCheck, Label } from "./sys";
 import { alpha, useTheme } from "../theme";
@@ -20,12 +25,15 @@ export default function Todos({ user, player, bare = false }) {
   const later = todosLater(player, today);
   const left = Math.max(0, TODO_PAID_PER_DAY - paidToday(player, today));
 
+  const heard = sayTodo(text, today);
+  const date = heard.said ? heard.date : tomorrow ? addDays(today, 1) : today;
+
   function add() {
-    const v = text.trim();
+    const v = heard.title || text.trim();
     if (!v) return;
     setText("");
     tapFeel();
-    addTodo(user.uid, v, tomorrow ? todayKey(new Date(Date.now() + 86400000)) : today).catch(() => {});
+    addTodo(user.uid, v, date).catch(() => setText(text));
   }
 
   const Wrap = bare ? View : Frame;
@@ -49,11 +57,11 @@ export default function Todos({ user, player, bare = false }) {
       ))}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: list.length ? 1 : 0, borderTopColor: color.line }}>
         <TextInput value={text} onChangeText={setText} onSubmitEditing={add} returnKeyType="done" placeholder={t.todos.placeholder} placeholderTextColor={alpha(color.muted, 0.7)} maxLength={80}
-          accessibilityLabel={t.todos.placeholder}
+          accessibilityLabel={t.todos.label}
           style={{ flex: 1, minHeight: 44, paddingHorizontal: 10, fontFamily: font.body, fontSize: 15, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
-        <Pressable accessibilityRole="switch" accessibilityState={{ checked: tomorrow }} onPress={() => setTomorrow((v) => !v)}
-          style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: tomorrow ? color.frame : alpha(color.accent, 0.3) }}>
-          <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: tomorrow ? "#FFFFFF" : color.muted }}>{tomorrow ? t.todos.tomorrow : t.todos.today}</Text>
+        <Pressable accessibilityRole="switch" accessibilityState={{ checked: date > today, disabled: heard.said }} disabled={heard.said} onPress={() => setTomorrow((v) => !v)}
+          style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: date > today || heard.said ? color.frame : alpha(color.accent, 0.3), backgroundColor: heard.said ? alpha(color.accent, 0.16) : "transparent" }}>
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: date > today || heard.said ? "#FFFFFF" : color.muted }}>{dayWord(date)}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={t.todos.add} onPress={add} disabled={!text.trim()}
           style={{ width: 44, minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.frame, opacity: text.trim() ? 1 : 0.4 }}>

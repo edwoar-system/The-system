@@ -290,7 +290,7 @@ function ShellBody({ user, state, tryOn }) {
     if (!fresh.length) return;
     fresh.forEach((id) => covering.current.add(id));
     coverMains(user.uid, playerRef.current).then((done) => {
-      done.forEach(({ r }, k) => setTimeout(() => showClear({ title: fill(t.dayCheck.coveredTitle, { title: r.title }), coins: r.coins + (r.bonus ?? 0), bonus: r.bonus, xp: r.xp, streak: r.streak, allClear: r.allClear, loot: r.loot }), 1200 + k * 2500));
+      done.forEach(({ id, r }, k) => setTimeout(() => showClear({ title: fill(t.dayCheck.coveredTitle, { title: r.title }), skills: [getQuest(id, playerRef.current)?.skill], coins: r.coins + (r.bonus ?? 0), bonus: r.bonus, xp: r.xp, streak: r.streak, allClear: r.allClear, loot: r.loot }), 1200 + k * 2500));
     }).catch(() => {});
   }, [coverSig, user.uid]);
 
@@ -415,7 +415,7 @@ function ShellBody({ user, state, tryOn }) {
         {state.player ? <Rescue user={user} player={state.player} synced={state.synced} /> : null}
         {state.player ? <Welcome user={user} player={state.player} onDone={() => { setTrail([]); setTab("quests"); }} /> : null}
         {player && !penaltyView ? <Urgent user={user} player={player} /> : null}
-        <QuestClear />
+        <QuestClear player={player} />
         <SystemPopup />
         {/* Every main quest cleared: your name's light over the whole app (lib/fx.js). */}
         {player ? <ScreenFx player={player} /> : null}

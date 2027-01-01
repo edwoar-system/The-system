@@ -38,7 +38,7 @@ export async function deleteAccount(password) {
     if (snap?.exists() && snap.data().uid === uid) await soft(deleteDoc(ref));
   }
   // Everything under your player: the journals, answers, own lessons and rescue copies too (they stayed behind before).
-  for (const sub of ["log", "sent", "courses", "proof", "journal", "thoughts", "philoOwn", "backup"]) await soft(clear(["players", uid, sub]));
+  for (const sub of ["log", "sent", "courses", "proof", "journal", "thoughts", "philoOwn", "years", "backup"]) await soft(clear(["players", uid, sub]));
   await deleteDoc(doc(db, "players", uid));
   await deleteUser(user);
 }

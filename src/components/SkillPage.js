@@ -1,4 +1,4 @@
-// One skill: rank, progress inside the rank, the next rank trial (or a retest), rust, the last 14 days and the ladder.
+// One skill: rank, progress inside the rank, the next rank trial (or a retest), your last year of it as light, and the ladder.
 import { useState } from "react";
 import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Svg, { Defs, LinearGradient, Path, Polygon, Stop } from "react-native-svg";
@@ -9,6 +9,7 @@ import { HABIT_LADDER, RANKS } from "../game/ladders";
 import { dayNum, isHabit, skillView } from "../game/skills";
 import { rankLine } from "../game/trials";
 import RankTrial, { trialTarget } from "./RankTrial";
+import SkillLight from "./SkillLight";
 import QuestSheet from "./QuestSheet";
 import { BodyReport } from "./Body";
 import { needsProof } from "../game/proof";
@@ -48,18 +49,6 @@ import { skillInfo } from "../game/skillInfo";
 
 function Chevron({ c }) {
   return <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M15 5l-7 7 7 7" fill="none" stroke={c} strokeWidth={1.8} /></Svg>;
-}
-
-// A trial line you tick yourself (or that ticks itself, for counted things).
-function Tile({ k, v, u, tone }) {
-  const { color, font } = useTheme();
-  return (
-    <Frame cut={10} style={{ flex: 1 }} contentStyle={{ padding: 12, gap: 2 }}>
-      <Text style={{ fontFamily: font.bodyBold, fontSize: 10, letterSpacing: 1, color: color.muted }}>{k}</Text>
-      <Text style={{ fontFamily: font.num, fontSize: 26, lineHeight: 28, color: tone ?? color.text }}>{v}</Text>
-      <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{u}</Text>
-    </Frame>
-  );
 }
 
 function Info({ title, text }) {
@@ -239,6 +228,8 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
 
   // The rank you aim for (components/RankTrial.js): the next one, a higher one you picked, or your own when it's rusty.
   const target = trialTarget(v, player.trials?.[id], placement);
+  const h = habitState(player.skills?.[id], dayNum());
+  const u = usualHour(player.skills?.[id]);
   const atTop = !v.rusty && v.rank >= v.max;
 
   function onResult(r) {
@@ -251,9 +242,7 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
   }
 
   const ladderRows = RANKS.slice(0, v.max + 1).map((r, i) => ({ r, i, text: habit ? HABIT_LADDER[L.freq][i] : rankLine(L, i, Number(player.profile?.weight) || 0) }));
-  const barMax = Math.max(1, ...v.last14);
   const stTone = st.tone === "amber" ? AMBER : st.tone === "hi" ? color.frame : color.muted;
-  const unit = L.freq === "weekly" ? t.skills.weeksUnit : t.skills.daysUnit;
 
   let progressLine = null;
   if (atTop) progressLine = habit ? t.skills.maxRank : t.skills.allRanks;
@@ -306,7 +295,16 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
         </View>
         {/* A skill that needs something asks that first. */}
         {hasGear(player?.profile, id) === undefined && gearOf(id) ? <View style={{ marginTop: 14 }}><GearAsk user={user} player={player} skill={id} boxed /></View> : null}
-        <View style={{ marginTop: 10 }}><QuestsToggle user={user} player={player} skill={id} /></View>
+        {/* Your last year of it, as light: the hours, every day you did, the streak (SkillLight.js). */}
+        {v.trained ? (
+          <SkillLight user={user} player={player} id={id} name={skill.name} minutes={v.minutes} habit={habit} style={{ marginTop: 20 }}
+            foot={[
+              // Habit and rhythm (game/rhythm.js): learned from the days and hours you train it.
+              h.state ? fill(t.rhythm[h.state], { n: h.n }) : null, u != null ? fill(t.rhythm.usual, { time: hhmmH(u) }) : null,
+              v.streak > 1 ? fill(L.freq === "weekly" ? t.lights.streakWeek : t.lights.streakDay, { n: v.streak }) : null, v.rustIn > 0 ? fill(t.lights.rust, { n: v.rustIn }) : null,
+            ].filter(Boolean).join(" ")} />
+        ) : null}
+        <View style={{ marginTop: v.trained ? 14 : 10 }}><QuestsToggle user={user} player={player} skill={id} /></View>
         {/* What the System has learned about you and this skill (game/adapt.js), and everyone's rate last week. */}
         {crowdRate(crowd, id) != null ? (
           <Text style={{ marginTop: 8, fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{fill(t.adapt.crowd, { pct: Math.round(crowdRate(crowd, id) * 100) })}</Text>
@@ -320,13 +318,6 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
               {`${fill(t.adapt.skillLine, { done: a.done, n: a.n })} ${pct < 5 ? t.adapt.skillSame : fill(a.f < 1 ? t.adapt.skillShorter : t.adapt.skillLonger, { pct })}`}
             </Text>
           );
-        })()}
-        {/* Habit and rhythm (game/rhythm.js): learned from the days and hours you train it. */}
-        {(() => {
-          const h = habitState(player.skills?.[id], dayNum());
-          const u = usualHour(player.skills?.[id]);
-          const lines = [h.state ? fill(t.rhythm[h.state], { n: h.n }) : null, u != null ? fill(t.rhythm.usual, { time: hhmmH(u) }) : null].filter(Boolean);
-          return lines.length ? <Text style={{ marginTop: 8, fontFamily: font.body, fontSize: 12, lineHeight: 17, color: h.state === "habit" ? color.accent : color.muted }}>{lines.join(" ")}</Text> : null;
         })()}
         <View style={{ marginTop: 14 }}><AboutSkill id={id} /></View>
         {/* The guide, and how this skill connects to others. */}
@@ -403,29 +394,6 @@ export default function SkillPage({ user, player, id, onBack, onRequest, onOpenC
 
         {/* The next rank and what it takes (components/RankTrial.js) */}
         {!atTop ? <RankTrial key={`trial-${id}`} user={user} player={player} id={id} v={v} placement={placement} setPlacement={setPlacement} onOpen={(q) => setSheet({ id: q, done: false })} /> : null}
-
-        {/* Tiles */}
-        <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
-          <Tile k={t.skills.streak} v={String(v.streak)} u={unit} />
-          <Tile k={t.skills.total} v={v.hours >= 10 ? String(Math.round(v.hours)) : v.hours.toFixed(1)} u={t.skills.hours} />
-          <Tile k={t.skills.rustIn} v={v.rustIn == null ? "–" : v.rustIn <= 0 ? t.skills.rustNow : String(v.rustIn)} u={v.rustIn != null && v.rustIn > 0 ? t.skills.daysUnit : ""} tone={v.rustIn != null && v.rustIn <= 3 ? AMBER : undefined} />
-        </View>
-
-        {/* Last 14 days */}
-        <Frame cut={12} style={{ marginTop: 12 }} contentStyle={{ padding: 16 }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
-            <Text style={{ fontFamily: font.bold, fontSize: 16, color: color.text }}>{t.skills.last14}</Text>
-            <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{t.skills.minutesPerDay}</Text>
-          </View>
-          <View style={{ marginTop: 14, height: 80, flexDirection: "row", alignItems: "flex-end", gap: 4 }}>
-            {v.last14.map((m, i) => (
-              <View key={i} style={{ flex: 1, height: m ? Math.max(6, Math.round((m / barMax) * 80)) : 3, backgroundColor: m ? (i === 13 ? color.frame : color.blue) : alpha(color.blue, 0.14), opacity: m && i !== 13 ? 0.75 : 1 }} />
-            ))}
-          </View>
-          <View style={{ marginTop: 6, flexDirection: "row", justifyContent: "flex-end" }}>
-            <Text style={{ fontFamily: font.body, fontSize: 11, color: alpha(color.muted, 0.85) }}>{t.skills.today}</Text>
-          </View>
-        </Frame>
 
         {/* Ways to train: example sessions, harder ones unlock with rank */}
         <Frame cut={12} style={{ marginTop: 18 }} contentStyle={{ padding: 16, gap: 4 }}>

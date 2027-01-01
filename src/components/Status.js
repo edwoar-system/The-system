@@ -3,12 +3,15 @@ import { setShow } from "../lib/reveal";
 import { setupDone } from "../game/penalty";
 import { shows } from "../game/reveal";
 import { needsFirst } from "../game/firstQuests";
+import { skillById } from "../game/guild";
+import { sickNow } from "../game/sick";
+import { todayLine } from "../game/todayLine";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, ScrollView, Text, View } from "react-native";
 import Svg, { Polygon, Defs, Line, LinearGradient, Stop } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { setPlayerName, toggleFavQuote } from "../lib/player";
-import { currentDay, currentStreak } from "../lib/day";
+import { currentDay, currentStreak, getQuest } from "../lib/day";
 import { levelFromXp, statValue } from "../game/economy";
 import { STATS, todayKey } from "../game/quests";
 import { Button, Field } from "./ui";
@@ -169,6 +172,10 @@ export default function Status({ user, player, error, offline, onOpenQuests, onO
   const day = currentDay(player, user.uid);
   const stats = Object.fromEntries(STATS.map((s) => [s, statValue(player.statXp?.[s] ?? 0)]));
   const mainsDone = day.mains.filter((m) => m.done).length;
+  const nextMain = day.mains.find((m) => !m.done);
+  const nextQ = nextMain ? getQuest(nextMain.id, player) : null;
+  const line = todayLine({ of: day.mains.length, done: mainsDone, streak: currentStreak(player), next: skillById[nextQ?.skill]?.name ?? nextQ?.title ?? "", sick: sickNow(player) });
+  const say1 = ([id, vars]) => fill(t.today[id], vars);
   const n = (v) => Math.round(v * k);
   // Seeing yourself grow (game/progress.js; each part can be switched off in Settings → Progress and effects).
   const prog = progressOpts(player);
@@ -252,16 +259,14 @@ export default function Status({ user, player, error, offline, onOpenQuests, onO
         </View>
       </View>
 
-      <View style={{ flexDirection: "row", gap: 22, marginTop: 14, paddingHorizontal: 18 }}>
-        <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>
-          {t.status.streak} <Text style={{ fontFamily: font.num, fontSize: 17, color: color.text }}>{currentStreak(player)}</Text> {t.status.days}
-        </Text>
-        <Pressable accessibilityRole="button" onPress={onOpenQuests} hitSlop={10}>
-          <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>
-            {t.status.mainsToday} <Text style={{ fontFamily: font.num, fontSize: 17, color: color.text }}>{mainsDone}/{day.mains.length}</Text> <Text style={{ color: color.accent }}>›</Text>
+      {/* How today stands, in one sentence: your streak, your main quests and what is left. */}
+      {needsFirst(player) ? null : (
+        <Pressable accessibilityRole="button" accessibilityHint={t.today.open} onPress={onOpenQuests} style={({ pressed }) => ({ marginTop: 16, paddingHorizontal: 18, minHeight: 44, justifyContent: "center", opacity: pressed ? 0.7 : 1 })}>
+          <Text style={{ fontFamily: font.bodyMedium, fontSize: 17, lineHeight: 24, color: color.muted }}>
+            <Text style={{ fontFamily: font.bold, color: "#FFFFFF" }}>{say1(line.lead)}</Text>{line.rest ? ` ${say1(line.rest)}` : ""}<Text style={{ color: color.accent }}>{" ›"}</Text>
           </Text>
         </Pressable>
-      </View>
+      )}
 
       {/* How you are today: sick, injured, low battery, something's different (components/HowToday.js). */}
       <HowToday user={user} player={player} date={day.date} />
