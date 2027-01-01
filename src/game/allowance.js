@@ -28,17 +28,17 @@ import { friendOf } from "./friendAsk";
 export const DEFAULT_DEAL = { on: true, pct: 10, max: 50, free: 15 };
 export const DEFAULT_EARN = { on: true, reps: 20, min: 10, perDay: 3, ex: "pushup" };
 // Earn it with other exercises (earn.ex: one of these, or "any" = you pick each time). `reps` is in push-ups;
-// per = how many of this one count as one push-up. Plank counts seconds. parts: injuries that rule it out.
+// per = how many of this one count as one push-up. ex: the exercise it is in the library (it counts as training too). Plank counts seconds. parts: injuries that rule it out.
 export const EARN_EXERCISES = [
-  { id: "pushup", per: 1, cam: "pushup", parts: ["wrist", "elbow", "shoulder", "collarbone", "hand", "ribs"] },
-  { id: "squat", per: 1.5, cam: "squat", parts: ["knee", "hip", "ankle", "foot"] },
-  { id: "situp", per: 1.5, parts: ["back", "neck", "collarbone", "ribs"] },
-  { id: "lunge", per: 1.5, parts: ["knee", "hip", "ankle", "foot"] },
-  { id: "jack", per: 2.5, parts: ["knee", "ankle", "foot", "jar"] },
-  { id: "burpee", per: 0.5, parts: ["wrist", "shoulder", "knee", "ankle", "collarbone", "hand", "ribs", "foot", "jar"] },
-  { id: "pullup", per: 0.25, parts: ["shoulder", "elbow", "wrist", "collarbone", "hand", "ribs"] },
-  { id: "plank", per: 3, unit: "s", parts: ["shoulder", "back", "elbow", "collarbone", "ribs"] },
-  { id: "wallsit", per: 3, unit: "s", parts: ["knee", "hip"] },
+  { id: "pushup", ex: "pushup", per: 1, cam: "pushup", parts: ["wrist", "elbow", "shoulder", "collarbone", "hand", "ribs"] },
+  { id: "squat", ex: "bwSquat", per: 1.5, cam: "squat", parts: ["knee", "hip", "ankle", "foot"] },
+  { id: "situp", ex: "crunch", per: 1.5, parts: ["back", "neck", "collarbone", "ribs"] },
+  { id: "lunge", ex: "lunge", per: 1.5, parts: ["knee", "hip", "ankle", "foot"] },
+  { id: "jack", ex: "jumpingJack", per: 2.5, parts: ["knee", "ankle", "foot", "jar"] },
+  { id: "burpee", ex: "burpee", per: 0.5, parts: ["wrist", "shoulder", "knee", "ankle", "collarbone", "hand", "ribs", "foot", "jar"] },
+  { id: "pullup", ex: "pullup", per: 0.25, parts: ["shoulder", "elbow", "wrist", "collarbone", "hand", "ribs"] },
+  { id: "plank", ex: "plank", per: 3, unit: "s", parts: ["shoulder", "back", "elbow", "collarbone", "ribs"] },
+  { id: "wallsit", ex: "wallSit", per: 3, unit: "s", parts: ["knee", "hip"] },
 ];
 export const earnExById = Object.fromEntries(EARN_EXERCISES.map((e) => [e.id, e]));
 // How many of an exercise you need (at least 3; seconds for the holds).
@@ -82,7 +82,14 @@ export function allowOf(rule) {
 }
 
 export const dealOf = (limits) => ({ ...DEFAULT_DEAL, ...(limits?.deal ?? {}) });
-export const earnOf = (limits) => ({ ...DEFAULT_EARN, ...(limits?.earn ?? {}) });
+// Twenty push-ups is a lot when your best is twelve. Until you set a number yourself it follows your own max (60% of it,
+// at least 5), and it's ten when you're just starting.
+export function earnStart(player) {
+  const max = Number(player?.maxes?.pushups) || 0;
+  if (max) return Math.max(5, Math.min(DEFAULT_EARN.reps, Math.round(max * 0.6)));
+  return player?.profile?.activity?.fit === "start" ? 10 : DEFAULT_EARN.reps;
+}
+export const earnOf = (limits, start = DEFAULT_EARN.reps) => ({ ...DEFAULT_EARN, reps: start, ...(limits?.earn ?? {}) });
 export function readOf(limits) {
   const r = limits?.read ?? {};
   // The old "read first = cheaper" settings: keep only on/off, the rest takes the new defaults.
@@ -143,8 +150,8 @@ export function questDeal(limits, ctx, bonus) {
   const allDone = all > 0 && done >= all;
   return { pct: Math.min(d.max, done * d.pct), free: allDone ? Math.max(0, d.free - (bonus?.quests ?? 0)) : 0, done, all };
 }
-export function earnNow(limits, bonus) {
-  const e = earnOf(limits);
+export function earnNow(limits, bonus, start) {
+  const e = earnOf(limits, start);
   const left = e.on ? Math.max(0, e.perDay - (bonus?.earn ?? 0)) : 0;
   return { ...e, left, ok: left > 0 };
 }

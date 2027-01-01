@@ -47,6 +47,12 @@ export const MUSCLES = [
 export const muscleById = Object.fromEntries(MUSCLES.map((m) => [m.id, m]));
 const MAJOR = MUSCLES.filter((m) => !m.minor);
 export const WEEK_TARGET = 6;
+// Ten hard sets in a week fill a muscle (ACSM 2026: about 10 sets per muscle group a week), so one set is a tenth.
+// Sets count for what they are, however short the session was (4 sets of push-ups used to light the chest 8%).
+export const WEEK_SETS = 10;
+export const SET_LOAD = WEEK_TARGET / WEEK_SETS;
+// What tires a muscle in one go (fatigue 1): an hour of it, or six hard sets.
+export const tireAt = (q) => (q?.load ? 6 * SET_LOAD : WEEK_TARGET);
 
 // Rough groups (the old 14) and how they spread over the real muscles.
 export const GROUPS = {
@@ -164,13 +170,14 @@ const ACT_MUSCLES = {
   badminton: { calves: 0.7, quads: 0.6, shoulders: 0.6, forearms: 0.4, obliques: 0.4 },
 };
 
-// Old gym sessions (push, pull, legs, full body, upper / lower), for gym quests without a split.
+// A gym session without its exercises (push, pull, legs, full body, upper / lower): about what those sets would put on,
+// so an hour you only say you went lights as much as one you wrote down.
 const GYM_MUSCLES = [
-  { chest: 1, frontDelt: 0.9, sideDelt: 0.6, triceps: 0.9 },
-  { back: 1, biceps: 0.9, traps: 0.6, forearms: 0.5, rearDelt: 0.6 },
-  { quads: 1, glutes: 0.9, hamstrings: 0.9, calves: 0.6, lowerBack: 0.3, adductors: 0.6 },
-  { chest: 0.6, back: 0.6, quads: 0.7, glutes: 0.6, hamstrings: 0.5, shoulders: 0.5, abs: 0.4 },
-  { chest: 0.5, back: 0.5, shoulders: 0.5, quads: 0.5, glutes: 0.5, hamstrings: 0.4, biceps: 0.3, triceps: 0.3 },
+  { chest: 0.7, frontDelt: 0.6, sideDelt: 0.5, triceps: 0.6 },
+  { back: 0.7, biceps: 0.6, traps: 0.5, forearms: 0.4, rearDelt: 0.5 },
+  { quads: 0.7, glutes: 0.6, hamstrings: 0.6, calves: 0.5, lowerBack: 0.3, adductors: 0.4 },
+  { chest: 0.4, back: 0.4, quads: 0.5, glutes: 0.4, hamstrings: 0.35, shoulders: 0.3, abs: 0.3, obliques: 0.15, biceps: 0.3, triceps: 0.3, forearms: 0.2, calves: 0.2, lowerback: 0.25, adductors: 0.25 },
+  { chest: 0.4, back: 0.4, shoulders: 0.35, quads: 0.4, glutes: 0.35, hamstrings: 0.3, biceps: 0.3, triceps: 0.3, abs: 0.2, calves: 0.2 },
 ];
 
 // The weights per real muscle for a quest, or null when it trains no muscles.
@@ -183,8 +190,9 @@ export function questMuscles(q) {
   return SKILL_MUSCLES[q.skill] ? expand(SKILL_MUSCLES[q.skill]) : null;
 }
 
-// Load per muscle that one finished quest adds.
+// Load per muscle that one finished quest adds: what its sets come to, else its minutes.
 export function questLoad(q) {
+  if (q?.load) return Object.keys(q.load).length ? q.load : null; // sets (game/gym.js setsLoad); stretching puts on nothing
   const w = questMuscles(q);
   if (!w) return null;
   return Object.fromEntries(Object.entries(w).map(([m, k]) => [m, Math.round((q.minutes / 10) * k * 10) / 10]));
@@ -211,7 +219,29 @@ export function weekLoad(muscleLoad, week) {
   return { load: readWeek(muscleLoad?.[week]), lastWeek: readWeek(muscleLoad?.[week - 1]) };
 }
 
-// 0–1 per muscle, and the week's coverage in percent (average over the main muscles, each capped at 100%).
+// ---- The last seven days ----
+// The body shows the last 7 days, not the calendar week: it used to go dark every Monday morning, the day after a whole
+// weekend of climbing. players.muscleDays = { "<day number>": { muscle: n } }, the last BODY_KEEP days. A day without
+// an entry (from before this was kept) is worked out from the minutes per skill of that day (skills[].recent).
+export const BODY_DAYS = 7;
+export const BODY_KEEP = 14;
+export function dayLoad(player, day) {
+  const kept = player?.muscleDays?.[day];
+  if (kept) return kept;
+  let out = {};
+  for (const [skill, e] of Object.entries(player?.skills ?? {})) {
+    const minutes = e?.recent?.[day];
+    const load = minutes > 0 ? questLoad({ skill, minutes }) : null;
+    if (load) out = addLoad(out, load);
+  }
+  return out;
+}
+const sumDays = (player, from, to) => { let out = {}; for (let d = from; d <= to; d++) out = addLoad(out, dayLoad(player, d)); return out; };
+// { load: the last 7 days (today included), before: the 7 days before those }.
+export const bodyWeek = (player, today) => ({ load: sumDays(player, today - BODY_DAYS + 1, today), before: sumDays(player, today - 2 * BODY_DAYS + 1, today - BODY_DAYS) });
+export const everTrained = (player) => Object.keys(player?.muscleDays ?? {}).length > 0 || Object.keys(player?.muscleLoad ?? {}).length > 0;
+
+// 0–1 per muscle, and how much of the body that is in percent (average over the main muscles, each capped at 100%).
 export const level = (n) => Math.min(1, (n ?? 0) / WEEK_TARGET);
 export function coverage(load) {
   return Math.round((MAJOR.reduce((sum, m) => sum + level(load[m.id]), 0) / MAJOR.length) * 100);
@@ -236,14 +266,28 @@ export function fatigueNow(fatigue = {}, now = Date.now()) {
   return out;
 }
 
-export function addFatigue(fatigue = {}, load = {}, now = Date.now()) {
+// ago: hours since it was done (yesterday's training has half worn off already).
+export function addFatigue(fatigue = {}, load = {}, now = Date.now(), { ago = 0, full = WEEK_TARGET } = {}) {
   const cur = fatigueNow(fatigue, now);
   const next = {};
   Object.entries(cur).forEach(([m, v]) => { next[m] = [v, now]; });
   Object.entries(load).forEach(([m, n]) => {
     if (!muscleById[m]) return;
-    next[m] = [Math.min(2, Math.round(((cur[m] ?? 0) + n / WEEK_TARGET) * 100) / 100), now];
+    const v = Math.min(2, Math.round(((cur[m] ?? 0) + (n / full) * Math.pow(0.5, ago / halfLifeHours(m))) * 100) / 100);
+    if (v >= 0.05) next[m] = [v, now];
   });
+  return next;
+}
+// A load taken back (a mis-tap): off the day or week it was on, and out of the fatigue.
+export function takeLoad(loads = {}, load = {}) {
+  const next = { ...loads };
+  Object.entries(load).forEach(([m, n]) => { const v = Math.round(((next[m] ?? 0) - n) * 10) / 10; if (v > 0) next[m] = v; else delete next[m]; });
+  return next;
+}
+export function takeFatigue(fatigue = {}, load = {}, now = Date.now(), full = WEEK_TARGET) {
+  const cur = fatigueNow(fatigue, now);
+  const next = {};
+  Object.entries(cur).forEach(([m, v]) => { const x = Math.round((v - (load[m] ?? 0) / full) * 100) / 100; if (x >= 0.05) next[m] = [x, now]; });
   return next;
 }
 

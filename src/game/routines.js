@@ -1,7 +1,7 @@
 // Ready-made routines: a list of exercises (from gym.js) with reps or seconds, done for a number of rounds.
 // "Start" walks you through it one exercise at a time (components/Routine.js) and logs it at the end.
 // Each routine belongs to a skill, so finishing it trains that skill (and ticks its quest if one is open).
-import { dayMuscles, exerciseById } from "./gym";
+import { dayMuscles, exerciseById, setsLoad } from "./gym";
 
 // item: [exercise id, amount (reps or seconds, per side if the exercise has sides)]
 export const ROUTINES = [
@@ -71,6 +71,15 @@ export function routineSets(r, doneSteps) {
   return sets;
 }
 export const setsMuscles = (sets) => dayMuscles(Object.entries(sets).map(([id, n]) => ({ id, sets: n })));
+// What `n` of an exercise comes to, done any way you like: sets of about 12 (holds: of 45 seconds), its minutes, and what
+// that puts on your muscles.
+export function repsWork(exId, n) {
+  const e = exerciseById[exId];
+  const sets = Math.max(1, Math.min(12, Math.round(n / (e?.unit === "secs" ? 45 : 12))));
+  return { minutes: Math.max(1, Math.round((n * (e?.unit === "secs" ? 1 : 3) + sets * 30) / 60)), load: setsLoad([{ id: exId, sets }]) };
+}
+// Everything completeQuest needs of logged sets ({ exercise: how many }): the muscles, what they put on them, the minutes.
+export const gymOf = (sets, minutes) => ({ muscles: setsMuscles(sets), load: setsLoad(Object.entries(sets).map(([id, n]) => ({ id, sets: n }))), minutes });
 
 // Which exercises to offer when you log a skill ("what did you do?").
 const SKILL_CATS = {

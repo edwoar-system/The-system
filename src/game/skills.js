@@ -141,7 +141,14 @@ export function skillView(id, entry = {}, today = dayNum()) {
 
 // A finished quest in this skill: adds minutes and today's training day.
 // hour: when the session started (game/rhythm.js learns your usual time from it); left out for late logs.
-export function recordTraining(entry = {}, minutes, today = dayNum(), hour = null) {
+// session: false = more of the session you already had (the second set of push-ups today), so five sets count as one
+// session towards a rank, not five.
+// Bits of a few minutes on one day are one session: three sets spread over the afternoon aren't three workouts (a rank
+// asks for sessions). From OWN_SESSION minutes on, something is a session of its own.
+export const OWN_SESSION = 20;
+export const ownSession = (entry, minutes, today = dayNum()) => minutes >= OWN_SESSION || !(entry?.recent?.[today] > 0);
+
+export function recordTraining(entry = {}, minutes, today = dayNum(), hour = null, session = true) {
   const days = [...(entry.days ?? [])];
   const lastDay = days.length ? days[days.length - 1] : null;
   const rusty = entry.rusty || (lastDay != null && today - lastDay > SKILL_RULES.rankDropDays && (entry.rank ?? 0) > 0);
@@ -152,7 +159,7 @@ export function recordTraining(entry = {}, minutes, today = dayNum(), hour = nul
     ...entry,
     rank: entry.rank ?? 0,
     minutes: (entry.minutes ?? 0) + minutes,
-    sessions: (entry.sessions ?? 0) + 1,
+    sessions: (entry.sessions ?? 0) + (session ? 1 : 0),
     days: days.slice(-SKILL_RULES.keepDays),
     recent,
     ...(hour != null ? { hrs: withHour(entry.hrs, hour) } : {}),

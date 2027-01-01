@@ -5,6 +5,7 @@
 // Dec 28 (Edward: "I want the Claude summary to have more info"): also your day times and week, days off, plans and
 // to-dos, reading, courses, skill ranks and what you skip, training details (maxes, records, recent sets, the split,
 // moves), slowly stop, a challenge, and usual training times.
+import { passesOf } from "./pass";
 import { apDayN, apRun, apSummary } from "./autopilot";
 import { levelFromXp } from "./economy";
 import { skillById } from "./guild";
@@ -309,7 +310,7 @@ export function claudeText(player, ctx) {
   if (b?.on) {
     const u = b.ruleUnlocks?.date === today ? b.ruleUnlocks : null;
     head(w.blockTitle);
-    add(fill(w.block, { rules: (b.rules ?? []).filter((r) => r.on !== false).length, n: u?.n ?? 0, min: u?.min ?? 0, passes: p.passes ?? 0 }));
+    add(fill(w.block, { rules: (b.rules ?? []).filter((r) => r.on !== false).length, n: u?.n ?? 0, min: u?.min ?? 0, passes: passesOf(p) }));
   }
 
   // Journal notes, only when ticked.

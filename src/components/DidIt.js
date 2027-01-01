@@ -6,7 +6,7 @@ import { DID_LEVELS, DID_ORDER, OWN_SKILLS, maxNextDate, STAND_IN_MAX, cleanOwn,
 import { EVERYDAY, activityById, searchDid } from "../game/activities";
 import { skillAliases } from "../game/custom";
 import { EXERCISES, exerciseById } from "../game/gym";
-import { effortMinutes, exSaved, exercisesFor, savedSets, setReps, setsMinutes, setsMuscles } from "../game/routines";
+import { effortMinutes, exSaved, exercisesFor, gymOf, savedSets, setReps, setsMinutes } from "../game/routines";
 import { byName, skillById } from "../game/guild";
 import { questCoins, questXp } from "../game/economy";
 import { exProgress } from "../game/dayCheck";
@@ -163,7 +163,7 @@ export default function DidIt({ user, player, onClose, onDone, initialSkill = nu
     const id = tick ? tick.id : didId(skill, level, minutes, act?.id);
     const sets = Object.fromEntries(picked.map(([id, v]) => [id, v.sets]));
     const logged = Object.fromEntries(picked.map(([id, v]) => [id, exSaved(v, exerciseById[id]?.reps ?? 10)]));
-    const gym = picked.length ? { gym: { muscles: setsMuscles(sets), minutes } } : {};
+    const gym = picked.length ? { gym: gymOf(sets, minutes) } : {};
     try {
       const mv = Object.keys(moves).length ? { moves } : {};
       const r = await completeQuest(user.uid, id, tick ? tick.slot : "did", null, tick ? { ...gym, ...mv } : { note, ex: logged, ...gym, ...mv, ...(own ? { own } : {}) });

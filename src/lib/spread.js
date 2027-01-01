@@ -4,7 +4,7 @@ import { doc, runTransaction } from "firebase/firestore";
 import { db } from "./firebase";
 import { completeQuest } from "./day";
 import { didId } from "../game/didit";
-import { exSaved, setsMinutes, setsMuscles } from "../game/routines";
+import { exSaved, gymOf, setsMinutes } from "../game/routines";
 import { finishBlock, finishRound, roundAmounts } from "../game/spread";
 import { t } from "../i18n";
 
@@ -36,7 +36,7 @@ export async function doRound(uid, s, i, amounts = roundAmounts(s, i)) {
     const sets = Object.fromEntries(Object.entries(ex).map(([id, n]) => [id, { sets: 1, reps: n }]));
     const minutes = setsMinutes(sets);
     const logged = Object.fromEntries(Object.entries(sets).map(([id, v]) => [id, exSaved(v)]));
-    await completeQuest(uid, didId(skill, "train", minutes), "did", null, { ex: logged, note: t.spread.roundN.split("{n}").join(String(i + 1)), gym: { muscles: setsMuscles(Object.fromEntries(Object.keys(ex).map((id) => [id, 1]))), minutes } }).catch(() => {});
+    await completeQuest(uid, didId(skill, "train", minutes), "did", null, { ex: logged, note: t.spread.roundN.split("{n}").join(String(i + 1)), gym: gymOf(Object.fromEntries(Object.keys(ex).map((id) => [id, 1])), minutes) }).catch(() => {});
   }
   return next;
 }

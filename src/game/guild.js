@@ -1,4 +1,4 @@
-import { SCHOOLS } from "./philo";
+import { SCHOOLS, philoSchoolsOf } from "./philo";
 import { GYM_TIER_BANDS, TIERS } from "./tiers";
 
 // The guild: extra quests you request yourself. Stat -> skill -> quest.
@@ -194,9 +194,32 @@ export function guildQuest(id) {
   return { id, skill: s.id, stat: s.stat, type: s.type, difficulty: tq[2], minutes: tq[1], tier, title: `${s.name}: ${tq[0]}`, counts: s.counts };
 }
 
+// The next philosophy lesson you haven't read, for the board: from the schools you picked (else any), another school
+// each day. null = you've read them all. (Ticking Philosophy used to lead to no quest at all.)
+export function nextPhilo(player, day = 0) {
+  const mine = philoSchoolsOf(player?.profile?.schools ?? []);
+  const unread = (list) => list.map((p) => ({ id: p.id, n: p.readings.findIndex((_, i) => i >= (player?.philosophy?.[p.id] ?? 0) && !(player?.philoRead?.[p.id] ?? []).includes(i)) })).filter((x) => x.n >= 0);
+  const own = unread(PHILOSOPHY.filter((p) => mine.includes(p.id)));
+  const pool = own.length ? own : unread(PHILOSOPHY);
+  const x = pool.length ? pool[day % pool.length] : null;
+  return x ? guildQuest(`g:philo:${x.id}:${x.n}`) : null;
+}
+
+// Something you go out for (bouldering, swimming, the gym) isn't a daily quest, but ticking it has to lead somewhere. Not
+// planned on a weekday, and not done for a week: the one you haven't done for longest is there as one extra quest.
+export const OUTING_AGAIN = 7;
+export function outingDue(player, liked, day) {
+  const last = (s) => { const d = player?.skills?.[s]?.days; return d?.length ? d[d.length - 1] : -Infinity; };
+  const open = [...liked].filter((s) => OUTING.has(s) && !player?.weekPlan?.[s]?.days?.length && !(s === "gym" && player?.gym?.days?.length) && day - last(s) >= OUTING_AGAIN);
+  // Done one of them this week already: no second one on top.
+  if (!open.length || [...liked].some((s) => OUTING.has(s) && day - last(s) < OUTING_AGAIN)) return null;
+  const s = open.sort((x, y) => last(x) - last(y))[0];
+  return s === "gym" ? "g:gym:3:45" : `g:${s}`;
+}
+
 // Your own way for a skill (profile.skillPrefs[skill], set on its skill page): what exactly you want to learn,
 // your limits (an injury, little time), a maximum length, and for distance skills a distance range.
-export const DISTANCE = { running: { pace: 6, verb: "Run" }, walk: { pace: 12, verb: "Walk" }, cycling: { pace: 3, verb: "Cycle" } };
+export const DISTANCE = { running: { pace: 6, verb: "Run" }, walk: { pace: 12, verb: "Walk" }, cycle: { pace: 3, verb: "Cycle" } };
 export function withPrefs(q, profile) {
   const pr = q?.skill ? profile?.skillPrefs?.[q.skill] : null;
   if (!pr) return q;

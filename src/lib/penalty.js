@@ -11,7 +11,7 @@ import { skillById } from "../game/guild";
 import { t } from "../i18n";
 import { isHard } from "../game/hard";
 import { didId } from "../game/didit";
-import { setsMuscles } from "../game/routines";
+import { gymOf } from "../game/routines";
 import { saveProof } from "./proof";
 
 const ref = (uid) => doc(db, "players", uid);
@@ -65,7 +65,8 @@ export async function checkPenalty(uid) {
       const until = penaltyUntil(day.date, severity, player.profile, day.extraMin ?? 0);
       tx.set(ref(uid), {
         ...write,
-        penalty: { status: "active", date: day.date, missed, missedTitles: titles(missed), check: checked, severity, size: waySize({ ...player, penaltySeverity: severity }), until, seen: false, redemption: null, at: now },
+        // Written whole: a merge kept the last one's camera reps, parts and start, so its push-ups counted for this one too.
+        penalty: asReplace(player.penalty, { status: "active", date: day.date, missed, missedTitles: titles(missed), check: checked, severity, size: waySize({ ...player, penaltySeverity: severity }), until, seen: false, redemption: null, at: now }),
         // Seals every app on the phone (except your always-allowed ones) until it ends or you redeem yourself.
         blocking: { penaltyLock: { from: now, until } },
       }, { merge: true });
@@ -173,7 +174,7 @@ export async function finishRedemption(uid, photo = null) {
   });
   // Each part counts as its own session (a mix: reading and your course; learn: your course).
   for (const session of sessions) {
-    const gym = session.sets ? { gym: { muscles: setsMuscles(session.sets), minutes: session.minutes } } : {};
+    const gym = session.sets ? { gym: gymOf(session.sets, session.minutes) } : {};
     await completeQuest(uid, didId(session.skill, "train", session.minutes), "did", null, { penalty: true, note: session.note, ...(session.ex ? { ex: session.ex } : {}), ...gym }).catch(() => null);
   }
   const log = await addDoc(collection(db, "players", uid, "log"), { questId: "redemption", slot: "penalty", title: "Redemption quest", coins: 0, xp: 0, date: todayKey(), at: serverTimestamp() }).catch(() => null);

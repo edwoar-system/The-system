@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { exerciseById } from "../game/gym";
-import { routineMinutes, routineSets, routineSteps, setsMuscles } from "../game/routines";
+import { gymOf, routineMinutes, routineSets, routineSteps } from "../game/routines";
 import { didId, openQuestFor } from "../game/didit";
 import { completeQuest, currentDay, getQuest } from "../lib/day";
 import { doneFeel, tapFeel } from "../lib/haptics";
@@ -64,7 +64,7 @@ export default function Routine({ user, player, routine, onClose, onDone }) {
     const minutes = Math.max(5, Math.min(total, Math.round((Date.now() - (startedAt.current ?? Date.now())) / 60000) || total));
     const day = currentDay(player, user.uid);
     const open = openQuestFor(day, routine.skill, (id) => getQuest(id, player));
-    const gym = { muscles: setsMuscles(sets), minutes };
+    const gym = gymOf(sets, minutes);
     try {
       const r = open
         ? await completeQuest(user.uid, open.id, open.slot, null, { gym })

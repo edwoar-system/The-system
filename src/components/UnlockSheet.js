@@ -16,10 +16,11 @@ import { Coins, Frame, Glow, Label, SysButton } from "./sys";
 import { cameraCounts } from "../lib/repCamera";
 import { PickerSheet, bestOnly, catSel, catsReady, forgetPicks, openNow, pickSize, prepareBlock, prepareOnly, savePickCounts, screenTimeAvailable, spendPass, tappedApp, unlockCtx, unlockFor } from "../lib/blocking";
 import { completeQuest } from "../lib/day";
+import { trainEarned } from "../lib/train";
 import { DEFAULT_LIMITS, ONLY_FACTOR, ONLY_SEL, TAPPED_SEL, UNLOCK_STEPS, blockedNow, howMax, makePlan, onlyQuotes, splitWays, unlockActive, unlockPrice, unlockQuote, waysOf } from "../game/blocking";
 import { allowOf, earnChoices, earnTarget, ruleAllow, usageOf } from "../game/allowance";
 import { injuryParts } from "../game/injury";
-import { PASS_DAYS, PASS_MIN, passState } from "../game/pass";
+import { PASS_DAYS, PASS_MIN, passState, passesOf } from "../game/pass";
 import { todayKey } from "../game/quests";
 import { QUOTES } from "../game/quotes";
 import { SCHOOLS } from "../game/philo";
@@ -379,12 +380,12 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
             ) : null}
 
             {/* Emergency pass: opens everything for 30 minutes, once a week. */}
-            {blocked && (player?.passes ?? 0) > 0 ? (() => {
+            {blocked && passesOf(player) > 0 ? (() => {
               const ps = passState(player);
               return (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderWidth: 1, borderColor: "rgba(246,180,90,0.45)" }}>
                   <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.gold }}>{fill(t.pass.have, { n: player.passes })}</Text>
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.gold }}>{fill(t.pass.have, { n: passesOf(player) })}</Text>
                     <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.muted }}>{ps.ok ? fill(t.pass.sub, { min: PASS_MIN }) : fill(t.gate.passWait, { days: PASS_DAYS })}</Text>
                   </View>
                   <SysButton label={t.pass.use} disabled={!ps.ok || busy} onPress={usePass} style={{ minHeight: 44, minWidth: 90 }} />
@@ -430,6 +431,7 @@ export default function UnlockSheet({ user, player, initialPick = null, onClose,
             if (seal.proof?.only && !((prepareOnly(quote, srcSel)?.n ?? 0) > 0)) throw new Error("only");
             if (!seal.proof?.only && quote?.needs === "cats" && !((prepareBlock(quote)?.n ?? 0) > 0)) throw new Error("cats");
             await unlockFor(user.uid, seal.minutes, quote?.chosen ?? null, seal.how, seal.proof); granted.current = true;
+            if (seal.how === "earn") trainEarned(user.uid, seal.proof?.ex ?? "pushup", seal.proof?.reps).catch(() => {});
           }}
           onClose={() => { setSeal(null); if (granted.current) onClose(); }} />
       ) : null}

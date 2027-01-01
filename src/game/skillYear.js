@@ -32,8 +32,9 @@ export function minutesFromLog(entries, questOf) {
   const out = {};
   for (const e of entries) {
     if (!e?.date || !e.questId || e.slot === "shop") continue;
-    let q = null;
-    try { q = questOf(e.questId); } catch { q = null; }
+    // Small things and quests with friends say it themselves (lib/train.js); the rest is worked out from the quest.
+    let q = e.skill && e.minutes > 0 ? e : null;
+    if (!q) try { q = questOf(e.questId); } catch { q = null; }
     if (!q?.skill || !(q.minutes > 0)) continue;
     const s = (out[q.skill] ??= {});
     s[e.date] = (s[e.date] ?? 0) + q.minutes;

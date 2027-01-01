@@ -3,14 +3,10 @@
 import { deleteField, doc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase";
 import { completeQuest, currentDay } from "./day";
-import { QUICK_XP_PER_MINUTE, quickById, quickReps, quickTarget, quickToday } from "../game/quick";
+import { quickById, quickReps, quickTarget, quickToday, quickXp } from "../game/quick";
 import { todayKey } from "../game/quests";
-import { skillById } from "../game/guild";
-import { ladderById } from "../game/ladders";
-import { dayNum, habitRank, isHabit, recordTraining, weekNum } from "../game/skills";
-import { questLoad } from "../game/muscles";
-import { trainMuscles } from "./muscles";
-import { levelFromXp } from "../game/economy";
+import { setsLoad } from "../game/gym";
+import { landed, smallLess, smallLine, smallRef, takenBack } from "./train";
 import { DIFF_SETS, difficultyOf } from "../game/difficulty";
 import { WATER_GOAL } from "../game/effects";
 import { addDrink, addTime, drinkTimes, dropTime, moveTime, otherDrinks, takeDrink } from "../game/drinks";
@@ -20,6 +16,9 @@ import { t } from "../i18n";
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 
 const ref = (uid) => doc(db, "players", uid);
+// One tap of a set is one set (game/gym.js); the words for the day's line in your diary.
+const loadOf = (item) => (item.ex ? setsLoad([{ id: item.ex, sets: 1 }]) : null);
+const titleOf = (itemId) => (n, m) => fill(n === 1 ? t.diaryLine.one[itemId] : t.diaryLine.many[itemId], { n, m });
 const minuteNow = (d = new Date()) => d.getHours() * 60 + d.getMinutes();
 
 // Today's counts, with yesterday's keys deleted (merge writes keep old map keys otherwise).
@@ -53,46 +52,30 @@ function countsWrite(player, counts, reps = null, drinks = null, times = null) {
 export async function quickLog(uid, itemId, reps = null, { drink = null, quiet = false, at = null } = {}) {
   const item = quickById[itemId];
   if (!item) throw new Error("unknown-item");
-  const skill = skillById[item.skill];
-  const ladder = ladderById[item.skill];
 
   const res = await runTransaction(db, async (tx) => {
     const player = (await tx.get(ref(uid))).data() ?? {};
-    const today = dayNum(todayKey());
+    const line = itemId === "water" ? null : smallRef(uid, "q", item.skill);
+    const was = line ? (await tx.get(line)).data() ?? null : null;
     const counts = { ...quickToday(player) };
     const drinks = itemId === "water" ? addDrink(counts.water, otherDrinks(player), drink ?? "water") : null;
     counts[itemId] = (counts[itemId] ?? 0) + 1;
     const repsToday = { ...quickReps(player) };
     if (reps != null) repsToday[itemId] = [...(repsToday[itemId] ?? []), reps];
 
-    // Skill: minutes and a training day (habit skills can rank up from this too).
-    let entry = recordTraining(player.skills?.[item.skill], item.minutes, today);
-    if (isHabit(ladder)) entry = { ...entry, rank: habitRank({ ...entry, rank: player.skills?.[item.skill]?.rank ?? 0 }, ladder, today) };
-    const recent = { ...entry.recent };
-    Object.keys(player.skills?.[item.skill]?.recent ?? {}).forEach((d) => { if (!(d in recent)) recent[d] = deleteField(); });
-
-    // Muscles for this week.
-    const trained = trainMuscles(player, questLoad({ skill: item.skill, minutes: item.minutes }), weekNum(today));
-
-    const xp = Math.max(1, Math.round(item.minutes * QUICK_XP_PER_MINUTE));
-    const totalXp = (player.xp ?? 0) + xp;
-    const before = levelFromXp(player.xp ?? 0).level;
-    const after = levelFromXp(totalXp).level;
-
+    // The skill (habits can rank up from it too), the muscles, the active day: lib/train.js.
+    const xp = quickXp(item);
+    const put = landed(player, { skill: item.skill, minutes: item.minutes, load: loadOf(item), xp });
     tx.set(ref(uid), {
       quick: countsWrite(player, counts, reps != null ? repsToday : null, drinks?.other ?? null, drinks ? addTime(drinkTimes(player), drink ?? "water", at ?? minuteNow()) : null),
-      skills: { ...(player.skills ?? {}), [item.skill]: { ...entry, recent } },
-      ...(trained ? trained.fields : {}),
-      xp: totalXp,
-      level: after,
-      statXp: { ...(player.statXp ?? {}), [skill.stat]: (player.statXp?.[skill.stat] ?? 0) + xp },
-      lastDoneBySkill: { ...(player.lastDoneBySkill ?? {}), [item.skill]: todayKey() },
+      ...put.fields,
       lastQuestAt: Date.now(),
       updatedAt: serverTimestamp(),
     }, { merge: true });
+    if (line) tx.set(line, smallLine(was, { skill: item.skill, minutes: item.minutes, xp, titleOf: titleOf(itemId) }));
 
     const target = quickTarget(item, currentDay(player, uid), DIFF_SETS[difficultyOf(player)]);
-    return { count: counts[itemId], xp, levelUp: after > before ? after : null, target };
+    return { count: counts[itemId], xp, levelUp: put.levelUp, target };
   });
 
   // Goal reached: finish the main quest (full reward, minutes already counted).
@@ -118,12 +101,14 @@ export async function quickLog(uid, itemId, reps = null, { drink = null, quiet =
   return res;
 }
 
-// Takes back the last tap (a mis-tap): the count and the minutes. A quest that already finished stays finished.
+// Takes back the last tap (a mis-tap) and everything it did. A quest that already finished stays finished.
 // drink: which kind of glass to take back (none = water first); at: that one glass, by its time.
 export async function quickUndo(uid, itemId, drink = null, at = undefined) {
   const item = quickById[itemId];
   return runTransaction(db, async (tx) => {
     const player = (await tx.get(ref(uid))).data() ?? {};
+    const line = itemId === "water" ? null : smallRef(uid, "q", item.skill);
+    const was = line ? (await tx.get(line)).data() ?? null : null;
     const counts = { ...quickToday(player) };
     if (!counts[itemId]) return null;
     const took = itemId === "water" ? takeDrink(counts.water, otherDrinks(player), drink) : null;
@@ -131,17 +116,13 @@ export async function quickUndo(uid, itemId, drink = null, at = undefined) {
     counts[itemId] -= 1;
     const repsToday = { ...quickReps(player) };
     if (repsToday[itemId]?.length) repsToday[itemId] = repsToday[itemId].slice(0, -1);
-    const e = player.skills?.[item.skill];
-    const today = dayNum(todayKey());
-    const fix = e ? {
-      skills: { ...(player.skills ?? {}), [item.skill]: {
-        ...e,
-        minutes: Math.max(0, (e.minutes ?? 0) - item.minutes),
-        sessions: Math.max(0, (e.sessions ?? 0) - 1),
-        recent: { ...(e.recent ?? {}), [today]: Math.max(0, (e.recent?.[today] ?? 0) - item.minutes) },
-      } },
-    } : {};
-    tx.set(ref(uid), { quick: countsWrite(player, counts, repsToday, took?.other ?? null, took ? dropTime(drinkTimes(player), took.took, at) : null), ...fix, updatedAt: serverTimestamp() }, { merge: true });
+    const xp = quickXp(item);
+    tx.set(ref(uid), {
+      quick: countsWrite(player, counts, repsToday, took?.other ?? null, took ? dropTime(drinkTimes(player), took.took, at) : null),
+      ...takenBack(player, { skill: item.skill, minutes: item.minutes, load: loadOf(item), xp }),
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+    if (was) { const less = smallLess(was, { minutes: item.minutes, xp, titleOf: titleOf(itemId) }); if (less) tx.set(line, less); else tx.delete(line); }
     return counts[itemId];
   });
 }

@@ -1020,9 +1020,13 @@ export function courseStats(course, progress) {
   return { total, learned, passed, sets: course.sets.length };
 }
 
-// Multiple-choice options for a card: the right answer plus 3 others from the same course.
+// Multiple-choice options for a card: the right answer plus 3 others from the same course. Never another right one: in
+// "ji → ?" じ and ぢ are both right, and Latin says "the friend sees the rose" in two orders (32 questions had that).
 export function optionsFor(item, pool, field = "back", rand = Math.random) {
-  const others = [...new Set(pool.filter((p) => p.id !== item.id).map((p) => p[field]).filter((v) => v !== item[field]))];
+  const ask = field === "back" ? "front" : "back";
+  const same = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
+  const alsoRight = new Set(pool.filter((p) => same(p[ask], item[ask])).map((p) => p[field]));
+  const others = [...new Set(pool.filter((p) => p.id !== item.id).map((p) => p[field]).filter((v) => v !== item[field] && !alsoRight.has(v)))];
   const picks = [];
   while (picks.length < 3 && others.length) picks.push(others.splice(Math.floor(rand() * others.length), 1)[0]);
   const all = [...picks, item[field]];

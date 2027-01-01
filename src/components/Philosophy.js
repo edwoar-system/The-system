@@ -268,9 +268,11 @@ function Lesson({ user, player, id, n, go }) {
   async function markRead() {
     setState("saving");
     const qid = `g:philo:${id}:${n}`;
-    const onBoard = (currentDay(player, user.uid).guild ?? []).some((g) => g.id === qid && !g.done);
+    // On today's board (as a main quest or an extra one): that quest is done with it.
+    const day = currentDay(player, user.uid);
+    const open = (list) => (list ?? []).some((x) => x.id === qid && !x.done);
     try {
-      const r = await completeQuest(user.uid, qid, onBoard ? "guild" : "lesson");
+      const r = await completeQuest(user.uid, qid, open(day.mains) ? "main" : open(day.guild) ? "guild" : "lesson");
       doneFeel();
       setState({ coins: r.coins, xp: r.xp });
     } catch (e) {

@@ -7,7 +7,7 @@ import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "r
 import Svg, { Path, Polygon } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { exerciseById } from "../game/gym";
-import { DELOAD_LOAD, DELOAD_SETS, deloadDue, deloadNow, searchBank, suggestNext } from "../game/gymPlus";
+import { DELOAD_LOAD, DELOAD_SETS, FIRST_SETS, deloadDue, deloadNow, firstWeeks, searchBank, startWeight, suggestNext } from "../game/gymPlus";
 import { todayKey } from "../game/quests";
 import { fatigueNow, muscleById, recoveryState } from "../game/muscles";
 import { getQuest } from "../lib/day";
@@ -18,6 +18,7 @@ import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
 import SwipeBack from "./SwipeBack";
 import KeyboardFit from "./KeyboardFit";
+import ExerciseInfo from "./ExerciseInfo";
 
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const AMBER = "#F6B45A";
@@ -28,16 +29,18 @@ const mmss = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${M
 const drafts = {};
 
 const roundW = (w) => Math.round(w / 2.5) * 2.5;
-function exDraft(x, player, light) {
+function exDraft(x, player, light, first = false) {
   const last = player.gymLast?.[x.id] ?? [];
-  const sets = light ? Math.min(DELOAD_SETS, x.sets) : x.sets;
-  const w = (i) => { const v = last[i]?.w ?? last[last.length - 1]?.w; return v == null || v === "" ? "" : light ? roundW(v * DELOAD_LOAD) : v; };
+  const sets = light ? Math.min(DELOAD_SETS, x.sets) : first ? Math.min(FIRST_SETS, x.sets) : x.sets;
+  // A set ticked without a weight was saved as 0 kg: that says nothing about last time (bodyweight: it does).
+  const w = (i) => { const v = last[i]?.w ?? last[last.length - 1]?.w; return v == null || v === "" || (!v && !exerciseById[x.id]?.bw) ? "" : light ? roundW(v * DELOAD_LOAD) : v; };
   // One row per planned set: pre-filled from last time (or the plan), done when ticked.
   return { id: x.id, target: { sets: x.sets, reps: x.reps }, rows: Array.from({ length: sets }, (_, i) => ({ w: w(i), r: last[i]?.r ?? x.reps, done: false })) };
 }
 function newDraft(day, player) {
   const light = deloadNow(player, todayKey());
-  return { started: Date.now(), light, exercises: day.ex.map((x) => exDraft(x, player, light)) };
+  const first = !light && firstWeeks(player, todayKey()) && day.ex.some((x) => x.sets > FIRST_SETS);
+  return { started: Date.now(), light, first, exercises: day.ex.map((x) => exDraft(x, player, light, first)) };
 }
 
 function Check({ done, onPress, label }) {
@@ -78,6 +81,7 @@ export default function GymSession({ user, player, questId, slot, workout = null
   const [addQ, setAddQ] = useState("");
   const [error, setError] = useState(null);
   const [prs, setPrs] = useState(null);
+  const [how, setHow] = useState(null); // an exercise you want to see how to do
   const mode = player.gym?.log ?? "sets";
 
   useEffect(() => { drafts[key] = draft; }, [key, draft]);
@@ -101,7 +105,15 @@ export default function GymSession({ user, player, questId, slot, workout = null
   }) }));
   const addEx = (x) => { setDraft((d) => ({ ...d, exercises: [...d.exercises, exDraft({ id: x.id, sets: 3, reps: x.reps ?? 10 }, player, d.light)] })); setAddQ(""); setAdding(false); };
   const swapEx = (ei, id) => setDraft((d) => ({ ...d, exercises: d.exercises.map((e, i) => (i !== ei ? e : exDraft({ id, sets: e.target.sets, reps: e.target.reps }, player, d.light))) }));
-  const tick = (ei, ri, wasDone) => { if (!wasDone) { tapFeel(); setRestUntil(Date.now() + rest * 1000); } setRow(ei, ri, { done: !wasDone }); };
+  // Ticked with the weight still empty: the grey first weight that stood there is what you did (the empty bar).
+  const tick = (ei, ri, wasDone) => {
+    if (!wasDone) { tapFeel(); setRestUntil(Date.now() + rest * 1000); }
+    const e = draft.exercises[ei];
+    const bar = startWeight(e.id);
+    setRow(ei, ri, { done: !wasDone, ...(!wasDone && bar && e.rows[ri].w === "" ? { w: bar } : {}) });
+  };
+  // Nothing here has a "last time" yet: how heavy do you start?
+  const unsure = draft.exercises.some((e) => !exerciseById[e.id]?.bw && !player.gymLast?.[e.id]?.some((x) => x.w > 0)) && Object.values(player.gymLast ?? {}).filter((l) => l?.some?.((x) => x.w > 0)).length < 4;
   const addSet = (ei) => setDraft((d) => ({ ...d, exercises: d.exercises.map((e, i) => (i !== ei ? e : { ...e, rows: [...e.rows, { ...e.rows[e.rows.length - 1], done: false }] })) }));
 
   async function finish() {
@@ -167,6 +179,21 @@ export default function GymSession({ user, player, questId, slot, workout = null
                 </Pressable>
               </View>
             ) : null}
+          {draft.first ? (
+            <View style={{ gap: 2 }}>
+              <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{t.gymPlus.firstWeeks}</Text>
+              <Pressable accessibilityRole="button" onPress={() => setDraft((d) => ({ ...d, first: false, exercises: d.exercises.map((e) => (e.rows.some((r) => r.done) ? e : exDraft({ id: e.id, sets: e.target.sets, reps: e.target.reps }, player, false))) }))}
+                style={{ minHeight: 40, justifyContent: "center", alignSelf: "flex-start" }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.gymPlus.firstWeeksAll}</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          {unsure ? (
+            <Frame cut={12} contentStyle={{ padding: 14, gap: 6 }}>
+              <Label tone={color.hi}>{t.gymPlus.howHeavy}</Label>
+              <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: color.text }}>{t.gymPlus.howHeavySub}</Text>
+            </Frame>
+          ) : null}
           {board?.swapped && !workout ? (
             <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: AMBER }}>{fill(t.gym.swapped, { planned: player.gym.days[board.planned]?.name ?? "", today: day.name })}</Text>
           ) : null}
@@ -181,8 +208,14 @@ export default function GymSession({ user, player, questId, slot, workout = null
             return (
               <Frame key={`${e.id}-${ei}`} cut={12} contentStyle={{ padding: 14, gap: 8 }}>
                 <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
-                  <Text style={{ flex: 1, fontFamily: font.bold, fontSize: 17, color: allDone ? color.muted : "#FFFFFF" }}>{ex?.name ?? e.id}</Text>
-                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.gym.target, { s: e.target.sets, r: e.target.reps })}</Text>
+                  <Text style={{ flexShrink: 1, fontFamily: font.bold, fontSize: 17, color: allDone ? color.muted : "#FFFFFF" }}>{ex?.name ?? e.id}</Text>
+                  {ex?.how ? (
+                    <Pressable accessibilityRole="button" accessibilityLabel={`${t.gymPlus.how} ${ex.name}`} hitSlop={{ top: 12, bottom: 12, left: 8, right: 14 }} onPress={() => { tapFeel(); setHow(e.id); }}>
+                      <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.accent }}>{t.gymPlus.how}</Text>
+                    </Pressable>
+                  ) : null}
+                  <View style={{ flex: 1 }} />
+                  <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.gym.target, { s: Math.min(e.target.sets, draft.light ? DELOAD_SETS : draft.first ? FIRST_SETS : e.target.sets), r: e.target.reps })}</Text>
                 </View>
                 {best ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.gym.best, { b: best.w ? `${best.w} kg × ${best.r}` : `${best.r}` })}</Text> : null}
                 {(() => {
@@ -210,7 +243,7 @@ export default function GymSession({ user, player, questId, slot, workout = null
                     {e.rows.map((r, ri) => (
                       <View key={ri} style={{ flexDirection: "row", alignItems: "center", gap: 8, opacity: r.done ? 0.65 : 1 }}>
                         <Text style={{ width: 22, fontFamily: font.num, fontSize: 15, color: color.muted }}>{ri + 1}</Text>
-                        <Field value={r.w} onChange={(v) => setRow(ei, ri, { w: v })} label={fill(t.gym.kgOf, { n: ri + 1 })} placeholder={ex?.bw ? "0" : "–"} />
+                        <Field value={r.w} onChange={(v) => setRow(ei, ri, { w: v })} label={fill(t.gym.kgOf, { n: ri + 1 })} placeholder={ex?.bw ? "0" : startWeight(e.id) ? String(startWeight(e.id)) : "–"} />
                         <Field value={r.r} onChange={(v) => setRow(ei, ri, { r: v })} label={fill(t.gym.repsOf, { n: ri + 1 })} width={56} />
                         <View style={{ flex: 1 }} />
                         <Check done={r.done} label={fill(t.gym.setDone, { n: ri + 1 })} onPress={() => tick(ei, ri, r.done)} />
@@ -234,9 +267,9 @@ export default function GymSession({ user, player, questId, slot, workout = null
                     <Text style={{ fontFamily: font.body, fontSize: 14, color: color.muted }}>×</Text>
                     <Field value={e.rows[0].r} onChange={(v) => setAll(ei, { r: v })} label={t.gym.reps} width={52} />
                     <Text style={{ fontFamily: font.body, fontSize: 14, color: color.muted }}>×</Text>
-                    <Field value={e.rows[0].w} onChange={(v) => setAll(ei, { w: v })} label={t.gym.kg} placeholder={ex?.bw ? "0" : "kg"} />
+                    <Field value={e.rows[0].w} onChange={(v) => setAll(ei, { w: v })} label={t.gym.kg} placeholder={ex?.bw ? "0" : startWeight(e.id) ? String(startWeight(e.id)) : "kg"} />
                     <View style={{ flex: 1 }} />
-                    <Check done={allDone} label={fill(t.gym.exDone, { name: ex?.name ?? "" })} onPress={() => { if (!allDone) tapFeel(); setAll(ei, { done: !allDone }); }} />
+                    <Check done={allDone} label={fill(t.gym.exDone, { name: ex?.name ?? "" })} onPress={() => { if (!allDone) tapFeel(); setAll(ei, { done: !allDone, ...(!allDone && startWeight(e.id) && e.rows[0].w === "" ? { w: startWeight(e.id) } : {}) }); }} />
                   </View>
                   </>
                 )}
@@ -292,6 +325,7 @@ export default function GymSession({ user, player, questId, slot, workout = null
         </View>
       </View>
           </SwipeBack>
+      {how ? <ExerciseInfo id={how} player={player} onClose={() => setHow(null)} /> : null}
     </Modal>
   );
 }

@@ -1,8 +1,8 @@
 // Gym split and gym sessions in Firestore.
 import { doc, runTransaction, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "./firebase";
-import { completeQuest } from "./day";
-import { dayMuscles, exerciseById } from "../game/gym";
+import { completeQuest, snapshot } from "./day";
+import { dayMuscles, exerciseById, setsLoad } from "../game/gym";
 import { MAX_WORKOUTS, WEEKLY_COINS, WEEKLY_XP, afterSession, mondayOf, weeklyChallenge } from "../game/gymPlus";
 import { todayKey } from "../game/quests";
 import { levelFromXp } from "../game/economy";
@@ -24,11 +24,12 @@ const topSet = (sets) => sets.reduce((b, s) => (!b || (s.w ?? 0) > (b.w ?? 0) ||
 // (no quest) is logged as "I did something": gym, train, its minutes.
 export async function finishGym(uid, player, session) {
   const done = session.exercises.filter((e) => e.sets.length);
-  const muscles = dayMuscles(done.map((e) => ({ id: e.id, sets: e.sets.length })));
+  const list = done.map((e) => ({ id: e.id, sets: e.sets.length }));
+  const muscles = dayMuscles(list);
   // About 2.5 minutes per finished set (warm-up included), at least 10.
   const minutes = Math.max(10, Math.round(done.reduce((n, e) => n + e.sets.length, 0) * 2.5));
   const questId = session.questId ?? `did:gym:train:${minutes}`;
-  const r = await completeQuest(uid, questId, session.questId ? session.slot : "did", null, { gym: { muscles, minutes } });
+  const r = await completeQuest(uid, questId, session.questId ? session.slot : "did", null, { gym: { muscles, load: setsLoad(list), minutes } });
   // A day of your split trained outside its quest ("Train Push now" on a rest day): the split moves on, as if
   // it had been the quest.
   const days = player.gym?.days?.length ?? 0;
@@ -58,7 +59,10 @@ export async function saveGymSets(uid, player, done, extra = {}, session = true)
   });
   // History per exercise (progression), this week's totals (weekly challenge) and trained weeks (deloads).
   const more = afterSession(player, done, todayKey(), prs.length, session);
-  await setDoc(doc(db, "players", uid), { gymLast: last, ...(Object.keys(best).length ? { gymBest: best } : {}), ...more, ...extra, updatedAt: serverTimestamp() }, { merge: true });
+  const write = { gymLast: last, ...(Object.keys(best).length ? { gymBest: best } : {}), ...more, ...extra };
+  // Undoing the session takes these back too (lib/day.js undoLastQuest): its weights, records and the week's totals used
+  // to stay behind, and doing it again counted it twice.
+  await setDoc(doc(db, "players", uid), { ...write, undo: { before: snapshot(player, write) }, updatedAt: serverTimestamp() }, { merge: true });
   return prs;
 }
 

@@ -66,15 +66,16 @@ export function weekState(player, area, today) {
   if (!hasPlan(player?.profile, area)) return null;
   const key = mondayOf(today);
   const week = player.actWeek?.key === key ? player.actWeek : null;
-  const done = week?.days?.[area]?.length ?? 0;
+  const days = (week?.days?.[area] ?? []).filter((d) => d >= key); // (weeks from before Jan 1 2027 can hold older days)
+  const done = days.length;
   const target = weekTarget(player.profile, area, player.actHist ?? [], player.sickLog ?? []);
   const dow = (new Date(`${today}T12:00:00`).getDay() + 6) % 7; // 0 = Monday
   const left = 7 - dow;
-  const doneToday = week?.days?.[area]?.includes(today) ?? false;
+  const doneToday = days.includes(today);
   const need = Math.max(0, target - done);
   // Behind = you need a day today to still make it (days left, not counting today if it's already done).
   const behind = need > 0 && need >= left - (doneToday ? 1 : 0);
-  return { target, done, want: plan(player.profile, area).want, left, need, behind, doneToday, days: week?.days?.[area] ?? [] };
+  return { target, done, want: plan(player.profile, area).want, left, need, behind, doneToday, days };
 }
 
 // completeQuest: record today for the quest's area, rolling over to a new week when needed.
@@ -87,13 +88,14 @@ export function recordActivity(player, skill, today) {
   let week = player.actWeek;
   if (week?.key && week.key !== key) {
     // A new week: last week goes into the history (with 0 for an area you didn't do).
-    hist = [...hist, { key: week.key, ...Object.fromEntries(AREAS.map((a) => [a, week.days?.[a]?.length ?? 0])) }].slice(-HIST_MAX);
+    hist = [...hist, { key: week.key, ...Object.fromEntries(AREAS.map((a) => [a, (week.days?.[a] ?? []).filter((d) => d >= week.key).length])) }].slice(-HIST_MAX);
     // Whole weeks with nothing at all in between count as 0 too.
     let k = nextMonday(week.key);
     while (k < key && hist.length < HIST_MAX * 4) { hist = [...hist, { key: k, sport: 0, read: 0, mind: 0 }].slice(-HIST_MAX); k = nextMonday(k); }
     week = null;
   }
-  const days = { ...(week?.days ?? {}) };
+  // Every area in it: a merge write keeps what isn't named, so a new week used to start with last week's reading days.
+  const days = { ...Object.fromEntries(AREAS.map((a) => [a, []])), ...(week?.days ?? {}) };
   if ((days[area] ?? []).includes(today)) return hist === (player.actHist ?? []) ? null : { actHist: hist, actWeek: { key, days } };
   days[area] = [...(days[area] ?? []), today];
   return { actWeek: { key, days }, ...(hist !== (player.actHist ?? []) ? { actHist: hist } : {}) };

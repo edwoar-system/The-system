@@ -4,22 +4,23 @@ import { todayKey } from "./quests";
 import { dayTimes } from "./profile";
 
 // What you can put in your morning. water: counts as glasses toward your water quest.
+// skill: what it trains when you tick it (lib/day.js tickStart); train: minutes, when it takes none of your morning.
 export const MORNING_ITEMS = [
   { id: "bed", minutes: 1 },
   { id: "water", minutes: 1, water: 2 },
   { id: "stretch", minutes: 5, skill: "stretch" },
-  { id: "light", minutes: 2 },
-  { id: "pushups10", minutes: 2, skill: "pushups" },
+  { id: "light", minutes: 2, skill: "light" },
+  { id: "pushups10", minutes: 2, skill: "pushups", ex: "pushup" },
   { id: "breathe", minutes: 2, skill: "breath" },
   { id: "coldface", minutes: 1 },
   { id: "plan", minutes: 3 },
   { id: "read1", minutes: 3, skill: "reading" },
-  { id: "tidy", minutes: 3 },
+  { id: "tidy", minutes: 3, skill: "tidy" },
   // Slow and mindful ones.
   { id: "meditate5", minutes: 5, skill: "meditation" },
   { id: "tea", minutes: 5 },
   { id: "journal3", minutes: 3, skill: "journal" },
-  { id: "nophone30", minutes: 0 },
+  { id: "nophone30", minutes: 0, skill: "nophone", train: 30 },
 ];
 export const morningById = Object.fromEntries(MORNING_ITEMS.map((x) => [x.id, x]));
 export const MORNING_DEFAULT = ["bed", "water", "stretch"];

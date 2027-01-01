@@ -23,3 +23,18 @@ export function undoDay(before, current) {
   for (const k of UNDO_KEEP_DAY) if (current?.[k] !== undefined) out[k] = current[k];
   return out;
 }
+
+// A skill after taking one quest back, when something else was logged for it in between (`day` = the quest's day number):
+// how it was before the quest, plus what came after it. null = nothing left of it.
+export function undoSkill(before, current, minutes, day, session = true) {
+  const had = before?.recent?.[day] ?? 0;
+  const extra = Math.round(((current?.recent?.[day] ?? 0) - had - (minutes ?? 0)) * 100) / 100;
+  if (!(extra > 0)) return before ?? null;
+  return {
+    ...(before ?? { rank: current.rank ?? 0 }),
+    minutes: (before?.minutes ?? 0) + extra,
+    sessions: Math.max(before?.sessions ?? 0, (current.sessions ?? 1) - (session ? 1 : 0)),
+    days: current.days ?? [],
+    recent: { ...(before?.recent ?? {}), [day]: had + extra },
+  };
+}

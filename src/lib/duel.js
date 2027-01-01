@@ -5,7 +5,10 @@ import { collection, deleteDoc, doc, onSnapshot, query, runTransaction, serverTi
 import { db } from "./firebase";
 import { authorized, lockNow } from "./blocking";
 import { levelFromXp } from "../game/economy";
-import { acceptDuel, choiceOf, duelMax, giveUp, newDuel, playTurn, settle, withMax } from "../game/duel";
+import { DUEL_EXERCISES, acceptDuel, choiceOf, duelMax, giveUp, newDuel, playTurn, settle, withMax } from "../game/duel";
+import { repsWork } from "../game/routines";
+import { trainNow } from "./train";
+import { t } from "../i18n";
 
 export const WIN_COINS = 15;
 export const WIN_XP = 40;
@@ -53,7 +56,14 @@ export const cancelDuel = (id) => deleteDoc(duelRef(id));
 
 // A reps turn (from the camera): total reps in the attempt, and the sets.
 // The challenger's max of a picked duel is taken now, at their first turn.
-export const repsTurn = (me, id, reps, sets, player) => change(id, (d) => playTurn(withMax(d, me, duelMax(player, d.ex)), me, reps, Date.now(), sets));
+// The reps are training like any other: they count for the skill and your muscles, with a line in your diary.
+const DUEL_EX = { pushup: "pushup", squat: "bwSquat", pullup: "pullup" };
+export async function repsTurn(me, id, reps, sets, player) {
+  const d = await change(id, (x) => playTurn(withMax(x, me, duelMax(player, x.ex)), me, reps, Date.now(), sets));
+  const ex = DUEL_EX[d.ex];
+  if (ex && reps > 0) trainNow(me, { skill: DUEL_EXERCISES[d.ex].skill, ...repsWork(ex, reps), xp: 0, kind: "d", amount: reps, titleOf: (n, m, sum) => `${t.diaryLine.duel}: ${sum} ${t.duel.words[d.ex]}` }).catch(() => {});
+  return d;
+}
 
 // A lock-in turn: the phone locks everything for that long (no way out), and the minutes count right away.
 export async function lockInTurn(me, player, id, minutes) {

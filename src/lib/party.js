@@ -3,8 +3,10 @@ import { useEffect, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, onSnapshot, query, runTransaction, serverTimestamp, where } from "firebase/firestore";
 import { db } from "./firebase";
 import { levelFromXp } from "../game/economy";
+import { setsLoad } from "../game/gym";
 import { todayKey } from "../game/quests";
 import { MAX_PARTY, groupBonus, groupById, groupCoins, groupXp, partyCleared, raidById } from "../game/party";
+import { landed, minutesToday, smallLine, smallRef } from "./train";
 
 const partyRef = (id) => doc(db, "parties", id);
 
@@ -53,20 +55,31 @@ export async function doGroupPart(me, id) {
     const n = pl.partyDay?.date === today ? pl.partyDay.n ?? 0 : 0;
     const coins = n === 0 ? groupCoins(q) : 0;
     const xp = groupXp(q);
-    const total = (pl.xp ?? 0) + xp;
+    // Your part is training too: the skill, your muscles, the active day. What you already logged of it today counts once.
+    const minutes = Math.max(0, q.minutes - minutesToday(pl, q.skill));
+    const put = landed(pl, { skill: q.skill, minutes, xp, stat: q.stat, load: minutes === q.minutes && q.sets ? setsLoad(Object.entries(q.sets).map(([ex, sets]) => ({ id: ex, sets }))) : null });
     tx.update(partyRef(id), { progress: { ...p.progress, [me]: true }, claimed: p.claimed ?? {} });
-    tx.set(playerRef, { partyDay: { date: today, n: n + 1 }, coins: (pl.coins ?? 0) + coins, xp: total, level: levelFromXp(total).level, statXp: { ...(pl.statXp ?? {}), [q.stat]: (pl.statXp?.[q.stat] ?? 0) + xp }, lastQuestAt: Date.now(), updatedAt: serverTimestamp() }, { merge: true });
-    tx.set(logRef, { questId: `party:${q.id}`, title: q.title, coins, xp, stat: q.stat, slot: "party", date: todayKey(), at: serverTimestamp() });
-    return { coins, xp, stat: q.stat, levelUp: levelFromXp(total).level > levelFromXp(pl.xp ?? 0).level ? levelFromXp(total).level : null };
+    tx.set(playerRef, { partyDay: { date: today, n: n + 1 }, coins: (pl.coins ?? 0) + coins, ...put.fields, lastQuestAt: Date.now(), updatedAt: serverTimestamp() }, { merge: true });
+    tx.set(logRef, { questId: `party:${q.id}`, title: q.title, coins, xp, stat: q.stat, skill: q.skill, minutes, slot: "party", date: todayKey(), at: serverTimestamp() });
+    return { coins, xp, stat: q.stat, levelUp: put.levelUp };
   });
 }
 
 // Raid: add to your share of the goal.
 export async function logRaid(me, id, amount) {
+  const playerRef = doc(db, "players", me);
   return runTransaction(db, async (tx) => {
     const p = (await tx.get(partyRef(id))).data();
+    const raid = raidById[p?.raid];
     if (!p || !(amount > 0)) return;
+    const pl = (await tx.get(playerRef)).data() ?? {};
+    const was = raid ? (await tx.get(smallRef(me, "r", raid.skill))).data() ?? null : null;
     tx.update(partyRef(id), { progress: { ...p.progress, [me]: Math.round(((Number(p.progress?.[me]) || 0) + amount) * 10) / 10 }, claimed: p.claimed ?? {} });
+    // The kilometres, pages or push-ups count for you as well, unless you already logged them today.
+    const minutes = raid ? Math.max(0, Math.round(amount * raid.per) - minutesToday(pl, raid.skill)) : 0;
+    if (!(minutes > 0)) return;
+    tx.set(playerRef, { ...landed(pl, { skill: raid.skill, minutes, load: raid.set ? setsLoad([{ id: raid.set, sets: Math.max(1, Math.round(amount / 12)) }]) : null }).fields, lastQuestAt: Date.now(), updatedAt: serverTimestamp() }, { merge: true });
+    tx.set(smallRef(me, "r", raid.skill), smallLine(was, { skill: raid.skill, minutes, amount, titleOf: (n, m, sum) => `${raid.title}: ${Math.round(sum * 10) / 10} ${raid.unit}` }));
   });
 }
 

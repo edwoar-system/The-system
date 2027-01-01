@@ -9,6 +9,7 @@ import { fitsSituation, isOutdoor } from "../game/effort";
 import SituationLine from "./SituationLine";
 import { logCheck } from "../lib/habits";
 import { dayEndHour, deadlineHour, deadlineOf, extraPrice, penaltyOn, setupDone } from "../game/penalty";
+import { waitsForMorning } from "../game/blocking";
 import { isHard } from "../game/hard";
 import { quickLog } from "../lib/quick";
 import { SIDE_BONUS, todayKey } from "../game/quests";
@@ -235,6 +236,7 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
   const day = currentDay(player, user.uid);
   // Grows with you (game/reveal.js): a new player's board starts calm; more appears day by day.
   const sh = (id) => shows(player, id, day.date);
+  const opensWithMorning = waitsForMorning(player?.blocking, player?.profile);
   const deadlineMs = deadlineOf(day.date, player.profile, day.extraMin ?? 0);
   const countdown = useDeadline(deadlineMs);
   // A boost for everyone, set in the Firebase console (config/app): quests pay more until its end date.
@@ -913,7 +915,9 @@ export default function Quests({ user, player, focus, onFocusDone, onOpenSkill, 
         </View>
         {/* Your morning (Settings → Morning), as much as the check-in said there's time for. */}
         {/* The morning routine only in the morning (until 14:00): it makes no sense at night. */}
-        {sh("routine") && !day.start.done && nowD.getHours() < 14 && (morningNow.items.length || morningNow.challenge) ? checklist("start", morningNow.items, day.startTicks) : null}
+        {/* A block that lifts "when your morning routine is done" brings the routine too: it was hidden in your first days
+            and after 14:00, and then that block couldn't be opened at all. */}
+        {(opensWithMorning ? true : sh("routine") && nowD.getHours() < 14) && !day.start.done && (morningNow.items.length || morningNow.challenge) ? checklist("start", morningNow.items, day.startTicks) : null}
         {sh("routine") && day.start.done && morningNow.challenge && !day.challengeDone && nowD.getHours() < 13 ? checklist("start", [], day.startTicks) : null}
 
         {/* Your own reminders for today (Settings), to tick off. */}

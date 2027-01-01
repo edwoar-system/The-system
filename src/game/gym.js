@@ -4,6 +4,7 @@
 
 import { GYM_HOW, MORE_EXERCISES } from "./exercises";
 import { GYM_MORE } from "./exercisesGym";
+import { SET_LOAD } from "./muscles";
 
 // Muscles per exercise: real muscle ids (see muscles.js), 1 = main muscle.
 // bw: bodyweight exercise (weight is extra weight, may be 0).
@@ -140,6 +141,20 @@ export function dayMuscles(exercises) {
   return Object.fromEntries(Object.entries(sum).map(([m, v]) => [m, Math.min(1, Math.round((v / 6) * 100) / 100)]));
 }
 
+// What sets put on each muscle (game/muscles.js SET_LOAD): ten hard ones in a week fill it, whatever else the session
+// held. Stretching isn't training, balance work is a light third.
+const SET_SHARE = { stretch: 0, balance: 0.35 };
+export function setsLoad(exercises) {
+  const out = {};
+  exercises.forEach(({ id, sets }) => {
+    const e = exerciseById[id];
+    const share = SET_LOAD * (SET_SHARE[e?.cat] ?? 1);
+    if (!e || !share) return;
+    Object.entries(e.muscles).forEach(([m, k]) => { out[m] = (out[m] ?? 0) + (sets ?? e.sets) * k * share; });
+  });
+  return Object.fromEntries(Object.entries(out).map(([m, v]) => [m, Math.round(v * 10) / 10]).filter(([, v]) => v > 0));
+}
+
 // About 2.5 minutes per set, warm-up included.
 export const dayMinutes = (day) => Math.max(20, Math.min(120, Math.round((day.ex.reduce((n, e) => n + (e.sets ?? 3), 0) * 2.5) / 5) * 5));
 
@@ -153,7 +168,7 @@ export function splitQuest(id, gym) {
   if (!day) return null;
   return {
     id, skill: "gym", stat: "STR", type: "gym", difficulty: "hard", gymDay: i,
-    minutes: dayMinutes(day), title: `Gym: ${day.name} day`, muscles: dayMuscles(day.ex),
+    minutes: dayMinutes(day), title: `Gym: ${day.name} day`, muscles: dayMuscles(day.ex), load: setsLoad(day.ex),
     counts: day.ex.map((e) => exerciseById[e.id]?.name).filter(Boolean).join(", "),
   };
 }

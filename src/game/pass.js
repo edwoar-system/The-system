@@ -5,9 +5,12 @@ export const PASS_PRICE = 150;
 export const MAX_PASSES = 2;
 export const PASS_MIN = 30;
 export const PASS_DAYS = 7;
+// Everyone starts with one: a new player could add a "no way out" block on day one and had no pass until level 2.
+export const START_PASSES = 1;
+export const passesOf = (player) => player?.passes ?? START_PASSES;
 
 export function passState(player, now = Date.now()) {
-  const n = player?.passes ?? 0;
+  const n = passesOf(player);
   const nextAt = (player?.passUsedAt ?? 0) + PASS_DAYS * 86400000;
   if (n <= 0) return { ok: false, reason: "none", n };
   if (nextAt > now) return { ok: false, reason: "week", n, nextAt };

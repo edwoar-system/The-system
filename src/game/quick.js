@@ -3,11 +3,11 @@
 // matching main quest. When the total reaches the quest's goal, the quest finishes by itself.
 import { todayKey } from "./quests";
 
-// minutes: what one tap counts as for the skill. goal: taps that finish the matching quest (counted in goalUnit).
+// minutes: what one tap counts as for the skill (ex: one set of that exercise, for the muscles). goal: taps that finish the matching quest (counted in goalUnit).
 export const QUICK = [
   { id: "water", goalUnit: "glasses", label: "Glass of water", unit: "250 ml", skill: "water", minutes: 0.5, quest: "water", goal: 10, allDay: true },
-  { id: "pushups", goalUnit: "sets", label: "Set of push-ups", unit: "set", skill: "pushups", minutes: 4, quest: "pushups", goal: 5 },
-  { id: "pullups", goalUnit: "sets", label: "Set of pull-ups", unit: "set", skill: "pullups", minutes: 4, quest: "pullups", goal: 5 },
+  { id: "pushups", goalUnit: "sets", label: "Set of push-ups", unit: "set", skill: "pushups", ex: "pushup", minutes: 4, quest: "pushups", goal: 5 },
+  { id: "pullups", goalUnit: "sets", label: "Set of pull-ups", unit: "set", skill: "pullups", ex: "pullup", minutes: 4, quest: "pullups", goal: 5 },
   { id: "study", goalUnit: "blocks", label: "Focus block", unit: "25 min", skill: "study", minutes: 25, quest: ["study25", "study45"], goal: { study25: 1, study45: 2 } },
   { id: "walk", goalUnit: "× 10 min", label: "Walk", unit: "10 min", skill: "walk", minutes: 10, quest: "walk", goal: 3 },
   { id: "stretch", goalUnit: "× 5 min", label: "Stretch", unit: "5 min", skill: "stretch", minutes: 5, quest: "mobility", goal: 3 },
@@ -20,6 +20,7 @@ export const QUICK = [
 ];
 export const quickById = Object.fromEntries(QUICK.map((q) => [q.id, q]));
 export const QUICK_XP_PER_MINUTE = 0.5; // a little EXP per tap; coins come when the quest finishes
+export const quickXp = (item) => Math.max(1, Math.round(item.minutes * QUICK_XP_PER_MINUTE));
 
 const questsOf = (item) => (Array.isArray(item.quest) ? item.quest : [item.quest]);
 export const goalFor = (item, questId) => (typeof item.goal === "number" ? item.goal : item.goal[questId]);

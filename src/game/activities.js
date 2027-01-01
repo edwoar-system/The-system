@@ -87,7 +87,7 @@ const RAW = [
   ["skated", "Went skating", "skate", "t", 30, "skate skateboard skating rollerblade"],
   ["iceskate", "Went ice skating", "skate", "p", 60, "ice skating rink"],
   ["climbed", "Went bouldering", "boulder", "h", 120, "climb climbing boulder bouldering"],
-  ["ropeclimb", "Went rope climbing", "boulder", "h", 120, "climbing lead toprope wall"],
+  ["ropeclimb", "Went rope climbing (lead or top rope)", "boulder", "h", 120, "climbing lead toprope top rope wall"],
   ["zone2ride", "Easy cardio", "zone2", "t", 30, "cardio elliptical rowing machine treadmill"],
   ["rowing", "Rowed", "rowing", "t", 30, "rowing row erg boat"],
   ["kayak", "Went kayaking", "zone2", "t", 60, "kayak canoe paddle sup"],
@@ -133,7 +133,6 @@ const RAW = [
   ["hyrox", "Hyrox training", "running", "h", 60, "hyrox sled wall balls"],
   ["spinning", "Spinning class", "cycle", "h", 45, "spinning spin indoor cycling"],
   ["triathlon", "Triathlon training", "running", "h", 90, "triathlon swim bike run brick"],
-  ["ropeclimb", "Rope climbing (lead or top rope)", "boulder", "t", 90, "lead climbing top rope climbing wall"],
   ["sup", "Stand-up paddling", "surf", "t", 60, "sup paddle board paddleboarding"],
   ["trampoline", "Trampoline", "parkour", "t", 45, "trampoline flips"],
   ["rugby", "Played rugby", "othersport", "h", 80, "rugby"],
@@ -288,8 +287,9 @@ export const activityById = Object.fromEntries(ACTIVITIES.map((a) => [a.id, a]))
 export const EVERYDAY = ["dishes", "room", "laundry", "walked", "satout", "cooked", "groceries", "trash", "called", "readbook", "stretched", "plants"];
 
 // The skill an exercise counts for when you log it on its own (searching "plank" in "I did something").
-const EX_SKILL = { push: "pushups", pull: "pullups", core: "core", grip: "grip", stretch: "stretch", cardio: "rope", skill: "handstand", legs: "gym" };
-const EX_EXACT = { pistol: "pistol", wallSit: "iso", plank: "iso", sidePlank: "iso", plancheLean: "planche", tuckPlanche: "planche", pseudoPlanche: "planche", tuckFrontLever: "frontlever", tuckFlRaise: "frontlever", fingertipPushup: "fingers", riceBucket: "fingers", fingerExt: "fingers", towelHang: "fingers", deadHang: "grip", burpee: "zone2", jumpingJack: "zone2", highKnees: "zone2" };
+// Squats and lunges at home count where the home leg quest counts (they used to count as the gym).
+const EX_SKILL = { push: "pushups", pull: "pullups", core: "core", grip: "grip", stretch: "stretch", cardio: "rope", skill: "handstand", legs: "pistol" };
+const EX_EXACT = { bottleLateral: "gym", backpackShrug: "gym", pistol: "pistol", wallSit: "iso", plank: "iso", sidePlank: "iso", plancheLean: "planche", tuckPlanche: "planche", pseudoPlanche: "planche", tuckFrontLever: "frontlever", tuckFlRaise: "frontlever", fingertipPushup: "fingers", riceBucket: "fingers", fingerExt: "fingers", towelHang: "fingers", deadHang: "grip", burpee: "zone2", jumpingJack: "zone2", highKnees: "zone2" };
 export const exerciseSkill = (e) => EX_EXACT[e.id] ?? (e.place === "gym" ? "gym" : EX_SKILL[e.cat] ?? "gym");
 
 // "dishes" → "dish", "walked" → "walk", "cleaning" → "clean": close enough for search.
@@ -325,7 +325,8 @@ function fit(query, name, extra) {
   }
   // A whole word of the name ("ski" → Skiing, "gym" → Gym) beats a word that only starts like it (Skipped…).
   const exact = q.every((w) => nw.some((x) => stem(x) === stem(w))) ? 0.5 : 0;
-  if (score === 0 && String(name).toLowerCase().startsWith(String(query).trim().toLowerCase())) return 0 - exact;
+  // ("park" is the park, not the start of Parkour.)
+  if (score === 0 && String(name).toLowerCase().startsWith(String(query).trim().toLowerCase())) return exact ? 0 - exact : 0.55;
   return (score || 1) - exact;
 }
 

@@ -4,24 +4,28 @@ import { collection, doc, runTransaction, serverTimestamp, setDoc } from "fireba
 import { db } from "./firebase";
 import { levelFromXp } from "../game/economy";
 import { todayKey } from "../game/quests";
+import { asReplace } from "./day";
 import { currentSituation } from "./location";
+import { landed } from "./train";
 import { URGENT, pickTask, taskById, taskReward, urgentPerDayOf, urgentReason } from "../game/urgent";
 
 const ref = (uid) => doc(db, "players", uid);
 const OPEN = ["offered", "active"];
 
-function rewardFields(player, r, skill) {
+// minutes: what it trains (lib/train.js): an urgent set of push-ups is a set of push-ups.
+function rewardFields(player, r, skill, minutes) {
   const xp = (player.xp ?? 0) + r.xp;
   const before = levelFromXp(player.xp ?? 0).level;
   const after = levelFromXp(xp).level;
   return {
     fields: {
+      ...landed(player, { skill, minutes }).fields,
       coins: (player.coins ?? 0) + r.coins,
       xp,
       level: after,
-      statXp: { ...(player.statXp ?? {}), [r.stat]: (player.statXp?.[r.stat] ?? 0) + r.xp },
+      statXp: { [r.stat]: (player.statXp?.[r.stat] ?? 0) + r.xp },
       lastQuestAt: Date.now(),
-      ...(skill ? { lastDoneBySkill: { ...(player.lastDoneBySkill ?? {}), [skill]: todayKey() } } : {}),
+      ...(skill ? { lastDoneBySkill: { [skill]: todayKey() } } : {}),
       feats: { quests: (player.feats?.quests ?? 0) + 1 },
     },
     levelUp: after > before ? after : null,
@@ -75,7 +79,7 @@ export async function checkUrgent(uid) {
     if (!reason) return null;
     const offer = newOffer(player, reason);
     if (!offer) return null;
-    tx.set(ref(uid), { urgent: offer, urgentToday: countToday(player), lastUrgentCheckAt: now }, { merge: true });
+    tx.set(ref(uid), { urgent: asReplace(u, offer), urgentToday: countToday(player), lastUrgentCheckAt: now }, { merge: true });
     return "offered";
   });
 }
@@ -93,7 +97,7 @@ export async function requestUrgent(uid) {
     if (OPEN.includes(player.urgent?.status)) throw new Error("urgent-open");
     const offer = newOffer(player, "request");
     if (!offer) throw new Error("no-skills");
-    tx.set(ref(uid), { urgent: offer }, { merge: true });
+    tx.set(ref(uid), { urgent: asReplace(player.urgent, offer) }, { merge: true });
   });
 }
 
@@ -123,8 +127,8 @@ export const finishUrgent = (uid) => update(uid, (p, u) => {
   if (u.status !== "active") throw new Error("not-active");
   const task = taskById(u.task);
   const r = taskReward(task);
-  const { fields, levelUp } = rewardFields(p, r, task.skill);
-  const logId = log(uid, { questId: `urgent:${u.task}`, title: task.title, coins: r.coins, xp: r.xp, stat: r.stat });
+  const { fields, levelUp } = rewardFields(p, r, task.skill, task.minutes);
+  const logId = log(uid, { questId: `urgent:${u.task}`, title: task.title, coins: r.coins, xp: r.xp, stat: r.stat, ...(task.skill ? { skill: task.skill, minutes: task.minutes } : {}) });
   return { write: { ...fields, urgent: { ...u, status: "done", earned: r } }, result: { ...r, levelUp, logId, title: task.title } };
 });
 

@@ -6,7 +6,7 @@ import { addTodo } from "./todos";
 import { saveGymSets } from "./gym";
 import { didId, openQuestFor, sameSize } from "../game/didit";
 import { exerciseById } from "../game/gym";
-import { exSaved, savedSets, setsMuscles } from "../game/routines";
+import { exSaved, gymOf, savedSets } from "../game/routines";
 
 // The open quest on today's board this one is good for (the same skill, and long enough). tick: it's about as long as
 // that quest, so the quest itself is done. Longer is logged as what it was, and the day check ticks the quest
@@ -27,7 +27,7 @@ async function logDid(uid, player, x, used) {
     try { return { id: open.id, r: await completeQuest(uid, open.id, open.slot) }; } catch (e) { if (e?.message !== "already-done") throw e; }
   }
   const sets = x.ex ? Object.fromEntries(Object.entries(x.ex).map(([k, v]) => [k, exSaved(v, exerciseById[k]?.reps ?? 10)])) : null;
-  const gym = sets ? { ex: sets, gym: { muscles: setsMuscles(Object.fromEntries(Object.entries(x.ex).map(([k, v]) => [k, v.sets]))), minutes: x.minutes } } : {};
+  const gym = sets ? { ex: sets, gym: gymOf(Object.fromEntries(Object.entries(x.ex).map(([k, v]) => [k, v.sets])), x.minutes) } : {};
   const r = await completeQuest(uid, id, "did", null, { ...gym, ...(x.own ? { own: x.own } : {}) });
   // Sets with weights also go to the gym history, like in "I did something".
   const heavy = Object.entries(sets ?? {}).filter(([, v]) => v.ws).map(([k, v]) => ({ id: k, sets: savedSets(v).filter((z) => z.r > 0) })).filter((v) => v.sets.length);

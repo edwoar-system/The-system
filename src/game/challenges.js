@@ -5,6 +5,8 @@
 //
 // players.challenge = { id, name, items: [{ id, name, amount, unit, skill?, note? }], support: [ids], days,
 //   start: "YYYY-MM-DD", level (1 = as written), done: { "YYYY-MM-DD": true } }   (finished ones: challengeLog)
+import { repsWork } from "./routines";
+
 export const LEVEL_STEP = 0.15;
 export const LEVEL_MIN = 0.4;
 export const LEVEL_MAX = 2.5;
@@ -21,22 +23,22 @@ export const SUPPORT = {
 
 export const CHALLENGES = [
   { id: "climber", days: 14, skill: "boulder", support: ["stretch", "meditate"], items: [
-    { id: "pull", amount: 50, unit: "reps", skill: "pullups" },
-    { id: "fingerpush", amount: 50, unit: "reps", skill: "fingers" },
-    { id: "hang", amount: 120, unit: "secs", skill: "fingers" },
+    { id: "pull", ex: "pullup", amount: 50, unit: "reps", skill: "pullups" },
+    { id: "fingerpush", ex: "fingertipPushup", amount: 50, unit: "reps", skill: "fingers" },
+    { id: "hang", ex: "deadHang", amount: 120, unit: "secs", skill: "fingers" },
   ] },
   { id: "snowboard", days: 14, skill: "snowboard", support: ["stretch", "mobility"], items: [
-    { id: "squat", amount: 60, unit: "reps", skill: "pistol" },
-    { id: "wallsit", amount: 120, unit: "secs", skill: "core" },
-    { id: "plank", amount: 90, unit: "secs", skill: "core" },
-    { id: "jumps", amount: 40, unit: "reps", skill: "snowboard" },
-    { id: "balance", amount: 60, unit: "secs", skill: "balance" },
+    { id: "squat", ex: "bwSquat", amount: 60, unit: "reps", skill: "pistol" },
+    { id: "wallsit", ex: "wallSit", amount: 120, unit: "secs", skill: "iso" },
+    { id: "plank", ex: "plank", amount: 90, unit: "secs", skill: "core" },
+    { id: "jumps", ex: "jumpSquat", amount: 40, unit: "reps", skill: "snowboard" },
+    { id: "balance", ex: "oneLegStand", amount: 60, unit: "secs", skill: "balance" },
   ] },
-  { id: "pushup30", days: 30, skill: "pushups", support: ["mobility"], items: [{ id: "pushups", amount: 50, unit: "reps", skill: "pushups" }] },
+  { id: "pushup30", days: 30, skill: "pushups", support: ["mobility"], items: [{ id: "pushups", ex: "pushup", amount: 50, unit: "reps", skill: "pushups" }] },
   { id: "core14", days: 14, skill: "core", support: ["stretch"], items: [
-    { id: "plank", amount: 120, unit: "secs", skill: "core" },
-    { id: "hollow", amount: 60, unit: "secs", skill: "core" },
-    { id: "legraise", amount: 30, unit: "reps", skill: "core" },
+    { id: "plank", ex: "plank", amount: 120, unit: "secs", skill: "core" },
+    { id: "hollow", ex: "hollowHold", amount: 60, unit: "secs", skill: "core" },
+    { id: "legraise", ex: "legRaise", amount: 30, unit: "reps", skill: "core" },
   ] },
   { id: "flex14", days: 14, skill: "stretch", support: ["meditate"], items: [
     { id: "pancake", amount: 3, unit: "min", skill: "stretch" },
@@ -103,10 +105,13 @@ export function challengeQuest(id, player, words = {}) {
   if (!it) return null;
   const n = amountOf(it, ch.level ?? 1);
   return { id, stat: ["pages"].includes(it.unit) ? "INT" : ["steps", "km"].includes(it.unit) ? "AGI" : "STR", type: "challenge", difficulty: "normal",
-    minutes: minutesOf(it, ch.level ?? 1), skill: it.skill ?? null, challenge: ch.id, amount: n, unit: it.unit,
+    minutes: minutesOf(it, ch.level ?? 1), skill: it.skill ?? null, ...(EX_OF[it.id] && CHALLENGES.some((c) => c.id === ch.id) ? { load: repsWork(EX_OF[it.id], n).load } : {}), challenge: ch.id, amount: n, unit: it.unit,
     title: (words.units?.[it.unit] ?? "{n} {name}").replace("{n}", n.toLocaleString("en-US")).replace("{name}", it.name),
     how: it.note ?? words.anySets ?? "Any sets, any time of day.", tiny: (words.tiny ?? "A first set: {n}").replace("{n}", Math.max(1, Math.round(n / 5))) };
 }
+
+// ex: the exercise a built-in item is, so a wall sit lights your legs and not your abs (also for one you started before).
+const EX_OF = Object.fromEntries(CHALLENGES.flatMap((c) => c.items.filter((it) => it.ex).map((it) => [it.id, it.ex])));
 
 // The day counts when every challenge item is done (support quests are a bonus). Pure: the new challenge.
 export const markDay = (ch, today) => ({ ...ch, done: { ...(ch.done ?? {}), [today]: true } });

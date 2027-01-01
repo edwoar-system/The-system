@@ -11,7 +11,7 @@ import { healthAuthorize, healthDaily, healthStepsAvailable } from "./systemNati
 import { recordHealthNight } from "./alarms";
 import { showSystem } from "./popup";
 import { t } from "../i18n";
-import { levelFromXp } from "../game/economy";
+import { landed, minutesToday } from "./train";
 
 export const DEFAULT_STEP_GOAL = 8000;
 export const STEP_GOAL_COINS = 3;
@@ -77,11 +77,12 @@ export function claimStepGoal(uid, steps, goal) {
     const p = (await tx.get(ref(uid))).data() ?? {};
     const day = p.day?.date === boardKey(p) ? p.day : newDay(p, uid);
     if (day.steps?.goal) return null;
-    const xp = (p.xp ?? 0) + STEP_GOAL_XP;
+    // Your steps are a walk: the day counts for the Walk skill (its ladder asks for 30 minutes outside or 8,000 steps).
+    const put = landed(p, { skill: "walk", minutes: Math.max(0, 30 - minutesToday(p, "walk")), xp: STEP_GOAL_XP, stat: "VIT" });
     tx.set(ref(uid), {
+      ...put.fields,
       day: asReplace(p.day, { ...day, steps: { n: steps, goal, at: Date.now() } }),
-      coins: (p.coins ?? 0) + STEP_GOAL_COINS, xp, level: levelFromXp(xp).level,
-      statXp: { ...(p.statXp ?? {}), VIT: (p.statXp?.VIT ?? 0) + STEP_GOAL_XP },
+      coins: (p.coins ?? 0) + STEP_GOAL_COINS,
       updatedAt: serverTimestamp(),
     }, { merge: true });
     return { coins: STEP_GOAL_COINS, xp: STEP_GOAL_XP };

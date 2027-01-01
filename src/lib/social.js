@@ -6,10 +6,11 @@
 import { useEffect, useState } from "react";
 import { collection, doc, getDoc, getDocs, onSnapshot, query, runTransaction, serverTimestamp, setDoc, where, writeBatch } from "firebase/firestore";
 import { db } from "./firebase";
-import { NOTE_MAX, TROLL_LEVELS, cardSignature, cleanCode, friendCode, publicCard, trollById, trollExpired, trollProofOk, trollTitle, trollTitleFor, trollXp } from "../game/social";
-import { levelFromXp } from "../game/economy";
+import { NOTE_MAX, TROLL_LEVELS, cardSignature, cleanCode, friendCode, publicCard, trollById, trollExpired, trollProofOk, trollTitle, trollTitleFor, trollWork, trollXp } from "../game/social";
 import { todayKey } from "../game/quests";
 import { currentDay, currentStreak } from "./day";
+import { repsWork } from "../game/routines";
+import { landed, minutesToday } from "./train";
 
 let lastSig = null;
 let codeFor = null; // { uid, code } once claimed this session
@@ -192,8 +193,12 @@ export async function completeTroll(uid, troll, player, proof = null) {
     const tr = await tx.get(trollRef);
     if (!tr.exists() || tr.data().status === "done") return null;
     if (trollExpired(tr.data())) throw new Error("expired");
-    const total = (p.xp ?? 0) + xp;
-    tx.set(playerRef, { xp: total, level: levelFromXp(total).level, statXp: { ...(p.statXp ?? {}), [x.stat]: (p.statXp?.[x.stat] ?? 0) + xp }, updatedAt: serverTimestamp() }, { merge: true });
+    // A dare counts as training too: its skill, your muscles, the active day. What you already logged today counts once.
+    const w = trollWork(x, p);
+    const work = w?.ex ? repsWork(w.ex, w.n) : { minutes: w?.minutes ?? 0, load: null };
+    const minutes = w ? Math.max(0, work.minutes - (w.ex ? 0 : minutesToday(p, w.skill))) : 0;
+    const put = landed(p, { skill: w?.skill, minutes, load: work.load, xp, stat: x.stat });
+    tx.set(playerRef, { ...put.fields, lastQuestAt: Date.now(), updatedAt: serverTimestamp() }, { merge: true });
     tx.update(trollRef, {
       status: "done", doneAtMs: Date.now(), title,
       ...(proof?.photo ? { photo: proof.photo } : {}),
@@ -201,9 +206,9 @@ export async function completeTroll(uid, troll, player, proof = null) {
       ...(note ? { note } : {}),
       ...(proof?.place ? { place: { kind: proof.place.kind, ok: !!proof.place.ok, skipped: !!proof.place.skipped, name: proof.place.name ?? null } } : {}),
     });
-    tx.set(logRef, { questId: `troll:${x.id}`, title, coins: 0, xp, stat: x.stat, slot: "troll", date: todayKey(), at: serverTimestamp(),
+    tx.set(logRef, { questId: `troll:${x.id}`, title, coins: 0, xp, stat: x.stat, ...(minutes ? { skill: w.skill, minutes } : {}), slot: "troll", date: todayKey(), at: serverTimestamp(),
       ...(proof?.photo ? { proof: "photo" } : proof?.camReps ? { proof: "camera", camReps: proof.camReps } : note ? { proof: "note", note } : {}) });
-    return { xp, stat: x.stat, levelUp: levelFromXp(total).level > levelFromXp(p.xp ?? 0).level ? levelFromXp(total).level : null };
+    return { xp, stat: x.stat, levelUp: put.levelUp };
   });
   // The photo also goes with the entry in your quest log.
   if (r && proof?.photo) await setDoc(doc(db, "players", uid, "proof", logRef.id), { image: proof.photo, at: serverTimestamp() }).catch(() => {});

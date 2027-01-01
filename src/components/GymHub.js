@@ -8,16 +8,16 @@ import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-nativ
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import SwipeBack, { HOME_W } from "./SwipeBack";
-import KeyboardFit from "./KeyboardFit";
 import GymSession from "./GymSession";
 import GymSetup, { ExercisePicker } from "./GymSetup";
 import DidIt from "./DidIt";
 import Routine from "./Routine";
 import BodyMap from "./BodyMap";
+import ExerciseInfo, { Back, GymPage, asLoad, bestText } from "./ExerciseInfo";
 import { Coins, Frame, Glow, Label, SysButton } from "./sys";
 import { EXERCISES, TEMPLATES, dayMinutes, dayMuscles, exerciseById, nextFilledDay, weekdayOf } from "../game/gym";
-import { EQUIP, MAX_WORKOUTS, SPORT_ACTS, WEEKLY_COINS, deloadDue, deloadNow, equipOf, lastWeeks, makeWorkout, mondayOf, regionOf, searchBank, weeklyChallenge } from "../game/gymPlus";
-import { REGIONS, WEEK_TARGET, muscleById } from "../game/muscles";
+import { EQUIP, MAX_WORKOUTS, SPORT_ACTS, WEEKLY_COINS, deloadDue, deloadNow, equipOf, lastWeeks, makeWorkout, mondayOf, newToGym, searchBank, weeklyChallenge } from "../game/gymPlus";
+import { REGIONS, muscleById } from "../game/muscles";
 import { activityById } from "../game/activities";
 import { routineById, routineMinutes } from "../game/routines";
 import { byName } from "../game/guild";
@@ -31,14 +31,11 @@ import { t } from "../i18n";
 const fill = (s, vars) => Object.entries(vars ?? {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), String(s ?? ""));
 const mainNames = (e) => Object.entries(e?.muscles ?? {}).filter(([, k]) => k >= 0.9).map(([m]) => muscleById[m]?.name).filter(Boolean).join(", ");
 const kg = (n) => Math.round(n ?? 0).toLocaleString("en-US");
-const bestText = (b) => (b.w ? `${b.w} kg × ${b.r}` : `${b.r}`);
 // Why a gym day isn't on today's board (the board's rules, game/boardRules.js).
 const OFF = ["sick", "back", "challenge", "injury", "easy", "small"];
 // Ready-made routines for home: stretching first (rest days), then bodyweight days.
 const HOME_ROUTINES = ["stretchMorning", "stretchFull", "splits", "abs5", "homeFull", "pushHome", "pullBar", "legsHome"];
 const offReason = (day) => OFF.find((id) => (day.rules ?? []).some((n) => n.id === id)) ?? "other";
-// Body map colours: a muscle fully worked by the exercise or workout shows as a full week's load.
-const asLoad = (muscles) => Object.fromEntries(Object.entries(muscles ?? {}).map(([m, k]) => [m, k * WEEK_TARGET]));
 
 function Chip({ label, on, onPress }) {
   const { color, font } = useTheme();
@@ -47,74 +44,6 @@ function Chip({ label, on, onPress }) {
       style={{ minHeight: 38, paddingHorizontal: 11, justifyContent: "center", borderWidth: 1, borderColor: on ? color.frame : alpha(color.accent, 0.22), backgroundColor: on ? alpha(color.accent, 0.14) : "transparent" }}>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? "#FFFFFF" : color.text }}>{label}</Text>
     </Pressable>
-  );
-}
-
-function Back({ onPress }) {
-  const { color, font } = useTheme();
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
-      <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{`‹ ${t.gym.back}`}</Text>
-    </Pressable>
-  );
-}
-
-// A full-screen page of the gym (bank, an exercise, the workout editor).
-function Page({ onClose, children, keyboard = false }) {
-  const { color } = useTheme();
-  const insets = useSafeAreaInsets();
-  const body = (
-    <View style={{ flex: 1, backgroundColor: color.bg }}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 36, paddingHorizontal: 14, gap: 12, maxWidth: 520, width: "100%", alignSelf: "center" }}>
-        <Back onPress={onClose} />
-        {children}
-      </ScrollView>
-    </View>
-  );
-  return (
-    <Modal animationType="slide" visible onRequestClose={onClose}>
-      <SwipeBack home onBack={onClose}>{keyboard ? <KeyboardFit>{body}</KeyboardFit> : body}</SwipeBack>
-    </Modal>
-  );
-}
-
-// One exercise: what it works (with the body map), how to do it, your best and your last sessions.
-function ExerciseInfo({ id, player, onClose }) {
-  const { color, font } = useTheme();
-  const e = exerciseById[id];
-  if (!e) return null;
-  const best = player.gymBest?.[id];
-  const hist = (player.gymHist?.[id] ?? []).slice().reverse();
-  return (
-    <Page onClose={onClose}>
-      <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 26, color: "#FFFFFF" }}>{e.name}</Text>
-      <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{`${t.body.regions[regionOf(e)]} · ${t.gymPlus.equip[equipOf(e)]} · ${fill(t.gymPlus.setsReps, { s: e.sets ?? 3, r: e.reps ?? 10 })}`}</Text>
-      <View style={{ alignItems: "center" }}><BodyMap load={asLoad(e.muscles)} width={280} /></View>
-      {e.how ? <Text style={{ fontFamily: font.body, fontSize: 15, lineHeight: 23, color: color.text }}>{e.how}</Text> : null}
-      <Frame cut={10} contentStyle={{ padding: 14, gap: 8 }}>
-        <Label tone={color.hi}>{t.gymPlus.works}</Label>
-        {Object.entries(e.muscles ?? {}).sort((a, b) => b[1] - a[1]).map(([m, k]) => (
-          <View key={m} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <Text style={{ width: 150, fontFamily: font.body, fontSize: 13, color: color.text }}>{muscleById[m]?.name ?? m}</Text>
-            <View style={{ flex: 1, height: 6, backgroundColor: alpha(color.accent, 0.12) }}>
-              <View style={{ width: `${Math.round(Math.min(1, k) * 100)}%`, height: "100%", backgroundColor: k >= 0.9 ? color.accent : alpha(color.accent, 0.5) }} />
-            </View>
-          </View>
-        ))}
-      </Frame>
-      {best ? <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, color: color.gold }}>{fill(t.gym.best, { b: bestText(best) })}</Text> : null}
-      {hist.length ? (
-        <Frame cut={10} contentStyle={{ padding: 14, gap: 6 }}>
-          <Label tone={color.hi}>{t.gymPlus.history}</Label>
-          {hist.map((h, i) => (
-            <View key={i} style={{ flexDirection: "row", gap: 12 }}>
-              <Text style={{ width: 92, fontFamily: font.num, fontSize: 13, color: color.muted }}>{h.d}</Text>
-              <Text style={{ flex: 1, fontFamily: font.num, fontSize: 13, color: color.text }}>{h.s.map((x) => (x.w ? `${x.w}×${x.r}` : `${x.r}`)).join("   ")}</Text>
-            </View>
-          ))}
-        </Frame>
-      ) : null}
-    </Page>
   );
 }
 
@@ -128,7 +57,7 @@ function Bank({ player, onClose }) {
   const list = searchBank({ q, region, equip });
   const SHOW = 100;
   return (
-    <Page onClose={onClose}>
+    <GymPage onClose={onClose}>
       <Text accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 26, color: "#FFFFFF" }}>{t.gymPlus.bankTitle}</Text>
       <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{fill(t.gymPlus.bankSub, { n: EXERCISES.length })}</Text>
       <TextInput value={q} onChangeText={setQ} placeholder={t.gym.search} placeholderTextColor={alpha(color.muted, 0.75)} accessibilityLabel={t.gym.search} autoCorrect={false} clearButtonMode="while-editing" returnKeyType="search"
@@ -155,7 +84,7 @@ function Bank({ player, onClose }) {
         {list.length > SHOW ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted, paddingVertical: 10 }}>{fill(t.gymPlus.more, { n: list.length - SHOW })}</Text> : null}
       </Frame>
       {info ? <ExerciseInfo id={info} player={player} onClose={() => setInfo(null)} /> : null}
-    </Page>
+    </GymPage>
   );
 }
 
@@ -177,7 +106,7 @@ function WorkoutEditor({ user, player, workout, onClose }) {
   const step = (k, field, d) => setW((cur) => ({ ...cur, ex: cur.ex.map((x, i) => (i === k ? { ...x, [field]: Math.max(1, Math.min(field === "sets" ? 10 : 50, (x[field] ?? 1) + d)) } : x)) }));
   const up = (k) => setW((cur) => { const ex = [...cur.ex]; [ex[k - 1], ex[k]] = [ex[k], ex[k - 1]]; return { ...cur, ex }; });
   return (
-    <Page onClose={onClose} keyboard>
+    <GymPage onClose={onClose} keyboard>
       <TextInput value={w.name} onChangeText={(name) => setW((cur) => ({ ...cur, name: name.slice(0, 40) }))} placeholder={t.gymPlus.workoutName} placeholderTextColor={alpha(color.muted, 0.75)} accessibilityLabel={t.gymPlus.workoutName}
         style={{ minHeight: 52, paddingHorizontal: 12, fontFamily: font.bold, fontSize: 20, color: "#FFFFFF", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: alpha(color.panelBottom, 0.7) }} />
       {w.ex.length ? (
@@ -222,7 +151,7 @@ function WorkoutEditor({ user, player, workout, onClose }) {
         <ExercisePicker have={w.ex.map((x) => x.id)} onClose={() => setAdding(false)}
           onPick={(id) => { setW((cur) => ({ ...cur, ex: [...cur.ex, { id, sets: exerciseById[id].sets ?? 3, reps: exerciseById[id].reps ?? 10 }] })); setAdding(false); }} />
       ) : null}
-    </Page>
+    </GymPage>
   );
 }
 
@@ -281,7 +210,10 @@ export default function GymHub({ user, player, onClose, onGymQuest }) {
   const boardDay = onBoard && days ? days[Number(onBoard.id.split(":")[1])] ?? null : null;
   const nextIndex = days ? nextFilledDay(gym) : null;
   const nextDay = nextIndex != null ? days[nextIndex] : null;
+  const justPicked = gym?.mode !== "free" && !!gym?.weekdays?.includes(weekdayOf(today)) && offReason(day) === "other"; // today's board was made before the plan
+  const goNext = () => setSession({ workout: { ...nextDay, id: `split${nextIndex}`, splitDay: nextIndex } });
   const week = player.gymWeek?.key === mondayOf(today) ? player.gymWeek : { n: 0, sets: 0, vol: 0 };
+  const fresh = newToGym(player);
   const ch = weeklyChallenge(player, today);
   const workouts = player.workouts ?? [];
   const bests = Object.entries(player.gymBest ?? {}).filter(([id]) => exerciseById[id]).sort((a, b) => (b[1].w ?? 0) - (a[1].w ?? 0) || (b[1].r ?? 0) - (a[1].r ?? 0)).slice(0, 8);
@@ -332,12 +264,15 @@ export default function GymHub({ user, player, onClose, onGymQuest }) {
                 <>
                   <Text style={{ fontFamily: font.body, fontSize: 15, lineHeight: 21, color: color.text }}>
                     {gym.mode === "free" ? fill(t.gymPlus.freeDone, { n: week.n ?? 0, of: gym.perWeek ?? 3 })
-                      : gym.weekdays?.includes(weekdayOf(today)) ? fill(t.gymPlus.offBoard, { why: t.gymPlus.offWhy[offReason(day)] })
+                      : justPicked ? t.gymPlus.offFromTomorrow : gym.weekdays?.includes(weekdayOf(today)) ? fill(t.gymPlus.offBoard, { why: t.gymPlus.offWhy[offReason(day)] })
                       : fill(t.gymPlus.restDay, { name: nextDay.name })}
                   </Text>
-                  <Pressable accessibilityRole="button" onPress={() => setSession({ workout: { ...nextDay, id: `split${nextIndex}`, splitDay: nextIndex } })} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
-                    <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{fill(t.gymPlus.anyway, { name: nextDay.name })}</Text>
-                  </Pressable>
+                  {/* You just picked this plan: going today is the big button. On a rest day it's a small line. */}
+                  {justPicked ? <SysButton label={fill(t.gymPlus.anyway, { name: nextDay.name }).toUpperCase()} onPress={goNext} /> : (
+                    <Pressable accessibilityRole="button" onPress={goNext} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
+                      <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{fill(t.gymPlus.anyway, { name: nextDay.name })}</Text>
+                    </Pressable>
+                  )}
                 </>
               ) : days ? (
                 <>
@@ -354,14 +289,15 @@ export default function GymHub({ user, player, onClose, onGymQuest }) {
               <Pressable accessibilityRole="button" onPress={() => setSession({ workout: { id: "free", name: t.gymPlus.freeName, ex: [] } })} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: color.accent }}>{t.gymPlus.freeStart}</Text>
               </Pressable>
-              <Text style={{ marginTop: 4, fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.gymPlus.weekLine, { sessions: week.n === 1 ? t.gymPlus.sessionsOne : fill(t.gymPlus.sessionsN, { n: week.n ?? 0 }), sets: week.sets === 1 ? t.gymPlus.setsOne : fill(t.gymPlus.setsN, { n: week.sets ?? 0 }), kg: kg(week.vol) })}</Text>
+              {/* This week and the weeks before, once there's something in them. */}
+              {fresh ? null : <Text style={{ marginTop: 4, fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.gymPlus.weekLine, { sessions: week.n === 1 ? t.gymPlus.sessionsOne : fill(t.gymPlus.sessionsN, { n: week.n ?? 0 }), sets: week.sets === 1 ? t.gymPlus.setsOne : fill(t.gymPlus.setsN, { n: week.sets ?? 0 }), kg: kg(week.vol) })}</Text>}
               {/* The last 8 weeks: a square per week you trained. */}
-              <View accessibilityLabel={`${t.gymPlus.weeks}: ${lastWeeks(player, today).filter((w) => w.trained).length} / 8`} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+              {fresh ? null : <View accessibilityLabel={`${t.gymPlus.weeks}: ${lastWeeks(player, today).filter((w) => w.trained).length} / 8`} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
                 <Text style={{ fontFamily: font.body, fontSize: 11, color: color.muted, marginRight: 4 }}>{t.gymPlus.weeks}</Text>
                 {lastWeeks(player, today).map((w) => (
                   <View key={w.key} style={{ width: 14, height: 14, borderWidth: 1, borderColor: w.now ? color.frame : alpha(color.accent, 0.25), backgroundColor: w.trained ? color.purple : "transparent" }} />
                 ))}
-              </View>
+              </View>}
               {deloadNow(player, today) ? <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 17, color: color.purple }}>{t.gymPlus.deloadOn}</Text>
                 : deloadDue(player, today) ? (
                   <View style={{ gap: 4, marginTop: 4, padding: 10, borderWidth: 1, borderColor: alpha(color.purple, 0.4) }}>
@@ -373,10 +309,10 @@ export default function GymHub({ user, player, onClose, onGymQuest }) {
                 ) : null}
             </Frame>
 
-            {/* This week's challenge (the same for everyone that week). */}
-            <Frame cut={12} contentStyle={{ padding: 14, gap: 8 }}>
+            {/* This week's challenge (the same one for everyone that week, as big as your own weeks): once you have a plan. */}
+            {fresh && !days ? null : <Frame cut={12} contentStyle={{ padding: 14, gap: 8 }}>
               <Label tone={color.gold}>{t.gymPlus.weeklyTitle}</Label>
-              <Text style={{ fontFamily: font.bodyMedium, fontSize: 15, lineHeight: 21, color: "#FFFFFF" }}>{fill(t.gymPlus.weekly[ch.id], { n: kg(ch.goal) })}</Text>
+              <Text style={{ fontFamily: font.bodyMedium, fontSize: 15, lineHeight: 21, color: "#FFFFFF" }}>{ch.id === "sessions" && ch.goal === 1 ? t.gymPlus.weekly.once : fill(t.gymPlus.weekly[ch.id], { n: kg(ch.goal) })}</Text>
               <View style={{ height: 6, backgroundColor: alpha(color.gold, 0.14) }}>
                 <View style={{ width: `${Math.round((ch.value / ch.goal) * 100)}%`, height: "100%", backgroundColor: color.gold }} />
               </View>
@@ -386,7 +322,7 @@ export default function GymHub({ user, player, onClose, onGymQuest }) {
                   : ch.done ? <SysButton label={fill(t.gymPlus.claim, { c: WEEKLY_COINS })} onPress={claim} style={{ minWidth: 130 }} />
                   : <Coins value={WEEKLY_COINS} sign="+" size={14} />}
               </View>
-            </Frame>
+            </Frame>}
 
             {/* Your own workouts */}
             <Frame cut={12} contentStyle={{ padding: 14, gap: 8 }}>
@@ -404,14 +340,14 @@ export default function GymHub({ user, player, onClose, onGymQuest }) {
               {workouts.length < MAX_WORKOUTS ? <SysButton label={t.gymPlus.newWorkout} tone={color.line} onPress={() => setEdit({})} /> : null}
             </Frame>
 
-            {/* Your split */}
-            <Pressable accessibilityRole="button" onPress={() => setSetup(true)} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+            {/* Your split (without one, the card on top already asks for it) */}
+            {days ? <Pressable accessibilityRole="button" onPress={() => setSetup(true)} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
               <Frame cut={12} contentStyle={{ padding: 14, gap: 4 }}>
                 <Label tone={color.hi}>{t.gymPlus.split}</Label>
                 <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 20, color: "#FFFFFF" }}>{days ? `${TEMPLATES[gym.template]?.name ?? t.gymPlus.ownSplit}: ${days.map((d) => d.name).join(" · ")}` : t.gymPlus.noSplit}</Text>
                 <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{days ? (gym.mode === "free" ? fill(t.gymPlus.perWeekLine, { n: gym.perWeek ?? 3 }) : t.gymPlus.fixedLine) : t.gymPlus.splitSub}</Text>
               </Frame>
-            </Pressable>
+            </Pressable> : null}
 
             {/* Sports and matches, logged without details */}
             <Frame cut={12} contentStyle={{ padding: 14, gap: 8 }}>

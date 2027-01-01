@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Animated, Easing, Pressable, Text, View } from "react-native";
 import { JOURNAL_COINS } from "../game/journal";
 import { saveJournal } from "../lib/journal";
+import { showClear } from "../lib/popup";
 import { tapFeel } from "../lib/haptics";
 import JournalForm from "./JournalForm";
 import { LitArt } from "./Lights";
@@ -79,7 +80,11 @@ export default function Evening({ user, player, done, style }) {
         {done.length ? done.map((x, i) => <Proof key={`${i}${x}`} text={x} at={i} />)
           : <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.evening.nothing}</Text>}
       </View>
-      <JournalForm date={todayKey()} label={t.evening.save} onSave={(lines) => saveJournal(user.uid, { ...lines, done })} />
+      <JournalForm date={todayKey()} label={t.evening.save} onSave={async (lines) => {
+        // It did the journal quest on your board: that one's moment (and the big one when it was the last).
+        const { r } = await saveJournal(user.uid, { ...lines, done });
+        if (r) showClear({ title: r.title, coins: (r.coins ?? 0) + (r.bonus ?? 0), bonus: r.bonus, xp: r.xp, streak: r.streak, allClear: r.allClear, loot: r.loot ?? null, skills: ["journal"] });
+      }} />
     </Frame>
   );
 }

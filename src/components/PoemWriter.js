@@ -95,7 +95,7 @@ export default function PoemWriter({ user, player, way = null, prompt = null, ed
       const first = String(text).split("\n").find((l) => l.trim()) ?? "";
       let r = null;
       try {
-        r = quest ? await completeQuest(user.uid, quest.id, quest.slot, null, { quick: true })
+        r = quest ? await completeQuest(user.uid, quest.id, quest.slot)
           : await completeQuest(user.uid, didId("poetry", "train", minutes), "did", null, { note: (name || first).slice(0, 80) });
       } catch { /* the poem is saved; the session just didn't count */ }
       if (draftKey) { clearDraft(`${draftKey}:text`); clearDraft(`${draftKey}:title`); }

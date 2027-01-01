@@ -1,11 +1,16 @@
-// Body pieces: the "Muscles this week" card, the full body screen and the report after a quest.
+// Body pieces: the "Muscles, last 7 days" card, the full body screen and the report after a quest.
 import { useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { BodyStage, restColor, stepColor, useBodyTones } from "./BodyMap";
-import { MUSCLES, REGIONS, coverage, fatigueNow, hoursToFresh, level, muscleById, recoveryState, weekLoad } from "../game/muscles";
-import { dayNum, weekNum } from "../game/skills";
+import { MUSCLES, REGIONS, bodyWeek, coverage, everTrained, fatigueNow, hoursToFresh, level, muscleById, questLoad, recoveryState } from "../game/muscles";
+import { TEMPLATES } from "../game/gym";
+import { searchBank } from "../game/gymPlus";
+import { dayNum } from "../game/skills";
+import { currentDay, getQuest } from "../lib/day";
+import { tapFeel } from "../lib/haptics";
+import ExerciseInfo from "./ExerciseInfo";
 import { Frame, Glow, Label, SysButton } from "./sys";
 import { alpha, useTheme } from "../theme";
 import { t } from "../i18n";
@@ -52,15 +57,26 @@ function Percent({ value, size = 44 }) {
   );
 }
 
+// The open quest on today's board that trains the most muscle: what it will light when the body is still dark.
+function nextLight(player, uid) {
+  const day = currentDay(player, uid);
+  const open = [...(day.mains ?? []), ...(day.guild ?? []), ...(day.side ? [day.side] : [])].filter((x) => !x.done).map((x) => getQuest(x.id, player)).filter(Boolean)
+    .map((q) => ({ title: q.title.split(":")[0].split(" (")[0], load: questLoad(q) })).filter((x) => x.load);
+  return open.sort((a, b) => coverage(b.load) - coverage(a.load))[0] ?? null;
+}
+
 // Card on the Status screen.
 export function BodyCard({ user, player }) {
   const { color, font } = useTheme();
   const tones = useBodyTones();
   const [open, setOpen] = useState(false);
   const [sleepOpen, setSleepOpen] = useState(false);
-  const { load, lastWeek } = weekLoad(player.muscleLoad, weekNum(dayNum()));
+  const { load, before } = bodyWeek(player, dayNum());
   const pct = coverage(load);
-  // What got the most this week, the four on top.
+  const was = coverage(before);
+  // Nothing lit: the muscles of today's next workout pulse, so you see what it would do.
+  const next = pct ? null : nextLight(player, user.uid);
+  // What got the most, the four on top.
   const top = Object.entries(load).filter(([m]) => muscleById[m]).map(([m, n]) => [m, level(n)]).filter(([, v]) => v >= 0.1).sort((a, b) => b[1] - a[1]).slice(0, 4);
   const tired = Object.entries(fatigueNow(player.fatigue)).filter(([, v]) => recoveryState(v) === "tired").map(([m]) => muscleById[m]?.name).filter(Boolean);
   return (
@@ -78,9 +94,14 @@ export function BodyCard({ user, player }) {
           <View style={{ flexDirection: "row", marginTop: -14 }}>
             <View style={{ flex: 1, paddingTop: 10, gap: 4 }}>
               <Percent value={pct} size={50} />
-              <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.body.vsLast, { n: coverage(lastWeek) })}</Text>
-              <View style={{ marginTop: 18, gap: 12 }}>
-                {top.length ? <Label tone={color.muted} style={{ fontSize: 10, letterSpacing: 2 }}>{t.body.most}</Label> : <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 18, color: color.muted }}>{t.body.sub}</Text>}
+              {was ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.body.vsLast, { n: was })}</Text> : null}
+              <View style={{ marginTop: was ? 18 : 10, gap: 12 }}>
+                {top.length ? <Label tone={color.muted} style={{ fontSize: 10, letterSpacing: 2 }}>{t.body.most}</Label> : (
+                  <>
+                    <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, lineHeight: 20, color: color.text }}>{next ? fill(t.body.nextLights, { quest: next.title }) : everTrained(player) ? t.body.nextNone : t.body.nextNew}</Text>
+                    <Text style={{ fontFamily: font.body, fontSize: 12, lineHeight: 18, color: color.muted }}>{t.body.sub}</Text>
+                  </>
+                )}
                 {top.map(([m, v]) => (
                   <View key={m} style={{ gap: 5 }}>
                     <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 6 }}>
@@ -92,7 +113,7 @@ export function BodyCard({ user, player }) {
                 ))}
               </View>
             </View>
-            <BodyStage size={290} load={load} water={waterLevel(player)} label={fill(t.body.stageLabel, { pct })} onPress={() => setOpen(true)} />
+            <BodyStage size={290} load={load} hit={next?.load ?? null} water={waterLevel(player)} label={fill(t.body.stageLabel, { pct })} onPress={() => setOpen(true)} />
           </View>
           <Legend />
           {tired.length ? (
@@ -108,7 +129,39 @@ export function BodyCard({ user, player }) {
   );
 }
 
-// Full screen: the map (this week, or recovery), tap a muscle for its details, and every muscle by region.
+// The exercises that work a muscle: the ones already in your own plan first, then the ones the app's plans use, and at home
+// the easier ones first (archer and clap push-ups were the first two a beginner got for the chest).
+const IN_PLANS = {};
+for (const tpl of Object.values(TEMPLATES)) for (const d of tpl.days) for (const id of d.ex) IN_PLANS[id] = (IN_PLANS[id] ?? 0) + 1;
+const ease = (e) => (e.unit === "secs" ? e.reps / 3 : e.reps) - (e.cat === "skill" ? 50 : 0);
+function trainersOf(m, player) {
+  const own = new Set((player.gym?.days ?? []).flatMap((d) => (d.ex ?? []).map((e) => e.id)));
+  const mine = (e) => (own.has(e.id) ? 1 : 0);
+  const list = searchBank({ muscle: m }).filter((e) => e.cat !== "stretch" && e.muscles[m] >= 0.7);
+  const home = list.filter((e) => e.place === "home").sort((a, b) => mine(b) - mine(a) || ease(b) - ease(a)).slice(0, 3);
+  const gym = list.filter((e) => e.place !== "home").sort((a, b) => mine(b) - mine(a) || (IN_PLANS[b.id] ?? 0) - (IN_PLANS[a.id] ?? 0) || b.muscles[m] - a.muscles[m]).slice(0, 3);
+  return own.size ? [...gym, ...home] : [...home, ...gym];
+}
+
+// "TRAINS IT": tap one to see how it's done.
+function Trains({ m, player, onOpen }) {
+  const { color, font } = useTheme();
+  return (
+    <>
+      <Label tone={color.hi} style={{ marginTop: 10 }}>{t.body.trains}</Label>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+        {trainersOf(m, player).map((e) => (
+          <Pressable key={e.id} accessibilityRole="button" onPress={() => { tapFeel(); onOpen(e.id); }}
+            style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: alpha(color.accent, 0.3), backgroundColor: pressed ? alpha(color.accent, 0.14) : "transparent" })}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: color.text }}>{e.name}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </>
+  );
+}
+
+// Full screen: the map (the last 7 days, or recovery), tap a muscle for its details, and every muscle by region.
 export function BodyScreen({ user, player, onClose }) {
   const { color, font } = useTheme();
   const tones = useBodyTones();
@@ -116,9 +169,11 @@ export function BodyScreen({ user, player, onClose }) {
   const [mode, setMode] = useState("week"); // "week" | "rest"
   const [sleepOpen, setSleepOpen] = useState(false);
   const [sel, setSel] = useState(null);
-  const { load, lastWeek } = weekLoad(player.muscleLoad, weekNum(dayNum()));
+  const [ex, setEx] = useState(null); // an exercise you tapped
+  const { load, before } = bodyWeek(player, dayNum());
   const fat = fatigueNow(player.fatigue);
-  const pick = (m) => setSel(sel === m ? null : m);
+  const [inList, setInList] = useState(false); // tapped in the list below: it opens there, not up at the body
+  const pick = (m, list = false) => { setSel(sel === m && inList === list ? null : m); setInList(list); };
   const detail = (m) => {
     const v = level(load[m]);
     const f = fat[m] ?? 0;
@@ -141,7 +196,7 @@ export function BodyScreen({ user, player, onClose }) {
             {mode === "week" ? (
               <>
                 <Percent value={coverage(load)} size={56} />
-                <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.body.vsLast, { n: coverage(lastWeek) })}</Text>
+                {coverage(before) ? <Text style={{ fontFamily: font.body, fontSize: 12, color: color.muted }}>{fill(t.body.vsLast, { n: coverage(before) })}</Text> : null}
               </>
             ) : <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, textAlign: "center", color: color.muted }}>{t.body.restSub}</Text>}
           </View>
@@ -154,13 +209,14 @@ export function BodyScreen({ user, player, onClose }) {
             ))}
           </View>
           <View style={{ alignItems: "center", marginTop: 12 }}>
-              <BodyStage size={390} load={load} mode={mode} fatigue={fat} onMuscle={pick} selected={sel} auto={false} />
+              <BodyStage size={390} load={load} mode={mode} fatigue={fat} onMuscle={(m) => pick(m)} selected={sel} auto={false} />
             </View>
             <View style={{ marginTop: 10 }}>{mode === "week" ? <Legend /> : <RestLegend />}</View>
             {sel ? (
               <Frame cut={12} style={{ marginTop: 12 }} contentStyle={{ padding: 14, gap: 4 }}>
                 <Text style={{ fontFamily: font.bold, fontSize: 17, color: "#FFFFFF" }}>{muscleById[sel].name}</Text>
                 <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{detail(sel)}</Text>
+                {inList ? null : <Trains m={sel} player={player} onOpen={setEx} />}
               </Frame>
             ) : <Text style={{ marginTop: 12, fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted, textAlign: "center" }}>{t.body.tapHint}</Text>}
           {/* Your status today, with your body: water, sleep and the buffs and debuffs they give. */}
@@ -168,14 +224,17 @@ export function BodyScreen({ user, player, onClose }) {
             <StatusEffects user={user} player={player} onOpenHabits={() => setSleepOpen(true)} />
           </View>
           {sleepOpen ? <HabitsScreen user={user} player={player} start="sleep" onClose={() => setSleepOpen(false)} /> : null}
+          {ex ? <ExerciseInfo id={ex} player={player} onClose={() => setEx(null)} /> : null}
           {REGIONS.map((r) => (
             <Frame key={r} cut={12} style={{ marginTop: 12 }} contentStyle={{ padding: 16 }}>
               <Label tone={color.hi}>{t.body.regions[r]}</Label>
               {MUSCLES.filter((m) => m.region === r).map((m) => {
                 const v = level(load[m.id]);
                 const f = fat[m.id] ?? 0;
+                const here = sel === m.id && inList;
                 return (
-                  <Pressable key={m.id} onPress={() => pick(m.id)} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, borderTopWidth: 1, borderTopColor: color.line, marginTop: 6 }}>
+                  <View key={m.id} style={{ borderTopWidth: 1, borderTopColor: color.line, marginTop: 6, paddingBottom: here ? 12 : 0 }}>
+                  <Pressable accessibilityRole="button" accessibilityState={{ expanded: here }} onPress={() => pick(m.id, true)} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9 }}>
                     <View style={{ width: 8, height: 8, transform: [{ rotate: "45deg" }], backgroundColor: restColor(f, tones) }} />
                     <Text style={{ width: 150, fontFamily: sel === m.id ? font.bodyBold : font.bodyMedium, fontSize: 14, color: v || sel === m.id ? color.text : color.muted }}>{m.name}</Text>
                     <View style={{ flex: 1, height: 6, backgroundColor: alpha(color.blue, 0.14), transform: [{ skewX: "-30deg" }], overflow: "hidden" }}>
@@ -183,6 +242,13 @@ export function BodyScreen({ user, player, onClose }) {
                     </View>
                     <Text style={{ width: 40, textAlign: "right", fontFamily: font.num, fontSize: 15, color: v >= 1 ? "#FFFFFF" : color.muted }}>{Math.round(v * 100)}%</Text>
                   </Pressable>
+                  {here ? (
+                    <>
+                      <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{detail(m.id)}</Text>
+                      <Trains m={m.id} player={player} onOpen={setEx} />
+                    </>
+                  ) : null}
+                  </View>
                 );
               })}
             </Frame>

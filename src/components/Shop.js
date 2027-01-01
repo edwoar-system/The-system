@@ -6,7 +6,7 @@ import { APP_KINDS, CAPPED, LENGTHS, MAX_SHIELDS, NAME_EFFECTS, SHIELD_PRICE, RA
 import { todayKey } from "../game/quests";
 import { trollQueue } from "../game/social";
 import { buyAppTime, buyEffect, buyPass, buyShield, buySkin, endAppTime } from "../lib/shop";
-import { MAX_PASSES, PASS_DAYS, PASS_MIN, PASS_PRICE } from "../game/pass";
+import { MAX_PASSES, PASS_DAYS, PASS_MIN, PASS_PRICE, passesOf } from "../game/pass";
 import { sendTroll, useFriends, useTrolls } from "../lib/social";
 import { TrollPicker } from "./Friends";
 import NameShop from "./NameShop";
@@ -328,9 +328,9 @@ export default function Shop({ user, player, onClose }) {
                 <Label tone={color.gold}>{t.pass.shopTitle}</Label>
                 <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 18, color: color.muted }}>{fill(t.pass.shopSub, { min: PASS_MIN, days: PASS_DAYS })}</Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                  <Text style={{ flex: 1, fontFamily: font.bodyMedium, fontSize: 14, color: color.text }}>{fill(t.pass.shopHave, { n: player.passes ?? 0, max: MAX_PASSES })}</Text>
+                  <Text style={{ flex: 1, fontFamily: font.bodyMedium, fontSize: 14, color: color.text }}>{fill(t.pass.shopHave, { n: passesOf(player), max: MAX_PASSES })}</Text>
                   <Coins value={PASS_PRICE} size={16} />
-                  <SysButton label={(player.passes ?? 0) >= MAX_PASSES ? t.shop.have : t.shop.buy} disabled={busy || (player.passes ?? 0) >= MAX_PASSES || coins < PASS_PRICE}
+                  <SysButton label={passesOf(player) >= MAX_PASSES ? t.shop.have : t.shop.buy} disabled={busy || passesOf(player) >= MAX_PASSES || coins < PASS_PRICE}
                     onPress={() => run(() => buyPass(user.uid, t.pass.shopTitleLog), t.pass.bought)} style={{ minHeight: 44, minWidth: 96 }} />
                 </View>
               </Frame>

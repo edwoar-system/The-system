@@ -471,7 +471,7 @@ export function unlockQuote(plan, limits, t = Date.now(), date, profile, pick = 
   const noPay = [...chosen.ruleIds, ...(chosen.through ? alls.map((r) => r.id) : [])].some((id) => (plan.rules ?? []).find((r) => r.id === id)?.pay === false);
   const paidOk = !noPay && !(chosen.coins && l.maxUnlocks > 0 && used >= l.maxUnlocks);
   const deal = chosen.coins ? questDeal(limits, ctx, bonus) : null;
-  const earn = chosen.coins ? earnNow(limits, bonus) : null;
+  const earn = chosen.coins ? earnNow(limits, bonus, ctx.earnReps) : null;
   const read = chosen.coins ? readNow(limits, bonus) : null;
   const friend = chosen.coins ? friendNow(limits, bonus) : null;
   const anyFree = chosen.free > 0 || (deal?.free ?? 0) > 0 || earn?.ok || read?.ok || friend?.ok;
@@ -640,6 +640,25 @@ export function exemptionsDue(plan, { morningDone = false, questsDone = false } 
   }
   return out;
 }
+
+// A rule with no way out never starts halfway through its first window. One tap on "Morning and bedtime, strict" at half
+// past ten sealed every app until the morning, before you had picked the apps that always work. Gives the exemptions to
+// save with new rules ({ id: until }, {} = none): the rule begins at its next start.
+export function firstStart(rules, profile, now = Date.now()) {
+  const out = {};
+  for (const r of rules) {
+    const w = r.on && r.strength === "none" ? windowAt(resolveRule(r, profile, now), now) : null;
+    if (w) out[r.id] = w[1];
+  }
+  return out;
+}
+// Is something blocked right now that lifts when your morning routine is done?
+export function waitsForMorning(b, profile, now = Date.now()) {
+  if (!b?.on) return false;
+  return (b.rules ?? []).map((r) => resolveRule(r, profile, now)).some((r) => r.on && r.until === "morning" && !((b.exempt?.[r.id] ?? 0) > now) && !!windowAt(r, now));
+}
+// The rules that shut every app (only the always-allowed ones stay open).
+export const shutsAll = (b) => (b?.on ? (b.rules ?? []).filter((r) => r.on && r.apps === "all") : []);
 
 // ---------- Keeping the phone in step ----------
 

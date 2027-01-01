@@ -48,7 +48,7 @@ export async function saveThought(uid, player, q, answers, date) {
   const quest = openPhiloQuest(player);
   try {
     const note = (q.kind === "open" ? q.q : q.name).slice(0, 80);
-    const r = quest ? await completeQuest(uid, quest.id, quest.slot, null, { quick: true })
+    const r = quest ? await completeQuest(uid, quest.id, quest.slot)
       : await completeQuest(uid, didId("philosophy", "train", minutes), "did", null, { note });
     return { minutes, counted: true, quest: !!quest, coins: (r?.coins ?? 0) + (r?.bonus ?? 0), xp: r?.xp ?? 0, r };
   } catch {

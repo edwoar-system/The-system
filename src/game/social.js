@@ -94,49 +94,56 @@ export const TROLL_DAYS = 3;
 // `needs`: only sent to someone who picked or trained one of these skills (nobody gets "swim" who doesn't swim).
 export const TROLLS = [
   // easy
-  { id: "squats", level: "easy", name: "Squats", stat: "STR", minutes: 2, title: "{n} squats", scale: { by: "body", base: 20 }, hint: "sized to their level", cam: "squat", proof: "Let the camera count them, or a photo mid-set" },
-  { id: "pushups", level: "easy", name: "Push-ups", stat: "STR", minutes: 2, title: "{n} push-ups", scale: { by: "max", mult: 0.5 }, hint: "half their max push-ups", cam: "pushup", proof: "Let the camera count them, or a photo mid-set" },
-  { id: "plank", level: "easy", name: "Plank", stat: "STR", minutes: 2, title: "Plank for {n} seconds", scale: { by: "body", base: 60 }, hint: "sized to their level", proof: "A photo in the plank, a timer in view if you can" },
-  { id: "jacks", level: "easy", name: "Jumping jacks", stat: "AGI", minutes: 2, title: "{n} jumping jacks", scale: { by: "body", base: 40 }, hint: "sized to their level", proof: "A sweaty selfie right after" },
+  { id: "squats", level: "easy", skill: "pistol", ex: "bwSquat", name: "Squats", stat: "STR", minutes: 2, title: "{n} squats", scale: { by: "body", base: 20 }, hint: "sized to their level", cam: "squat", proof: "Let the camera count them, or a photo mid-set" },
+  { id: "pushups", level: "easy", skill: "pushups", ex: "pushup", name: "Push-ups", stat: "STR", minutes: 2, title: "{n} push-ups", scale: { by: "max", mult: 0.5 }, hint: "half their max push-ups", cam: "pushup", proof: "Let the camera count them, or a photo mid-set" },
+  { id: "plank", level: "easy", skill: "iso", ex: "plank", name: "Plank", stat: "STR", minutes: 2, title: "Plank for {n} seconds", scale: { by: "body", base: 60 }, hint: "sized to their level", proof: "A photo in the plank, a timer in view if you can" },
+  { id: "jacks", level: "easy", skill: "zone2", ex: "jumpingJack", name: "Jumping jacks", stat: "AGI", minutes: 2, title: "{n} jumping jacks", scale: { by: "body", base: 40 }, hint: "sized to their level", proof: "A sweaty selfie right after" },
   { id: "water", level: "easy", stat: "VIT", minutes: 1, title: "Drink a full glass of water", proof: "A photo of the empty glass" },
   { id: "bed", level: "easy", stat: "VIT", minutes: 2, title: "Make your bed properly (yes, again)", proof: "A photo of the made bed" },
-  { id: "grateful", level: "easy", stat: "WIL", minutes: 3, title: "Write down three things you're grateful for", note: true, proof: "Write the three things here, or a photo of the paper" },
-  { id: "word", level: "easy", stat: "INT", minutes: 3, title: "Learn one new word and use it today", note: true, proof: "The word, and the sentence you used it in" },
-  { id: "compliment", level: "easy", stat: "CHA", minutes: 2, title: "Give someone a real compliment", note: true, proof: "Who you complimented, and what you said" },
+  { id: "grateful", level: "easy", skill: "gratitude", stat: "WIL", minutes: 3, title: "Write down three things you're grateful for", note: true, proof: "Write the three things here, or a photo of the paper" },
+  { id: "word", level: "easy", skill: "newwords", stat: "INT", minutes: 3, title: "Learn one new word and use it today", note: true, proof: "The word, and the sentence you used it in" },
+  { id: "compliment", level: "easy", skill: "compliment", stat: "CHA", minutes: 2, title: "Give someone a real compliment", note: true, proof: "Who you complimented, and what you said" },
   { id: "joke", level: "easy", stat: "CHA", minutes: 2, title: "Tell your family your worst joke", note: true, proof: "The joke, and how they took it" },
   // medium
-  { id: "squats100", level: "medium", name: "Squats, any sets", stat: "STR", minutes: 10, title: "{n} squats, any sets", scale: { by: "body", base: 100 }, hint: "a lot, sized to their level", cam: "squat", proof: "Let the camera count them (all sets together), or a photo mid-set" },
-  { id: "pushups50", level: "medium", name: "Push-ups, any sets", stat: "STR", minutes: 10, title: "{n} push-ups, any sets", scale: { by: "max", mult: 1.5 }, hint: "1.5× their max push-ups", cam: "pushup", proof: "Let the camera count them (all sets together), or a photo mid-set" },
-  { id: "burpees30", level: "medium", name: "Burpees", stat: "AGI", minutes: 8, title: "{n} burpees", scale: { by: "body", base: 30 }, hint: "sized to their level", proof: "A sweaty selfie right after the last one" },
-  { id: "run2", level: "medium", name: "A run", stat: "AGI", minutes: 15, title: "Run {n} km", scale: { by: "run", mult: 0.5 }, hint: "an easy run for their level", needs: ["running", "zone2", "sprints"], proof: "Screenshot of the run (Strava, Apple Health, your watch)" },
-  { id: "wallsit", level: "medium", name: "Wall sit", stat: "STR", minutes: 6, title: "{n} min of wall sit in total", scale: { by: "body", base: 4 }, hint: "sized to their level", proof: "A photo against the wall" },
-  { id: "cold1", level: "medium", stat: "VIT", minutes: 3, title: "A full minute of cold at the end of your shower", proof: "A wet-hair selfie right after" },
-  { id: "room", level: "medium", stat: "VIT", minutes: 20, title: "Clean your room until the floor and desk are clear", proof: "A photo of the clear floor and desk" },
-  { id: "nophone30", level: "medium", name: "No phone", stat: "WIL", minutes: 30, title: "{n} minutes without your phone", scale: { by: "time", base: 45 }, hint: "about 45 minutes", proof: "Screenshot of Screen Time showing the quiet stretch" },
-  { id: "nosugar", level: "medium", stat: "WIL", minutes: 10, title: "No sugar until tomorrow", note: true, proof: "What you ate instead, or a photo of it" },
-  { id: "read20", level: "medium", name: "Reading", stat: "INT", minutes: 25, title: "Read {n} pages", scale: { by: "time", base: 20 }, hint: "about 20 pages", proof: "A photo of the page you stopped at" },
-  { id: "call", level: "medium", stat: "CHA", minutes: 10, title: "Call someone instead of texting them", note: true, proof: "Who you called, or a screenshot of the call" },
-  { id: "thanks", level: "medium", stat: "CHA", minutes: 5, title: "Thank someone who helped you this week, out loud", note: true, proof: "Who you thanked, and for what" },
+  { id: "squats100", level: "medium", skill: "pistol", ex: "bwSquat", name: "Squats, any sets", stat: "STR", minutes: 10, title: "{n} squats, any sets", scale: { by: "body", base: 100 }, hint: "a lot, sized to their level", cam: "squat", proof: "Let the camera count them (all sets together), or a photo mid-set" },
+  { id: "pushups50", level: "medium", skill: "pushups", ex: "pushup", name: "Push-ups, any sets", stat: "STR", minutes: 10, title: "{n} push-ups, any sets", scale: { by: "max", mult: 1.5 }, hint: "1.5× their max push-ups", cam: "pushup", proof: "Let the camera count them (all sets together), or a photo mid-set" },
+  { id: "burpees30", level: "medium", skill: "zone2", ex: "burpee", name: "Burpees", stat: "AGI", minutes: 8, title: "{n} burpees", scale: { by: "body", base: 30 }, hint: "sized to their level", proof: "A sweaty selfie right after the last one" },
+  { id: "run2", level: "medium", skill: "running", name: "A run", stat: "AGI", minutes: 15, title: "Run {n} km", scale: { by: "run", mult: 0.5 }, hint: "an easy run for their level", needs: ["running", "zone2", "sprints"], proof: "Screenshot of the run (Strava, Apple Health, your watch)" },
+  { id: "wallsit", level: "medium", skill: "iso", ex: "wallSit", name: "Wall sit", stat: "STR", minutes: 6, title: "{n} min of wall sit in total", scale: { by: "body", base: 4 }, hint: "sized to their level", proof: "A photo against the wall" },
+  { id: "cold1", level: "medium", skill: "coldshower", stat: "VIT", minutes: 3, title: "A full minute of cold at the end of your shower", proof: "A wet-hair selfie right after" },
+  { id: "room", level: "medium", skill: "tidy", stat: "VIT", minutes: 20, title: "Clean your room until the floor and desk are clear", proof: "A photo of the clear floor and desk" },
+  { id: "nophone30", level: "medium", skill: "nophone", name: "No phone", stat: "WIL", minutes: 30, title: "{n} minutes without your phone", scale: { by: "time", base: 45 }, hint: "about 45 minutes", proof: "Screenshot of Screen Time showing the quiet stretch" },
+  { id: "nosugar", level: "medium", skill: "craving", stat: "WIL", minutes: 10, title: "No sugar until tomorrow", note: true, proof: "What you ate instead, or a photo of it" },
+  { id: "read20", level: "medium", skill: "reading", name: "Reading", stat: "INT", minutes: 25, title: "Read {n} pages", scale: { by: "time", base: 20 }, hint: "about 20 pages", proof: "A photo of the page you stopped at" },
+  { id: "call", level: "medium", skill: "reachout", stat: "CHA", minutes: 10, title: "Call someone instead of texting them", note: true, proof: "Who you called, or a screenshot of the call" },
+  { id: "thanks", level: "medium", skill: "thanks", stat: "CHA", minutes: 5, title: "Thank someone who helped you this week, out loud", note: true, proof: "Who you thanked, and for what" },
   // hard: some also at a place (location)
-  { id: "run5", level: "hard", name: "A run", stat: "AGI", minutes: 30, title: "Run {n} km", scale: { by: "run", mult: 1 }, hint: "a real run for their level", needs: ["running", "zone2", "sprints"], proof: "Screenshot of the run (Strava, Apple Health, your watch)" },
-  { id: "gym45", level: "hard", stat: "STR", minutes: 45, title: "Train 45 minutes at a gym", place: "gym", needs: ["gym", "kettlebell"], proof: "A photo at the gym" },
-  { id: "climb", level: "hard", stat: "STR", minutes: 60, title: "An hour of climbing or bouldering", place: "climbing", needs: ["boulder", "fingers"], proof: "A photo at the wall" },
-  { id: "swim", level: "hard", name: "Swimming", stat: "AGI", minutes: 30, title: "Swim {n} lengths", scale: { by: "body", base: 30 }, hint: "lengths, sized to their level", place: "pool", needs: ["swim"], proof: "A photo at the pool" },
-  { id: "parkpush", level: "hard", name: "Push-ups in a park", stat: "STR", minutes: 20, title: "{n} push-ups in a park", scale: { by: "max", mult: 2 }, hint: "2× their max", place: "park", proof: "A photo in the park" },
-  { id: "library", level: "hard", stat: "INT", minutes: 60, title: "Study 60 minutes in a library", place: "library", proof: "A photo of your books or notes there" },
-  { id: "steps", level: "hard", name: "Steps", stat: "VIT", minutes: 90, title: "Walk {n} steps today", scale: { by: "time", base: 12000 }, hint: "about 12,000", proof: "Screenshot of your step count" },
-  { id: "cleanall", level: "hard", stat: "VIT", minutes: 45, title: "Clean your whole room, closet included", proof: "A photo of the clean room" },
-  { id: "cook", level: "hard", stat: "VIT", minutes: 60, title: "Cook a full meal for the people you live with", needs: ["cook", "helphome", "chores"], proof: "A photo of the meal on the table" },
-  { id: "letter", level: "hard", stat: "CHA", minutes: 30, title: "Write a real letter to someone you care about", proof: "A photo of the letter (you can cover the words)" },
+  { id: "run5", level: "hard", skill: "running", name: "A run", stat: "AGI", minutes: 30, title: "Run {n} km", scale: { by: "run", mult: 1 }, hint: "a real run for their level", needs: ["running", "zone2", "sprints"], proof: "Screenshot of the run (Strava, Apple Health, your watch)" },
+  { id: "gym45", level: "hard", skill: "gym", stat: "STR", minutes: 45, title: "Train 45 minutes at a gym", place: "gym", needs: ["gym", "kettlebell"], proof: "A photo at the gym" },
+  { id: "climb", level: "hard", skill: "boulder", stat: "STR", minutes: 60, title: "An hour of climbing or bouldering", place: "climbing", needs: ["boulder", "fingers"], proof: "A photo at the wall" },
+  { id: "swim", level: "hard", skill: "swim", name: "Swimming", stat: "AGI", minutes: 30, title: "Swim {n} lengths", scale: { by: "body", base: 30 }, hint: "lengths, sized to their level", place: "pool", needs: ["swim"], proof: "A photo at the pool" },
+  { id: "parkpush", level: "hard", skill: "pushups", ex: "pushup", name: "Push-ups in a park", stat: "STR", minutes: 20, title: "{n} push-ups in a park", scale: { by: "max", mult: 2 }, hint: "2× their max", place: "park", proof: "A photo in the park" },
+  { id: "library", level: "hard", skill: "study", stat: "INT", minutes: 60, title: "Study 60 minutes in a library", place: "library", proof: "A photo of your books or notes there" },
+  { id: "steps", level: "hard", skill: "walk", name: "Steps", stat: "VIT", minutes: 90, title: "Walk {n} steps today", scale: { by: "time", base: 12000 }, hint: "about 12,000", proof: "Screenshot of your step count" },
+  { id: "cleanall", level: "hard", skill: "tidy", stat: "VIT", minutes: 45, title: "Clean your whole room, closet included", proof: "A photo of the clean room" },
+  { id: "cook", level: "hard", skill: "cook", stat: "VIT", minutes: 60, title: "Cook a full meal for the people you live with", needs: ["cook", "helphome", "chores"], proof: "A photo of the meal on the table" },
+  { id: "letter", level: "hard", skill: "reachout", stat: "CHA", minutes: 30, title: "Write a real letter to someone you care about", proof: "A photo of the letter (you can cover the words)" },
   // Old ones, still open on some players from before proof: they can be finished without proof, but not sent anymore.
-  { id: "pushups150", level: "hard", legacy: true, stat: "STR", minutes: 25, title: "150 push-ups, any sets" },
-  { id: "wallsit5", level: "hard", legacy: true, stat: "STR", minutes: 10, title: "5 minutes of wall sit in total" },
-  { id: "burpees100", level: "hard", legacy: true, stat: "AGI", minutes: 20, title: "100 burpees, any sets" },
-  { id: "cold3", level: "hard", legacy: true, stat: "VIT", minutes: 5, title: "Three minutes of cold at the end of your shower" },
-  { id: "nophone2h", level: "hard", legacy: true, stat: "WIL", minutes: 120, title: "Two hours without your phone" },
-  { id: "study60", level: "hard", legacy: true, stat: "INT", minutes: 60, title: "One focused hour of study, phone in another room" },
+  { id: "pushups150", level: "hard", skill: "pushups", ex: "pushup", legacy: true, stat: "STR", minutes: 25, title: "150 push-ups, any sets" },
+  { id: "wallsit5", level: "hard", skill: "iso", ex: "wallSit", legacy: true, stat: "STR", minutes: 10, title: "5 minutes of wall sit in total" },
+  { id: "burpees100", level: "hard", skill: "zone2", ex: "burpee", legacy: true, stat: "AGI", minutes: 20, title: "100 burpees, any sets" },
+  { id: "cold3", level: "hard", skill: "coldshower", legacy: true, stat: "VIT", minutes: 5, title: "Three minutes of cold at the end of your shower" },
+  { id: "nophone2h", level: "hard", skill: "nophone", legacy: true, stat: "WIL", minutes: 120, title: "Two hours without your phone" },
+  { id: "study60", level: "hard", skill: "study", legacy: true, stat: "INT", minutes: 60, title: "One focused hour of study, phone in another room" },
 ];
 export const trollById = Object.fromEntries(TROLLS.map((x) => [x.id, x]));
+// What a troll quest trains (skill, and ex: the exercise it is), as { skill, minutes, ex, n }; null: nothing (your worst joke).
+export function trollWork(x, player) {
+  if (!x?.skill) return null;
+  const n = trollAmount(x, player) ?? { pushups150: 150, wallsit5: 5, burpees100: 100 }[x.id] ?? null;
+  if (x.ex && n) return { skill: x.skill, ex: x.ex, n: x.ex === "wallSit" ? n * 60 : n };
+  return { skill: x.skill, minutes: x.scale?.by === "run" && n ? Math.round(n * 6) : x.minutes };
+}
 export const trollXp = (troll) => Math.max(3, Math.min(30, Math.round((troll?.minutes ?? 2) * 1.2)));
 
 // The amount for this person: from their rank in the skill and their difficulty setting.

@@ -18,9 +18,10 @@ import StartOver from "./StartOver";
 import { Frame, Glow, Label, Switch, SysButton } from "./sys";
 import { ALLOWED_SEL, PickerSheet, addListTo, authorize, authorized, cancelPending, cancelSel, commitPick, commitSave, endLock, endLockPrice, listSel, lockNow, openNow, pendingSels, pickSize, queueSel, resetBlocking, restoreSel, saveBlocking, savePickCounts, screenTimeAvailable, selLooser, selToken, syncPhone, unlockCtx } from "../lib/blocking";
 import { FRIEND_MAX, friendOf } from "../game/friendAsk";
-import { CAP_AFTER, CAP_COOL, CYCLE_EVERY, CYCLE_MIN, EARN_EXERCISES, EARN_MIN, EARN_REPS, FREE_MIN, FREE_N, READ_FREE, READ_MIN, allowLine, allowOf, dealOf, earnOf, earnTarget, readOf } from "../game/allowance";
+import { CAP_AFTER, CAP_COOL, CYCLE_EVERY, CYCLE_MIN, EARN_EXERCISES, EARN_MIN, EARN_REPS, earnStart, FREE_MIN, FREE_N, READ_FREE, READ_MIN, allowLine, allowOf, dealOf, earnOf, earnTarget, readOf } from "../game/allowance";
 import { COMMIT_CHOICES, COMMIT_KEY, COMMIT_MODES, EDIT_OPEN_MIN, commitGate, commitOf, commitLooser, committed, loosens } from "../game/commit";
-import { ALL_DAYS, DEFAULT_LIMITS, LOCK_SEL, RECOMMENDED_PRICING, RULE_SLOTS, STRENGTHS, WEEKDAYS, blockedNow, limitsLooser, changeBlocked, lockActive, offBlocked, duplicateRules, ruleKey, rulePrice, MAX_SITES, parseSites, makePlan, makeRule, monitorCount, preset, resolveRule, selOf, unlockActive, unlockQuote, windowAt } from "../game/blocking";
+import { passesOf } from "../game/pass";
+import { firstStart, shutsAll, ALL_DAYS, DEFAULT_LIMITS, LOCK_SEL, RECOMMENDED_PRICING, RULE_SLOTS, STRENGTHS, WEEKDAYS, blockedNow, limitsLooser, changeBlocked, lockActive, offBlocked, duplicateRules, ruleKey, rulePrice, MAX_SITES, parseSites, makePlan, makeRule, monitorCount, preset, resolveRule, selOf, unlockActive, unlockQuote, windowAt } from "../game/blocking";
 import { dayTimes } from "../game/profile";
 import { isHard } from "../game/hard";
 import { todayKey } from "../game/quests";
@@ -238,6 +239,9 @@ export default function Blocking({ user, player, openAt = null, onClose, onQuest
   };
 
   // ---------- rules ----------
+  // Your first rule with no way out, or one before you picked the apps that always work: it begins at its next start, not
+  // halfway through tonight (game/blocking.js firstStart).
+  const careful = (added) => (pickSize(ALLOWED_SEL) && (b.rules ?? []).some((r) => r.strength === "none") ? {} : firstStart(added, player?.profile, Date.now()));
   async function saveEdit() {
     const { isNew, ...rule } = edit;
     const old = (b.rules ?? []).find((r) => r.id === rule.id);
@@ -247,10 +251,11 @@ export default function Blocking({ user, player, openAt = null, onClose, onQuest
     // A new rule with no apps and no websites would block nothing.
     if (isNew && native && rule.apps !== "all" && !pickSize(selOf(rule.id)) && !(rule.sites ?? []).length) { say(t.blocking.pickFirst); setEditPart("apps"); return; }
     const rules = isNew ? [...(b.rules ?? []), rule] : (b.rules ?? []).map((r) => (r.id === rule.id ? rule : r));
+    const later = isNew ? careful([rule]) : {};
     if (monitorCount(makePlan({ ...b, rules }, player.profile), now) > RULE_SLOTS) { say(t.blocking.tooMany); return; }
     // Your first rule turns blocking on (it used to stay off until you found the switch at the top).
     const first = isNew && !b.on && !(b.rules ?? []).some((r) => r.on);
-    guard({ rules, ...(first ? { on: true } : {}) }, closeRule);
+    guard({ rules, ...(first ? { on: true } : {}), ...(Object.keys(later).length ? { exempt: { ...(b.exempt ?? {}), ...later } } : {}) }, () => { closeRule(); if (Object.keys(later).length) say(t.blocking.fromNext); });
   }
   const editRule = (r) => { if (r.auto) { say(t.blocking.errAutopilot); return; } setMsg(null); setLeaving(false); setEditPart(null); setEdit({ ...r }); };
   const newRule = () => { setMsg(null); setLeaving(false); setEditPart("apps"); setEdit({ ...makeRule({ name: "", ...ALL_DAY }), isNew: true }); };
@@ -287,10 +292,11 @@ export default function Blocking({ user, player, openAt = null, onClose, onQuest
     // The priced preset has no daily unlock limit: the price is the limit.
     // Then straight to picking its apps, when it needs one kind of apps; else back to your rules.
     const picks = added.filter((r) => r.apps !== "all");
-    guard({ rules, on: true, ...(name === "tiers" ? { maxUnlocks: 0 } : {}) }, () => {
+    const later = careful(added);
+    guard({ rules, on: true, ...(name === "tiers" ? { maxUnlocks: 0 } : {}), ...(Object.keys(later).length ? { exempt: { ...(b.exempt ?? {}), ...later } } : {}) }, () => {
       setPage(null);
       if (native && picks.length === 1) { setEditPart("apps"); setEdit({ ...picks[0] }); }
-      say(fill(t.blocking.presetDone, { name: t.blocking.presetNames[name].name }));
+      say(`${fill(t.blocking.presetDone, { name: t.blocking.presetNames[name].name })}${Object.keys(later).length ? ` ${t.blocking.fromNext}` : ""}`);
     });
   }
   const dupes = duplicateRules(b.rules, hasApps);
@@ -321,7 +327,7 @@ export default function Blocking({ user, player, openAt = null, onClose, onQuest
   const resetStop = resetBlocked(b, player?.profile, { hard, now });
   const bonusPart = () => {
     const deal = dealOf(b);
-    const earn = earnOf(b);
+    const earn = earnOf(b, earnStart(player));
     const read = readOf(b);
     const friend = friendOf(b);
     const toggle = (label, on, flip) => (
@@ -488,7 +494,7 @@ export default function Blocking({ user, player, openAt = null, onClose, onQuest
             : quote?.reason === "limit" ? <Small tone={color.gold}>{fill(t.blocking.unlockLimit, { n: limits.maxUnlocks })}</Small>
             : quote?.reason === "lock" ? <Small tone={color.gold}>{t.blocking.lockFirst}</Small>
             : <Small tone={color.gold}>{fill(t.blocking.noWayOut, { time: clock(blocked.until) })}</Small>}
-            {quote?.reason === "lock" && !player?.passes ? null : <SysButton label={t.blocking.openGate} onPress={() => { setMsg(null); setGate({ pick: null }); }} style={{ marginTop: 4 }} />}
+            {quote?.reason === "lock" && !passesOf(player) ? null : <SysButton label={t.blocking.openGate} onPress={() => { setMsg(null); setGate({ pick: null }); }} style={{ marginTop: 4 }} />}
           </>
         ) : null}
         <Pressable accessibilityRole="button" onPress={() => go("lock")} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: -8 }}>
@@ -496,6 +502,15 @@ export default function Blocking({ user, player, openAt = null, onClose, onQuest
           <Text style={{ fontFamily: font.bold, fontSize: 18, color: color.muted }}>›</Text>
         </Pressable>
       </Frame>
+
+      {/* Something shuts every app and nothing is always allowed yet: that first. */}
+      {native && allowedOk && !pickSize(ALLOWED_SEL) && shutsAll(b).length ? (
+        <Frame cut={12} contentStyle={{ padding: 14, gap: 10 }}>
+          <Text style={{ fontFamily: font.bold, fontSize: 16, lineHeight: 21, color: color.gold }}>{t.blocking.allowFirst}</Text>
+          <Small tone={color.text}>{fill(t.blocking.allowFirstSub, { name: shutsAll(b).map(nameOf).join(", ") })}</Small>
+          <SysButton label={t.blocking.allowFirstGo} onPress={() => openPicker(ALLOWED_SEL)} />
+        </Frame>
+      ) : null}
 
       <View style={{ gap: 8 }}>
         <Label tone={color.hi}>{t.blocking.rules}</Label>

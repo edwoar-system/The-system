@@ -18,7 +18,7 @@ import { boosted } from "../game/config";
 import { allMainsBonus, levelFromXp, questCoins, questXp } from "../game/economy";
 import { QUESTS, SIDE_BONUS, pickMainQuests, pickSideQuest, questById, todayKey, widenBy } from "../game/quests";
 import { PROGRAM_DONE_BONUS, dueSessions, programById, programQuest, weekKey } from "../game/programs";
-import { OUTING, guildQuest, skillById, withPrefs } from "../game/guild";
+import { OUTING, guildQuest, nextPhilo, outingDue, skillById, withPrefs } from "../game/guild";
 import { goalSkills } from "../game/goals";
 import { cleanOwn, didQuest, standInFor, standInOk, STAND_IN_MAX } from "../game/didit";
 import { activityById } from "../game/activities";
@@ -31,14 +31,14 @@ import { dayCheck } from "../game/dayCheck";
 import { cleanWake, wakeMinutes, wakeQuest } from "../game/wakeLock";
 
 import { ladderById } from "../game/ladders";
-import { dayNum, habitRank, isHabit, keptParts, maxRank, passTrial, recordTraining, skillView, SKILL_RULES, trialAllowed, trialQuest, trialState, weekNum } from "../game/skills";
+import { dayNum, habitRank, isHabit, keptParts, maxRank, ownSession, passTrial, recordTraining, skillView, SKILL_RULES, trialAllowed, trialQuest, trialState, weekNum } from "../game/skills";
 import { betterResult, meetsNeed } from "../game/trials";
 import { tierForRank } from "../game/tiers";
 import { dutiesDue, dutyQuest, interestOfSkill, interestSkills, mountainFactor, pickedGroups } from "../game/profile";
-import { hitsTired, questLoad, tiredSet } from "../game/muscles";
+import { hitsTired, questLoad, tireAt, tiredSet } from "../game/muscles";
 import { MAX_SHIELDS, swapPrice } from "../game/shop";
 import { rollLoot } from "../game/loot";
-import { gymToday, nextFilledDay, splitQuest } from "../game/gym";
+import { gymToday, nextFilledDay, setsLoad, splitQuest } from "../game/gym";
 import { mondayOf } from "../game/gymPlus";
 import { EXTRA_STEP, deadlineOf, extraPrice, penaltyDue, boardKey } from "../game/penalty";
 import { needsFirst } from "../game/firstQuests";
@@ -50,12 +50,13 @@ import { effectFactor } from "../game/effects";
 import { weatherNow } from "./weather";
 import { DIFF_SETS, DIFF_TIER, difficultyOf } from "../game/difficulty";
 import { setItemFor } from "../game/quick";
-import { trainMuscles } from "./muscles";
-import { CHALLENGE_COINS, CHALLENGE_XP, FULL_MORNING_COINS, FULL_MORNING_XP, isFullMorning, morningPay } from "../game/morning";
+import { trainMuscles, untrainMuscles } from "./muscles";
+import { dropSmall, landed, minutesToday, smallLine, smallRef } from "./train";
+import { CHALLENGE_COINS, CHALLENGE_XP, FULL_MORNING_COINS, FULL_MORNING_XP, isFullMorning, morningById, morningPay } from "../game/morning";
 import { plannedOn } from "../game/weekplan";
 import { applyMoves } from "../game/moves";
-import { UNDO_MIN, UNDO_SKIP, undoDay, undoState } from "../game/undo";
-import { MAX_PASSES } from "../game/pass";
+import { UNDO_MIN, UNDO_SKIP, undoDay, undoSkill, undoState } from "../game/undo";
+import { MAX_PASSES, passesOf } from "../game/pass";
 import { behindSkills, mondayOf as mondayOfKey, recordActivity } from "../game/activity";
 import { keepStreak, sickNow } from "../game/sick";
 import { applyBoardRules, easyStartOn, partsOf, smallOn } from "../game/boardRules";
@@ -161,6 +162,18 @@ export function asReplace(old, next) {
   return out;
 }
 const isPlainMap = (v) => !!v && typeof v === "object" && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
+// What the fields of a write looked like before it: whole values, and of a map only the keys that are written (null =
+// it wasn't there). putBack() is the other way round.
+export function snapshot(player, write) {
+  const was = {};
+  for (const k of Object.keys(write)) {
+    if (UNDO_SKIP.includes(k)) continue;
+    const old = player?.[k];
+    was[k] = old === undefined || old === null ? null : isPlainMap(write[k]) && isPlainMap(old) ? Object.fromEntries(Object.keys(write[k]).map((j) => [j, old[j] ?? null])) : old;
+  }
+  return was;
+}
+const putBack = (now, was) => (isPlainMap(was) ? Object.fromEntries(Object.entries(was).map(([j, v]) => [j, v === null ? deleteField() : asReplace(now?.[j], v)])) : was);
 
 export function newDay(player, uid) {
   const date = todayKey();
@@ -178,6 +191,7 @@ export function newDay(player, uid) {
   // Every skill you're into has a guild quest, at the tier your rank in it unlocks.
   const programSkills = new Set(programs.map((id) => programQuest(id, player)?.skill).filter(Boolean));
   const tierQuest = (id) => {
+    if (id === "philosophy") return nextPhilo(player, dayNum(date));
     // Your answer to "how good are you at it?": new keeps it at tier 0, experienced starts a tier higher.
     const level = player?.profile?.levels?.[interestOfSkill(id)];
     const byRank = tierForRank(skillView(id, player?.skills?.[id]).rank);
@@ -220,6 +234,8 @@ export function newDay(player, uid) {
   const gymWeekN = player?.gymWeek?.key === mondayOf(date) ? player.gymWeek.n ?? 0 : 0;
   const freeDay = player?.gym?.mode === "free" ? nextFilledDay(player.gym) : null;
   if (freeDay != null && gymWeekN < (player.gym.perWeek ?? 3)) plannedGuild.push(`gs:${freeDay}`);
+  const outing = outingDue(player, liked, dayNum(date));
+  if (outing && guildQuest(outing) && !plannedGuild.includes(outing)) plannedGuild.push(outing);
   const sideRaw = sickNow(player) || paceOf(player) === "chill" ? null : weekText ? `wk:${weekText.id}` : liked.size ? pickSideQuest({ date, uid, liked, tired, avoid: mains }) : null;
   // The board's rules (game/boardRules.js): sick, injuries, a challenge, the easy start, small quests.
   const ruledRaw = applyBoardRules({ mains, side: sideRaw, guild: plannedGuild, programs }, { player, date, getQuest });
@@ -476,7 +492,16 @@ export async function tickStart(uid, part, which = "start") {
     const player = (await tx.get(ref)).data() ?? {};
     const day = player.day?.date === boardKey(player) ? player.day : newDay(player, uid);
     const ticks = { ...(day[key] ?? {}), [part]: true };
-    tx.set(ref, { day: asReplace(player.day, { ...day, [key]: ticks }), updatedAt: serverTimestamp() }, { merge: true });
+    // Five minutes of stretching in your morning is stretching: it counts for the skill, your muscles and the day.
+    const it = which === "end" || day[key]?.[part] ? null : morningById[part];
+    const minutes = it?.train ?? it?.minutes;
+    const line = it?.skill ? smallRef(uid, "m", it.skill, day.date) : null;
+    const was = line ? (await tx.get(line)).data() ?? null : null;
+    tx.set(ref, {
+      ...(line ? landed(player, { skill: it.skill, minutes, load: it.ex ? setsLoad([{ id: it.ex, sets: 1 }]) : null }).fields : {}),
+      day: asReplace(player.day, { ...day, [key]: ticks }), updatedAt: serverTimestamp(),
+    }, { merge: true });
+    if (line) tx.set(line, smallLine(was, { skill: it.skill, minutes, date: day.date, titleOf: () => words.diaryLine.morning.split("{name}").join(String(words.morning.items[part] ?? part).replace(/^[A-Z]/, (c) => c.toLowerCase())) }));
     return ticks;
   });
 }
@@ -524,6 +549,8 @@ export async function saveCheckin(uid, checkin) {
     tx.set(ref, {
       day: asReplace(player.day, { ...day, mains, goals, ...(rough ? { small: true, rough: true } : {}), ...(paid ? { sleepPaid: paid } : {}), checkin: { ...kept, ...(nophone ? { nophone: true, nophoneMin: cleanWake(nophoneMin) } : {}), at: now } }),
       ...(coins ? { coins: (player.coins ?? 0) + coins } : {}),
+      // In bed on time: a day for the Sleep skill (its ladder is made of exactly that).
+      ...(paid?.bed && !minutesToday(player, "sleep") ? landed(player, { skill: "sleep", minutes: 10 }).fields : {}),
       updatedAt: serverTimestamp(),
     }, { merge: true });
     // The board is replaced tomorrow; what you said this morning stays with the day (game/journal.js, your year).
@@ -618,7 +645,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
     if (questId.startsWith("gs:") || questId.startsWith("p:") || questId.startsWith("pl:") || isAp(questId)) q = getQuest(questId, player);
     if (!q) throw new Error("unknown-quest");
     // A logged gym session counts what you actually did: its muscles and (at most the planned) minutes.
-    if (opts.gym) q = { ...q, muscles: opts.gym.muscles, minutes: Math.min(q.minutes, opts.gym.minutes ?? q.minutes) };
+    if (opts.gym) q = { ...q, muscles: opts.gym.muscles, load: opts.gym.load ?? null, minutes: Math.min(q.minutes, opts.gym.minutes ?? q.minutes) };
     const day = JSON.parse(JSON.stringify(currentDay(player, uid)));
     const dayBefore = JSON.parse(JSON.stringify(day)); // for undo (a misclick)
     const today = dayNum(day.date);
@@ -779,7 +806,9 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
     const loot = standIn || opts.penalty ? null : rollLoot({ seed: `${uid}:${day.date}:${slot}:${questId}`, q, coins, xp, dropsToday: day.loot ?? 0, shields: player.streakShields ?? 0, slot });
     if (loot) day.loot = (day.loot ?? 0) + 1;
 
-    // Skill progress: the quest's minutes count toward its skill.
+    // Skill progress: the quest's minutes count toward its skill. Something short you log yourself on a day you already
+    // trained it is part of that session (sets through the day: three rounds aren't three workouts).
+    const session = slot !== "did" || ownSession(player.skills?.[q.skill], q.minutes, today);
     let skills = null;
     let skillUp = null;
     let habitNew = null;
@@ -790,7 +819,7 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       const ladder = ladderById[q.skill];
       const skillBefore = player.skills?.[q.skill]?.rank ?? 0;
       // The start hour teaches the System when you usually do this (game/rhythm.js); quick taps and logs for later don't.
-      let entry = recordTraining(player.skills?.[q.skill], q.minutes, today, opts.quick ? null : startHour(new Date(), q.minutes));
+      let entry = recordTraining(player.skills?.[q.skill], q.minutes, today, opts.quick ? null : startHour(new Date(), q.minutes), session);
       // A new habit (14 of the last 21 days): said once.
       if (habitState(entry, today).state === "habit" && habitState(player.skills?.[q.skill], today).state !== "habit" && !(player.habitsSeen ?? []).includes(q.skill)) habitNew = q.skill;
       // Your collection (game/progress.js): a skill that became a habit joins it; more training days rank it up.
@@ -810,14 +839,13 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       if (isHabit(ladder)) entry = { ...entry, rank: habitRank({ ...entry, rank: skillBefore }, ladder, today) };
       const best = player.skillBest?.[q.skill] ?? 0;
       if (entry.rank > skillBefore) skillUp = { id: q.skill, rank: entry.rank, xp: rankXp(Math.max(best, skillBefore), entry.rank) };
-      // Merge writes keep old map keys, so delete the days that dropped out of the last-14-days chart.
-      const recent = { ...entry.recent };
-      Object.keys(player.skills?.[q.skill]?.recent ?? {}).forEach((d) => { if (!(d in recent)) recent[d] = deleteField(); });
-      skills = { ...(player.skills ?? {}), [q.skill]: { ...entry, recent } };
+      // Merge writes keep old map keys: what isn't in the entry anymore is deleted (the days that dropped out of the last
+      // two weeks, and "rusty" after you passed its trial again: it used to stay rusty forever).
+      skills = { [q.skill]: asReplace(player.skills?.[q.skill], entry) };
     }
 
     // Muscles: the quest's load goes into this week's body map and each muscle's fatigue.
-    const trained = opts.quick || standIn ? null : trainMuscles(player, questLoad(q), weekNum(today));
+    const trained = opts.quick || standIn ? null : trainMuscles(player, questLoad(q), today, { full: tireAt(q) });
 
     const totalXp = (player.xp ?? 0) + xp + (skillUp?.xp ?? 0) + (loot?.xp ?? 0) + (morningFull ? FULL_MORNING_XP : 0);
     const before = levelFromXp(player.xp ?? 0).level;
@@ -851,15 +879,15 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       coins: (player.coins ?? 0) + coins + bonus + (loot?.coins ?? 0),
       ...(loot?.shield ? { streakShields: Math.min(MAX_SHIELDS, (player.streakShields ?? 0) + loot.shield) } : {}),
       // A level up brings an emergency pass (you hold at most 2).
-      ...(levelFromXp(totalXp).level > levelFromXp(player.xp ?? 0).level ? { passes: Math.min(MAX_PASSES, (player.passes ?? 0) + 1) } : {}),
+      ...(levelFromXp(totalXp).level > levelFromXp(player.xp ?? 0).level ? { passes: Math.min(MAX_PASSES, passesOf(player) + 1) } : {}),
       xp: totalXp,
       level: after,
-      statXp: { ...(player.statXp ?? {}), [q.stat]: (player.statXp?.[q.stat] ?? 0) + xp },
-      lastDoneByStat: { ...(player.lastDoneByStat ?? {}), [q.stat]: day.date },
+      statXp: { [q.stat]: (player.statXp?.[q.stat] ?? 0) + xp },
+      lastDoneByStat: { [q.stat]: day.date },
       streak,
       lastAllMainsDate,
       lastQuestAt: Date.now(),
-      ...(q.skill ? { lastDoneBySkill: { ...(player.lastDoneBySkill ?? {}), [q.skill]: day.date } } : {}),
+      ...(q.skill ? { lastDoneBySkill: { [q.skill]: day.date } } : {}),
       ...(skills ? { skills } : {}),
       ...(trained ? trained.fields : {}),
       ...(q.gymDay != null && !standIn && player.gym?.days?.length ? { gym: { next: (q.gymDay + 1) % player.gym.days.length } } : {}),
@@ -868,27 +896,28 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
       ...(easyUp ?? {}),
       ...(challengeUp ?? {}),
       ...(actUp ?? {}),
-      ...(movesUp ? { moves: { ...(player.moves ?? {}), [q.skill]: movesUp.next } } : {}),
-      ...(skillUp?.xp ? { skillBest: { ...(player.skillBest ?? {}), [q.skill]: skillUp.rank } } : {}),
+      ...(movesUp ? { moves: { [q.skill]: movesUp.next } } : {}),
+      ...(skillUp?.xp ? { skillBest: { [q.skill]: skillUp.rank } } : {}),
       ...(habitNew ? { habitsSeen: [...(player.habitsSeen ?? []), habitNew].slice(-60) } : {}),
       ...(limitNew ? { limitLog: [...(player.limitLog ?? []), limitNew].slice(-50) } : {}),
       ...(playDayUp(player, day.date) ?? {}),
       // This week with friends (game/friendWeek.js): days you showed up, days every main was done, minutes.
-      weekLog: weekLogUp(player, day.date, { cleared: lastAllMainsDate === day.date, minutes: standIn ? 0 : pay.minutes ?? q.minutes ?? 0 }),
+      weekLog: weekLogUp(player, day.date, { cleared: lastAllMainsDate === day.date, minutes: standIn ? 0 : q.minutes ?? 0 }),
       ...(trial ? { trials: { [q.skill]: trial.complete ? deleteField() : asReplace(player.trials?.[q.skill], { rank: trial.rank, started: trial.started, done: trial.done, board: trial.board }) } } : {}),
       ...(maxes ? { maxes } : {}),
       ...(q.school ? philoProgress(player, q.school, q.reading) : {}),
       updatedAt: serverTimestamp(),
     };
-    // Undo (a misclick): what every changed field looked like before, and what was added (game/undo.js).
-    const was = {};
-    for (const k of Object.keys(write)) if (!UNDO_SKIP.includes(k)) was[k] = player[k] === undefined ? null : player[k];
+    // Undo (a misclick): what every changed field looked like before, and what was added (game/undo.js). Of a map only
+    // the keys this quest touched, so what you log in the minutes after it stays when you take the quest back.
+    const was = snapshot(player, write);
     was.day = dayBefore;
-    write.undo = asReplace(player.undo, { questId, slot, at: Date.now(), logId: logRef.id, coins: write.coins - (player.coins ?? 0), xp: totalXp - (player.xp ?? 0), before: was });
+    write.undo = asReplace(player.undo, { questId, slot, at: Date.now(), logId: logRef.id, coins: write.coins - (player.coins ?? 0), xp: totalXp - (player.xp ?? 0), part: true,
+      skill: skills ? q.skill : null, minutes: skills ? q.minutes : 0, session, day: today, stat: q.stat, statXp: xp, load: trained ? questLoad(q) : null, full: tireAt(q), before: was });
     tx.set(ref, write, { merge: true });
 
     return {
-      undoable: true, programDone, coins, xp, bonus, levelUp: after > before ? after : null, stat: q.stat, streak, skillUp, trialDone: !!trial?.complete && !skillUp && skillView(q.skill, player.skills?.[q.skill]).rusty,
+      undoable: true, date: day.date, programDone, coins, xp, bonus, levelUp: after > before ? after : null, stat: q.stat, streak, skillUp, trialDone: !!trial?.complete && !skillUp && skillView(q.skill, player.skills?.[q.skill]).rusty,
       loot, allClear: slot === "main" && lastAllMainsDate === day.date && (player.lastAllMainsDate ?? null) !== day.date, title: (slot === "did" && cleanOwn(opts.own)) || q.title, morningFull,
       muscles: trained ? trained.report : null, moveFirsts: movesUp?.firsts ?? [],
       didIndex: slot === "did" ? day.did.length - 1 : null, standIn, habitNew, limit: limitNew, collNews, theme: progressOpts(player).collection, fxOn: progressOpts(player).fx,
@@ -918,8 +947,10 @@ export async function completeQuest(uid, questId, slot, log = null, opts = {}) {
   setDoc(logRef, {
     questId, slot, title: q.title, type: q.type, stat: q.stat, ...(log?.value != null ? { value: log.value, unit: log.unit ?? null } : {}), ...(log?.reps != null ? { reps: log.reps } : {}), ...(log?.seconds != null ? { seconds: log.seconds } : {}),
     ...(opts.quick ? { quick: true } : {}),
-    coins: result.coins, xp: result.xp, bonus: result.bonus, ...(result.loot ? { loot: result.loot.kind } : {}), date: todayKey(), at: serverTimestamp(),
+    coins: result.coins, xp: result.xp, bonus: result.bonus, ...(result.loot ? { loot: result.loot.kind } : {}), date: result.date, at: serverTimestamp(),
   }).catch(() => {});
+  // Finished by quick taps or reviews: this line says it, theirs go (lib/train.js).
+  if (opts.quick && q.skill) dropSmall(uid, q.skill, result.date);
 
   return { ...result, logId: logRef.id, slot };
 }
@@ -958,8 +989,17 @@ export async function logYesterday(uid, questId, opts = {}) {
       } };
       if ((player.lastDoneBySkill?.[q.skill] ?? "") < yDate) write.lastDoneBySkill = { [q.skill]: yDate };
     }
-    // The activity week only when yesterday is in this week (a Sunday logged on Monday stays in last week's history).
-    if (q.skill && player.actWeek?.key && mondayOfKey(yDate) === player.actWeek.key) Object.assign(write, recordActivity(player, q.skill, yDate) ?? {});
+    // Your muscles worked yesterday too: that day on the body, and the tiredness that's left of it (about 18:00).
+    const evening = new Date(y);
+    evening.setHours(18, 0, 0, 0);
+    Object.assign(write, trainMuscles(player, questLoad(q), yNum, { ago: Math.max(0, (Date.now() - evening.getTime()) / 3600000), full: tireAt(q) })?.fields ?? {});
+    // The active days and the week with friends, when yesterday was in this week (a Sunday logged on Monday stays in last
+    // week's history). Also when it's the first thing of this week.
+    if (q.skill && mondayOfKey(yDate) === mondayOfKey(today)) {
+      Object.assign(write, recordActivity(player, q.skill, yDate) ?? {});
+      write.weekLog = weekLogUp(player, yDate, { minutes: q.minutes });
+    }
+    write.lastQuestAt = Date.now();
     const totalXp = (player.xp ?? 0) + xp;
     write.xp = totalXp;
     write.level = levelFromXp(totalXp).level;
@@ -980,13 +1020,26 @@ export async function undoLastQuest(uid) {
     const p = snap.data() ?? {};
     const st = undoState(p);
     if (!st.ok) throw new Error(st.reason);
+    const w = p.undo;
     const out = { undo: deleteField(), updatedAt: serverTimestamp() };
-    for (const [k, v] of Object.entries(p.undo.before ?? {})) out[k] = v === null ? deleteField() : asReplace(p[k], k === "day" && p.day?.date === v?.date ? undoDay(v, p.day) : v);
-    out.coins = (p.coins ?? 0) - (p.undo.coins ?? 0);
-    out.xp = Math.max(0, (p.xp ?? 0) - (p.undo.xp ?? 0));
+    for (const [k, v] of Object.entries(w.before ?? {})) {
+      if (v === null) out[k] = deleteField();
+      else if (k === "day") out[k] = asReplace(p[k], p.day?.date === v?.date ? undoDay(v, p.day) : v);
+      else out[k] = w.part ? putBack(p[k], v) : asReplace(p[k], v); // (without `part`: a quest from before Jan 1 2027)
+    }
+    // Something else logged since (a set of push-ups, a coffee, yesterday's climb): that stays, only the quest's own part goes.
+    if (w.part && (p.lastQuestAt ?? 0) > w.at + 1000) {
+      if (w.skill && out.skills) { const back = undoSkill(w.before.skills?.[w.skill], p.skills?.[w.skill], w.minutes, w.day, w.session !== false); out.skills = { [w.skill]: back ? asReplace(p.skills?.[w.skill], back) : deleteField() }; }
+      Object.assign(out, untrainMuscles(p, w.load, { day: w.day, full: w.full }) ?? {});
+      ["actWeek", "actHist", "lastDoneByStat", "lastDoneBySkill", "playDays"].forEach((k) => { delete out[k]; });
+      if (p.weekLog) out.weekLog = { min: Math.max(0, (p.weekLog.min ?? 0) - (w.minutes ?? 0)) };
+    }
+    if (w.part && w.stat) out.statXp = { [w.stat]: Math.max(0, (p.statXp?.[w.stat] ?? 0) - (w.statXp ?? 0)) };
+    out.coins = (p.coins ?? 0) - (w.coins ?? 0);
+    out.xp = Math.max(0, (p.xp ?? 0) - (w.xp ?? 0));
     out.level = levelFromXp(out.xp).level;
     tx.set(ref, out, { merge: true });
-    return p.undo;
+    return w;
   });
   if (u.logId) deleteDoc(doc(db, "players", uid, "log", u.logId)).catch(() => {});
   return { questId: u.questId, coins: u.coins, xp: u.xp, minutes: UNDO_MIN };

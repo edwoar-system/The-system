@@ -2,15 +2,16 @@
 // Passing a set or doing a review also trains the course's skill (minutes, EXP), and passing a set finishes
 // an open quest of that skill on today's board.
 import { useEffect, useState } from "react";
-import { deleteField, doc, getDoc, onSnapshot, runTransaction, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, getDoc, onSnapshot, runTransaction, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { completeQuest, currentDay, getQuest } from "./day";
 import { reviewCard } from "../game/courses";
-import { dayNum, recordTraining, trialQuestId } from "../game/skills";
+import { dayNum, trialQuestId } from "../game/skills";
 import { skillById } from "../game/guild";
-import { levelFromXp } from "../game/economy";
 import { learnCoins } from "../game/bonusPay";
 import { todayKey } from "../game/quests";
+import { landed, smallLine, smallRef } from "./train";
+import { t } from "../i18n";
 
 const XP_PER_MINUTE = 1.2;
 const progressRef = (uid, courseId) => doc(db, "players", uid, "courses", courseId);
@@ -25,7 +26,7 @@ export function useCourse(uid, courseId) {
   return progress;
 }
 
-// Training time for the skill: a training day, minutes and a little EXP (like a quick log), and a few coins for
+// Training time for the skill (lib/train.js: like a quick log, with one line in the diary a day), and a few coins for
 // the time and the score (game/bonusPay.js learnCoins, capped per day). score: 0–1, or null (no test).
 export async function practise(uid, skill, minutes, score = null) {
   if (!skillById[skill]) return null;
@@ -34,21 +35,15 @@ export async function practise(uid, skill, minutes, score = null) {
     const key = todayKey();
     const paidToday = player.learnPay?.date === key ? player.learnPay.coins ?? 0 : 0;
     const coins = learnCoins(minutes, score, paidToday);
-    const today = dayNum(key);
-    const entry = recordTraining(player.skills?.[skill], minutes, today);
-    const recent = { ...entry.recent };
-    Object.keys(player.skills?.[skill]?.recent ?? {}).forEach((d) => { if (!(d in recent)) recent[d] = deleteField(); });
     const xp = Math.max(1, Math.round(minutes * XP_PER_MINUTE));
-    const total = (player.xp ?? 0) + xp;
-    const stat = skillById[skill].stat;
+    const was = (await tx.get(smallRef(uid, "l", skill))).data() ?? null;
     tx.set(playerRef(uid), {
-      skills: { ...(player.skills ?? {}), [skill]: { ...entry, recent } },
-      xp: total, level: levelFromXp(total).level,
-      statXp: { ...(player.statXp ?? {}), [stat]: (player.statXp?.[stat] ?? 0) + xp },
-      lastDoneBySkill: { ...(player.lastDoneBySkill ?? {}), [skill]: todayKey() },
+      ...landed(player, { skill, minutes, xp }).fields,
       ...(coins ? { coins: (player.coins ?? 0) + coins, learnPay: { date: key, coins: paidToday + coins } } : {}),
+      lastQuestAt: Date.now(),
       updatedAt: serverTimestamp(),
     }, { merge: true });
+    tx.set(smallRef(uid, "l", skill), smallLine(was, { skill, minutes, xp, titleOf: (n, m) => t.diaryLine.learn.split("{name}").join(skillById[skill].name).split("{m}").join(String(m)) }));
     return { xp, coins, open: openQuestFor(currentDay(player, uid), skill, player) };
   });
 }

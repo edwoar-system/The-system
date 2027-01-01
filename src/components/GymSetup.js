@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EXERCISES, LOG_MODES, TEMPLATES, TEMPLATE_IDS, WEEKDAYS, dayMinutes, exerciseById, splitFrom } from "../game/gym";
 import { REGIONS, muscleById } from "../game/muscles";
 import { saveSplit } from "../lib/gym";
-import { emptySplit, equipOf } from "../game/gymPlus";
+import { emptySplit, equipOf, splitForYou, spreadDays } from "../game/gymPlus";
 import { SavedStamp, useSavedStamp } from "./saved";
 import { Frame, Glow, Label, SysButton } from "./sys";
 import { alpha, useTheme } from "../theme";
@@ -95,12 +95,30 @@ export function ExercisePicker({ onPick, onClose, have }) {
   );
 }
 
+const HOME_PLANS = ["homeFull", "homePPL", "calisthenics"];
+// A plan to pick: its name, why (or for whom), and its days.
+function Plan({ id, why, kind, onPress }) {
+  const { color, font } = useTheme();
+  const tpl = TEMPLATES[id];
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+      <Frame cut={12} kind={kind} contentStyle={{ padding: 14, gap: 4 }}>
+        <Text style={{ fontFamily: font.bold, fontSize: kind ? 20 : 17, color: "#FFFFFF" }}>{tpl.name}</Text>
+        <Text style={{ fontFamily: font.body, fontSize: 13, lineHeight: 19, color: kind ? color.text : color.muted }}>{why}</Text>
+        <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.text }}>{tpl.days.map((d) => d.name).join("  ·  ")}</Text>
+      </Frame>
+    </Pressable>
+  );
+}
+
 export default function GymSetup({ user, player, onClose }) {
   const { color, font } = useTheme();
   const insets = useSafeAreaInsets();
   const { stamp, track, Provider } = useSavedStamp();
   const [gym, setGym] = useState(player.gym ?? null);
   const [choosing, setChoosing] = useState(!player.gym);
+  const [place, setPlace] = useState(HOME_PLANS.includes(player.gym?.template) || player.profile?.gear?.pullups === "home" ? "home" : "gym");
+  const mine = splitForYou(player, place);
   const [openDay, setOpenDay] = useState(0);
   const [adding, setAdding] = useState(null); // day index
   const timer = useRef(null);
@@ -119,8 +137,9 @@ export default function GymSetup({ user, player, onClose }) {
   }
   const editDay = (i, fn) => change({ ...gym, days: gym.days.map((d, k) => (k === i ? fn(d) : d)) });
 
-  function pickTemplate(id) {
-    const next = id === "own" ? { ...emptySplit(gym?.weekdays ?? [0, 2, 4], fill(t.gymPlus.dayN, { n: 1 })), log: gym?.log ?? "sets" } : { ...splitFrom(id, gym?.weekdays ?? [0, 2, 4]), log: gym?.log ?? "sets" };
+  function pickTemplate(id, n = null) {
+    const on = gym?.weekdays ?? (n ? spreadDays(n) : [0, 2, 4]);
+    const next = id === "own" ? { ...emptySplit(on, fill(t.gymPlus.dayN, { n: 1 })), log: gym?.log ?? "sets" } : { ...splitFrom(id, on), log: gym?.log ?? "sets" };
     change(next);
     setChoosing(false);
     setOpenDay(0);
@@ -141,24 +160,24 @@ export default function GymSetup({ user, player, onClose }) {
 
             {choosing || !gym ? (
               <View style={{ gap: 10 }}>
-                <Label tone={color.hi} style={{ marginTop: 6 }}>{t.gym.pickTemplate}</Label>
                 {gym ? <Text style={{ fontFamily: font.body, fontSize: 13, color: "#F6B45A" }}>{t.gym.replaceWarn}</Text> : null}
+                {/* The one that fits you first: where you train, how many days you want and how used to it you are. */}
+                <Text style={{ marginTop: 6, fontFamily: font.bodyMedium, fontSize: 14, color: color.text }}>{t.gym.whereTrain}</Text>
+                <View style={{ flexDirection: "row", gap: 6 }}>
+                  {["gym", "home"].map((k) => <Chip key={k} flex label={t.gym.whereNames[k]} on={place === k} onPress={() => setPlace(k)} />)}
+                </View>
+                <Label tone={color.hi} style={{ marginTop: 6 }}>{t.gym.forYou}</Label>
+                <Plan id={mine.id} kind="premium" why={fill(t.gym.forYouWhy[place === "home" ? "home" : mine.id === "fullBody" ? "easy" : "days"], { n: mine.days })} onPress={() => pickTemplate(mine.id, mine.days)} />
+                <Label tone={color.hi} style={{ marginTop: 6 }}>{t.gym.pickTemplate}</Label>
+                {TEMPLATE_IDS.filter((id) => id !== mine.id).sort((x, y) => Number(HOME_PLANS.includes(y) === (place === "home")) - Number(HOME_PLANS.includes(x) === (place === "home")))
+                  .map((id) => <Plan key={id} id={id} why={TEMPLATES[id].sub} onPress={() => pickTemplate(id)} />)}
                 {/* Your own split: your own days and names, exercises from the bank. */}
                 <Pressable accessibilityRole="button" onPress={() => pickTemplate("own")} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
-                  <Frame cut={12} kind="premium" contentStyle={{ padding: 14, gap: 4 }}>
+                  <Frame cut={12} contentStyle={{ padding: 14, gap: 4 }}>
                     <Text style={{ fontFamily: font.bold, fontSize: 17, color: "#FFFFFF" }}>{t.gymPlus.ownSplit}</Text>
                     <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{t.gymPlus.ownSplitSub}</Text>
                   </Frame>
                 </Pressable>
-                {TEMPLATE_IDS.map((id) => (
-                  <Pressable key={id} accessibilityRole="button" onPress={() => pickTemplate(id)} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
-                    <Frame cut={12} contentStyle={{ padding: 14, gap: 4 }}>
-                      <Text style={{ fontFamily: font.bold, fontSize: 17, color: "#FFFFFF" }}>{TEMPLATES[id].name}</Text>
-                      <Text style={{ fontFamily: font.body, fontSize: 13, color: color.muted }}>{TEMPLATES[id].sub}</Text>
-                      <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.text }}>{TEMPLATES[id].days.map((d) => d.name).join("  ·  ")}</Text>
-                    </Frame>
-                  </Pressable>
-                ))}
                 {gym ? <SysButton label={t.gym.keepMine} onPress={() => setChoosing(false)} /> : null}
               </View>
             ) : (

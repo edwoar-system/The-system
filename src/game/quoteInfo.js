@@ -238,4 +238,56 @@ export const QUOTE_INFO = {
     story: "Mencius (about 372–289 BC) was the most famous follower of Confucius. This is from the book of his teachings, the Mencius.",
     today: "Try something new today just for fun, without worrying about being good at it.",
   },
+
+  // ---- Added Jan 1 2027: the ten that had none yet ----
+  overnight: {
+    meaning: "Progress is slow, so it's easy to quit before you see any. Quitting and never starting have the same result; going on is the only one that doesn't.",
+    story: "Nobody knows who wrote this. It has hung on gym walls and posters for years, with different names under it.",
+    today: "Do the smallest version of the thing you keep putting off. Five minutes counts as started.",
+  },
+  difference: {
+    meaning: "You often can't see what your effort does for others. Behave as if it matters, and it starts to.",
+    story: "William James (1842–1910) was an American doctor who became one of the first psychologists. The line is always credited to him, but nobody has found it in his books. The idea is his: acting on a belief can help make it true.",
+    today: "Do one thing for someone today that they might never know you did.",
+  },
+  flywheel: {
+    meaning: "A flywheel is heavy: hard to get turning, then it keeps turning by itself. Habits work the same way, so build the good ones early.",
+    story: "From The Principles of Psychology (1890). It was meant to take two years and took William James twelve. The chapter about habit was also sold as a little book of its own.",
+    today: "Put one useful thing right after something you already do every day, like ten push-ups after brushing your teeth.",
+  },
+  forked: {
+    meaning: "As long as everything runs by itself you don't really think. Thinking starts when there are two ways and you have to choose.",
+    story: "John Dewey (1859–1952) was an American philosopher who ran his own school to test his ideas. In How We Think (1910) he compares a problem to a fork in the road.",
+    today: "Stuck on a choice? Pick the way you can try out within a week, and decide after that.",
+  },
+  trustthyself: {
+    meaning: "Somewhere you already know what you think and want. Listen to that before you ask what everyone else thinks.",
+    story: "Ralph Waldo Emerson (1803–1882) was a minister who left his church because he no longer agreed with it. Self-Reliance came out in 1841. The iron string is that of an instrument: it gives a clear, steady note.",
+    today: "Form your own opinion about something first, in one sentence. Only then look up what others say.",
+  },
+  deliberately: {
+    meaning: "Don't just let the days happen. Choose how you live, and find out what you really need for it.",
+    story: "In July 1845 Henry David Thoreau (1817–1862) moved into a small cabin he had built himself at Walden Pond, on land that belonged to his friend Emerson. He stayed a little over two years and wrote Walden about it.",
+    today: "Before you pick up your phone, say what for. No answer? Leave it.",
+  },
+  simplify: {
+    meaning: "A full life isn't the same as a good one. Cut the small things that eat your days and keep the few that count.",
+    story: "From Walden (1854). Thoreau wrote down what his cabin cost him, to the half cent: 28 dollars and 12 and a half cents.",
+    today: "Take one thing off your list today that nobody would miss.",
+  },
+  sun: {
+    meaning: "He wanted nothing a king could give, so the king had no power over him. The less you need, the freer you are.",
+    story: "Alexander the Great is said to have visited Diogenes in Corinth and told him to ask for anything he liked. Diogenes was sunbathing. Plutarch tells the story; historians aren't sure it happened.",
+    today: "Notice one thing you do only to impress someone. Skip it once.",
+  },
+  refused: {
+    meaning: "A no only hurts because you aren't used to it. Practise it on purpose, and you can ask for what you want.",
+    story: "Diogenes lived in Athens in the 4th century BC, in a big storage jar. When people asked why he was begging from a statue, this was his answer. Diogenes Laërtius wrote the story down about 500 years later.",
+    today: "Ask for something small that you expect a no to, like a discount or a favour.",
+  },
+  needlittle: {
+    meaning: "Being rich can also mean wanting little. Every wish you can do without makes you a bit freer.",
+    story: "The Cynics owned almost nothing, on purpose. Diogenes is said to have thrown his cup away when he saw a child drinking from its hands: a child had beaten him in simplicity.",
+    today: "Go the rest of today without buying anything.",
+  },
 };

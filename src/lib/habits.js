@@ -6,7 +6,8 @@ import { levelFromXp } from "../game/economy";
 import { skillById } from "../game/guild";
 import { ladderById } from "../game/ladders";
 import { todayKey } from "../game/quests";
-import { dayNum, habitRank, isHabit, recordTraining } from "../game/skills";
+import { dayNum } from "../game/skills";
+import { landed, minutesToday, smallLine, smallRef } from "./train";
 import { CHECK_KEEP_DAYS, DAY_MS, DEFAULT_TRACKED, SLEEP_KEEP_DAYS, checkById, cleanDays, staleKeys } from "../game/habits";
 import { showSystem } from "./popup";
 import { t } from "../i18n";
@@ -25,22 +26,12 @@ export async function logHabit(uid, skillId) {
   if (!skill || !ladder) throw new Error("unknown-habit");
   return runTransaction(db, async (tx) => {
     const p = (await tx.get(ref(uid))).data() ?? {};
-    const today = dayNum(todayKey());
     const old = p.skills?.[skillId];
-    if (old?.days?.[old.days.length - 1] === today) return { already: true };
-    let entry = recordTraining(old, skill.minutes ?? 10, today);
-    if (isHabit(ladder)) entry = { ...entry, rank: habitRank({ ...entry, rank: old?.rank ?? 0 }, ladder, today) };
-    const recent = { ...entry.recent };
-    Object.keys(old?.recent ?? {}).forEach((d) => { if (!(d in recent)) recent[d] = deleteField(); });
+    if (old?.days?.[old.days.length - 1] === dayNum(todayKey())) return { already: true };
     const xp = 3;
-    const total = (p.xp ?? 0) + xp;
-    tx.set(ref(uid), {
-      skills: { ...(p.skills ?? {}), [skillId]: { ...entry, recent } },
-      xp: total, level: levelFromXp(total).level,
-      statXp: { ...(p.statXp ?? {}), [skill.stat]: (p.statXp?.[skill.stat] ?? 0) + xp },
-      lastDoneBySkill: { ...(p.lastDoneBySkill ?? {}), [skillId]: todayKey() },
-      updatedAt: serverTimestamp(),
-    }, { merge: true });
+    const minutes = skill.minutes ?? 10;
+    tx.set(ref(uid), { ...landed(p, { skill: skillId, minutes, xp }).fields, lastQuestAt: Date.now(), updatedAt: serverTimestamp() }, { merge: true });
+    tx.set(smallRef(uid, "h", skillId), smallLine(null, { skill: skillId, minutes, xp, titleOf: () => skill.name }));
     return { xp };
   });
 }
@@ -112,7 +103,9 @@ export async function logSleep(uid, bed, wake, quality = null, date = todayKey()
     const night = [Math.round(bed * 4) / 4 % 24, Math.round(wake * 4) / 4];
     const log = { [date]: quality ? [...night, quality] : night };
     staleKeys(p.sleepLog, SLEEP_KEEP_DAYS, date).forEach((k) => { log[k] = deleteField(); });
-    tx.set(ref(uid), { sleepLog: log, updatedAt: serverTimestamp() }, { merge: true });
+    const hours = (((wake - (bed < 12 ? bed + 24 : bed)) % 24) + 24) % 24;
+    const counts = date === todayKey() && hours >= 7.5 && (quality == null || quality >= 3) && !minutesToday(p, "sleep");
+    tx.set(ref(uid), { sleepLog: log, ...(counts ? landed(p, { skill: "sleep", minutes: 10 }).fields : {}), updatedAt: serverTimestamp() }, { merge: true });
   }).then((r) => {
     // The System tells you what last night does for today.
     if (date === todayKey()) {

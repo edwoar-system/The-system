@@ -9,6 +9,7 @@
 import { todayKey } from "./quests";
 
 export const JOURNAL_COINS = 5;
+export const JOURNAL_MIN = 5; // what it counts as for the Journal skill
 export const JOURNAL_FROM_HOUR = 18; // the card shows from here (earlier if your evening routine has started)
 
 export const journaledToday = (day) => !!day?.journal;

@@ -9,7 +9,8 @@ import { db } from "./firebase";
 import { asReplace, currentDay } from "./day";
 import { ALLOWED_SEL, DEFAULT_LIMITS, LOCK_SEL, MONITORS_KEY, ONLY_OK, ONLY_SEL, TAPPED_SEL, priceFactor, howMax, waysOf, actionsFor, blockedNow, exemptionsDue, lockActive, makePlan, offBlocked, planMonitors, selOf, stateAt, syncPlan, unlockPrice, unlockQuote } from "../game/blocking";
 import { todayKey } from "../game/quests";
-import { bonusOf, bookUnlock, earnTarget, usageOf } from "../game/allowance";
+import { bonusOf, bookUnlock, earnStart, earnTarget, usageOf } from "../game/allowance";
+import { needsFirst } from "../game/firstQuests";
 import { commitGate, duePatch, loosens, splitPatch } from "../game/commit";
 import { afterReset, resetBlocked, savedAfterReset } from "../game/blockReset";
 import { isHard } from "../game/hard";
@@ -417,7 +418,8 @@ export function useBlockingSync(uid, player) {
   live.current = player;
   const day = player ? currentDay(player, uid) : null;
   const morningDone = morningComplete(player, day);
-  const questsDone = !!day?.mains?.length && day.mains.every((m) => m.done);
+  // A day without main quests (away, a rest day): nothing to do first, so nothing to wait for.
+  const questsDone = !!day && !needsFirst(player) && (day.mains ?? []).every((m) => m.done);
   const inst = player ? shieldInstead(player, boardKey(player)) : null;
   const key = JSON.stringify([player?.blocking ?? null, player?.profile?.wake, player?.profile?.bed, player?.profile?.wakeGoal, player?.profile?.bedGoal, morningDone, questsDone, inst, player?.commit ?? null]);
   useEffect(() => {
@@ -450,6 +452,8 @@ export function useBlockingSync(uid, player) {
 }
 
 export function morningComplete(player, day) {
+  // Ticked off on the board: also the short routine of a morning with little time, which has fewer things than your list.
+  if (day?.start?.done) return true;
   const items = player?.morning?.items ?? MORNING_DEFAULT;
   return items.length > 0 && items.every((id) => day?.startTicks?.[id]);
 }
@@ -526,7 +530,7 @@ export function appsOnlyRules(rules) {
   }).map((r) => r.id);
 }
 // Everything unlockQuote needs from outside the rules.
-export const unlockCtx = (player, uid) => ({ ...questCtx(player, uid), appsOnly: appsOnlyRules(player?.blocking?.rules), web: !screenTimeAvailable() });
+export const unlockCtx = (player, uid) => ({ ...questCtx(player, uid), earnReps: earnStart(player), appsOnly: appsOnlyRules(player?.blocking?.rules), web: !screenTimeAvailable() });
 
 // Open only the apps you pick (game/blocking.js ONLY_SEL): what the chosen option may open of your pick, worked out
 // with Screen Time's own set maths and kept as ONLY_OK (quote.only = { in, out }, unlockQuote). Returns { n } (apps and
